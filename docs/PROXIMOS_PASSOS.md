@@ -2762,3 +2762,17 @@ Verificações: `pnpm check` (20 tarefas) e `pnpm build` passaram. Não visto no
 Verificações: `pnpm check` (20 tarefas) e `pnpm build` passaram. Envio e efeito não testados no navegador por mim.
 
 - 2026-11-22: imagem própria do crítico aceita GIF (pasta `users/<conta>/auras/`, migração `20261122160000_aura_art_gif.sql`); o GIF anima por cima do efeito como elemento `<img>` posicionado a cada quadro. `pnpm check` (20/20) e `pnpm build` passaram; animação no navegador não verificada à mão.
+
+### 2026-12-08 — Auditoria de produção: correções (sem commit)
+
+- Concluído: P0.1, P0.2, P0.5, P0.6, P0.7, P0.8; P1.1 (só Iniciado em Magia), P1.2, P1.4 (só penalidade do Chassi), P1.7 (Origens e Saúde 0), P1.8, P1.9, P1.10 (aviso; causa provável sem consulta ao banco); P2.1, P2.2, P2.3, P2.4 (decisão documentada), P2.5, P2.6, P2.7, P2.9.
+- Não procede: P0.3 (SRD 5.2: o descanso longo recupera todos os dados de vida), P0.4 (Defesa 20 correta: Brunea pesada).
+- Próximo, em ordem:
+  1. Testar no navegador: combate (1 clique), sair pelo painel, Defesa "como somou", mural do Ordem com pavor e 4 dados.
+  2. P1.1: Especialização na subida de nível como escolha guiada (e Conhecimento Primitivo, Colégio do Conhecimento, Explorador Hábil).
+  3. P1.4: chassis do Golem desperto (Defesa e penalidade por material) e decidir o XP do T20.
+  4. P1.3: escolhas do Golem no assistente T20 e Revisão com PV, PM, Defesa, dinheiro e equipamentos.
+  5. P1.5: confirmar Caos e Transcendência no livro de Triangle Agency e ligar o Tempo à ficha.
+  6. P1.6 e P1.7: patamar × nível no Ordem 2; inventário e Escassez no Assimilação.
+  7. P2.8: reproduzir no navegador o link da sessão que não abre.
+  8. P1.10: confirmar no banco que a campanha "O Trem para Lugar Nenhum" usa o exemplar de outro dono (a consulta com a chave administrativa foi bloqueada pela permissão).

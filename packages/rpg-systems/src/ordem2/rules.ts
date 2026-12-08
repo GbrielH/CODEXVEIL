@@ -584,11 +584,25 @@ export const ORDEM2_COMBAT_PHASES = [
  * Pendências para concluir um personagem. O playtest só traz personagens prontos (sem regras de
  * criação): a ficha precisa do perfil e da vocação; os números vêm da ficha pronta ou do mestre.
  */
-export function ordem2CreationIssues(sheet: Ordem2Sheet): string[] {
+export function ordem2CreationIssues(
+  sheet: Ordem2Sheet,
+  options: { vitalsConfirmed?: boolean } = {},
+): string[] {
   const issues: string[] = [];
   if (!sheet.profile) issues.push('Escolha o perfil (Executor, Analista ou Vigilante).');
   if (!sheet.vocation.trim()) issues.push('Informe a vocação.');
+  if (ordem2VitalsAreDefaults(sheet) && !options.vitalsConfirmed)
+    issues.push(
+      'Informe os PV e PD da ficha pronta (o playtest não traz cálculo; 20/12 são só valores iniciais).',
+    );
   return issues;
+}
+
+/** PV/PD ainda nos valores iniciais da ficha (20/12), que não vêm de regra nenhuma do playtest. */
+export function ordem2VitalsAreDefaults(
+  sheet: Pick<Ordem2Sheet, 'maxHitPoints' | 'maxDetermination'>,
+): boolean {
+  return sheet.maxHitPoints === 20 && sheet.maxDetermination === 12;
 }
 
 export function isOrdem2Die(value: number): value is Ordem2Die {

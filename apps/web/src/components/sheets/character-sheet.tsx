@@ -21,7 +21,11 @@ import { T20SheetScreen } from '@/components/sheets/t20/sheet-screen';
 import { AssimilacaoSheetScreen } from '@/components/sheets/assimilacao/sheet-screen';
 import { TriangleAgencySheetScreen } from '@/components/sheets/triangle-agency/sheet-screen';
 import { Ordem2SheetScreen } from '@/components/sheets/ordem2/sheet-screen';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { Alert } from '@/components/ui/alert';
 import { ErrorState } from '@/components/ui/states';
+import { campaignPath } from '@/lib/routes';
 import { Card } from '@/components/ui/card';
 import { CreationAnswersView } from '@/components/characters/creation-answers';
 import { ShareCharacterCard } from '@/components/friends/share-character-card';
@@ -139,7 +143,9 @@ export async function CharacterSheet({
           character.viewer.isOwner ? (
             <>
               <ShareCharacterCard characterId={character.id} ownerId={character.ownerId} />
-              {character.campaign ? <PortraitShareToggle characterId={character.id} initial={character.sharePortrait} /> : null}
+              {character.campaign ? (
+                <PortraitShareToggle characterId={character.id} initial={character.sharePortrait} />
+              ) : null}
             </>
           ) : null
         }
@@ -183,7 +189,9 @@ export async function CharacterSheet({
           character.viewer.isOwner ? (
             <>
               <ShareCharacterCard characterId={character.id} ownerId={character.ownerId} />
-              {character.campaign ? <PortraitShareToggle characterId={character.id} initial={character.sharePortrait} /> : null}
+              {character.campaign ? (
+                <PortraitShareToggle characterId={character.id} initial={character.sharePortrait} />
+              ) : null}
             </>
           ) : null
         }
@@ -255,7 +263,9 @@ export async function CharacterSheet({
           character.viewer.isOwner ? (
             <>
               <ShareCharacterCard characterId={character.id} ownerId={character.ownerId} />
-              {character.campaign ? <PortraitShareToggle characterId={character.id} initial={character.sharePortrait} /> : null}
+              {character.campaign ? (
+                <PortraitShareToggle characterId={character.id} initial={character.sharePortrait} />
+              ) : null}
             </>
           ) : null
         }
@@ -370,6 +380,20 @@ export async function CharacterSheet({
     : null;
   return (
     <ItemCatalogProvider value={catalogBooks}>
+      {variant === 'full' && character.campaign && character.viewer.isOwner ? (
+        // Fora da campanha a ficha rola só para você: sem trava de sessão e sem ir ao mural.
+        <Alert tone="info" className="mb-4">
+          As rolagens feitas aqui ficam só com você e não vão ao mural do mestre. Para rolar na
+          mesa, abra a ficha pela campanha{' '}
+          <Link
+            href={campaignPath(character.campaign.id, '/personagem') as Route}
+            className="font-medium underline underline-offset-2"
+          >
+            {character.campaign.name} → Meu personagem
+          </Link>
+          .
+        </Alert>
+      ) : null}
       {content}
       {answers?.length ? (
         <Card className="mt-6">

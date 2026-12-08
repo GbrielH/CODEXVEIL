@@ -36,6 +36,16 @@ const KINDS: Record<string, { kind: string; label: string; icon: ReactNode }[]> 
     { kind: 'arc_competency', label: 'Competências', icon: <BookOpen className="h-4 w-4" /> },
     { kind: 'requisition', label: 'Requisições', icon: <Gem className="h-4 w-4" /> },
   ],
+  ordem2: [
+    { kind: 'mission', label: 'Missões', icon: <Swords className="h-4 w-4" /> },
+    { kind: 'creature', label: 'Criaturas', icon: <Skull className="h-4 w-4" /> },
+    {
+      kind: 'point_of_interest',
+      label: 'Pontos de interesse',
+      icon: <Search className="h-4 w-4" />,
+    },
+    { kind: 'tool', label: 'Ferramentas', icon: <Gem className="h-4 w-4" /> },
+  ],
 };
 
 function normalize(text: string): string {

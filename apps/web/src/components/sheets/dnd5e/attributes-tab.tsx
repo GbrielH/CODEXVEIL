@@ -184,20 +184,30 @@ function SavingThrows() {
                 autoFail={effects.savingThrows[ability].autoFail}
               />
               <PenaltyBadge penalty={penalty} source={`Exaustão ${effects.exhaustionLevel}`} />
-              <RollButton
-                expression={d20Expression(derived.savingThrows[ability] - penalty)}
-                label={`Resistência de ${abilityLabels[ability].name}`}
-                mode={rollModeFrom(effects.savingThrows[ability].rolls)}
-              >
+              {effects.savingThrows[ability].autoFail.length > 0 ? (
+                // Paralisado, Petrificado, Atordoado, Inconsciente: a resistência falha sem rolar.
                 <span
-                  className={cx(
-                    'tabular block w-10 text-right font-display text-lg',
-                    penalty > 0 ? 'text-amber-300' : 'text-fg-accent',
-                  )}
+                  className="tabular block w-10 text-right font-display text-lg text-ember-300"
+                  title={`Falha automática (${effects.savingThrows[ability].autoFail.join(', ')})`}
                 >
-                  {formatModifier(derived.savingThrows[ability] - penalty)}
+                  Falha
                 </span>
-              </RollButton>
+              ) : (
+                <RollButton
+                  expression={d20Expression(derived.savingThrows[ability] - penalty)}
+                  label={`Resistência de ${abilityLabels[ability].name}`}
+                  mode={rollModeFrom(effects.savingThrows[ability].rolls)}
+                >
+                  <span
+                    className={cx(
+                      'tabular block w-10 text-right font-display text-lg',
+                      penalty > 0 ? 'text-amber-300' : 'text-fg-accent',
+                    )}
+                  >
+                    {formatModifier(derived.savingThrows[ability] - penalty)}
+                  </span>
+                </RollButton>
+              )}
             </span>
           </li>
         ))}

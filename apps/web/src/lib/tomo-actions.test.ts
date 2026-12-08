@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { extractTomoActions, tomoActionsPrompt } from './tomo-actions';
+import { extractTomoActions, tomoActionNeedsCampaign, tomoActionsPrompt } from './tomo-actions';
 
 describe('ações do Tomo', () => {
   it('separa o texto das propostas válidas', () => {
@@ -57,5 +59,17 @@ describe('ações do Tomo', () => {
     expect(tomoActionsPrompt({ campaignRole: 'gm', characterEditable: false, systemId: 'tormenta20' })).toContain('"defense"');
     expect(tomoActionsPrompt({ campaignRole: 'gm', characterEditable: false, systemId: 'assimilacao' })).toContain('"neutralize"');
     expect(tomoActionsPrompt({ campaignRole: 'gm', characterEditable: false, systemId: 'dnd5e' })).toContain('"armorClass"');
+  });
+});
+
+describe('ações do Tomo que exigem campanha', () => {
+  it('batem com as que o executor recusa sem campanha (auditoria 2026-12-08)', () => {
+    const source = readFileSync(join(__dirname, 'tomo-run.ts'), 'utf-8');
+    const needing = [
+      ...source.matchAll(/case '([a-z_]+)': \{\s*const problem = needCampaign\(/g),
+    ].map((match) => match[1]!);
+    expect(needing.length).toBeGreaterThan(5);
+    for (const acao of needing) expect(tomoActionNeedsCampaign({ acao })).toBe(true);
+    expect(tomoActionNeedsCampaign({ acao: 'criar_campanha' })).toBe(false);
   });
 });

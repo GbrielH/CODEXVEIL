@@ -43,7 +43,7 @@ import {
   Swords,
   X,
 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { ColoredName } from '@/components/dice/campaign-colors';
 import { HealthBar } from '@/components/characters/health-bar';
 import { Badge } from '@/components/ui/badge';
@@ -187,9 +187,12 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
   const orderMode: TurnOrderMode = encounter?.orderMode ?? 'initiative';
   const ordered = orderTurns(roster, orderMode);
 
+  const pendingSave = useRef<Promise<void> | null>(null);
   const run = async (title: string, action: () => Promise<unknown>) => {
     setBusy(true);
     try {
+      // Iniciativa digitada e gravada no mesmo clique: a ação usa o valor já salvo.
+      await pendingSave.current;
       await action();
       await reload();
     } catch (error) {
@@ -197,6 +200,24 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
     } finally {
       setBusy(false);
     }
+  };
+
+  /**
+   * Grava sem ligar o `busy`: a iniciativa é gravada no blur, que acontece quando o mestre clica em
+   * "Começar combate"/"Passar o turno". Com o `busy`, o botão era desabilitado entre o mousedown e o
+   * mouseup e o primeiro clique se perdia (era preciso clicar duas vezes).
+   */
+  const saveQuietly = (title: string, action: () => Promise<unknown>) => {
+    const saving = (async () => {
+      try {
+        await action();
+        await reload();
+      } catch (error) {
+        fail(title, error);
+      }
+    })();
+    pendingSave.current = saving;
+    return saving;
   };
 
   const begin = () =>
@@ -590,7 +611,7 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
                     max={100}
                     allowEmpty
                     onCommit={(value) =>
-                      void run('Iniciativa não salva', () =>
+                      void saveQuietly('Iniciativa não salva', () =>
                         updateCombatant(getSupabaseBrowserClient(), entry.id, {
                           initiative: value,
                         }),

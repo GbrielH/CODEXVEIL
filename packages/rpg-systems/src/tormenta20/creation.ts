@@ -272,7 +272,8 @@ export function t20RaceChoiceOptions(race: T20RaceItem, draft: T20Draft): T20Rac
 
 /** A opção escolhida que pede atributos à escolha (no máximo uma por raça nos livros). */
 export function t20RaceOptionAttributeChoice(race: T20RaceItem, draft: T20Draft) {
-  return t20RaceChoiceOptions(race, draft).find((option) => option.attributeChoice)?.attributeChoice;
+  return t20RaceChoiceOptions(race, draft).find((option) => option.attributeChoice)
+    ?.attributeChoice;
 }
 
 /** Atributos finais (base + raça); atributos indefinidos contam como 0. */
@@ -885,7 +886,8 @@ export function t20DraftIssues(
     add('origem', 'originBenefits', 'Escolha dois benefícios da origem.');
   if (origin) {
     const missing = t20MissingOriginItems(t20OriginItemSlots(content, origin), draft.originItems);
-    if (missing.length) add('origem', 'originItems', `Escolha os itens da origem: ${missing.join('; ')}.`);
+    if (missing.length)
+      add('origem', 'originItems', `Escolha os itens da origem: ${missing.join('; ')}.`);
   }
   for (const benefit of draft.originBenefits) {
     const name = benefit.startsWith('power:') ? benefit.slice(6) : '';
@@ -1148,6 +1150,9 @@ export function buildT20Character(
   const raceOptions = race ? t20RaceChoiceOptions(race, draft) : [];
   const raceSize = raceOptions.find((option) => option.size)?.size ?? race?.size ?? 'medio';
   const raceSpeed = raceOptions.find((option) => option.speed)?.speed ?? race?.speed ?? 9;
+  // Armadura pesada reduz o deslocamento em 3m, exceto para raças cujo texto o proíbe (Golem:
+  // "Seu deslocamento é 6m, mas não é reduzido por uso de armadura ou excesso de carga").
+  const ignoresArmorSlow = t20RaceIgnoresArmorSlow(race?.abilities ?? []);
   const sheet = parseT20Sheet({
     identity: {
       race: race?.name ?? '',
@@ -1159,7 +1164,7 @@ export function buildT20Character(
       deityKey: deity?.id ?? '',
       classes: klass ? [{ key: klass.id, name: klass.name, level: draft.level }] : [],
       size: raceSize,
-      speed: Math.max(0, raceSpeed - (heavy ? 3 : 0)),
+      speed: Math.max(0, raceSpeed - (heavy && !ignoresArmorSlow ? 3 : 0)),
       height: draft.height,
       age: draft.age,
       languages: draft.languages,
@@ -1258,15 +1263,19 @@ export function buildT20Character(
     );
   // Itens da origem, um a um: fixos com os dados do catálogo; os escolhidos no passo da origem.
   const fromCatalog = (item: T20Item<'equipment'>, note = '', quantity = 1, name = item.name) => {
-    const category: ItemTemplate['category'] = item.group === 'arma' ? 'weapon' : item.group === 'armadura' ? 'armor' : 'gear';
-    const description = [item.group === 'arma' ? weaponText(item) : item.text ?? '', note].filter(Boolean).join(' · ');
+    const category: ItemTemplate['category'] =
+      item.group === 'arma' ? 'weapon' : item.group === 'armadura' ? 'armor' : 'gear';
+    const description = [item.group === 'arma' ? weaponText(item) : (item.text ?? ''), note]
+      .filter(Boolean)
+      .join(' · ');
     addItem(name.replace('<ofício>', 'ofício'), category, description, false, spacesOf(item));
     items[items.length - 1]!.quantity = quantity;
   };
   for (const slot of t20OriginItemSlots(content, origin)) {
     const source = `Origem: ${origin!.name}`;
     if (slot.kind === 'fixed') {
-      if (slot.equipment) fromCatalog(slot.equipment, slot.note || source, slot.quantity, slot.name);
+      if (slot.equipment)
+        fromCatalog(slot.equipment, slot.note || source, slot.quantity, slot.name);
       else {
         addItem(slot.name, 'gear', [slot.note, source].filter(Boolean).join(' · '));
         items[items.length - 1]!.quantity = slot.quantity;
@@ -1532,4 +1541,13 @@ export function t20OriginBenefitOptions(
       return { id: `power:${name}`, name: `Poder: ${name}`, description };
     }),
   ];
+}
+
+/** A raça declara que o deslocamento não é reduzido por armadura (texto das habilidades). */
+export function t20RaceIgnoresArmorSlow(
+  abilities: readonly { name?: string; text?: string }[],
+): boolean {
+  return abilities.some((ability) =>
+    /n[aã]o [ée] reduzido (pelo|por) (uso de )?armadura/i.test(ability.text ?? ''),
+  );
 }

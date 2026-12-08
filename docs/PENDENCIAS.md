@@ -60,6 +60,29 @@
 
 ## Resumo
 
+**2026-12-08 (auditoria de produção — correções, sem commit):**
+
+- **Corrigido, com teste:**
+  - D&D 5e: deslocamento por linhagem (Elfo da Floresta 10,5 m na criação e na ficha); subida de nível aplica os capstones do 20º nível de Bárbaro e Monge (com PV retroativo da CON) e as resistências do Monge 14 e do Ladino 15; Resiliência Dracônica só na Feitiçaria Dracônica; Iniciado em Magia não repete a lista na subida; Dríade traduzida e pés cúbicos convertidos (teste contra inglês residual).
+  - Tormenta20: o PV máximo acompanha a CON editada (Δ × nível, com aviso); o deslocamento do Golem não perde 3 m com armadura pesada (texto do livro); penalidade de armadura −2 do Chassi do Golem; composição da Defesa visível na ficha.
+  - Ordem 2: o mural mostra o mesmo total da ficha (3 maiores depois do pavor); PV/PD 20/12 exigem os valores da ficha pronta ou confirmação.
+  - Assimilação: no máximo duas Origens no teste; Saúde 0 com penalidade 2.
+  - Tomo: lista de ações que exigem campanha conferida contra o executor.
+- **Corrigido sem teste automatizado (não há teste de DOM no site):**
+  - "Começar combate" e "Passar o turno": a iniciativa grava sem ligar o `busy`, e as ações esperam a gravação.
+  - Sair pelo painel: a sessão é encerrada primeiro no navegador.
+  - Tela de erro só promete o código quando ele existe.
+  - Resistência com falha automática mostra "Falha" em vez de rolar; Duelismo com a exigência no lembrete.
+  - Duplicata de perícia avisada no passo; `loading.tsx` nas abas da campanha; selos da home; biblioteca do Ordem 2.
+  - Cartão do Tomo explica antes quando precisa de campanha; aviso de que a ficha fora da campanha não rola no mural.
+  - Livros da campanha avisam quando o exemplar é do dono; prompt do Tomo cita os cinco sistemas; menu "Comunidade (em breve)".
+- **Não procede, conferido na fonte:**
+  - P0.3: o SRD 5.2 recupera todos os dados de vida no descanso longo (metade era a regra de 2014).
+  - P0.4: a Defesa 20 já inclui as Escamas; a Brunea é pesada e não soma a Destreza (teste de regressão).
+  - `/design` dá 404 em produção de propósito (`notFound()`).
+- **Sem correção:** P1.1 (Especialização na subida), P1.3, P1.4 (chassis do Golem desperto e XP), P1.5 (Triangle Agency, depende do livro), P1.6, P1.7 (inventário e Escassez), P2.8 (não reproduzido no código).
+- **Verificações:** `pnpm check` 20/20 (rpg-systems 308, banco 256 + 11 ao vivo pulados, web 27, domain 112, ui 34, validation 17); `pnpm build` 2/2. Nada testado no navegador nem no Android.
+
 **2026-11-16 (auras novas):** seis temas: Cerejeira, Fênix, Kitsune, Espelho Partido, Aurora Boreal e Horda Zumbi. Cada um tem partículas no dado, cena de crítico, falha cômica, som e ícone. A migração `20261116130000_dice_auras_six.sql` foi aplicada em produção depois do dry-run. `pnpm check` passou nas 20 tarefas; falta ver no navegador.
 
 **2026-11-16 (auras):** Tarrasque e Deus do Sol (Gear 5) refeitos no crítico; corrigida a falha do Vazio Roxo, que mostrava dois "CRÍTICO!" em vez de um cortado ao meio. Typecheck e lint passaram; falta conferir no navegador.

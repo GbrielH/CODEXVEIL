@@ -29,6 +29,8 @@ export interface T20BonusEffect {
   speed?: number;
   hitPoints?: number;
   manaPoints?: number;
+  /** Penalidade de armadura extra (negativa), somada nas perícias que a sofrem. */
+  armorPenalty?: number;
 }
 
 type Rule = (context: T20BonusContext) => T20BonusEffect | null;
@@ -42,7 +44,8 @@ const RACE_RULES: Record<string, Rule> = {
   'elfo|sentidos elficos': () => ({ skills: all(['misticismo', 'percepcao'], 2) }),
   'goblin|rato das ruas': () => ({ skills: { fortitude: 2 } }),
   'minotauro|couro rigido': () => ({ defense: 1 }),
-  'golem|chassi': () => ({ defense: 2 }),
+  // Livro básico: "Você recebe +2 na Defesa, mas possui penalidade de armadura –2."
+  'golem|chassi': () => ({ defense: 2, armorPenalty: -2 }),
   'hynne|pequeno e rechonchudo': () => ({ skills: { enganacao: 2 } }),
   'suraggel|luz sagrada': () => ({ skills: all(['diplomacia', 'intuicao'], 2) }),
   'suraggel|sombras profanas': () => ({ skills: all(['enganacao', 'furtividade'], 2) }),
@@ -183,12 +186,13 @@ export function t20AutomaticBonuses(sheet: T20Sheet, attributes: Record<T20Attri
 
 /** Soma dos bônus automáticos (o que a ficha acrescenta aos números). */
 export function sumT20Bonuses(bonuses: readonly T20AutomaticBonus[]): Required<T20BonusEffect> {
-  const total: Required<T20BonusEffect> = { skills: {}, defense: 0, speed: 0, hitPoints: 0, manaPoints: 0 };
+  const total: Required<T20BonusEffect> = { skills: {}, defense: 0, speed: 0, hitPoints: 0, manaPoints: 0, armorPenalty: 0 };
   for (const { effect } of bonuses) {
     total.defense += effect.defense ?? 0;
     total.speed += effect.speed ?? 0;
     total.hitPoints += effect.hitPoints ?? 0;
     total.manaPoints += effect.manaPoints ?? 0;
+    total.armorPenalty += effect.armorPenalty ?? 0;
     for (const [skill, value] of Object.entries(effect.skills ?? {}) as [T20Skill, number][])
       total.skills[skill] = (total.skills[skill] ?? 0) + value;
   }

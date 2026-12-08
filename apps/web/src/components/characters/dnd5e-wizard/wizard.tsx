@@ -284,6 +284,9 @@ export function Dnd5eCreationWizard({
   );
   const stepIssues = (target: Dnd5eStep) => issues.filter((issue) => issue.step === target);
   const showErrors = attempted.has(step) || step === 'review';
+  // Perícia (ou ferramenta) que já vem de outra origem: avisa na hora, em qualquer passo, e não só
+  // na Revisão (ex.: Atletismo da classe e, depois, o antecedente Soldado que também dá Atletismo).
+  const duplicates = issues.filter((issue) => issue.message.includes('Já vem de'));
   const errorFor = (path: string) => (showErrors ? issueMap.get(path) : undefined);
   const classDef = draftClass(draft);
 
@@ -689,6 +692,26 @@ export function Dnd5eCreationWizard({
             </div>
           ) : null}
 
+          {step !== 'review' && duplicates.length > 0 ? (
+            <Alert tone="warning" title="Escolha repetida">
+              <ul className="flex flex-col gap-1">
+                {duplicates.map((issue) => (
+                  <li key={issue.path}>
+                    {dnd5eStepLabels[issue.step]}: {issue.message}{' '}
+                    {issue.step !== step ? (
+                      <button
+                        type="button"
+                        onClick={() => goTo(issue.step)}
+                        className="text-fg-brand underline underline-offset-2"
+                      >
+                        Trocar em {dnd5eStepLabels[issue.step]}
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </Alert>
+          ) : null}
           {showErrors && step !== 'review' && stepIssues(step).length > 0 ? (
             <Alert tone="warning">
               Há {stepIssues(step).length} pendência(s) neste passo. Confira as mensagens acima.

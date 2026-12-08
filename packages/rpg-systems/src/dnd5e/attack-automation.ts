@@ -160,7 +160,12 @@ export function resolveDnd5eAttack(
     hasFeature(features, 'duelismo', 'duelo', 'dueling')
   ) {
     damageBonus += 2;
-    notes.push('Estilo de Luta (Duelismo) +2 no dano');
+    // A ficha não registra a empunhadura: o +2 supõe a arma numa mão e nenhuma outra arma.
+    notes.push(
+      weapon.properties.includes('versatile')
+        ? 'Estilo de Luta (Duelismo) +2 no dano (só numa mão e sem outra arma: com as duas mãos, não vale)'
+        : 'Estilo de Luta (Duelismo) +2 no dano (só sem outra arma na outra mão)',
+    );
   }
   if (effects.rage && ability === 'str' && !ranged) {
     const rage = rageDamageBonus(classLevel(sheet, 'Bárbaro', 'Barbarian'));

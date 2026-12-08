@@ -93,9 +93,9 @@ No leitor da campanha, numa missão, o mestre usa **Usar esta missão na campanh
     os avisos. Até lá, o pacote Beta continua o do PDF de 76 páginas (importado e auditado).
 - **Criação de personagem:** o playtest não traz regras de criação, só personagens prontos. A
   criação é livre: o jogador copia a ficha pronta, e PV/PD vêm dela.
-- **Mural de rolagens:** a ficha rola os dados no servidor (mural da mesa) e calcula o resultado
-  do Ordem. O mural mostra a soma de todos os dados, que só difere do resultado com 4 dados ou
-  dado de pavor; o resultado certo aparece na ficha.
+- **Mural de rolagens (corrigido em 2026-12-08):** a ficha rola tudo numa expressão só (um termo
+  por dado, o pavor por último) com o rótulo "Ordem 2 · …"; o mural refaz a conta e mostra o mesmo
+  total da ficha.
 - **Combate em fases:** não há iniciativa. As fases estão descritas no código, mas o controle de
   turnos da Mesa do mestre ainda usa a ordem comum.
 - **Desafios de acesso:** as regras (fechaduras, equilíbrio) estão no motor, mas sem tela própria.

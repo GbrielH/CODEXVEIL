@@ -579,6 +579,25 @@ describe('livros da ficha', () => {
   });
 });
 
+describe('deslocamento por linhagem', () => {
+  it('Elfo da Floresta: 10,5 m na criação e na ficha', async () => {
+    const { computeDnd5eCombat } = await import('../equipment-effects');
+    const { listSpecies } = await import('../srd/species');
+    const elf = listSpecies().find((species) => species.id === 'elf')!;
+    for (const option of elf.lineage!.options) {
+      const draft = complete(
+        { classId: 'fighter', backgroundId: 'soldier', speciesId: 'elf', level: 1 },
+        { 'species.lineage': option.id },
+      );
+      const built = buildDnd5eCharacterFromDraft(draft);
+      const sheet = parseDnd5eSheet(built.sheet);
+      const expected = option.id === 'wood_elf' ? 10.5 : 9;
+      expect(sheet.combat.speed).toBe(expected);
+      expect(computeDnd5eCombat(sheet, built.items).speed).toBe(expected);
+    }
+  });
+});
+
 describe('auditoria: classe × espécie × antecedente (SRD 5.2.1)', () => {
   it('a ficha criada bate com as regras e com o cálculo automático da ficha', async () => {
     const { listClasses } = await import('../srd/classes');
@@ -640,6 +659,11 @@ describe('auditoria: classe × espécie × antecedente (SRD 5.2.1)', () => {
             built.items,
             built.abilities.map((entry) => entry.name),
           );
+          // Deslocamento: o da criação continua o mesmo quando a ficha recalcula.
+          if (combat.speed !== sheet.combat.speed)
+            problems.push(
+              `${label}: deslocamento da ficha ${combat.speed} ≠ da criação ${sheet.combat.speed}`,
+            );
           if (combat.armorClass !== summary.armorClass)
             problems.push(
               `${label}: CA da ficha ${combat.armorClass} ≠ CA da criação ${summary.armorClass}`,

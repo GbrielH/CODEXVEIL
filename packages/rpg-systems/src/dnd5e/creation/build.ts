@@ -40,7 +40,7 @@ import {
 } from '../srd/equipment';
 import { findFeat } from '../srd/feats';
 import { ALIGNMENTS, languageName } from '../srd/languages';
-import { sizeLabels } from '../srd/species';
+import { sizeLabels, speciesBaseSpeed } from '../srd/species';
 import type {
   ClassDefinition,
   EquipmentGrant,
@@ -238,11 +238,13 @@ export function hitPointBonusPerLevel(input: {
   speciesName: string;
   featNames: readonly string[];
   sorcererLevel: number;
+  /** Nome da subclasse do feiticeiro: a Resiliência Dracônica é só da Feitiçaria Dracônica. */
+  sorcererSubclass?: string;
 }): number {
   let bonus = 0;
   if (input.speciesId === 'dwarf' || /colina|hill/i.test(input.speciesName)) bonus += 1;
   if (input.featNames.some((name) => /\b(tough|robusto)\b/i.test(name))) bonus += 2;
-  if (input.sorcererLevel >= 3) bonus += 1;
+  if (input.sorcererLevel >= 3 && /drac|dragon/i.test(input.sorcererSubclass ?? '')) bonus += 1;
   return bonus;
 }
 
@@ -298,7 +300,7 @@ export function combatSummary(draft: Dnd5eDraft): CombatSummary {
   }
 
   // Deslocamento
-  let speedFeet = lineage?.speed ?? species?.speed ?? 30;
+  let speedFeet = speciesBaseSpeed(species, lineage) ?? 30;
   const heavy = armorItem?.category === 'heavy';
   if (classDef?.id === 'monk' && !armorItem && !hasShield)
     speedFeet += atLevel(MONK_UNARMORED_MOVEMENT, level);
@@ -321,6 +323,7 @@ export function combatSummary(draft: Dnd5eDraft): CombatSummary {
       speciesName: `${species?.name ?? ''} ${lineage?.name ?? ''}`,
       featNames: feats.map((id) => `${id} ${findFeat(id)?.name ?? ''}`),
       sorcererLevel: classDef?.id === 'sorcerer' ? level : 0,
+      sorcererSubclass: classDef?.id === 'sorcerer' ? (draftSubclass(draft)?.name ?? '') : '',
     });
   return { armorClass, armorClassSource, speedFeet, hitPointMax: Math.max(1, hitPointMax) };
 }

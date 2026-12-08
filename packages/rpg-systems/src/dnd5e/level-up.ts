@@ -671,7 +671,16 @@ export function applyDnd5eLevelUp(
   let initiateSpells: SrdSpell[] = [];
   if (chosenFeatId === 'magic_initiate') {
     if (!initiate?.list) issues.push('Escolha a lista do Iniciado em Magia.');
+    // Como na criação: cada vez que o talento é escolhido, a lista precisa ser diferente.
     else {
+      const listLabel = magicInitiateListLabels[initiate.list];
+      if (
+        knownFeatures.some(
+          (name) =>
+            name.includes(`(${listLabel})`) && /iniciado em magia|magic initiate/i.test(name),
+        )
+      )
+        issues.push(`Você já tem Iniciado em Magia (${listLabel}): escolha outra lista.`);
       const options = magicInitiateOptions(initiate.list);
       const cantrips = options.cantrips.filter((spell) => initiate.cantrips.includes(spell.name));
       const spell = options.spells.find((entry) => entry.name === initiate.spell);
@@ -714,6 +723,18 @@ export function applyDnd5eLevelUp(
   const abilities = improvement
     ? applyAbilityImprovement(sheet.abilities, improvement)
     : { ...sheet.abilities };
+  // Capstones do 20º nível (iguais aos da criação): Campeão Primitivo (FOR e CON +4) e Corpo e
+  // Mente (DES e SAB +4), com teto 25. Entram antes do PV, para a CON nova valer retroativa.
+  if (plan.newClassLevel === 20) {
+    const capstone: Partial<Record<Ability, number>> =
+      plan.classDef?.id === 'barbarian'
+        ? { str: 4, con: 4 }
+        : plan.classDef?.id === 'monk'
+          ? { dex: 4, wis: 4 }
+          : {};
+    for (const [ability, amount] of Object.entries(capstone) as [Ability, number][])
+      abilities[ability] = Math.min(25, Math.max(abilities[ability], abilities[ability] + amount));
+  }
   const conChange = abilityModifier(abilities.con) - abilityModifier(sheet.abilities.con);
   const die =
     choices.hitPoints.method === 'roll'
@@ -758,6 +779,27 @@ export function applyDnd5eLevelUp(
       : entry,
   );
   let nextSheet: Dnd5eSheet = { ...sheet, abilities, identity: { ...sheet.identity, classes } };
+  // Testes de resistência ganhos por nível de classe (iguais aos da criação): Alma de Diamante
+  // (monge 14, todos) e Mente Escorregadia (ladino 15, SAB e CAR).
+  const extraSaves: Ability[] =
+    plan.classDef?.id === 'monk' && plan.newClassLevel >= 14
+      ? [...ABILITIES]
+      : plan.classDef?.id === 'rogue' && plan.newClassLevel >= 15
+        ? ['wis', 'cha']
+        : [];
+  if (extraSaves.length)
+    nextSheet = {
+      ...nextSheet,
+      savingThrows: {
+        ...nextSheet.savingThrows,
+        ...Object.fromEntries(
+          extraSaves.map((ability) => [
+            ability,
+            { ...nextSheet.savingThrows[ability], proficient: true },
+          ]),
+        ),
+      },
+    };
   if (multiclass) {
     // Treinamentos da classe nova (sem os testes de resistência, que ficam os da primeira classe).
     nextSheet = {

@@ -21,6 +21,8 @@ const inputSchema = z.object({
   name: z.string(),
   sheet: z.unknown(),
   answers: creationAnswersSchema.default([]),
+  /** O jogador confirmou que PV 20 / PD 12 são mesmo os da ficha pronta. */
+  vitalsConfirmed: z.boolean().default(false),
 });
 
 export async function createOrdem2CharacterAction(
@@ -35,7 +37,7 @@ export async function createOrdem2CharacterAction(
   } catch {
     return { ok: false, message: 'A ficha do agente tem dados inválidos.' };
   }
-  const pending = ordem2CreationIssues(sheet);
+  const pending = ordem2CreationIssues(sheet, { vitalsConfirmed: parsed.data.vitalsConfirmed });
   if (pending.length) return { ok: false, message: `Ainda há pendências: ${pending[0]}` };
   const supabase = await createSupabaseServerClient();
   if (parsed.data.campaignId) {

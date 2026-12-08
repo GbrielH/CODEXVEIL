@@ -14,9 +14,11 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Livros da campanha' };
 
-export default async function CampaignBooksPage({ params }: PageProps<'/campanhas/[campaignId]/livros'>) {
+export default async function CampaignBooksPage({
+  params,
+}: PageProps<'/campanhas/[campaignId]/livros'>) {
   const { campaignId } = await params;
-  const { campaign } = await loadCampaignOrNotFound(campaignId);
+  const { user, campaign } = await loadCampaignOrNotFound(campaignId);
   const packs = await campaignBookPacks(await createSupabaseServerClient(), campaign);
   const isGm = campaign.role === 'gm';
 
@@ -37,7 +39,10 @@ export default async function CampaignBooksPage({ params }: PageProps<'/campanha
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-fg-muted">
-        Livros que o mestre liberou nesta mesa. {isGm ? 'Monstros e itens podem ser copiados para a biblioteca.' : 'Monstros e segredos do mestre não aparecem para jogadores.'}
+        Livros que o mestre liberou nesta mesa.{' '}
+        {isGm
+          ? 'Monstros e itens podem ser copiados para a biblioteca.'
+          : 'Monstros e segredos do mestre não aparecem para jogadores.'}
       </p>
       <ul className="grid gap-4 md:grid-cols-2">
         {packs.map((pack) => (
@@ -45,11 +50,22 @@ export default async function CampaignBooksPage({ params }: PageProps<'/campanha
             <Link href={bookPath(pack.id, '', campaign.id) as Route} className="block h-full">
               <Card className="flex h-full flex-col gap-2 transition-colors hover:border-line-strong">
                 <div className="flex flex-wrap gap-2">
-                  <Badge tone="parchment">{sourcebookCategoryLabels[pack.category as SourcebookCategory]?.name ?? pack.category}</Badge>
+                  <Badge tone="parchment">
+                    {sourcebookCategoryLabels[pack.category as SourcebookCategory]?.name ??
+                      pack.category}
+                  </Badge>
                   <SystemBadge systemId={pack.systemId} edition={pack.edition} />
                 </div>
                 <span className="font-display text-xl text-fg-accent">{pack.name}</span>
-                <span className="text-sm text-fg-muted">{describeBookCounts(pack.entryCounts, pack.systemId)}</span>
+                <span className="text-sm text-fg-muted">
+                  {describeBookCounts(pack.entryCounts, pack.systemId)}
+                </span>
+                {pack.ownerId !== user.id ? (
+                  <span className="text-xs text-fg-subtle">
+                    Exemplar importado pelo dono da campanha: as contagens são as da importação dele
+                    e podem diferir do mesmo livro em Meus livros.
+                  </span>
+                ) : null}
               </Card>
             </Link>
           </li>

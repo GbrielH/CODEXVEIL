@@ -1,9 +1,9 @@
 import type { AvatarIcon } from '@codexveil/validation';
+import { SignOutButton } from './sign-out-button';
 import {
   BookOpen,
   Dices,
   LayoutDashboard,
-  LogOut,
   Puzzle,
   ScrollText,
   Swords,
@@ -13,7 +13,6 @@ import {
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { signOutAction } from '@/app/(auth)/actions';
 import { Emblem, Wordmark } from '@/components/brand/emblem';
 import { EmberField } from '@/components/brand/ember-field';
 import { Avatar } from '@/components/ui/avatar';
@@ -68,7 +67,7 @@ const navItems: NavItem[] = [
   },
   {
     href: routes.community,
-    label: 'Comunidade',
+    label: 'Comunidade (em breve)',
     icon: <Puzzle className="h-5 w-5" aria-hidden="true" />,
   },
 ];
@@ -81,25 +80,6 @@ interface AppShellProps {
   assistant?: boolean;
   motion: 'system' | 'reduce';
   children: ReactNode;
-}
-
-function SignOutButton({ compact = false }: { compact?: boolean }) {
-  return (
-    <form action={signOutAction}>
-      <button
-        type="submit"
-        className={
-          compact
-            ? 'flex h-11 w-11 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg'
-            : 'flex h-9 items-center gap-2 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg'
-        }
-        aria-label={compact ? 'Sair da conta' : undefined}
-      >
-        <LogOut className="h-4 w-4" aria-hidden="true" />
-        {compact ? null : 'Sair'}
-      </button>
-    </form>
-  );
 }
 
 /**

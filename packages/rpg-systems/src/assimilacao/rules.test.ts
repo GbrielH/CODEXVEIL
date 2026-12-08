@@ -120,3 +120,20 @@ describe('histórico de rolagens', () => {
     ).toBe('d6 ✦ · d6 — · d10 ✦⟳✖');
   });
 });
+
+describe('auditoria 2026-12-08', () => {
+  it('no máximo duas Origens contam; Saúde 0 não zera a penalidade', async () => {
+    const { planTest, healthState } = await import('./rules');
+    const { createDefaultAssimilacaoSheet } = await import('./sheet');
+    const sheet = createDefaultAssimilacaoSheet();
+    const base = {
+      instinct: 'potencia' as const,
+      aptitude: 'potencia' as const,
+      assimilated: false,
+    };
+    expect(planTest(sheet, { ...base, origins: 5 }).keep).toBe(
+      planTest(sheet, { ...base, origins: 2 }).keep,
+    );
+    expect(healthState(sheet, 0).penalty).toBe(2);
+  });
+});

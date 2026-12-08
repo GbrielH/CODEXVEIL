@@ -18,7 +18,8 @@ import {
   ordem2ControlFear,
   ordem2Damage,
   ordem2EquipmentKindLabels,
-  ordem2Expression,
+  ordem2RollExpression,
+  ordem2RollLabel,
   ordem2GainFear,
   ordem2InjuryRow,
   ordem2InjuryTestOutcome,
@@ -157,17 +158,15 @@ function Body({
     if (!dice || busy) return null;
     setBusy(true);
     try {
-      const shown = await dice.roll({ expression: ordem2Expression(testDice), label: title });
-      const values = shown?.dice.flatMap((group) => group.values) ?? [];
+      // Uma expressão só (um termo por dado, pavor por último): o mural mostra o total do Ordem.
+      const shown = await dice.roll({
+        expression: ordem2RollExpression(testDice, fearDie, modifier),
+        label: ordem2RollLabel(title, Boolean(fearDie)),
+      });
+      const groups = shown?.dice.map((group) => [...group.values]) ?? [];
+      const fear = fearDie ? (groups.pop()?.[0] ?? null) : null;
+      const values = groups.flat();
       if (values.length !== testDice.length) return null;
-      let fear: number | null = null;
-      if (fearDie) {
-        const fearShown = await dice.roll({
-          expression: `1d${fearDie}`,
-          label: `${title} · dado de pavor`,
-        });
-        fear = fearShown?.dice[0]?.values[0] ?? null;
-      }
       const result = resolveOrdem2Test(values, { dc: testDc, fear, modifier });
       const next: Last = { title, result };
       if (weapon !== undefined && result.success)

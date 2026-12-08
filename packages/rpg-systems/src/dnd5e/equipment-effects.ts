@@ -6,7 +6,7 @@
 import { abilityModifier, type Ability } from './abilities';
 import type { Dnd5eSheet } from './sheet';
 import { SRD_ARMOR } from './srd/equipment';
-import { listSpecies } from './srd/species';
+import { listSpecies, speciesBaseSpeed } from './srd/species';
 import type { ArmorDefinition } from './srd/types';
 
 /** Item da ficha (o mínimo que o cálculo precisa). */
@@ -110,7 +110,13 @@ export function hasSubclass(sheet: Dnd5eSheet, fragment: string): boolean {
 export function speciesSpeedFeet(speciesName: string): number | null {
   const base = normalize(speciesName.split(' (')[0] ?? speciesName);
   const found = listSpecies().find((species) => normalize(species.name) === base);
-  return found ? found.speed : null;
+  if (!found) return null;
+  // "Elfo (Elfo da Floresta)": a linhagem entre parênteses pode ter deslocamento próprio.
+  const inner = /\((.*)\)\s*$/.exec(speciesName)?.[1];
+  const lineage = inner
+    ? found.lineage?.options.find((option) => normalize(option.name) === normalize(inner))
+    : undefined;
+  return speciesBaseSpeed(found, lineage);
 }
 
 const toUnit = (feet: number, unit: 'm' | 'ft') =>

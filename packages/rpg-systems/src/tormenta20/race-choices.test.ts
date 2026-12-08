@@ -4,6 +4,7 @@ import {
   createT20Draft,
   t20DraftIssues,
   t20RaceChoiceOptions,
+  t20RaceIgnoresArmorSlow,
   t20RaceModifiers,
   type T20Draft,
 } from './creation';
@@ -80,5 +81,20 @@ describe('escolhas da raça (T20)', () => {
     expect(fields(draft({ raceChoices: { Chassi: ['Ferro'], Tamanho: ['Médio'] } }))).not.toContain(
       'raceChoices',
     );
+  });
+});
+
+describe('deslocamento com armadura pesada (auditoria 2026-12-08)', () => {
+  it('o Golem do livro básico não perde 3m por armadura; as outras raças perdem', () => {
+    const chassi = {
+      name: 'Chassi',
+      text: 'Seu corpo artificial é resistente, mas rígido. Seu deslocamento é 6m, mas não é reduzido por uso de armadura ou excesso de carga.',
+    };
+    expect(t20RaceIgnoresArmorSlow([chassi])).toBe(true);
+    expect(
+      t20RaceIgnoresArmorSlow([
+        { name: 'Sentidos Élficos', text: 'Você recebe visão na penumbra.' },
+      ]),
+    ).toBe(false);
   });
 });

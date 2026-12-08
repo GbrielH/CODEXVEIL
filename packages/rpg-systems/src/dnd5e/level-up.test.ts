@@ -201,6 +201,23 @@ describe('talentos no aumento de atributo', () => {
     expect(
       initiate.resources.find((resource) => resource.key === 'feat_magic_initiate_wizard'),
     ).toMatchObject({ max: 1, recovery: 'long_rest' });
+    // Repetir a mesma lista é bloqueado, como na criação (auditoria 2026-12-08).
+    const again = applyDnd5eLevelUp(
+      sheet,
+      plan,
+      {
+        ...base,
+        improvement: { kind: 'feat', featId: 'magic_initiate' },
+        magicInitiate: {
+          list: 'wizard',
+          cantrips: ['Fire Bolt', 'Light'],
+          spell: 'Magic Missile',
+          ability: 'int',
+        },
+      },
+      ['Iniciado em Magia (Mago)'],
+    );
+    expect(again.issues).toContain('Você já tem Iniciado em Magia (Mago): escolha outra lista.');
   });
 });
 
@@ -304,5 +321,44 @@ describe('ataques e armas equipadas', () => {
     expect(isAttackAvailable('Ataque desarmado', [{ name: 'Adaga', isEquipped: false }])).toBe(
       true,
     );
+  });
+});
+
+describe('subida de nível aplica o mesmo que a criação', () => {
+  const average = {
+    hitPoints: { method: 'average' as const },
+    improvement: null,
+    cantrips: [],
+    spells: [],
+    invocations: [],
+    metamagic: [],
+  };
+
+  it('bárbaro 20: FOR e CON +4 (teto 25) e PV retroativo da CON nova', () => {
+    const sheet = sheetFor('Bárbaro', 19, 'Caminho do Berserker', { str: 20, con: 18 });
+    const plan = planDnd5eLevelUp(sheet, 0);
+    const result = applyDnd5eLevelUp(sheet, plan, average);
+    expect(result.sheet.abilities.str).toBe(24);
+    expect(result.sheet.abilities.con).toBe(22);
+    // d12 médio 7 + CON +6 no nível novo + 2 de CON a mais nos 19 níveis anteriores.
+    expect(result.hitPointsGained).toBe(7 + 6 + 2 * 19);
+  });
+
+  it('monge 20: DES e SAB +4, sem passar de 25', () => {
+    const sheet = sheetFor('Monge', 19, 'Guerreiro da Mão Aberta', { dex: 22, wis: 20 });
+    const result = applyDnd5eLevelUp(sheet, planDnd5eLevelUp(sheet, 0), average);
+    expect(result.sheet.abilities.dex).toBe(25);
+    expect(result.sheet.abilities.wis).toBe(24);
+  });
+
+  it('monge 14 ganha todos os testes de resistência; ladino 15, SAB e CAR', () => {
+    const monk = sheetFor('Monge', 13, 'Guerreiro da Mão Aberta');
+    const monkUp = applyDnd5eLevelUp(monk, planDnd5eLevelUp(monk, 0), average);
+    for (const ability of ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const)
+      expect(monkUp.sheet.savingThrows[ability].proficient).toBe(true);
+    const rogue = sheetFor('Ladino', 14, 'Ladrão');
+    const rogueUp = applyDnd5eLevelUp(rogue, planDnd5eLevelUp(rogue, 0), average);
+    expect(rogueUp.sheet.savingThrows.wis.proficient).toBe(true);
+    expect(rogueUp.sheet.savingThrows.cha.proficient).toBe(true);
   });
 });

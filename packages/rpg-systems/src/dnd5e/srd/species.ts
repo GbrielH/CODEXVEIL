@@ -513,6 +513,17 @@ export function listSpecies(): readonly SpeciesDefinition[] {
   return books.length ? mergeWithoutRepeats(SRD_SPECIES, books) : SRD_SPECIES;
 }
 
+/**
+ * Deslocamento base em pés: o da linhagem, se ela tiver um próprio (Elfo da Floresta, 35 pés), ou
+ * o da espécie. Única fonte usada na criação e na ficha.
+ */
+export function speciesBaseSpeed(
+  species: Pick<SpeciesDefinition, 'speed'> | null | undefined,
+  lineage?: { speed?: number | undefined } | null,
+): number | null {
+  return lineage?.speed ?? species?.speed ?? null;
+}
+
 export const sizeLabels = { small: 'Pequeno', medium: 'Médio' } as const;
 
 /** Nomes para a lista de espécies da ficha ("Draconato (Preto (ácido))" para cada linhagem). */

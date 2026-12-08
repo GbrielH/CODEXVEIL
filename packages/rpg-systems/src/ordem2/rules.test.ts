@@ -229,10 +229,55 @@ describe('Ordem Paranormal 2: missão pronta em roteiro', () => {
     expect(types).toContain('check');
     expect(types).toContain('gm_note');
     // Pronto para mestrar: narração, descrição, mapa e achados saem marcados para liberar.
-    const revealable = blocks.filter((block) => block.revealable).map((block) => block.content.type);
+    const revealable = blocks
+      .filter((block) => block.revealable)
+      .map((block) => block.content.type);
     expect(revealable).toEqual(expect.arrayContaining(['callout', 'image', 'check']));
-    expect(blocks.filter((block) => block.content.type === 'gm_note').every((block) => !block.revealable)).toBe(true);
+    expect(
+      blocks
+        .filter((block) => block.content.type === 'gm_note')
+        .every((block) => !block.revealable),
+    ).toBe(true);
     const check = blocks.find((block) => block.content.type === 'check');
-    expect(check?.content).toEqual({ type: 'check', data: { skill: 'Percepção', dc: 6, expression: null, result: 'Há mercadorias.' } });
+    expect(check?.content).toEqual({
+      type: 'check',
+      data: { skill: 'Percepção', dc: 6, expression: null, result: 'Há mercadorias.' },
+    });
+  });
+});
+
+describe('Ordem Paranormal 2: mural igual à ficha (auditoria 2026-12-08)', () => {
+  it('4 dados somam os 3 maiores e o pavor anula os menores, como na ficha', async () => {
+    const { ordem2RollExpression, ordem2RollLabel, ordem2RollResult, isOrdem2Roll } =
+      await import('./roll');
+    expect(ordem2RollExpression([10, 8, 6, 6], 6, -2)).toBe('1d10+1d8+1d6+1d6+1d6-2');
+    const label = ordem2RollLabel('Luta (Físico d10 + d8)', true);
+    expect(isOrdem2Roll(label)).toBe(true);
+    // Grupos como o servidor grava: um por termo, o pavor por último.
+    const roll = {
+      label,
+      modifier: -2,
+      dice: [{ values: [9] }, { values: [2] }, { values: [5] }, { values: [6] }, { values: [4] }],
+    };
+    const mural = ordem2RollResult(roll)!;
+    const ficha = resolveOrdem2Test([9, 2, 5, 6], { dc: null, fear: 4, modifier: -2 });
+    expect(mural.total).toBe(ficha.total);
+    // 9 + 6 + 5 (o 2 é anulado pelo pavor 4) − 2 = 18; a soma do servidor seria 24.
+    expect(mural.total).toBe(18);
+    expect(ordem2RollResult({ label: 'Ataque', modifier: 0, dice: [{ values: [3] }] })).toBeNull();
+  });
+});
+
+describe('Ordem Paranormal 2: PV/PD não ficam 20/12 em silêncio (auditoria 2026-12-08)', () => {
+  it('pede os valores da ficha pronta ou a confirmação', async () => {
+    const { ordem2CreationIssues } = await import('./rules');
+    const base = {
+      ...createDefaultOrdem2Sheet(),
+      profile: 'analista' as const,
+      vocation: 'Ferreira',
+    };
+    expect(ordem2CreationIssues(base).some((issue) => issue.includes('PV e PD'))).toBe(true);
+    expect(ordem2CreationIssues(base, { vitalsConfirmed: true })).toEqual([]);
+    expect(ordem2CreationIssues({ ...base, maxHitPoints: 22 })).toEqual([]);
   });
 });

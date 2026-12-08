@@ -25,8 +25,19 @@ describe('PV extras por nível', () => {
         speciesName: 'Anão',
         featNames: [],
         sorcererLevel: 3,
+        sorcererSubclass: 'Feitiçaria Dracônica',
       }),
     ).toBe(2);
+    // Feiticeiro de outra subclasse não tem Resiliência Dracônica (auditoria 2026-12-08).
+    expect(
+      hitPointBonusPerLevel({
+        speciesId: 'human',
+        speciesName: 'Humano',
+        featNames: [],
+        sorcererLevel: 5,
+        sorcererSubclass: 'Feitiçaria Selvagem',
+      }),
+    ).toBe(0);
     expect(
       hitPointBonusPerLevel({
         speciesId: 'elf',

@@ -3,6 +3,7 @@
 import {
   createDefaultOrdem2Sheet,
   ordem2CreationIssues,
+  ordem2VitalsAreDefaults,
   type Ordem2Setting,
   type Ordem2Sheet,
 } from '@codexveil/rpg-systems/ordem2';
@@ -23,7 +24,7 @@ import {
 } from '@/components/sheets/ordem2/editor';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { TextareaField, TextField } from '@/components/ui/field';
+import { CheckboxField, TextareaField, TextField } from '@/components/ui/field';
 import { characterPath } from '@/lib/routes';
 
 interface CampaignInfo {
@@ -48,7 +49,8 @@ export function Ordem2CreationWizard({ campaign }: { campaign: CampaignInfo | nu
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const questions = campaign?.questions ?? [];
-  const issues = ordem2CreationIssues(sheet);
+  const [vitalsConfirmed, setVitalsConfirmed] = useState(false);
+  const issues = ordem2CreationIssues(sheet, { vitalsConfirmed });
 
   const submit = async () => {
     setBusy(true);
@@ -59,6 +61,7 @@ export function Ordem2CreationWizard({ campaign }: { campaign: CampaignInfo | nu
       name,
       sheet,
       answers: answersFor(questions, answers),
+      vitalsConfirmed,
     });
     setBusy(false);
     if (!result.ok) return setError(result.message);
@@ -88,6 +91,21 @@ export function Ordem2CreationWizard({ campaign }: { campaign: CampaignInfo | nu
         onChange={(event) => setName(event.target.value)}
       />
       <Ordem2IdentityEditor sheet={sheet} onChange={setSheet} lockSetting={Boolean(campaign)} />
+      {ordem2VitalsAreDefaults(sheet) ? (
+        <Alert tone="warning" title="PV e PD ainda são os valores iniciais (20 e 12)">
+          <p>
+            O playtest não traz regra para calcular PV e PD: copie os números da ficha pronta
+            escolhida (ou combine com o mestre).
+          </p>
+          <CheckboxField
+            id="ordem2-vitals-confirmed"
+            className="mt-2"
+            label="A ficha pronta tem mesmo PV 20 e PD 12"
+            checked={vitalsConfirmed}
+            onChange={(event) => setVitalsConfirmed(event.target.checked)}
+          />
+        </Alert>
+      ) : null}
       <Ordem2StatsEditor sheet={sheet} onChange={setSheet} />
       <Ordem2GearEditor sheet={sheet} onChange={setSheet} />
       <section className="flex flex-col gap-3">

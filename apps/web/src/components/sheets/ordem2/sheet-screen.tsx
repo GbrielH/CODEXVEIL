@@ -18,7 +18,8 @@ import {
   ordem2AttributeLabels,
   ordem2ControlFear,
   ordem2Damage,
-  ordem2Expression,
+  ordem2RollExpression,
+  ordem2RollLabel,
   ordem2GainFear,
   ordem2InjuryRow,
   ordem2InjuryTestOutcome,
@@ -183,20 +184,25 @@ function Ordem2SheetBody({
     if (armor !== track('armor')?.max) await adjust('armor', 'set_max', armor);
   };
 
-  /** Rola os dados de um teste no servidor (mural da mesa) e, se houver, o dado de pavor. */
-  const rollDice = async (testDice: Ordem2Die[], fearDie: Ordem2Die | 0, label: string) => {
-    const shown = await dice?.roll({ expression: ordem2Expression(testDice), label, secret });
-    const values = shown?.dice.flatMap((group) => group.values) ?? [];
+  /**
+   * Rola o teste no servidor (mural da mesa) numa expressão só: um termo por dado, o dado de pavor
+   * por último e o modificador. O rótulo "Ordem 2 · …" faz o mural mostrar o mesmo total da ficha.
+   */
+  const rollDice = async (
+    testDice: Ordem2Die[],
+    fearDie: Ordem2Die | 0,
+    label: string,
+    modifier: number,
+  ) => {
+    const shown = await dice?.roll({
+      expression: ordem2RollExpression(testDice, fearDie, modifier),
+      label: ordem2RollLabel(label, Boolean(fearDie)),
+      secret,
+    });
+    const groups = shown?.dice.map((group) => [...group.values]) ?? [];
+    const fear = fearDie ? (groups.pop()?.[0] ?? null) : null;
+    const values = groups.flat();
     if (values.length !== testDice.length) return null;
-    let fear: number | null = null;
-    if (fearDie) {
-      const fearShown = await dice?.roll({
-        expression: `1d${fearDie}`,
-        label: `${label} · dado de pavor`,
-        secret,
-      });
-      fear = fearShown?.dice[0]?.values[0] ?? null;
-    }
     return { values, fear };
   };
 
@@ -209,7 +215,7 @@ function Ordem2SheetBody({
     if (!canPlay || busy) return null;
     setBusy(true);
     try {
-      const rolled = await rollDice(testDice, fearDie, title);
+      const rolled = await rollDice(testDice, fearDie, title, options.modifier ?? 0);
       if (!rolled) return null;
       const result = resolveOrdem2Test(rolled.values, {
         dc: options.dc,

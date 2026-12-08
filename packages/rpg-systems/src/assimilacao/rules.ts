@@ -50,7 +50,11 @@ export function planTest(sheet: AssimilacaoSheet, options: TestOptions): TestPla
   const instinct = sheet.instincts[options.instinct];
   const second = aptitudeValue(sheet, options.aptitude);
   const keep =
-    1 + (options.origins ?? 0) + (options.effort ? 1 : 0) + (options.assimilated ? 1 : 0);
+    1 +
+    // Só existem duas Origens na ficha (Evento Marcante e Ocupação).
+    Math.max(0, Math.min(2, Math.trunc(options.origins ?? 0))) +
+    (options.effort ? 1 : 0) +
+    (options.assimilated ? 1 : 0);
   const pool: DicePool = options.assimilated
     ? { d6: 0, d10: 0, d12: instinct + second }
     : { d6: instinct, d10: second, d12: 0 };
@@ -126,7 +130,8 @@ export function healthState(sheet: AssimilacaoSheet, remainingPoints: number): H
   const remaining = Math.max(0, Math.min(total, remainingPoints));
   const level = Math.ceil(remaining / perLevel);
   const pointsInLevel = level === 0 ? 0 : remaining - (level - 1) * perLevel;
-  const penalty = level >= 5 ? 0 : level >= 3 ? 1 : level >= 1 ? 2 : 0;
+  // Nível 0 é a morte: a penalidade segue a do Nível 1 (a escala não volta a zero).
+  const penalty = level >= 5 ? 0 : level >= 3 ? 1 : 2;
   return {
     perLevel,
     total,

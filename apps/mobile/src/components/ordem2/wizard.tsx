@@ -5,6 +5,7 @@ import {
   createDefaultOrdem2Sheet,
   ordem2AttributeLabels,
   ordem2CreationIssues,
+  ordem2VitalsAreDefaults,
   ordem2DefaultResources,
   ordem2ProfileDescriptions,
   ordem2ProfileLabels,
@@ -54,7 +55,8 @@ export function Ordem2MobileWizard({
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const questions = campaign?.questions ?? [];
-  const issues = ordem2CreationIssues(sheet);
+  const [vitalsConfirmed, setVitalsConfirmed] = useState(false);
+  const issues = ordem2CreationIssues(sheet, { vitalsConfirmed });
 
   const submit = async () => {
     setBusy(true);
@@ -142,6 +144,20 @@ export function Ordem2MobileWizard({
             setSheet({ ...sheet, maxDetermination: Math.max(1, Number(text) || 1) })
           }
         />
+        {ordem2VitalsAreDefaults(sheet) ? (
+          <>
+            <AppText variant="small">
+              PV 20 e PD 12 são só valores iniciais: o playtest não traz cálculo. Copie os da ficha
+              pronta.
+            </AppText>
+            <Chip
+              role="checkbox"
+              label="A ficha pronta tem mesmo PV 20 e PD 12"
+              selected={vitalsConfirmed}
+              onPress={() => setVitalsConfirmed(!vitalsConfirmed)}
+            />
+          </>
+        ) : null}
       </Card>
       <Card>
         {ORDEM2_ATTRIBUTES.map((attribute) => (

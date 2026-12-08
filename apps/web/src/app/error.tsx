@@ -18,16 +18,25 @@ export default function ErrorBoundary({
   }, [error]);
 
   return (
-    <main id="conteudo" className="mx-auto flex min-h-[60dvh] w-full max-w-xl flex-col justify-center px-4">
+    <main
+      id="conteudo"
+      className="mx-auto flex min-h-[60dvh] w-full max-w-xl flex-col justify-center px-4"
+    >
       <ErrorState
         title="Algo deu errado"
         description={
           <>
-            Não foi possível exibir esta página. Tente novamente; se o problema continuar, informe o
-            código abaixo ao suporte.
+            Não foi possível exibir esta página. Tente novamente
             {error.digest ? (
-              <span className="mt-2 block font-mono text-xs text-fg-subtle">Código: {error.digest}</span>
-            ) : null}
+              <>
+                ; se o problema continuar, informe o código abaixo ao suporte.
+                <span className="mt-2 block font-mono text-xs text-fg-subtle">
+                  Código: {error.digest}
+                </span>
+              </>
+            ) : (
+              '.'
+            )}
           </>
         }
         action={

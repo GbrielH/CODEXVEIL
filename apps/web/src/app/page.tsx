@@ -32,21 +32,21 @@ const features: Feature[] = [
     title: 'Fichas de D&D 5e',
     description:
       'Atributos, perícias, vida e recursos calculados pelas regras do SRD 5.2, com alterações salvas com segurança.',
-    status: 'building',
+    status: 'available',
   },
   {
     icon: <Crown className="h-6 w-6" aria-hidden="true" />,
     title: 'Painel do mestre',
     description:
       'Estado do grupo, NPCs e monstros da cena e uma ordem de iniciativa para conduzir a sessão sem trocar de tela.',
-    status: 'building',
+    status: 'available',
   },
   {
     icon: <EyeOff className="h-6 w-6" aria-hidden="true" />,
     title: 'Roteiros com segredos protegidos',
     description:
       'Prepare sessões em blocos e marque notas como privadas: o banco de dados nunca as envia aos jogadores.',
-    status: 'building',
+    status: 'available',
   },
 ];
 

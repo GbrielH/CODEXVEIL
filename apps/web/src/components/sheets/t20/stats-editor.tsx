@@ -4,6 +4,7 @@ import {
   T20_ATTRIBUTES,
   T20_SIZES,
   t20AttributeLabels,
+  t20HitPointsAfterConstitution,
   t20SizeLabels,
   type T20Sheet,
   type T20Size,
@@ -41,6 +42,10 @@ export function T20StatsEditor({
   onSave: (change: T20StatsChange) => Promise<void>;
 }) {
   const [form, setForm] = useState(() => initial(sheet, hitPointsMax, manaPointsMax));
+  const level = Math.max(
+    1,
+    sheet.identity.classes.reduce((sum, entry) => sum + entry.level, 0),
+  );
   const [openedFor, setOpenedFor] = useState(false);
   const [busy, setBusy] = useState(false);
   if (open !== openedFor) {
@@ -112,12 +117,20 @@ export function T20StatsEditor({
                   min={-5}
                   max={20}
                   aria-label={t20AttributeLabels[attribute].name}
-                  onCommit={(value) =>
+                  onCommit={(value) => {
+                    const next = value ?? 0;
+                    const previous = form.attributes[attribute] ?? 0;
+                    // A Constituição entra no PV de cada nível: o PV máximo acompanha a mudança.
+                    const hitPointsMax =
+                      attribute === 'con' && next !== previous
+                        ? t20HitPointsAfterConstitution(form.hitPointsMax, previous, next, level)
+                        : form.hitPointsMax;
                     setForm({
                       ...form,
-                      attributes: { ...form.attributes, [attribute]: value ?? 0 },
-                    })
-                  }
+                      attributes: { ...form.attributes, [attribute]: next },
+                      hitPointsMax,
+                    });
+                  }}
                 />
               </div>
             ))}
@@ -158,6 +171,13 @@ export function T20StatsEditor({
           {number('Pontos de Vida máximos', form.hitPointsMax, 1, 9999, (value) =>
             setForm({ ...form, hitPointsMax: Math.max(1, value) }),
           )}
+          {form.attributes.con !== sheet.attributes.con ? (
+            <p className="text-xs text-fg-muted sm:col-span-2">
+              A Constituição mudou de {sheet.attributes.con} para {form.attributes.con}: os PV
+              máximos foram ajustados em {(form.attributes.con - sheet.attributes.con) * level} (a
+              CON vale em cada um dos {level} níveis). Confira antes de salvar.
+            </p>
+          ) : null}
           {number('Pontos de Mana máximos', form.manaPointsMax, 0, 9999, (value) =>
             setForm({ ...form, manaPointsMax: Math.max(0, value) }),
           )}

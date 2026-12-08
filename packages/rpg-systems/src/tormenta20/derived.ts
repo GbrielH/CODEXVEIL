@@ -3,7 +3,12 @@
  * PM e carga. Valor de perícia = metade do nível + atributo-chave + treinamento (+2/+4/+6) +
  * bônus; Defesa = 10 + Destreza + armadura + escudo + outros.
  */
-import { sumT20Bonuses, t20AutomaticBonuses, type T20AutomaticBonus, type T20BonusEffect } from './bonuses';
+import {
+  sumT20Bonuses,
+  t20AutomaticBonuses,
+  type T20AutomaticBonus,
+  type T20BonusEffect,
+} from './bonuses';
 import { T20_ATTRIBUTES, type T20Attribute } from './attributes';
 import { t20ConditionEffects } from './conditions';
 import { t20ManaLimit, t20Tier, type T20Tier } from './progression';
@@ -28,6 +33,8 @@ export interface T20Derived {
   attributes: Record<T20Attribute, number>;
   skills: Record<T20Skill, T20SkillValue>;
   defense: number;
+  /** De onde vem a Defesa ("Brunea +5", "Escamas Dracônicas +2"…), para mostrar ao jogador. */
+  defenseParts: string[];
   initiative: number;
   hitPointsMax: number;
   manaPointsMax: number;
@@ -65,7 +72,10 @@ export function computeT20Derived(
   ) as Record<T20Attribute, number>;
   const trained = new Set(sheet.skills.trained);
   const automaticBonuses = t20AutomaticBonuses(sheet, attributes);
-  const automatic = sumT20Bonuses([...automaticBonuses, ...situational.map((effect) => ({ source: '', effect }))]);
+  const automatic = sumT20Bonuses([
+    ...automaticBonuses,
+    ...situational.map((effect) => ({ source: '', effect })),
+  ]);
 
   const skills = Object.fromEntries(
     T20_SKILL_IDS.map((skill) => {
@@ -77,7 +87,8 @@ export function computeT20Derived(
         (isTrained ? trainingBonus : 0) +
         (sheet.skills.bonuses[skill] ?? 0) +
         (automatic.skills[skill] ?? 0);
-      if (definition.armorPenalty) total += sheet.defense.armorPenalty + effects.armorPenalty;
+      if (definition.armorPenalty)
+        total += sheet.defense.armorPenalty + effects.armorPenalty + automatic.armorPenalty;
       total +=
         effects.skills +
         (PHYSICAL.includes(definition.attribute) ? effects.physical : effects.mental);
@@ -108,6 +119,23 @@ export function computeT20Derived(
     sheet.defense.other +
     automatic.defense +
     effects.defense;
+  const signed = (value: number) => (value < 0 ? `${value}` : `+${value}`);
+  const defenseParts = [
+    'Base 10',
+    sheet.defense.useDexterity
+      ? `Destreza ${signed(attributes.des)}`
+      : 'Destreza: não soma (armadura pesada)',
+    sheet.defense.armor ? `Armadura ${signed(sheet.defense.armor)}` : '',
+    sheet.defense.shield ? `Escudo ${signed(sheet.defense.shield)}` : '',
+    sheet.defense.other ? `Outros ${signed(sheet.defense.other)}` : '',
+    ...automaticBonuses
+      .filter((bonus) => bonus.effect.defense)
+      .map((bonus) => `${bonus.source} ${signed(bonus.effect.defense!)}`),
+    ...situational
+      .filter((effect) => effect.defense)
+      .map((effect) => `Situação ${signed(effect.defense!)}`),
+    effects.defense ? `Condições ${signed(effects.defense)}` : '',
+  ].filter(Boolean);
   const spellAttribute = sheet.spells.attribute;
   const speed =
     effects.speed === 'zero'
@@ -124,6 +152,7 @@ export function computeT20Derived(
     attributes,
     skills,
     defense,
+    defenseParts,
     initiative: skills.iniciativa.total,
     hitPointsMax: sheet.hitPoints.max,
     manaPointsMax: sheet.manaPoints.max,
@@ -155,6 +184,20 @@ export function t20HitPointsFor(
     }
   }
   return Math.max(1, total + extra);
+}
+
+/**
+ * PV máximos depois de mudar a Constituição: o modificador entra em cada nível (no 1º, com os PV
+ * iniciais; nos outros, com os PV por nível), então a diferença vale vezes o nível. Usado ao
+ * editar os atributos na ficha, para o PV acompanhar a CON como na criação e na subida.
+ */
+export function t20HitPointsAfterConstitution(
+  currentMax: number,
+  oldConstitution: number,
+  newConstitution: number,
+  level: number,
+): number {
+  return Math.max(1, currentMax + (newConstitution - oldConstitution) * Math.max(1, level));
 }
 
 /** PM máximos: soma dos PM por nível de cada classe. */

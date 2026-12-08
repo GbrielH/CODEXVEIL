@@ -29,6 +29,7 @@ import {
 
 export * from './books/mission';
 export * from './books/pack';
+export * from './roll';
 export * from './rules';
 export * from './sheet';
 export * from './system';

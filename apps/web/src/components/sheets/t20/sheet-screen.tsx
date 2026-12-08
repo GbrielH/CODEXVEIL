@@ -549,6 +549,7 @@ function T20SheetBody(props: T20SheetScreenProps) {
             icon={<Shield className="h-4 w-4" aria-hidden="true" />}
             label="Defesa"
             value={String(derived.defense)}
+            hint={derived.defenseParts.join(' · ')}
           />
           <Stat
             label="Iniciativa"
@@ -1099,11 +1100,14 @@ function Stat({
   value,
   icon,
   onClick,
+  hint,
 }: {
   label: string;
   value: string;
   icon?: ReactNode;
   onClick?: () => void;
+  /** Composição do valor, mostrada ao passar o mouse ou tocar. */
+  hint?: string;
 }) {
   const content = (
     <>
@@ -1124,8 +1128,19 @@ function Stat({
       {content}
     </button>
   ) : (
-    <div className="flex flex-col items-center gap-0.5 rounded-xl border border-line bg-charcoal-950/60 py-2.5 backdrop-blur">
+    <div
+      className="flex flex-col items-center gap-0.5 rounded-xl border border-line bg-charcoal-950/60 py-2.5 backdrop-blur"
+      title={hint}
+    >
       {content}
+      {hint ? (
+        <details className="w-full px-2 text-center text-[10px] text-fg-muted">
+          <summary className="cursor-pointer list-none underline-offset-2 hover:underline">
+            como somou
+          </summary>
+          {hint}
+        </details>
+      ) : null}
     </div>
   );
 }
@@ -1610,6 +1625,7 @@ function describeBonus(effect: T20BonusEffect): string {
     effect.speed ? `+${effect.speed}m de deslocamento` : '',
     effect.hitPoints ? `+${effect.hitPoints} PV` : '',
     effect.manaPoints ? `+${effect.manaPoints} PM` : '',
+    'armorPenalty' in effect && effect.armorPenalty ? `penalidade de armadura ${effect.armorPenalty}` : '',
   ];
   return parts.filter(Boolean).join(', ');
 }

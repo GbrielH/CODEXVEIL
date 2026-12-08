@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t20AutomaticBonuses } from './bonuses';
-import { computeT20Derived } from './derived';
+import { computeT20Derived, t20HitPointsAfterConstitution, t20HitPointsFor } from './derived';
 import { parseT20Sheet } from './sheet';
 
 const power = (name: string) => ({ key: name, name, source: 'Poder geral' });
@@ -46,4 +46,38 @@ describe('bônus automáticos (T20)', () => {
     expect(derived.abilityHitPoints).toBe(6);
     expect(derived.abilityManaPoints).toBe(3 + 6);
   });
+
+  it('Escamas Dracônicas somam +2 na Defesa; armadura pesada só tira a Destreza (auditoria 2026-12-08)', () => {
+    // Golem Guerreiro 1, devoto de Kallyadranoch, com Brunea (pesada, +5) e escudo leve (+1).
+    const golem = (useDexterity: boolean) =>
+      computeT20Derived(
+        parseT20Sheet({
+          identity: { race: 'Golem', classes: [{ key: 'guerreiro', name: 'Guerreiro', level: 1 }], speed: 6 },
+          attributes: { des: 2 },
+          defense: { armor: 5, shield: 1, useDexterity },
+          powers: [power('Escamas Dracônicas')],
+        }),
+      );
+    const heavy = golem(false);
+    expect(heavy.automaticBonuses.map((bonus) => bonus.source)).toEqual(['Golem: Chassi', 'Escamas Dracônicas']);
+    // 10 + Brunea 5 + escudo 1 + Chassi 2 + Escamas 2 (sem a Destreza: Brunea é pesada).
+    expect(heavy.defense).toBe(20);
+    expect(golem(true).defense).toBe(22);
+  });
+
+  it('PV máximos acompanham a Constituição editada (auditoria 2026-12-08)', () => {
+    const golem = [{ pvInitial: 20, pvPerLevel: 5, level: 3 }];
+    const before = t20HitPointsFor(golem, 4);
+    expect(t20HitPointsAfterConstitution(before, 4, 5, 3)).toBe(t20HitPointsFor(golem, 5));
+    expect(t20HitPointsAfterConstitution(24, 4, 5, 1)).toBe(25);
+  });
+
+  it('Chassi do Golem: penalidade de armadura –2 nas perícias que a sofrem (livro básico)', () => {
+    const base = { identity: { classes: [{ key: 'guerreiro', name: 'Guerreiro', level: 1 }], speed: 6 } };
+    const human = computeT20Derived(parseT20Sheet({ ...base, identity: { ...base.identity, race: 'Humano' } }));
+    const golem = computeT20Derived(parseT20Sheet({ ...base, identity: { ...base.identity, race: 'Golem' } }));
+    expect(golem.skills.acrobacia.total - human.skills.acrobacia.total).toBe(-2);
+    expect(golem.skills.percepcao.total).toBe(human.skills.percepcao.total);
+  });
 });
+
