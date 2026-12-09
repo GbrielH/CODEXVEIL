@@ -104,7 +104,18 @@ Próximo passo exato: conferir as doze cenas e seus sons em “Meus dados” na 
 
 Próximo passo exato: conferir as novas cenas e sons em “Meus dados” na produção.
 
-> Documento de retomada. Última atualização: **2026-12-08 (auditoria de produção — correções, sem commit):**
+> Documento de retomada. Última atualização: **2026-12-09 (continuação da auditoria, sem commit):**
+
+- P1.1: a Especialização entra na subida de nível como escolha guiada, no site e no app. Vale para ladino 1/6, bardo 2/9, patrulheiro 2/9 e mago 2 (Estudioso, perícias restritas). As opções são as perícias com proficiência, inclusive a que o multiclasse acabou de dar.
+- P1.3: a Revisão do assistente T20 mostra um resumo calculado pela mesma função da criação: PV, PM, Defesa (com a composição), deslocamento, dinheiro e equipamento. Os passos de poderes e de magias já existiam e aparecem conforme a classe.
+- P1.4, Golem desperto (Ameaças de Arton):
+  - só o chassi de Ferro dá +2 na Defesa e penalidade −2; o chassi fica gravado como variante ("Chassi: Ferro");
+  - o deslocamento não é reduzido por armadura pesada quando o texto do chassi diz isso;
+  - Carne e Gelo Eterno recusam a fonte Vapor.
+- Ainda pendentes: escolher o elemento da fonte Elemental, que o pacote não estrutura; e o XP do T20, que continua só informativo.
+- Verificações: `pnpm check` 20/20 (D&D level-up 23 testes, T20 57) e `pnpm build` 2/2. Nada testado no navegador nem no Android.
+
+**2026-12-08 (auditoria de produção — correções, sem commit):**
 
 - **Corrigido, com teste:**
   - D&D 5e: deslocamento por linhagem (Elfo da Floresta 10,5 m na criação e na ficha); subida de nível aplica os capstones do 20º nível de Bárbaro e Monge (com PV retroativo da CON) e as resistências do Monge 14 e do Ladino 15; Resiliência Dracônica só na Feitiçaria Dracônica; Iniciado em Magia não repete a lista na subida; Dríade traduzida e pés cúbicos convertidos (teste contra inglês residual).

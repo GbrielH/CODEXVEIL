@@ -172,6 +172,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
   const [subclassId, setSubclassId] = useState('');
   const [landId, setLandId] = useState('');
   const [optionalIds, setOptionalIds] = useState<string[]>([]);
+  const [expertise, setExpertise] = useState<Skill[]>([]);
   const [busy, setBusy] = useState(false);
 
   const featOptions = plan.feats.filter((feat) => feat.id !== 'ability_score_improvement');
@@ -202,6 +203,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
     ...(subclassId ? { subclassId } : {}),
     ...(landId ? { landId } : {}),
     optionalFeatures: optionalIds,
+    expertise,
   };
   const result = applyDnd5eLevelUp(sheet, plan, choices, knownNames);
   const blockedOptions = multiclassOptions.filter((option) => option.blocked.length > 0);
@@ -216,6 +218,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
     setMulticlassSkill('');
     setMulticlassInstrument('');
     setSubclassId('');
+    setExpertise([]);
   };
 
   const apply = async () => {
@@ -557,6 +560,46 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
           ).
         </p>
       </Section>
+
+      {plan.expertise ? (
+        <Section title={plan.expertise.label}>
+          <p className="text-sm text-fg-muted">
+            Escolha {plan.expertise.count} {plan.expertise.count === 1 ? 'perícia' : 'perícias'} em
+            que você tem proficiência: o bônus de proficiência dobra nelas.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {[
+              ...new Set([
+                ...plan.expertise.options,
+                ...(multiclassSkill ? [multiclassSkill] : []),
+              ]),
+            ].map((skill) => {
+              const selected = expertise.includes(skill);
+              const full = !selected && expertise.length >= plan.expertise!.count;
+              return (
+                <button
+                  key={skill}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={full}
+                  onClick={() =>
+                    setExpertise((current) =>
+                      selected ? current.filter((entry) => entry !== skill) : [...current, skill],
+                    )
+                  }
+                  className={
+                    selected
+                      ? 'rounded-md border border-parchment-300 bg-hover px-3 py-1.5 text-sm text-fg'
+                      : 'rounded-md border border-line px-3 py-1.5 text-sm text-fg-secondary hover:bg-hover disabled:opacity-50'
+                  }
+                >
+                  {skillDefinitions[skill].label}
+                </button>
+              );
+            })}
+          </div>
+        </Section>
+      ) : null}
 
       {plan.abilityScoreImprovement ? (
         <Section

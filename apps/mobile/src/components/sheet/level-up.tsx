@@ -101,6 +101,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
   const [metamagic, setMetamagic] = useState<string[]>([]);
   const [multiclassSkill, setMulticlassSkill] = useState<Skill | ''>('');
   const [multiclassInstrument, setMulticlassInstrument] = useState('');
+  const [expertise, setExpertise] = useState<Skill[]>([]);
   const [busy, setBusy] = useState(false);
 
   const featOptions = plan.feats.filter((feat) => feat.id !== 'ability_score_improvement');
@@ -128,11 +129,13 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
     ...(multiclassInstrument ? { multiclassInstrument } : {}),
     featSkills: featSkills.filter((skill): skill is Skill => Boolean(skill)),
     magicInitiate: initiate,
+    expertise,
   };
   const result = applyDnd5eLevelUp(sheet, plan, choices, knownNames);
 
   const chooseTarget = (value: string) => {
     setTarget(value);
+    setExpertise([]);
     setCantrips([]);
     setSpells([]);
     setInvocations([]);
@@ -348,6 +351,39 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
             ).
           </AppText>
         </Section>
+
+        {plan.expertise ? (
+          <Section title={plan.expertise.label}>
+            <AppText variant="muted">
+              Escolha {plan.expertise.count} {plan.expertise.count === 1 ? 'perícia' : 'perícias'}{' '}
+              com proficiência: o bônus de proficiência dobra nelas.
+            </AppText>
+            <ChipRow>
+              {[
+                ...new Set([
+                  ...plan.expertise.options,
+                  ...(multiclassSkill ? [multiclassSkill] : []),
+                ]),
+              ].map((skill) => {
+                const selected = expertise.includes(skill);
+                return (
+                  <Chip
+                    key={skill}
+                    role="checkbox"
+                    label={skillDefinitions[skill].label}
+                    selected={selected}
+                    disabled={!selected && expertise.length >= plan.expertise!.count}
+                    onPress={() =>
+                      setExpertise((current) =>
+                        selected ? current.filter((entry) => entry !== skill) : [...current, skill],
+                      )
+                    }
+                  />
+                );
+              })}
+            </ChipRow>
+          </Section>
+        ) : null}
 
         {plan.abilityScoreImprovement ? (
           <Section

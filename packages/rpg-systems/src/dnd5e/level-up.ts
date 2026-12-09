@@ -6,7 +6,11 @@
  */
 import type { AbilityEntryTemplate, ResourceTemplate } from '../types';
 import { ABILITIES, abilityLabels, abilityModifier, type Ability } from './abilities';
-import { hasFightingStyleFeature, maxClassSpellLevel } from './creation/choices';
+import {
+  dnd5eExpertiseAtLevel,
+  hasFightingStyleFeature,
+  maxClassSpellLevel,
+} from './creation/choices';
 import { proficiencyBonusForLevel } from './progression';
 import { spellSchoolLabels } from './entries';
 import { hitDiceResourceKey, spellSlotResources } from './resources';
@@ -215,6 +219,11 @@ export interface Dnd5eLevelUpPlan {
   metamagicOptions: MetamagicDefinition[];
   /** Armas com maestria a mais. */
   newWeaponMasteries: number;
+  /**
+   * Especialização ganha neste nível (ladino 1/6, bardo 2/9, patrulheiro 2/9, mago 2): quantas
+   * perícias e as opções (perícias com proficiência que ainda não têm Especialização).
+   */
+  expertise: { count: number; label: string; options: Skill[] } | null;
   /** Recursos da classe com os máximos do novo nível (atualizam ou criam trilhas). */
   resources: ResourceTemplate[];
   /** Primeiro nível numa classe nova; `null` ao subir numa classe que o personagem já tem. */
@@ -416,6 +425,7 @@ export function planDnd5eLevelUp(
     };
   }
 
+  const expertiseGrant = classDef ? dnd5eExpertiseAtLevel(classDef, newClassLevel) : null;
   return {
     classes,
     classIndex: index,
@@ -456,6 +466,17 @@ export function planDnd5eLevelUp(
     metamagicOptions:
       newMetamagic > 0 ? SRD_METAMAGIC.filter((option) => !known.has(normalize(option.name))) : [],
     newWeaponMasteries,
+    expertise: expertiseGrant
+      ? {
+          count: expertiseGrant.count,
+          label: expertiseGrant.label,
+          options: SKILLS.filter(
+            (skill) =>
+              sheet.skills[skill].proficiency === 'proficient' &&
+              (!expertiseGrant.from || expertiseGrant.from.includes(skill)),
+          ),
+        }
+      : null,
     resources,
     multiclass,
   };
@@ -521,6 +542,8 @@ export interface Dnd5eLevelUpChoices {
   landId?: string;
   /** Características opcionais de classe escolhidas (ids). */
   optionalFeatures?: readonly string[];
+  /** Perícias que ganham Especialização neste nível. */
+  expertise?: readonly Skill[];
 }
 
 export const MAGIC_INITIATE_LISTS = ['cleric', 'druid', 'wizard'] as const;
@@ -778,6 +801,20 @@ export function applyDnd5eLevelUp(
         }
       : entry,
   );
+  // Especialização: perícias com proficiência (inclusive a que o multiclasse acabou de dar).
+  const expertiseOptions = plan.expertise
+    ? [...new Set([...plan.expertise.options, ...(multiclassSkill ? [multiclassSkill] : [])])]
+    : [];
+  const expertise = plan.expertise ? [...new Set(choices.expertise ?? [])] : [];
+  if (plan.expertise) {
+    const required = Math.min(plan.expertise.count, expertiseOptions.length);
+    if (expertise.length !== required)
+      issues.push(
+        `Escolha ${required} ${required === 1 ? 'perícia' : 'perícias'} para a Especialização.`,
+      );
+    if (expertise.some((skill) => !expertiseOptions.includes(skill)))
+      issues.push('A Especialização vale só para perícias em que você já tem proficiência.');
+  }
   let nextSheet: Dnd5eSheet = { ...sheet, abilities, identity: { ...sheet.identity, classes } };
   // Testes de resistência ganhos por nível de classe (iguais aos da criação): Alma de Diamante
   // (monge 14, todos) e Mente Escorregadia (ladino 15, SAB e CAR).
@@ -819,6 +856,21 @@ export function applyDnd5eLevelUp(
             [multiclassSkill]: { ...nextSheet.skills[multiclassSkill], proficiency: 'proficient' },
           }
         : nextSheet.skills,
+    };
+  }
+
+  if (expertise.length) {
+    nextSheet = {
+      ...nextSheet,
+      skills: {
+        ...nextSheet.skills,
+        ...Object.fromEntries(
+          expertise.map((skill) => [
+            skill,
+            { ...nextSheet.skills[skill], proficiency: 'expertise' },
+          ]),
+        ),
+      },
     };
   }
 

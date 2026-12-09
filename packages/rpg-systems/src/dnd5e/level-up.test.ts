@@ -298,9 +298,17 @@ describe('multiclasse', () => {
     expect(applyDnd5eLevelUp(sheet, plan, noChoices).issues).toContain(
       'Escolha a perícia que a nova classe dá.',
     );
-    const result = applyDnd5eLevelUp(sheet, plan, { ...noChoices, multiclassSkill: 'stealth' });
+    // Ladino de 1º nível também traz a Especialização (aqui, na perícia que acabou de ganhar).
+    expect(
+      applyDnd5eLevelUp(sheet, plan, { ...noChoices, multiclassSkill: 'stealth' }).issues,
+    ).toContain('Escolha 1 perícia para a Especialização.');
+    const result = applyDnd5eLevelUp(sheet, plan, {
+      ...noChoices,
+      multiclassSkill: 'stealth',
+      expertise: ['stealth'],
+    });
     expect(result.issues).toEqual([]);
-    expect(result.sheet.skills.stealth.proficiency).toBe('proficient');
+    expect(result.sheet.skills.stealth.proficiency).toBe('expertise');
     expect(result.sheet.proficiencies).toMatchObject({
       armor: 'Armaduras leves',
       tools: 'Ferramentas de ladrão',
@@ -360,5 +368,45 @@ describe('subida de nível aplica o mesmo que a criação', () => {
     const rogueUp = applyDnd5eLevelUp(rogue, planDnd5eLevelUp(rogue, 0), average);
     expect(rogueUp.sheet.savingThrows.wis.proficient).toBe(true);
     expect(rogueUp.sheet.savingThrows.cha.proficient).toBe(true);
+  });
+});
+
+describe('Especialização na subida de nível (auditoria 2026-12-08, P1.1)', () => {
+  const average = {
+    hitPoints: { method: 'average' as const },
+    improvement: null,
+    cantrips: [],
+    spells: [],
+    invocations: [],
+    metamagic: [],
+  };
+
+  it('ladino 6 escolhe 2 perícias com proficiência', () => {
+    const sheet = parseDnd5eSheet({
+      ...sheetFor('Ladino', 5, 'Ladrão'),
+      skills: {
+        stealth: { proficiency: 'expertise', bonus: 0 },
+        perception: { proficiency: 'proficient', bonus: 0 },
+        athletics: { proficiency: 'proficient', bonus: 0 },
+      },
+    });
+    const plan = planDnd5eLevelUp(sheet, 0);
+    expect(plan.expertise?.count).toBe(2);
+    expect(plan.expertise?.options).toEqual(expect.arrayContaining(['perception', 'athletics']));
+    expect(plan.expertise?.options).not.toContain('stealth');
+    expect(applyDnd5eLevelUp(sheet, plan, average).issues).toContain(
+      'Escolha 2 perícias para a Especialização.',
+    );
+    const done = applyDnd5eLevelUp(sheet, plan, {
+      ...average,
+      expertise: ['perception', 'athletics'],
+    });
+    expect(done.issues).toEqual([]);
+    expect(done.sheet.skills.perception.proficiency).toBe('expertise');
+  });
+
+  it('níveis sem Especialização não pedem nada', () => {
+    expect(planDnd5eLevelUp(sheetFor('Ladino', 2, 'Ladrão'), 0).expertise).toBeNull();
+    expect(planDnd5eLevelUp(sheetFor('Guerreiro', 5, 'Campeão'), 0).expertise).toBeNull();
   });
 });

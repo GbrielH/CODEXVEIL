@@ -818,6 +818,22 @@ function expertiseSpecs(
   }
 }
 
+/**
+ * Especialização ganha exatamente neste nível de classe (subida de nível): quantas perícias e,
+ * quando restrito, de quais (Estudioso do mago). Mesma regra da criação.
+ */
+export function dnd5eExpertiseAtLevel(
+  classDef: ClassDefinition,
+  classLevel: number,
+): { count: number; from?: readonly Skill[]; label: string } | null {
+  const spec = expertiseSpecs(classDef, classLevel).find(
+    (entry) => entry.id === `class.expertise.${classLevel}`,
+  );
+  return spec
+    ? { count: spec.count, label: spec.label, ...(spec.from ? { from: spec.from } : {}) }
+    : null;
+}
+
 export function expertiseSkills(draft: Dnd5eDraft): Skill[] {
   const classDef = draftClass(draft);
   if (!classDef) return [];

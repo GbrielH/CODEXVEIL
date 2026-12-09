@@ -46,6 +46,7 @@ const RACE_RULES: Record<string, Rule> = {
   'minotauro|couro rigido': () => ({ defense: 1 }),
   // Livro básico: "Você recebe +2 na Defesa, mas possui penalidade de armadura –2."
   'golem|chassi': () => ({ defense: 2, armorPenalty: -2 }),
+  'golem desperto|chassi': () => ({ defense: 2, armorPenalty: -2 }),
   'hynne|pequeno e rechonchudo': () => ({ skills: { enganacao: 2 } }),
   'suraggel|luz sagrada': () => ({ skills: all(['diplomacia', 'intuicao'], 2) }),
   'suraggel|sombras profanas': () => ({ skills: all(['enganacao', 'furtividade'], 2) }),
@@ -59,6 +60,9 @@ const RACE_ABILITIES: Record<string, (variant: string) => string[]> = {
   goblin: () => ['Rato das Ruas'],
   minotauro: () => ['Couro Rígido'],
   golem: () => ['Chassi'],
+  // Golem desperto (Ameaças de Arton): só o chassi de Ferro dá Defesa e penalidade (a criação grava
+  // o chassi escolhido como variante, ex.: "Chassi: Ferro").
+  'golem desperto': (variant) => (/ferro$/.test(variant) ? ['Chassi'] : []),
   hynne: () => ['Pequeno e Rechonchudo'],
   suraggel: (variant) => (variant === 'sulfure' ? ['Sombras Profanas'] : variant === 'aggelus' ? ['Luz Sagrada'] : []),
   trog: () => ['Reptiliano'],

@@ -98,3 +98,20 @@ describe('deslocamento com armadura pesada (auditoria 2026-12-08)', () => {
     ).toBe(false);
   });
 });
+
+describe('Golem desperto: chassi × fonte de energia (auditoria 2026-12-08)', () => {
+  it('Carne e Gelo Eterno não aceitam a fonte Vapor', () => {
+    const messages = (chassi: string, fonte: string) =>
+      t20DraftIssues(
+        content,
+        draft({ raceChoices: { Chassi: [chassi], 'Fonte de energia': [fonte] } }),
+      ).map((issue) => issue.message);
+    expect(messages('Carne', 'Vapor')).toContain(
+      'O chassi de Carne não pode usar a fonte de energia Vapor.',
+    );
+    expect(messages('Gelo Eterno', 'Vapor')).toContain(
+      'O chassi de Gelo Eterno não pode usar a fonte de energia Vapor.',
+    );
+    expect(messages('Ferro', 'Vapor').some((message) => message.includes('Vapor'))).toBe(false);
+  });
+});

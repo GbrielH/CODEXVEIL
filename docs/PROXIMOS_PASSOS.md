@@ -2776,3 +2776,17 @@ Verificações: `pnpm check` (20 tarefas) e `pnpm build` passaram. Envio e efeit
   6. P1.6 e P1.7: patamar × nível no Ordem 2; inventário e Escassez no Assimilação.
   7. P2.8: reproduzir no navegador o link da sessão que não abre.
   8. P1.10: confirmar no banco que a campanha "O Trem para Lugar Nenhum" usa o exemplar de outro dono (a consulta com a chave administrativa foi bloqueada pela permissão).
+
+### 2026-12-09 — Continuação da auditoria
+
+- Concluído:
+  - P1.1: Especialização na subida de nível (site e app).
+  - P1.3: resumo da Revisão do T20.
+  - P1.4: Golem desperto (Defesa e penalidade só no Ferro, deslocamento pelo chassi, restrição de Vapor).
+- Decidido: o XP do T20 segue só informativo (não muda o nível sozinho); a subida de nível continua manual.
+- Próximo, em ordem:
+  1. testar no navegador o que ficou sem verificação visual;
+  2. P1.5 (Triangle Agency): precisa das seções do livro sobre o teste de Qualidade e o Tempo;
+  3. P1.6 (Ordem 2): tabela de nível × patamar, que não está nos playtests;
+  4. P1.7: inventário e Escassez no Assimilação;
+  5. P2.8: reproduzir o link da sessão.

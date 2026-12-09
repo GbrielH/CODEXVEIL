@@ -14,6 +14,9 @@ import {
   T20_SPELL_SCHOOLS,
   T20_STEPS,
   parseT20Draft,
+  T20_RESOURCE_KEYS,
+  buildT20Character,
+  computeT20Derived,
   buildT20Content,
   createT20Draft,
   describeT20CampaignRules,
@@ -988,6 +991,7 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
 
           {step === 'revisao' ? (
             <div className="flex flex-col gap-3">
+              <ReviewSummary content={content} draft={draft} />
               <CreationAnswersFields
                 questions={questions}
                 values={answerValues}
@@ -1719,5 +1723,58 @@ function PointCostHelp() {
         </table>
       </div>
     </details>
+  );
+}
+
+/**
+ * Resumo da ficha que será criada (auditoria 2026-12-08): PV, PM, Defesa, deslocamento, dinheiro
+ * e equipamento, calculados pela mesma função que cria o personagem. Rascunho incompleto: some.
+ */
+function ReviewSummary({
+  content,
+  draft,
+}: {
+  content: Parameters<typeof buildT20Character>[0];
+  draft: Parameters<typeof buildT20Character>[1];
+}) {
+  let built: ReturnType<typeof buildT20Character> | null = null;
+  try {
+    built = buildT20Character(content, draft);
+  } catch {
+    return null;
+  }
+  const derived = computeT20Derived(built.sheet);
+  const max = (key: string) => built?.resources.find((resource) => resource.key === key)?.max;
+  const money = built.resources.find(
+    (resource) => resource.key === T20_RESOURCE_KEYS.money,
+  )?.current;
+  const stats = [
+    ['PV', max(T20_RESOURCE_KEYS.hitPoints)],
+    ['PM', max(T20_RESOURCE_KEYS.manaPoints)],
+    ['Defesa', derived.defense],
+    ['Deslocamento', `${String(derived.speed).replace('.', ',')} m`],
+    ['Dinheiro', money === undefined ? null : `T$ ${money}`],
+  ].filter(([, value]) => value !== undefined && value !== null);
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken p-4 text-sm">
+      <h3 className="text-base">Resumo da ficha</h3>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-5">
+        {stats.map(([label, value]) => (
+          <div key={String(label)}>
+            <dt className="text-xs text-fg-muted">{label}</dt>
+            <dd className="tabular font-display text-lg text-fg-accent">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-xs text-fg-muted">Defesa: {derived.defenseParts.join(' · ')}</p>
+      {built.items.length ? (
+        <p className="text-fg-secondary">
+          <span className="text-fg">Equipamento:</span>{' '}
+          {built.items
+            .map((item) => (item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name))
+            .join(', ')}
+        </p>
+      ) : null}
+    </div>
   );
 }

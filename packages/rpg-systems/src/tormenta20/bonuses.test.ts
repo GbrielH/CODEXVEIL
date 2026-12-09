@@ -79,5 +79,16 @@ describe('bônus automáticos (T20)', () => {
     expect(golem.skills.acrobacia.total - human.skills.acrobacia.total).toBe(-2);
     expect(golem.skills.percepcao.total).toBe(human.skills.percepcao.total);
   });
+
+  it('Golem desperto: só o chassi de Ferro dá +2 na Defesa e penalidade –2 (Ameaças de Arton)', () => {
+    const desperto = (raceVariant: string) =>
+      computeT20Derived(
+        parseT20Sheet({
+          identity: { race: 'Golem desperto', raceVariant, classes: [{ key: 'guerreiro', name: 'Guerreiro', level: 1 }], speed: 6 },
+        }),
+      );
+    expect(desperto('Chassi: Ferro').defense - desperto('Chassi: Barro').defense).toBe(2);
+    expect(desperto('Chassi: Ferro').skills.acrobacia.total - desperto('Chassi: Barro').skills.acrobacia.total).toBe(-2);
+  });
 });
 

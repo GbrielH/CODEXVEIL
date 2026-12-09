@@ -782,6 +782,15 @@ export function t20DraftIssues(
             : `Escolha ${group.pick} opções em ${group.name}.`,
         );
     }
+    // Golem desperto: chassis que não combinam com certas fontes de energia (Ameaças de Arton).
+    const chosenChassis = draft.raceChoices['Chassi']?.[0];
+    const chosenSource = draft.raceChoices['Fonte de energia']?.[0];
+    if (chosenSource === 'Vapor' && (chosenChassis === 'Carne' || chosenChassis === 'Gelo Eterno'))
+      add(
+        'raca',
+        'raceChoices',
+        `O chassi de ${chosenChassis} não pode usar a fonte de energia Vapor.`,
+      );
     const optionChoice = t20RaceOptionAttributeChoice(race, draft);
     if (optionChoice) {
       const picks = new Set(draft.raceOptionAttributeChoices);
@@ -1152,12 +1161,18 @@ export function buildT20Character(
   const raceSpeed = raceOptions.find((option) => option.speed)?.speed ?? race?.speed ?? 9;
   // Armadura pesada reduz o deslocamento em 3m, exceto para raças cujo texto o proíbe (Golem:
   // "Seu deslocamento é 6m, mas não é reduzido por uso de armadura ou excesso de carga").
-  const ignoresArmorSlow = t20RaceIgnoresArmorSlow(race?.abilities ?? []);
+  // No Golem desperto a regra vem do chassi escolhido (Ferro, Carne, Pedra… "não é reduzido").
+  const ignoresArmorSlow = t20RaceIgnoresArmorSlow([...(race?.abilities ?? []), ...raceOptions]);
+  // Raça sem variantes com escolha de chassi: o chassi fica gravado como variante ("Chassi: Ferro"),
+  // para os bônus automáticos saberem qual foi (só o de Ferro dá Defesa).
+  const chassis = raceOptions.find((option) => option.group === 'Chassi');
+  const raceVariant =
+    draft.raceVariant || (chassis && !race?.variants.length ? `Chassi: ${chassis.name}` : '');
   const sheet = parseT20Sheet({
     identity: {
       race: race?.name ?? '',
       raceKey: race?.id ?? '',
-      raceVariant: draft.raceVariant,
+      raceVariant,
       origin: origin?.name ?? '',
       originKey: origin?.id ?? '',
       deity: deity?.name ?? '',
