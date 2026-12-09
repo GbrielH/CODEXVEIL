@@ -1,4 +1,6 @@
 'use client';
+import { tokenConditionLook } from './token-effects';
+import { WeatherLayer } from './weather-layer';
 
 import type { MapImage, MapToken, SessionMap, Wall } from '@codexveil/database';
 import {
@@ -682,6 +684,15 @@ export function MapBoard({
             }}
           >
             <title>{token.label || 'Token'}</title>
+            {(() => {
+              const look = tokenConditionLook(token.conditions.map((condition) => condition.key));
+              return (
+            <g
+              opacity={look.opacity}
+              transform={look.rotate ? `rotate(${look.rotate})` : undefined}
+              className={look.animation === 'shake' ? 'token-shake' : look.animation === 'pulse' ? 'token-pulse' : undefined}
+              style={look.filter ? { filter: look.filter } : undefined}
+            >
             {tokenImages[token.id] ? (
               <>
                 <clipPath id={`token-${uid}-${token.id}`}>
@@ -706,7 +717,26 @@ export function MapBoard({
               strokeWidth={activeTokenId === token.id ? 0.14 : selectedTokenId === token.id || mine ? 0.09 : 0.05}
               strokeDasharray={token.isHidden ? '0.15 0.1' : undefined}
             />
-            {activeTokenId === token.id ? <circle r={radius + 0.16} fill="none" stroke="#f6c453" strokeWidth={0.06} opacity={0.8} /> : null}
+            {tokenImages[token.id] ? null : (
+            <text textAnchor="middle" dominantBaseline="central" fontSize={radius * 0.75} fontWeight={700} fill="#ffffff" style={{ pointerEvents: 'none' }}>
+              {initials(token.label)}
+            </text>
+            )}
+            </g>
+              );
+            })()}
+            {activeTokenId === token.id ? (
+              // Vez deste token: anel dourado pulsando e uma onda que se expande.
+              <g style={{ pointerEvents: 'none' }}>
+                <circle r={radius + 0.16} fill="none" stroke="#f6c453" strokeWidth={0.07} opacity={0.9}>
+                  <animate attributeName="stroke-width" values="0.05;0.11;0.05" dur="1.4s" repeatCount="indefinite" />
+                </circle>
+                <circle r={radius + 0.16} fill="none" stroke="#f6c453" strokeWidth={0.04}>
+                  <animate attributeName="r" values={`${radius + 0.16};${radius + 0.7}`} dur="1.8s" repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0.7;0" dur="1.8s" repeatCount="indefinite" />
+                </circle>
+              </g>
+            ) : null}
             {token.conditions.slice(0, 8).map((condition, index) => {
               const definition = MAP_CONDITIONS.find((entry) => entry.key === condition.key);
               const angle = (index / Math.max(4, token.conditions.length)) * Math.PI * 2 - Math.PI / 2;
@@ -719,14 +749,12 @@ export function MapBoard({
                 </g>
               );
             })}
-            {tokenImages[token.id] ? null : (
-            <text textAnchor="middle" dominantBaseline="central" fontSize={radius * 0.75} fontWeight={700} fill="#ffffff" style={{ pointerEvents: 'none' }}>
-              {initials(token.label)}
-            </text>
-            )}
           </g>
         );
       })}
+
+      {/* Clima por cima dos tokens (chuva, neve, neblina…), sem bloquear os cliques. */}
+      <WeatherLayer weather={map.weather} cols={map.cols} rows={map.rows} uid={uid} />
 
       {/* Nome do token clicado, por cima dele por alguns segundos. */}
       {namedToken && !drag

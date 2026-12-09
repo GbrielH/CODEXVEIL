@@ -149,6 +149,14 @@ describe('ferramentas do mapa', () => {
     expect(await db.as(player, (s) => s.query(`update public.map_tokens set darkvision_radius = 200 where id = $1 returning id`, [lyraToken]))).toEqual([]);
   });
 
+  it('clima: o mestre escolhe, os jogadores veem e não alteram; valores fora da lista são recusados', async () => {
+    const { gm, player, map } = await setupMap();
+    await db.as(gm, (s) => s.query(`update public.session_maps set weather = 'storm' where id = $1`, [map]));
+    expect(await db.as(player, (s) => s.one<{ weather: string }>(`select weather from public.session_maps where id = $1`, [map]))).toEqual({ weather: 'storm' });
+    expect(await db.as(player, (s) => s.query(`update public.session_maps set weather = 'none' where id = $1 returning id`, [map]))).toEqual([]);
+    await expectSqlError(db.as(gm, (s) => s.query(`update public.session_maps set weather = 'meteoros' where id = $1`, [map])), '23514');
+  });
+
   it('condições dos tokens são visíveis com o token, só o mestre altera e a rodada reduz a duração', async () => {
     const { gm, player, campaign, session, lyraToken, goblinToken } = await setupMap();
     await db.as(gm, (s) =>

@@ -9,6 +9,7 @@ import {
   updateCharacterResource,
   type CharacterAbility,
 } from '@codexveil/database';
+import { celebrateLevelUp } from '@/components/effects/level-up-burst';
 import { rollDiceLocally } from '@codexveil/domain';
 import {
   ABILITIES,
@@ -288,6 +289,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
     setAbilities((current) => [...current, ...created]);
     await reloadResources();
     onClose();
+    celebrateLevelUp(plan.newTotalLevel, character.name, result.summary);
   };
 
   return (

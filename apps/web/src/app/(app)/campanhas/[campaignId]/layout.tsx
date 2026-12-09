@@ -6,6 +6,7 @@ import { Archive, ChevronLeft, Crown, Users } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { CampaignCover } from '@/components/campaigns/campaign-cover';
+import { TableMoments } from '@/components/campaigns/table-moments';
 import { CampaignColorsProvider } from '@/components/dice/campaign-colors';
 import { CampaignRollEffects } from '@/components/dice/campaign-roll-effects';
 import { SectionTabs, type SectionTab } from '@/components/layout/section-tabs';
@@ -21,7 +22,7 @@ export default async function CampaignLayout({
   params,
 }: LayoutProps<'/campanhas/[campaignId]'>) {
   const { campaignId } = await params;
-  const { campaign } = await loadCampaignOrNotFound(campaignId);
+  const { user, campaign } = await loadCampaignOrNotFound(campaignId);
   const base = `/campanhas/${campaign.id}`;
   const isGm = campaign.role === 'gm';
   const system = findSystem(campaign.systemId);
@@ -136,6 +137,9 @@ export default async function CampaignLayout({
         ) : null}
 
         <SectionTabs tabs={tabs} label="Seções da campanha" />
+        {!isGm && campaign.status === 'active' ? (
+          <TableMoments campaignId={campaign.id} userId={user.id} systemId={campaign.systemId} />
+        ) : null}
         {children}
       </div>
     </CampaignColorsProvider>

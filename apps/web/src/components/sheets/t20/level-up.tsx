@@ -9,6 +9,7 @@ import {
   type CharacterAbility,
   type CharacterResource,
 } from '@codexveil/database';
+import { celebrateLevelUp } from '@/components/effects/level-up-burst';
 import {
   T20_ATTRIBUTES,
   T20_RESOURCE_KEYS,
@@ -119,6 +120,7 @@ export function T20LevelUpButton(props: Props) {
 
 function Panel({
   characterId,
+  characterName,
   content,
   sheet,
   version,
@@ -193,6 +195,7 @@ function Panel({
         abilities: created,
       });
       onClose();
+      celebrateLevelUp(plan.newTotalLevel, characterName, result.summary);
     } catch (error) {
       toast({
         tone: 'danger',

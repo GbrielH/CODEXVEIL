@@ -583,3 +583,182 @@
     animation: none;
   }
 }
+
+/* ===========================================================================
+   Efeitos da mesa (2026-12-09): condições nos tokens, "Sua vez", personagem caído,
+   revelação do mestre e subida de nível.
+   =========================================================================== */
+
+/* Tokens: Amedrontado treme; Concentrado pulsa de leve. */
+@keyframes token-shake {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(0.04px, -0.02px); }
+  50% { transform: translate(-0.04px, 0.02px); }
+  75% { transform: translate(0.02px, 0.03px); }
+}
+@keyframes token-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.75; }
+}
+.token-shake { animation: token-shake 0.35s linear infinite; }
+.token-pulse { animation: token-pulse 1.6s ease-in-out infinite; }
+
+/* "Sua vez!": faixa que entra de cima e sai sozinha. */
+@keyframes moment-turn-in {
+  0% { opacity: 0; transform: translate(-50%, -30px) scale(0.9); }
+  12% { opacity: 1; transform: translate(-50%, 0) scale(1.04); }
+  20% { transform: translate(-50%, 0) scale(1); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -12px); }
+}
+.moment-turn {
+  position: fixed;
+  top: 18%;
+  left: 50%;
+  z-index: 115;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1rem 2.5rem;
+  border-radius: 1rem;
+  border: 1px solid rgb(246 196 83 / 0.6);
+  background: rgb(20 14 12 / 0.92);
+  color: #f6c453;
+  font-size: 2.25rem;
+  box-shadow: 0 0 40px -6px rgb(246 196 83 / 0.6);
+  pointer-events: none;
+  animation: moment-turn-in 2.6s ease-out forwards;
+}
+
+/* Personagem caído: a tela escurece em volta e o coração bate. */
+@keyframes moment-vignette {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes moment-heartbeat {
+  0%, 100% { transform: scale(1); }
+  15% { transform: scale(1.18); }
+  30% { transform: scale(1); }
+  45% { transform: scale(1.12); }
+}
+.moment-down {
+  position: fixed;
+  inset: 0;
+  z-index: 116;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: radial-gradient(circle at center, rgb(40 0 0 / 0.35), rgb(0 0 0 / 0.85));
+  animation: moment-vignette 0.8s ease-out;
+}
+.moment-down-card {
+  display: flex;
+  max-width: 26rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+}
+.moment-heartbeat { animation: moment-heartbeat 1.1s ease-in-out infinite; }
+
+/* Revelação: o pergaminho se desenrola de cima para baixo. */
+@keyframes moment-unroll {
+  0% { clip-path: inset(0 0 100% 0); opacity: 0.4; transform: translateY(-8px); }
+  100% { clip-path: inset(0 0 0 0); opacity: 1; transform: translateY(0); }
+}
+.moment-handout {
+  position: fixed;
+  inset: 0;
+  z-index: 116;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 0.6);
+}
+.moment-scroll {
+  display: flex;
+  width: 100%;
+  max-width: 34rem;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(232 211 163 / 0.5);
+  background: linear-gradient(180deg, rgb(48 36 28), rgb(28 20 16));
+  box-shadow: 0 20px 60px -10px rgb(0 0 0 / 0.8);
+  animation: moment-unroll 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Subida de nível: clarão dourado, cartão e faíscas subindo. */
+@keyframes levelup-flash {
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes levelup-card-in {
+  0% { opacity: 0; transform: scale(0.6); }
+  60% { opacity: 1; transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes levelup-spark {
+  0% { opacity: 0; transform: translateY(0) scale(0.6); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-70vh) scale(1.2); }
+}
+.levelup-burst {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at center, rgb(255 210 110 / 0.35), transparent 60%);
+  cursor: pointer;
+  animation: levelup-flash 4.2s ease-out forwards;
+}
+.levelup-card {
+  display: flex;
+  max-width: 28rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1.25rem 2rem;
+  border-radius: 1rem;
+  border: 1px solid rgb(246 196 83 / 0.7);
+  background: rgb(22 16 12 / 0.92);
+  text-align: center;
+  box-shadow: 0 0 60px -10px rgb(246 196 83 / 0.8);
+  animation: levelup-card-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.levelup-eyebrow { font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: rgb(232 211 163 / 0.8); }
+.levelup-title { font-family: var(--font-display), serif; font-size: 3rem; line-height: 1.1; color: #f6c453; }
+.levelup-details { font-size: 0.875rem; color: rgb(240 232 220 / 0.9); }
+.levelup-spark {
+  position: absolute;
+  bottom: -10px;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #ffd76a;
+  box-shadow: 0 0 10px #ffd76a;
+  animation: levelup-spark 2s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .token-shake,
+  .token-pulse,
+  .moment-heartbeat,
+  .levelup-spark { animation: none; }
+  .moment-turn { animation: none; transform: translate(-50%, 0); }
+  .moment-scroll,
+  .levelup-card,
+  .levelup-burst,
+  .moment-down { animation-duration: 0.01ms; }
+  /* Clima parado: as animações SMIL do SVG não obedecem ao CSS, então a camada some. */
+  .map-weather { display: none; }
+}

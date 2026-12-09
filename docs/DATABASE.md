@@ -1,5 +1,7 @@
 # Modelo de dados e migrações
 
+**2026-12-09:** `20261209100000_map_weather.sql` adiciona `session_maps.weather` (`none`, `rain`, `storm`, `snow`, `fog`, `ash`; padrão `none`), com UPDATE de coluna liberado (o RLS de mapas limita ao mestre); aplicada em produção.
+
 ## Inativação das auras recentes (2026-11-19)
 
 A migração `20261119100000_inactivate_recent_dice_auras.sql` inativa `sungod`, `tarrasque`,

@@ -3,6 +3,18 @@ import { wallBlocksSight, type WallStyle } from './wall-styles';
 
 export const MAP_ILLUMINATIONS = ['bright', 'dim', 'dark'] as const;
 export type MapIllumination = (typeof MAP_ILLUMINATIONS)[number];
+/** Clima do mapa (camada animada ligada pelo mestre). */
+export const MAP_WEATHERS = ['none', 'rain', 'storm', 'snow', 'fog', 'ash'] as const;
+export type MapWeather = (typeof MAP_WEATHERS)[number];
+export const mapWeatherLabels: Record<MapWeather, string> = {
+  none: 'Sem clima',
+  rain: 'Chuva',
+  storm: 'Tempestade',
+  snow: 'Neve',
+  fog: 'Neblina',
+  ash: 'Cinzas',
+};
+
 export const mapIlluminationLabels: Record<MapIllumination, string> = { bright: 'Clara', dim: 'Penumbra', dark: 'Escura' };
 
 export const MAP_LIGHT_KINDS = ['torch', 'lantern'] as const;

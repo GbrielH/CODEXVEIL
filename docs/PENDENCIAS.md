@@ -60,6 +60,18 @@
 
 ## Resumo
 
+**2026-12-09 (efeitos da mesa, sem commit):**
+
+- Turno: o anel do token da vez pulsa e solta uma onda no mapa; o jogador vê "Sua vez!" em qualquer aba da campanha.
+- Condições no token: Invisível translúcido, Envenenado esverdeado, Caído deitado, Paralisado/Atordoado/Petrificado acinzentados, Inconsciente apagado, Amedrontado tremendo, Concentrado pulsando.
+- Clima: o mestre escolhe Chuva, Tempestade (com relâmpagos), Neve, Neblina ou Cinzas no mapa. Nova coluna `session_maps.weather` (migração `20261209100000_map_weather.sql`, aplicada em produção depois do dry-run). Teste de RLS: o mestre altera, o jogador vê e não altera, valor inválido é recusado.
+- Revelações: quando o mestre revela algo, o pergaminho se desenrola para o jogador, com imagem e texto.
+- Personagem caído (0 PV): a tela escurece, o coração bate e aparece o lembrete da regra do sistema.
+- Subida de nível (D&D e T20): clarão dourado, faíscas e o resumo do que ganhou.
+- Movimento reduzido no sistema desliga as animações; o clima some nesse caso.
+- Fora do escopo: o app (mapa e ficha do celular) ainda não tem esses efeitos.
+- Verificações: `pnpm check` 20/20 (web +2 testes, mapa +1 RLS) e `pnpm build` 2/2. Efeitos não vistos no navegador.
+
 **2026-12-09 (continuação da auditoria, sem commit):**
 
 - P1.1: a Especialização entra na subida de nível como escolha guiada, no site e no app. Vale para ladino 1/6, bardo 2/9, patrulheiro 2/9 e mago 2 (Estudioso, perícias restritas). As opções são as perícias com proficiência, inclusive a que o multiclasse acabou de dar.

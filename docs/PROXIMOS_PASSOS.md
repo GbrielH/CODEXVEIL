@@ -2790,3 +2790,17 @@ Verificações: `pnpm check` (20 tarefas) e `pnpm build` passaram. Envio e efeit
   3. P1.6 (Ordem 2): tabela de nível × patamar, que não está nos playtests;
   4. P1.7: inventário e Escassez no Assimilação;
   5. P2.8: reproduzir o link da sessão.
+
+### 2026-12-09 — Efeitos da mesa (turno, condições, clima, revelações, queda e nível)
+
+- Concluído no site:
+  - anel do turno pulsando e "Sua vez!";
+  - aparência dos tokens por condição;
+  - clima do mapa;
+  - revelação em pergaminho;
+  - aviso de personagem caído;
+  - comemoração da subida de nível.
+- Pendente:
+  1. migração `20261209100000_map_weather.sql` aplicada em produção;
+  2. ver os efeitos no navegador;
+  3. levar clima, condições e momentos ao app.

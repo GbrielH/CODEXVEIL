@@ -29,6 +29,7 @@ import {
   MAP_ICON_KINDS,
   MAP_CONDITIONS,
   MAP_ILLUMINATIONS,
+  MAP_WEATHERS,
   MAP_LIGHT_KINDS,
   MAP_AREA_KINDS,
   TOKEN_SIZES,
@@ -40,6 +41,7 @@ import {
   paintFog,
   paintMapTexture,
   mapIlluminationLabels,
+  mapWeatherLabels,
   mapLightLabels,
   pointInPolygon,
   rectsFromCells,
@@ -968,6 +970,9 @@ export function MapManager({ campaignId, sessions, sessionId, systemId, characte
               </label>
               <SelectField id={`${id}-iluminacao`} label="Iluminação" value={map.illumination} onChange={(event) => patchMap({ illumination: event.target.value as SessionMap['illumination'] })}>
                 {MAP_ILLUMINATIONS.map((illumination) => <option key={illumination} value={illumination}>{mapIlluminationLabels[illumination]}</option>)}
+              </SelectField>
+              <SelectField id={`${id}-clima`} label="Clima" value={map.weather} onChange={(event) => patchMap({ weather: event.target.value as SessionMap['weather'] })}>
+                {MAP_WEATHERS.map((weather) => <option key={weather} value={weather}>{mapWeatherLabels[weather]}</option>)}
               </SelectField>
               <div className="flex flex-wrap gap-4 sm:col-span-3 lg:col-span-6">
                 <CheckboxField id={`${id}-grade`} label="Mostrar linhas da grade" checked={map.showGrid} onChange={(event) => patchMap({ showGrid: event.target.checked })} />

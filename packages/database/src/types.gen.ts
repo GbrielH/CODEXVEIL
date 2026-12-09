@@ -2636,6 +2636,7 @@ export type Database = {
           show_grid: boolean;
           updated_at: string;
           walls: Json;
+          weather: string;
         };
         Insert: {
           areas?: Json;
@@ -2662,6 +2663,7 @@ export type Database = {
           show_grid?: boolean;
           updated_at?: string;
           walls?: Json;
+          weather?: string;
         };
         Update: {
           areas?: Json;
@@ -2688,6 +2690,7 @@ export type Database = {
           show_grid?: boolean;
           updated_at?: string;
           walls?: Json;
+          weather?: string;
         };
         Relationships: [
           {

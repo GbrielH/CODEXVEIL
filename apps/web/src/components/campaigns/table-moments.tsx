@@ -1,0 +1,207 @@
+'use client';
+
+import {
+  getCampaignTurn,
+  listCampaignHandouts,
+  listCharacterResources,
+  signedMediaUrls,
+  type CampaignHandout,
+} from '@codexveil/database';
+import { HeartCrack, ScrollText, Swords } from 'lucide-react';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { campaignPath } from '@/lib/routes';
+import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { useRealtimeRefresh } from '@/lib/use-realtime';
+
+/** Lembrete de regra quando o personagem cai, por sistema. */
+const DOWN_HINT: Record<string, string> = {
+  dnd5e: 'No seu turno, faça um teste de resistência contra a morte.',
+  tormenta20: 'Você está sangrando: no início do seu turno, faça um teste de Constituição.',
+  ordem2: 'Faça o teste de lesão (Físico + Vigor) na ficha.',
+  assimilacao: 'A Saúde chegou ao fim. Fale com o mestre sobre o destino do personagem.',
+};
+
+type Moment =
+  | { kind: 'turn'; name: string }
+  | { kind: 'down'; name: string }
+  | { kind: 'handout'; handout: CampaignHandout; imageUrl: string | null };
+
+/**
+ * Momentos da mesa para o jogador, em qualquer aba da campanha: "Sua vez!" quando o turno chega ao
+ * personagem dele, a entrada de uma revelação nova do mestre e o aviso quando o personagem cai a
+ * 0 PV. Cada um aparece uma vez, na mudança (não ao abrir a página).
+ */
+export function TableMoments({
+  campaignId,
+  userId,
+  systemId,
+}: {
+  campaignId: string;
+  userId: string;
+  systemId: string;
+}) {
+  const [moment, setMoment] = useState<Moment | null>(null);
+  const characters = useRef<{ id: string; name: string }[] | null>(null);
+  const lastTurn = useRef<string | null | undefined>(undefined);
+  const downBefore = useRef<Map<string, boolean>>(new Map());
+  const seenHandouts = useRef<Set<string> | null>(null);
+
+  const loadCharacters = useCallback(async () => {
+    if (characters.current) return characters.current;
+    const { data } = await getSupabaseBrowserClient()
+      .from('characters')
+      .select('id, name')
+      .eq('campaign_id', campaignId)
+      .eq('owner_id', userId);
+    characters.current = data ?? [];
+    return characters.current;
+  }, [campaignId, userId]);
+
+  const checkTurn = useCallback(async () => {
+    const own = await loadCharacters();
+    const turn = await getCampaignTurn(getSupabaseBrowserClient(), campaignId).catch(() => null);
+    const active = turn?.status === 'active' ? (turn.activeCharacterId ?? null) : null;
+    const previous = lastTurn.current;
+    lastTurn.current = active;
+    if (previous === undefined || active === previous || !active) return;
+    const mine = own.find((entry) => entry.id === active);
+    if (mine) setMoment({ kind: 'turn', name: mine.name });
+  }, [campaignId, loadCharacters]);
+
+  const checkHealth = useCallback(async () => {
+    const own = await loadCharacters();
+    for (const character of own) {
+      const resources = await listCharacterResources(
+        getSupabaseBrowserClient(),
+        character.id,
+      ).catch(() => []);
+      const health = resources.find((resource) => resource.display === 'health');
+      const down = Boolean(health && (health.max ?? 0) > 0 && health.current <= 0);
+      const before = downBefore.current.get(character.id);
+      downBefore.current.set(character.id, down);
+      if (before === false && down) setMoment({ kind: 'down', name: character.name });
+    }
+  }, [loadCharacters]);
+
+  const checkHandouts = useCallback(async () => {
+    const client = getSupabaseBrowserClient();
+    const handouts = (await listCampaignHandouts(client, campaignId).catch(() => [])).filter(
+      (handout) => handout.isRevealed,
+    );
+    if (!seenHandouts.current) {
+      seenHandouts.current = new Set(handouts.map((handout) => handout.id));
+      return;
+    }
+    const fresh = handouts.find((handout) => !seenHandouts.current!.has(handout.id));
+    for (const handout of handouts) seenHandouts.current.add(handout.id);
+    if (!fresh) return;
+    const urls = fresh.imagePath ? await signedMediaUrls(client, [fresh.imagePath]) : {};
+    setMoment({
+      kind: 'handout',
+      handout: fresh,
+      imageUrl: fresh.imagePath ? (urls[fresh.imagePath] ?? null) : null,
+    });
+  }, [campaignId]);
+
+  useEffect(() => {
+    void checkTurn();
+    void checkHealth();
+    void checkHandouts();
+  }, [checkTurn, checkHealth, checkHandouts]);
+
+  useRealtimeRefresh(
+    `momentos-turno:${campaignId}`,
+    [{ table: 'campaign_turns', filter: `campaign_id=eq.${campaignId}` }],
+    () => void checkTurn(),
+  );
+  useRealtimeRefresh(
+    `momentos-vida:${campaignId}`,
+    [{ table: 'character_resources' }],
+    () => void checkHealth(),
+  );
+  useRealtimeRefresh(
+    `momentos-revelacoes:${campaignId}`,
+    [{ table: 'campaign_handouts', filter: `campaign_id=eq.${campaignId}` }],
+    () => void checkHandouts(),
+  );
+
+  // "Sua vez" some sozinho; os outros esperam a pessoa fechar.
+  useEffect(() => {
+    if (moment?.kind !== 'turn') return;
+    const timer = window.setTimeout(() => setMoment(null), 2600);
+    return () => window.clearTimeout(timer);
+  }, [moment]);
+
+  if (!moment) return null;
+
+  if (moment.kind === 'turn')
+    return (
+      <div className="moment-turn" role="status" aria-live="assertive">
+        <Swords className="h-8 w-8" aria-hidden="true" />
+        <span className="font-display">Sua vez!</span>
+        <span className="text-sm text-fg-secondary">{moment.name}</span>
+      </div>
+    );
+
+  if (moment.kind === 'down')
+    return (
+      <div className="moment-down" role="alertdialog" aria-label={`${moment.name} caiu`}>
+        <div className="moment-down-card">
+          <HeartCrack className="moment-heartbeat h-12 w-12 text-ember-300" aria-hidden="true" />
+          <p className="font-display text-3xl text-fg">{moment.name} caiu</p>
+          {DOWN_HINT[systemId] ? (
+            <p className="text-sm text-fg-secondary">{DOWN_HINT[systemId]}</p>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setMoment(null)}
+            className="mt-2 rounded-md border border-line px-4 py-2 text-sm text-fg hover:bg-hover"
+          >
+            Entendi
+          </button>
+        </div>
+      </div>
+    );
+
+  return (
+    <div className="moment-handout" role="dialog" aria-label={`Revelação: ${moment.handout.title}`}>
+      <div className="moment-scroll">
+        <p className="flex items-center gap-2 text-xs tracking-wider text-fg-muted uppercase">
+          <ScrollText className="h-4 w-4" aria-hidden="true" /> O mestre revelou
+        </p>
+        <h2 className="font-display text-2xl text-fg">{moment.handout.title}</h2>
+        {moment.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- URL assinada e temporária.
+          <img
+            src={moment.imageUrl}
+            alt=""
+            className="max-h-[45vh] w-full rounded-md border border-line object-contain"
+          />
+        ) : null}
+        {moment.handout.body ? (
+          <p className="line-clamp-6 text-sm whitespace-pre-wrap text-fg-secondary">
+            {moment.handout.body}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={campaignPath(campaignId, '/revelacoes') as Route}
+            onClick={() => setMoment(null)}
+            className="rounded-md bg-fg-brand px-3 py-1.5 text-sm font-medium text-bg"
+          >
+            Abrir revelações
+          </Link>
+          <button
+            type="button"
+            onClick={() => setMoment(null)}
+            className="rounded-md px-3 py-1.5 text-sm text-fg-muted hover:bg-hover"
+          >
+            Fechar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

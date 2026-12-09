@@ -14,6 +14,8 @@ import {
   type MapArea,
   type MapDrawing,
   type MapIllumination,
+  type MapWeather,
+  MAP_WEATHERS,
   type MapLight,
   type MapTokenCondition,
   type TokenSize,
@@ -70,6 +72,8 @@ export interface SessionMap {
   images: MapImage[];
   illumination: MapIllumination;
   lights: MapLight[];
+  /** Clima animado sobre o mapa. */
+  weather: MapWeather;
 }
 
 export type MapTokenKind = 'character' | 'creature' | 'marker';
@@ -98,7 +102,7 @@ export interface MapToken {
 }
 
 const MAP_COLUMNS =
-  'id, campaign_id, session_id, name, image_path, image_scale, image_offset_x, image_offset_y, cols, rows, show_grid, fog_enabled, fog_revealed, line_of_sight, walls, is_active, fog_auto_reveal, areas, drawings, images, illumination, lights' as const;
+  'id, campaign_id, session_id, name, image_path, image_scale, image_offset_x, image_offset_y, cols, rows, show_grid, fog_enabled, fog_revealed, line_of_sight, walls, is_active, fog_auto_reveal, areas, drawings, images, illumination, lights, weather' as const;
 const TOKEN_COLUMNS =
   'id, map_id, campaign_id, kind, character_id, creature_id, label, x, y, size, is_hidden, vision_radius, image_path, conditions, darkvision_radius, light_bright_radius, light_dim_radius, owner_id' as const;
 
@@ -126,6 +130,7 @@ type MapRow = Pick<
   | 'images'
   | 'illumination'
   | 'lights'
+  | 'weather'
 >;
 type TokenRow = Pick<
   Tables<'map_tokens'>,
@@ -220,6 +225,9 @@ function toMap(row: MapRow): SessionMap {
     illumination:
       row.illumination === 'dim' || row.illumination === 'dark' ? row.illumination : 'bright',
     lights: parseMapLights(row.lights),
+    weather: (MAP_WEATHERS as readonly string[]).includes(row.weather)
+      ? (row.weather as MapWeather)
+      : 'none',
   };
 }
 
@@ -347,6 +355,7 @@ export type SessionMapPatch = Partial<
     | 'images'
     | 'illumination'
     | 'lights'
+    | 'weather'
   >
 >;
 
@@ -374,6 +383,7 @@ export async function updateSessionMap(
   if (patch.drawings !== undefined) update.drawings = patch.drawings;
   if (patch.illumination !== undefined) update.illumination = patch.illumination;
   if (patch.lights !== undefined) update.lights = patch.lights as unknown as Json;
+  if (patch.weather !== undefined) update.weather = patch.weather;
   const { data, error } = await client
     .from('session_maps')
     .update(update)
