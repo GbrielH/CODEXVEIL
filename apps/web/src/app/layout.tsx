@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Alegreya, Cinzel, Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { CinematicIntro, INTRO_HEAD_SCRIPT } from '@/components/brand/cinematic-intro';
 import { ToastProvider } from '@/components/ui/toast';
 import { siteUrl } from '@/lib/env';
 import './globals.css';
@@ -46,7 +47,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${cinzel.variable} ${inter.variable} ${alegreya.variable}`}
       suppressHydrationWarning
     >
-      <head></head>
+      <head>
+        {/* Abertura: quem já viu nesta sessão (ou pede menos movimento) não a vê, sem piscar. */}
+        <script dangerouslySetInnerHTML={{ __html: INTRO_HEAD_SCRIPT }} />
+      </head>
       <body>
         <a
           href="#conteudo"
@@ -54,6 +58,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           Pular para o conteúdo
         </a>
+        <CinematicIntro />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

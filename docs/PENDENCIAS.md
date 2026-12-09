@@ -60,7 +60,15 @@
 
 ## Resumo
 
-**2026-12-09 (efeitos da mesa, sem commit):**
+**2026-12-09 (abertura cinematográfica, sem commit):**
+
+- Ao abrir o site, uma abertura de cerca de 5,6 s: faixas de cinema, brasas subindo, círculo mágico com runas desenhado na tela, um d20 que cai e crava 20, clarão com onda de choque e o título CODEXVEIL letra a letra com o lema "Toda lenda começa com uma rolagem".
+- Aparece uma vez por sessão do navegador (`sessionStorage`); um script no `<head>` a esconde antes da pintura quando já foi vista ou quando o sistema pede movimento reduzido, sem piscar.
+- Pular: botão "Pular abertura", clique em qualquer lugar, Esc, Enter ou Espaço.
+- Arquivos: `apps/web/src/components/brand/cinematic-intro.tsx`, estilos `cinema-*` em `globals.css`, montada no `app/layout.tsx`.
+- Verificações: `pnpm check` 20/20 e `pnpm build` 2/2. Abertura não vista no navegador.
+
+**2026-12-09 (efeitos da mesa):**
 
 - Turno: o anel do token da vez pulsa e solta uma onda no mapa; o jogador vê "Sua vez!" em qualquer aba da campanha.
 - Condições no token: Invisível translúcido, Envenenado esverdeado, Caído deitado, Paralisado/Atordoado/Petrificado acinzentados, Inconsciente apagado, Amedrontado tremendo, Concentrado pulsando.

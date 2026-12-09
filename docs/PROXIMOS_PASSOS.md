@@ -2800,7 +2800,12 @@ Verificações: `pnpm check` (20 tarefas) e `pnpm build` passaram. Envio e efeit
   - revelação em pergaminho;
   - aviso de personagem caído;
   - comemoração da subida de nível.
-- Pendente:
-  1. migração `20261209100000_map_weather.sql` aplicada em produção;
-  2. ver os efeitos no navegador;
-  3. levar clima, condições e momentos ao app.
+- Migração `20261209100000_map_weather.sql` aplicada em produção.
+- Pendente: ver os efeitos no navegador; levar clima, condições e momentos ao app.
+
+### 2026-12-09 — Abertura cinematográfica do site
+
+- Concluído no site: abertura de cerca de 5,6 s (faixas de cinema, brasas, círculo de runas, d20 que
+  crava 20, clarão e título letra a letra), uma vez por sessão, com pular por botão, clique ou
+  teclado; desligada com movimento reduzido.
+- Pendente: ver a abertura no navegador (desktop e celular).
