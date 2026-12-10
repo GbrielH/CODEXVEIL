@@ -1,5 +1,6 @@
 'use client';
 
+import { fearHorror, fearStruck } from '@/components/effects/screen-fx';
 import {
   adjustCharacterResource,
   saveCharacterSheet,
@@ -229,6 +230,7 @@ function Ordem2SheetBody({
           value: ordem2Damage(result, options.weapon || 'RA'),
         };
       setLast(test);
+      if (result.fear !== null && fearStruck(result)) fearHorror(result.fear);
       setSteps(0);
       setBonus(0);
       if (result.fearEnds && sheet.fearDie) await save({ ...sheet, fearDie: 0 });

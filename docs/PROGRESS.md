@@ -104,7 +104,23 @@ Próximo passo exato: conferir as doze cenas e seus sons em “Meus dados” na 
 
 Próximo passo exato: conferir as novas cenas e sons em “Meus dados” na produção.
 
-> Documento de retomada. Última atualização: **2026-12-10 (2ª rodada de pendências, sem commit).**
+> Documento de retomada. Última atualização: **2026-12-10 (imersão da mesa, só visual).**
+
+**2026-12-10 (imersão da mesa, só visual):**
+
+- **PV crítico:** com o próprio personagem acima de 0 e até 25% do PV máximo, a borda da tela pulsa em vermelho, em qualquer aba da campanha (`lib/table-moments.ts` `isHpCritical`).
+- **Capítulo da sessão:** quando o mestre muda uma sessão publicada para "Em andamento", o jogador vê "Capítulo N", o título e, em "Anteriormente…", o resumo da última sessão que tem resumo (`startedChapter`). Sessão não publicada não abre o capítulo, porque o jogador não a enxerga.
+- **Troca de cena:** quando o mestre troca o mapa ativo, a tela escurece com névoa e mostra o nome do mapa por cerca de 3 s.
+- **Ampulheta do turno:** no quadro de turno, uma ampulheta esvazia em 1 minuto e o tempo corrido aparece ("1:12 neste turno"). É só lembrete: o tempo é contado no navegador de quem vê e nada acontece quando acaba.
+- **Dado de Pavor (Ordem 2):** quando o pavor anula algum dado do teste, a tela pisca, distorce e escurece com "PAVOR N".
+- **Caos (Triangle Agency):** cada rolagem que gera Caos mostra o selo vermelho "CAOS +N — A AGÊNCIA AGRADECE" no canto.
+- **Descanso (D&D):** descanso curto ou longo mostra uma fogueira com brasas subindo.
+- **Temas por sistema:** cada campanha ganha um fundo próprio atrás das páginas: dourado (D&D), vermelho (Tormenta20), linhas de estática e vermelho escuro (Ordem 2), faixa vermelha corporativa (Triangle) e manchas orgânicas (Assimilação). As cores do texto não mudam.
+- **Preferência de efeitos:** com "Leves" (padrão no celular) os efeitos ficam curtos e sem partículas, tremor ou chamas dançando; com "Desligados" ou "reduzir movimento" no sistema os efeitos de tela (pavor, Caos, fogueira) não aparecem e o resto fica parado.
+- Arquivos: `components/effects/screen-fx.ts`, `components/campaigns/table-moments.tsx`, `components/campaigns/turn-status.tsx`, estilos no fim de `app/globals.css`, `data-system` no layout da campanha. Teste `lib/table-moments.test.ts`: 7 casos.
+- Sem migração, sem mudança nativa, sem regra, cálculo ou permissão nova. O app não mudou.
+- Verificações: `pnpm check` 20/20 (web 41 testes) e `pnpm build` 2/2. Nada visto no navegador nem no Android.
+- Ficou para depois: som ambiente e música (precisam de arquivos de áudio e mudo por jogador), reações rápidas (precisam de canal ao vivo novo), prévia de área de efeito e rastro de movimento no mapa, dano flutuante sobre o token, noite e amanhecer (precisam de migração), mapa vivo, diário da campanha, molduras por classe, carta de loot, NPC com expressão, apresentação do jogador e modo teatro do mestre, e o resumo pelo Tomo (o capítulo usa o resumo que o mestre escreveu).
 
 **2026-12-10 (2ª rodada de pendências, sem commit):**
 

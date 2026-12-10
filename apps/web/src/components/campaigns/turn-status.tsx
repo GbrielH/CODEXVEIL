@@ -4,7 +4,7 @@ import { encounterStatusLabels, getCampaignTurn, type CampaignTurn } from '@code
 import { turnModeLabels } from '@codexveil/domain';
 import { dnd5eActions, dnd5eTurnGuides } from '@codexveil/rpg-systems/dnd5e';
 import { Hourglass } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { ColoredName } from '@/components/dice/campaign-colors';
 import { Ordem2Phases } from '@/components/gm/ordem2-phases';
 import { Badge } from '@/components/ui/badge';
@@ -92,6 +92,9 @@ export function TurnStatus({
           {mine ? 'É a sua vez!' : turn.activeName ? `Vez de ${turn.activeName}` : 'Vez do mestre'}
         </p>
       ) : null}
+      {active ? (
+        <TurnHourglass key={`${turn.round}:${turn.activeCharacterId ?? turn.activeName ?? ''}`} />
+      ) : null}
       {active && systemId === 'ordem2' ? (
         <div className="mt-3">
           <Ordem2Phases round={turn.round} phase={turn.phase} canManage={false} />
@@ -135,5 +138,36 @@ export function TurnStatus({
         </div>
       ) : null}
     </Card>
+  );
+}
+
+/** Segundos de uma volta da ampulheta (só visual; o turno não tem limite de tempo). */
+const HOURGLASS_SECONDS = 60;
+
+/**
+ * Ampulheta do turno: esvazia em um minuto desde que a vez mudou (contado no navegador de quem
+ * vê) e mostra o tempo corrido. Só um lembrete visual; nada acontece quando o tempo passa.
+ */
+function TurnHourglass() {
+  const [started] = useState(() => Date.now());
+  const [now, setNow] = useState(started);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const elapsed = Math.max(0, Math.floor((now - started) / 1000));
+  const minutes = Math.floor(elapsed / 60);
+  const seconds = String(elapsed % 60).padStart(2, '0');
+  return (
+    <p className="mt-1 flex items-center gap-2 text-xs text-fg-muted">
+      <span
+        className="turn-hourglass"
+        style={{ '--hourglass-seconds': `${HOURGLASS_SECONDS}s` } as CSSProperties}
+        aria-hidden="true"
+      />
+      <span aria-label="Tempo do turno">
+        {minutes}:{seconds} neste turno
+      </span>
+    </p>
   );
 }

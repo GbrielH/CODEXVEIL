@@ -2841,3 +2841,14 @@ Verificações: `pnpm check` (20 tarefas) e `pnpm build` passaram. Envio e efeit
   4. Ordem 2 Beta 1.1, quando o PDF chegar.
   5. Reserva de Caos acumulada da campanha (Triangle), que precisa de coluna nova.
   6. Telas de equilíbrio, fechadura e ajuda do Ordem 2.
+
+### 2026-12-10 — Imersão da mesa (só visual)
+
+- Concluído: PV crítico, capítulo da sessão com o resumo anterior, troca de cena, ampulheta do turno, susto do Dado de Pavor (Ordem 2), selo de Caos (Triangle), fogueira do descanso (D&D) e temas por sistema, todos obedecendo à preferência de efeitos.
+- Pendente, em ordem:
+  1. Conferir no navegador, com mestre e jogador, cada efeito novo.
+  2. Dano flutuante sobre o token no mapa e prévia de área de efeito.
+  3. Noite e amanhecer no mapa (migração).
+  4. Som ambiente e música por cena, com mudo por jogador.
+  5. Reações rápidas na mesa (canal ao vivo).
+  6. Diário da campanha, carta de loot e modo teatro do mestre.

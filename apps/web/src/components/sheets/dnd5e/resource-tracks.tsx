@@ -1,5 +1,6 @@
 'use client';
 
+import { restCampfire } from '@/components/effects/screen-fx';
 import {
   createCharacterResource,
   deleteCharacterResource,
@@ -187,6 +188,7 @@ function RestControls() {
       { failure: 'O descanso não foi registrado' },
     );
     if (restored === undefined) throw new Error('O descanso não foi registrado. Tente novamente.');
+    restCampfire(kind);
     await Promise.all([reloadResources(), reloadConditions()]);
   };
   return (

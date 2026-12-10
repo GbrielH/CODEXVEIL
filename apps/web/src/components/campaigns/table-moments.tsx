@@ -7,11 +7,12 @@ import {
   signedMediaUrls,
   type CampaignHandout,
 } from '@codexveil/database';
-import { HeartCrack, ScrollText, Swords } from 'lucide-react';
+import { BookOpen, HeartCrack, MapPinned, ScrollText, Swords } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { campaignPath } from '@/lib/routes';
+import { isHpCritical, startedChapter, type Chapter } from '@/lib/table-moments';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
 
@@ -26,12 +27,16 @@ const DOWN_HINT: Record<string, string> = {
 type Moment =
   | { kind: 'turn'; name: string }
   | { kind: 'down'; name: string }
-  | { kind: 'handout'; handout: CampaignHandout; imageUrl: string | null };
+  | { kind: 'handout'; handout: CampaignHandout; imageUrl: string | null }
+  | { kind: 'chapter'; chapter: Chapter }
+  | { kind: 'scene'; name: string };
 
 /**
  * Momentos da mesa para o jogador, em qualquer aba da campanha: "Sua vez!" quando o turno chega ao
  * personagem dele, a entrada de uma revelação nova do mestre e o aviso quando o personagem cai a
- * 0 PV. Cada um aparece uma vez, na mudança (não ao abrir a página).
+ * 0 PV. Cada um aparece uma vez, na mudança (não ao abrir a página). Também: a borda vermelha
+ * enquanto o personagem está com PV crítico, o capítulo (com o resumo da sessão anterior) quando
+ * o mestre começa uma sessão e o nome do lugar quando o mestre troca o mapa ativo.
  */
 export function TableMoments({
   campaignId,
@@ -47,6 +52,9 @@ export function TableMoments({
   const lastTurn = useRef<string | null | undefined>(undefined);
   const downBefore = useRef<Map<string, boolean>>(new Map());
   const seenHandouts = useRef<Set<string> | null>(null);
+  const sessionStatus = useRef<Map<string, string> | null>(null);
+  const activeMap = useRef<string | null | undefined>(undefined);
+  const [critical, setCritical] = useState<Set<string>>(new Set());
 
   const loadCharacters = useCallback(async () => {
     if (characters.current) return characters.current;
@@ -72,6 +80,7 @@ export function TableMoments({
 
   const checkHealth = useCallback(async () => {
     const own = await loadCharacters();
+    const low = new Set<string>();
     for (const character of own) {
       const resources = await listCharacterResources(
         getSupabaseBrowserClient(),
@@ -79,11 +88,39 @@ export function TableMoments({
       ).catch(() => []);
       const health = resources.find((resource) => resource.display === 'health');
       const down = Boolean(health && (health.max ?? 0) > 0 && health.current <= 0);
+      if (health && isHpCritical(health.current, health.max)) low.add(character.id);
       const before = downBefore.current.get(character.id);
       downBefore.current.set(character.id, down);
       if (before === false && down) setMoment({ kind: 'down', name: character.name });
     }
+    setCritical(low);
   }, [loadCharacters]);
+
+  const checkSessions = useCallback(async () => {
+    const { data } = await getSupabaseBrowserClient()
+      .from('sessions')
+      .select('id, number, title, status, recap')
+      .eq('campaign_id', campaignId);
+    const sessions = data ?? [];
+    const chapter = startedChapter(sessionStatus.current, sessions);
+    sessionStatus.current = new Map(sessions.map((session) => [session.id, session.status]));
+    if (chapter) setMoment({ kind: 'chapter', chapter });
+  }, [campaignId]);
+
+  const checkScene = useCallback(async () => {
+    const { data } = await getSupabaseBrowserClient()
+      .from('session_maps')
+      .select('id, name')
+      .eq('campaign_id', campaignId)
+      .eq('is_active', true)
+      .maybeSingle();
+    const previous = activeMap.current;
+    activeMap.current = data?.id ?? null;
+    if (previous === undefined || !data || data.id === previous) return;
+    setMoment((current) =>
+      current && current.kind !== 'turn' ? current : { kind: 'scene', name: data.name },
+    );
+  }, [campaignId]);
 
   const checkHandouts = useCallback(async () => {
     const client = getSupabaseBrowserClient();
@@ -109,7 +146,9 @@ export function TableMoments({
     void checkTurn();
     void checkHealth();
     void checkHandouts();
-  }, [checkTurn, checkHealth, checkHandouts]);
+    void checkSessions();
+    void checkScene();
+  }, [checkTurn, checkHealth, checkHandouts, checkSessions, checkScene]);
 
   useRealtimeRefresh(
     `momentos-turno:${campaignId}`,
@@ -126,15 +165,88 @@ export function TableMoments({
     [{ table: 'campaign_handouts', filter: `campaign_id=eq.${campaignId}` }],
     () => void checkHandouts(),
   );
+  useRealtimeRefresh(
+    `momentos-sessoes:${campaignId}`,
+    [{ table: 'sessions', filter: `campaign_id=eq.${campaignId}` }],
+    () => void checkSessions(),
+  );
+  useRealtimeRefresh(
+    `momentos-cena:${campaignId}`,
+    [{ table: 'session_maps', filter: `campaign_id=eq.${campaignId}` }],
+    () => void checkScene(),
+  );
 
-  // "Sua vez" some sozinho; os outros esperam a pessoa fechar.
+  // "Sua vez" e a troca de cena somem sozinhos; os outros esperam a pessoa fechar.
   useEffect(() => {
-    if (moment?.kind !== 'turn') return;
-    const timer = window.setTimeout(() => setMoment(null), 2600);
+    if (moment?.kind !== 'turn' && moment?.kind !== 'scene') return;
+    const timer = window.setTimeout(() => setMoment(null), moment.kind === 'turn' ? 2600 : 3200);
     return () => window.clearTimeout(timer);
   }, [moment]);
 
-  if (!moment) return null;
+  const vignette =
+    critical.size > 0 && moment?.kind !== 'down' ? (
+      <div className="hp-critical-vignette" aria-hidden="true" />
+    ) : null;
+
+  return (
+    <>
+      {vignette}
+      {moment ? (
+        <MomentView moment={moment} close={() => setMoment(null)} {...{ campaignId, systemId }} />
+      ) : null}
+    </>
+  );
+}
+
+function MomentView({
+  moment,
+  close,
+  campaignId,
+  systemId,
+}: {
+  moment: Moment;
+  close: () => void;
+  campaignId: string;
+  systemId: string;
+}) {
+  if (moment.kind === 'scene')
+    return (
+      <div className="moment-scene" role="status" aria-live="polite">
+        <MapPinned className="h-6 w-6" aria-hidden="true" />
+        <span className="font-display">{moment.name}</span>
+      </div>
+    );
+
+  if (moment.kind === 'chapter')
+    return (
+      <div
+        className="moment-chapter"
+        role="dialog"
+        aria-label={`Capítulo ${moment.chapter.number}`}
+      >
+        <div className="moment-chapter-card">
+          <p className="flex items-center gap-2 text-xs tracking-[0.3em] text-fg-muted uppercase">
+            <BookOpen className="h-4 w-4" aria-hidden="true" /> Capítulo {moment.chapter.number}
+          </p>
+          <h2 className="font-display text-4xl text-fg-accent">{moment.chapter.title}</h2>
+          {moment.chapter.previousRecap ? (
+            <div className="text-left">
+              <p className="text-xs tracking-wider text-fg-muted uppercase">Anteriormente…</p>
+              <p className="mt-1 line-clamp-6 text-sm whitespace-pre-wrap text-fg-secondary">
+                {moment.chapter.previousRecap}
+              </p>
+            </div>
+          ) : null}
+          <button
+            type="button"
+            onClick={close}
+            className="mt-2 rounded-md bg-fg-brand px-4 py-2 text-sm font-medium text-bg"
+          >
+            Começar
+          </button>
+        </div>
+      </div>
+    );
 
   if (moment.kind === 'turn')
     return (
@@ -156,7 +268,7 @@ export function TableMoments({
           ) : null}
           <button
             type="button"
-            onClick={() => setMoment(null)}
+            onClick={close}
             className="mt-2 rounded-md border border-line px-4 py-2 text-sm text-fg hover:bg-hover"
           >
             Entendi
@@ -188,14 +300,14 @@ export function TableMoments({
         <div className="flex flex-wrap gap-2">
           <Link
             href={campaignPath(campaignId, '/revelacoes') as Route}
-            onClick={() => setMoment(null)}
+            onClick={close}
             className="rounded-md bg-fg-brand px-3 py-1.5 text-sm font-medium text-bg"
           >
             Abrir revelações
           </Link>
           <button
             type="button"
-            onClick={() => setMoment(null)}
+            onClick={close}
             className="rounded-md px-3 py-1.5 text-sm text-fg-muted hover:bg-hover"
           >
             Fechar

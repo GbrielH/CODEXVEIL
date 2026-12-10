@@ -1,5 +1,6 @@
 'use client';
 
+import { chaosStamp } from '@/components/effects/screen-fx';
 import { saveCharacterSheet } from '@codexveil/database';
 import {
   TRIANGLE_QUALITIES,
@@ -90,6 +91,7 @@ function TriangleSheetBody({ character, sheet: initial, permissions }: Props) {
     const spent = spendQualityAssurances(sheet, quality, spend);
     const result = resolveTriangleRoll(values, spent.spent, burnout);
     setLastRoll(result);
+    chaosStamp(result.chaos);
     setSpend(0);
     if (spent.spent) await save(spent.sheet);
   };
