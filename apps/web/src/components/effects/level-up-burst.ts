@@ -1,3 +1,5 @@
+import { currentEffectsLevel } from '@/lib/motion';
+
 /**
  * Comemoração da subida de nível: clarão dourado, faíscas subindo e o resumo do que o personagem
  * ganhou ("+8 PV · Especialização…"). Elemento solto no <body>, some sozinho; com movimento reduzido
@@ -5,7 +7,8 @@
  */
 export function celebrateLevelUp(level: number, name: string, summary: string): void {
   if (typeof document === 'undefined') return;
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  // Faíscas só com todos os efeitos; leves ou desligados mostram só o cartão.
+  const reduced = currentEffectsLevel() !== 'full';
   const root = document.createElement('div');
   root.className = 'levelup-burst';
   root.setAttribute('role', 'status');

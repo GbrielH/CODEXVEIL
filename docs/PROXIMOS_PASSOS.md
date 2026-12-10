@@ -2809,3 +2809,17 @@ Verificações: `pnpm check` (20 tarefas) e `pnpm build` passaram. Envio e efeit
   crava 20, clarão e título letra a letra), uma vez por sessão, com pular por botão, clique ou
   teclado; desligada com movimento reduzido.
 - Pendente: ver a abertura no navegador (desktop e celular).
+
+### 2026-12-10 — Efeitos visuais com preferência e dano flutuante
+
+- Concluído: preferência "Efeitos visuais" no Perfil (Automático, Todos, Leves, Desligados); dano e
+  cura flutuando da barra de vida; PV acompanha a CON no app (T20).
+- Já existiam antes da lista de ideias: dados 3D com crítico e falha, "Sua vez!", condições no
+  token, revelação em pergaminho, clima do mapa, subida de nível e a abertura.
+- Pendente da lista de ideias (por ordem): dano flutuante sobre o token no mapa; hora do dia e
+  tochas (precisa de migração para novos valores de clima/iluminação); som ambiente por cena com
+  botão mudo; temas por sistema; capítulo na abertura da sessão; diário da campanha; tela de
+  descanso.
+- Pendente da verificação: P1.5 (Triangle, precisa do livro), P1.6 (Ordem 2), P1.7 (inventário e
+  Escassez), P1.4 (restrições restantes de chassi e fonte), P1.10 (contagens no banco), P2.8 (link
+  da sessão), Duelismo com empunhadura, reteste no navegador e no Android.

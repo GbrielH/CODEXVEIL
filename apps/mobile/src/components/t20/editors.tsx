@@ -11,6 +11,8 @@ import {
   T20_SKILLS,
   T20_SKILL_IDS,
   t20AttributeLabels,
+  t20HitPointsAfterConstitution,
+  t20Level,
   t20SizeLabels,
   type T20Sheet,
   type T20Size,
@@ -52,9 +54,17 @@ export function T20SkillsEditor({ sheet, onSave, onCancel }: { sheet: T20Sheet; 
   const save = async () => {
     setBusy(true);
     try {
+      // A Constituição entra no PV de cada nível: o PV máximo acompanha a mudança, como no site.
+      const conBefore = sheet.attributes.con ?? 0;
+      const conAfter = attributes.con ?? 0;
+      const max =
+        conAfter === conBefore
+          ? sheet.hitPoints.max
+          : t20HitPointsAfterConstitution(sheet.hitPoints.max, conBefore, conAfter, t20Level(sheet));
       await onSave({
         ...sheet,
         attributes,
+        hitPoints: { ...sheet.hitPoints, max },
         skills: {
           ...sheet.skills,
           trained: T20_SKILL_IDS.filter((skill) => trained.has(skill)),

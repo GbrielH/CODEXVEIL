@@ -1,7 +1,9 @@
 'use client';
 
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { useSyncExternalStore, type ReactNode } from 'react';
+import type { MotionPreference } from '@codexveil/validation';
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { MOTION_STORAGE_KEY } from '@/lib/motion';
 
 /** Chave no navegador: o menu lateral fica do jeito que a pessoa deixou. */
 const STORAGE_KEY = 'codexveil-sidebar';
@@ -43,10 +45,20 @@ export function ShellFrame({
   motion,
   children,
 }: {
-  motion: 'system' | 'reduce';
+  motion: MotionPreference;
   children: ReactNode;
 }) {
   const collapsed = useCollapsed();
+  // Efeitos soltos no <body> (subida de nível, momentos, abertura) leem a preferência no <html>;
+  // o navegador guarda uma cópia para a abertura respeitá-la antes de carregar o perfil.
+  useEffect(() => {
+    document.documentElement.dataset.motion = motion;
+    try {
+      localStorage.setItem(MOTION_STORAGE_KEY, motion);
+    } catch {
+      // Sem armazenamento: vale só nesta página.
+    }
+  }, [motion]);
   return (
     <div
       data-motion={motion}

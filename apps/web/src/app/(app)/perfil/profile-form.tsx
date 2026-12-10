@@ -3,6 +3,8 @@
 import {
   AVATAR_ICONS,
   AVATAR_LABELS,
+  MOTION_PREFERENCES,
+  motionLabels,
   type AvatarPhoto,
   type Preferences,
 } from '@codexveil/validation';
@@ -48,6 +50,30 @@ export function ProfileForm({ initial, googlePhoto }: ProfileFormProps) {
         defaultValue={state.values?.bio ?? initial.bio}
         error={state.fieldErrors?.bio}
       />
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-sm font-medium text-fg">Efeitos visuais</legend>
+        <p className="text-xs text-fg-muted">
+          Clima no mapa, faíscas da subida de nível, abertura e animações da mesa. Se o sistema
+          pedir menos movimento, os efeitos ficam desligados de qualquer jeito.
+        </p>
+        <div className="flex flex-col gap-1.5">
+          {MOTION_PREFERENCES.map((option) => (
+            <label
+              key={option}
+              className="flex cursor-pointer items-center gap-2 text-sm text-fg-secondary"
+            >
+              <input
+                type="radio"
+                name="motion"
+                value={option}
+                defaultChecked={initial.preferences.motion === option}
+                className="accent-wine-400"
+              />
+              {motionLabels[option]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium text-fg">Retrato</legend>
         <p className="text-xs text-fg-muted">

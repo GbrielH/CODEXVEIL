@@ -104,9 +104,19 @@ Próximo passo exato: conferir as doze cenas e seus sons em “Meus dados” na 
 
 Próximo passo exato: conferir as novas cenas e sons em “Meus dados” na produção.
 
-> Documento de retomada. Última atualização: **2026-12-09 (abertura cinematográfica, sem commit).**
+> Documento de retomada. Última atualização: **2026-12-10 (efeitos visuais e itens da verificação, sem commit).**
 
-**2026-12-09 (abertura cinematográfica, sem commit):**
+**2026-12-10 (efeitos visuais e itens da verificação, sem commit):**
+
+- Preferência "Efeitos visuais" no Perfil, com quatro opções: Automático (todos no computador, leves no celular, abaixo de 640 px), Todos, Leves (sem clima no mapa nem faíscas) e Desligados. O "reduzir movimento" do sistema continua desligando tudo. A preferência já existia no esquema (`preferences.motion`), mas não tinha seletor, e salvar o perfil a voltava para o padrão. Agora fica no `<html data-motion>` e numa cópia no navegador, que a abertura lê antes de carregar (`apps/web/src/lib/motion.ts`, teste `motion.test.ts`: 3 casos).
+- Dano e cura: o número sobe da barra de vida (vermelho no dano, verde na cura) e a barra pisca. Vale na barra compartilhada (ficha D&D, grupo da campanha, rastreador de combate, painel do mestre) e na barra de PV da ficha do Tormenta20 (`components/characters/hp-change.tsx`). Abrir a ficha não mostra número.
+- P0.5 no app: editar a Constituição na ficha Tormenta20 do celular ajusta o PV máximo da ficha e da trilha de PV, pela mesma regra do site (`t20HitPointsAfterConstitution`).
+- Golems antigos com deslocamento 3 m: sem reparo automático, porque mexeria em fichas reais. Correção manual em "Ajustar números".
+- P1.8 Exaustão: conferido que o site e o app já baixam 1 nível no descanso longo (o cliente chama o RPC e depois ajusta a condição). A operação não é atômica; ficou como está.
+- Sem migração e sem mudança nativa.
+- Verificações: `pnpm check` 20/20 e `pnpm build` 2/2. Nada visto no navegador nem no Android.
+
+**2026-12-09 (abertura cinematográfica):**
 
 - Ao abrir o site, uma abertura de cerca de 5,6 s: faixas de cinema, brasas subindo, círculo mágico com runas desenhado na tela, um d20 que cai e crava 20, clarão com onda de choque e o título CODEXVEIL letra a letra com o lema "Toda lenda começa com uma rolagem".
 - Aparece uma vez por sessão do navegador (`sessionStorage`); um script no `<head>` a esconde antes da pintura quando já foi vista ou quando o sistema pede movimento reduzido, sem piscar.

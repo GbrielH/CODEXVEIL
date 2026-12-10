@@ -72,13 +72,15 @@ const navItems: NavItem[] = [
   },
 ];
 
+import type { MotionPreference } from '@codexveil/validation';
+
 interface AppShellProps {
   displayName: string;
   /** Retrato escolhido no perfil. */
   avatarIcon?: AvatarIcon | null;
   /** Mostra o card do assistente de IA (só com a chave configurada no servidor). */
   assistant?: boolean;
-  motion: 'system' | 'reduce';
+  motion: MotionPreference;
   children: ReactNode;
 }
 

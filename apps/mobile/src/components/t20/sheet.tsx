@@ -759,6 +759,9 @@ function T20SheetBody(props: Props) {
           onCancel={() => setEditingSkills(false)}
           onSave={async (next) => {
             await saveSheet(next);
+            // A CON mudou o PV máximo da ficha: a trilha de PV acompanha a mesma diferença.
+            const hpDiff = next.hitPoints.max - sheet.hitPoints.max;
+            if (hp && hpDiff !== 0) await adjust(T20_RESOURCE_KEYS.hitPoints, 'set_max', Math.max(1, (hp.max ?? sheet.hitPoints.max) + hpDiff));
             setEditingSkills(false);
           }}
         />

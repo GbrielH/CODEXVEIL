@@ -1020,3 +1020,76 @@ html[data-intro='off'] .cinema-intro { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .cinema-intro { display: none; }
 }
+
+/* ===========================================================================
+   Nível de efeitos (preferência do perfil em <html data-motion>, 2026-12-10).
+   "light" (e o automático no celular) tira os efeitos pesados; "reduce" desliga as animações.
+   =========================================================================== */
+html[data-motion='light'] .map-weather,
+html[data-motion='reduce'] .map-weather,
+html[data-motion='reduce'] .cinema-intro,
+html[data-motion='reduce'] .hp-float {
+  display: none;
+}
+@media (max-width: 639px) {
+  html[data-motion='system'] .map-weather {
+    display: none;
+  }
+}
+html[data-motion='reduce'] .token-shake,
+html[data-motion='reduce'] .token-pulse,
+html[data-motion='reduce'] .moment-heartbeat,
+html[data-motion='reduce'] .levelup-spark {
+  animation: none;
+}
+html[data-motion='reduce'] .hp-flash {
+  display: none;
+}
+html[data-motion='reduce'] .moment-turn {
+  animation: none;
+  transform: translate(-50%, 0);
+}
+html[data-motion='reduce'] .moment-scroll,
+html[data-motion='reduce'] .levelup-card,
+html[data-motion='reduce'] .levelup-burst,
+html[data-motion='reduce'] .moment-down {
+  animation-duration: 0.01ms;
+}
+
+/* Dano e cura: o número sobe da barra de vida e some; a barra pisca. */
+@keyframes hp-float {
+  0% { opacity: 0; transform: translate(-50%, 4px) scale(0.8); }
+  15% { opacity: 1; transform: translate(-50%, -6px) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -34px) scale(1); }
+}
+.hp-float {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  pointer-events: none;
+  font-family: var(--font-display, inherit);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.75);
+  animation: hp-float 1.4s ease-out forwards;
+}
+.hp-float[data-kind='damage'] { color: rgb(248 113 113); }
+.hp-float[data-kind='heal'] { color: rgb(110 231 183); }
+@keyframes hp-flash {
+  0% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+.hp-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: hp-flash 0.7s ease-out forwards;
+}
+.hp-flash[data-kind='damage'] { background: rgb(248 113 113 / 0.75); }
+.hp-flash[data-kind='heal'] { background: rgb(110 231 183 / 0.65); }
+@media (prefers-reduced-motion: reduce) {
+  .hp-float,
+  .hp-flash { display: none; }
+}

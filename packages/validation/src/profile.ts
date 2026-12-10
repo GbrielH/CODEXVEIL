@@ -3,7 +3,9 @@ import { displayNameSchema } from './auth';
 import { optionalText } from './common';
 
 export const DENSITIES = ['comfortable', 'compact'] as const;
-export const MOTION_PREFERENCES = ['system', 'reduce'] as const;
+/** Efeitos visuais: padrão (todos; leves no celular), todos, leves ou desligados. */
+export const MOTION_PREFERENCES = ['system', 'full', 'light', 'reduce'] as const;
+export type MotionPreference = (typeof MOTION_PREFERENCES)[number];
 
 /** Retratos de perfil (imagens no código, em `public/retratos` e `assets/retratos`; o banco guarda só a chave). */
 export const AVATAR_ICONS = [
@@ -291,8 +293,10 @@ export const densityLabels: Record<(typeof DENSITIES)[number], string> = {
 };
 
 export const motionLabels: Record<(typeof MOTION_PREFERENCES)[number], string> = {
-  system: 'Seguir o sistema',
-  reduce: 'Reduzir animações',
+  system: 'Automático: todos no computador, leves no celular',
+  full: 'Todos os efeitos',
+  light: 'Leves: sem clima no mapa nem faíscas',
+  reduce: 'Desligados: sem animações de efeito',
 };
 
 export const profileUpdateSchema = z.object({

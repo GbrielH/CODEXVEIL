@@ -80,6 +80,7 @@ import { cx } from '@/lib/cx';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { T20LevelUpButton } from './level-up';
 import { GhostAura, isDown } from '@/components/characters/ghost-aura';
+import { HpChangeFloats, HpFlash, useHpChanges } from '@/components/characters/hp-change';
 
 interface T20SheetScreenProps {
   /** Compartilhar com amigos: só na aba Personagem (o dono). */
@@ -416,6 +417,8 @@ function T20SheetBody(props: T20SheetScreenProps) {
 
   const hp = resource(T20_RESOURCE_KEYS.hitPoints);
   const pm = resource(T20_RESOURCE_KEYS.manaPoints);
+  // Dano e cura sobem da barra de PV.
+  const hpChanges = useHpChanges(hp?.current ?? 0);
   const money = resource(T20_RESOURCE_KEYS.money);
   const klass = sheet.identity.classes.map((entry) => `${entry.name} ${entry.level}`).join(' / ');
 
@@ -573,7 +576,8 @@ function T20SheetBody(props: T20SheetScreenProps) {
             const max = track?.max ?? 0;
             const percent = max > 0 ? Math.max(0, Math.min(100, Math.round(((track?.current ?? 0) / max) * 100))) : 0;
             return (
-              <div key={label} className="flex flex-col gap-1.5 rounded-xl border border-line bg-charcoal-950/60 px-4 py-2.5 backdrop-blur">
+              <div key={label} className="relative flex flex-col gap-1.5 rounded-xl border border-line bg-charcoal-950/60 px-4 py-2.5 backdrop-blur">
+                {track === hp ? <HpChangeFloats items={hpChanges.items} dismiss={hpChanges.dismiss} /> : null}
                 <span className="flex justify-between text-[10px] tracking-wider text-fg-muted uppercase">
                   {label}
                   {track?.temp ? <span className="text-arcane-300">+{track.temp} temporários</span> : null}
@@ -582,8 +586,9 @@ function T20SheetBody(props: T20SheetScreenProps) {
                   {track?.current ?? '—'}
                   <span className="text-base text-fg-muted"> / {max || '—'}</span>
                 </span>
-                <span className="h-1.5 overflow-hidden rounded-full bg-charcoal-700" aria-hidden="true">
-                  <span className={`block h-full rounded-full ${percent > 25 ? color : low}`} style={{ width: `${percent}%` }} />
+                <span className="relative h-1.5 overflow-hidden rounded-full bg-charcoal-700" aria-hidden="true">
+                  <span className={`block h-full rounded-full transition-[width] duration-500 ${percent > 25 ? color : low}`} style={{ width: `${percent}%` }} />
+                  {track === hp ? <HpFlash change={hpChanges.items.at(-1)} /> : null}
                 </span>
               </div>
             );

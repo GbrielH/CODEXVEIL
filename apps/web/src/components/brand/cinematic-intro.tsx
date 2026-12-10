@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type CSSProperties } from 'react';
+import { MOTION_STORAGE_KEY } from '@/lib/motion';
 import { Emblem } from './emblem';
 
 /** Marca na sessão do navegador: a abertura roda uma vez por sessão. */
@@ -12,7 +13,7 @@ const EXIT_MS = 700;
  * Roda antes da página aparecer (no <head>): quem já viu a abertura nesta sessão, ou pede menos
  * movimento no sistema, nem chega a vê-la (sem piscar).
  */
-export const INTRO_HEAD_SCRIPT = `try{if(sessionStorage.getItem('${INTRO_STORAGE_KEY}')||matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.intro='off'}catch(e){document.documentElement.dataset.intro='off'}`;
+export const INTRO_HEAD_SCRIPT = `try{var m=localStorage.getItem('${MOTION_STORAGE_KEY}');if(m)document.documentElement.dataset.motion=m;if(m==='reduce'||sessionStorage.getItem('${INTRO_STORAGE_KEY}')||matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.intro='off'}catch(e){document.documentElement.dataset.intro='off'}`;
 
 const TITLE = 'CODEXVEIL';
 

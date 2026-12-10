@@ -1,5 +1,8 @@
+'use client';
+
 import { healthStatus, healthStatusLabels, type HealthStatus } from '@codexveil/domain';
 import { cx } from '@/lib/cx';
+import { HpChangeFloats, HpFlash, useHpChanges } from './hp-change';
 
 const barColors: Record<HealthStatus, string> = {
   healthy: 'bg-hp-healthy',
@@ -43,12 +46,14 @@ export function HealthBar({
   const status = healthStatus(value, max);
   const percent = max && max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   const tempPercent = max && max > 0 ? Math.min(100 - percent, Math.round((temp / max) * 100)) : 0;
+  const changes = useHpChanges(value);
 
   return (
-    <div className={cx('flex flex-col gap-1', className)}>
+    <div className={cx('relative flex flex-col gap-1', className)}>
+      <HpChangeFloats items={changes.items} dismiss={changes.dismiss} />
       <div
         className={cx(
-          'flex overflow-hidden rounded-full bg-sunken ring-1 ring-line',
+          'relative flex overflow-hidden rounded-full bg-sunken ring-1 ring-line',
           size === 'md' ? 'h-3' : 'h-2',
         )}
         role="meter"
@@ -65,6 +70,7 @@ export function HealthBar({
         {tempPercent > 0 ? (
           <div className="bg-hp-temp" style={{ width: `${tempPercent}%` }} />
         ) : null}
+        <HpFlash change={changes.items.at(-1)} />
       </div>
       {showValues ? (
         <div className="flex items-center justify-between gap-2 text-xs">
