@@ -1162,22 +1162,30 @@ html[data-motion='reduce'] .moment-down {
   animation: moment-scene-fog 3.2s ease-in-out forwards;
 }
 
-/* Ampulheta do turno: a areia de cima desce para baixo em um minuto. */
-@keyframes hourglass-sand {
-  from { background-size: 100% 50%, 100% 0%; }
-  to { background-size: 100% 0%, 100% 50%; }
+/* Ampulheta do turno: a barra de areia esvazia em um minuto e o ícone vira a cada 15 s. */
+@keyframes hourglass-drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }
+@keyframes hourglass-flip {
+  0%, 85% { transform: rotate(0deg); }
+  100% { transform: rotate(180deg); }
+}
+.turn-hourglass-icon { animation: hourglass-flip 15s ease-in-out infinite; }
 .turn-hourglass {
   display: inline-block;
-  width: 0.75rem;
-  height: 1.1rem;
-  border: 1px solid rgb(232 211 163 / 0.7);
-  clip-path: polygon(0 0, 100% 0, 55% 50%, 100% 100%, 0 100%, 45% 50%);
-  background-image: linear-gradient(#f6c453, #f6c453), linear-gradient(#f6c453, #f6c453);
-  background-position: top, bottom;
-  background-repeat: no-repeat;
-  background-size: 100% 50%, 100% 0%;
-  animation: hourglass-sand var(--hourglass-seconds, 60s) linear forwards;
+  width: 6rem;
+  height: 0.4rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgb(232 211 163 / 0.15);
+}
+.turn-hourglass > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #e2a13a, #f6c453);
+  transform-origin: left center;
+  animation: hourglass-drain var(--hourglass-seconds, 60s) linear forwards;
 }
 
 /* Efeitos de tela soltos (components/effects/screen-fx.ts). */
@@ -1317,13 +1325,15 @@ html[data-motion='light'] .hp-critical-vignette { animation: none; opacity: 0.8;
 
 /* Efeitos desligados ou "reduzir movimento": nada se mexe. */
 html[data-motion='reduce'] .hp-critical-vignette,
-html[data-motion='reduce'] .turn-hourglass,
+html[data-motion='reduce'] .turn-hourglass-icon,
+html[data-motion='reduce'] .turn-hourglass > span,
 html[data-motion='reduce'] .moment-chapter-card,
 html[data-motion='reduce'] .moment-scene { animation: none; }
 html[data-motion='reduce'] .screen-fx { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .hp-critical-vignette,
-  .turn-hourglass,
+  .turn-hourglass-icon,
+  .turn-hourglass > span,
   .moment-chapter-card { animation: none; }
   .moment-scene { animation-duration: 0.01ms; }
   .screen-fx { display: none; }
@@ -1340,23 +1350,40 @@ html[data-motion='reduce'] .screen-fx { display: none; }
   border-radius: 1.5rem;
 }
 .campaign-theme[data-system='dnd5e']::before {
-  background: radial-gradient(ellipse at 50% 0%, rgb(232 211 163 / 0.1), transparent 60%);
+  background: radial-gradient(ellipse at 50% 0%, rgb(232 211 163 / 0.22), transparent 65%);
 }
 .campaign-theme[data-system='tormenta20']::before {
-  background: radial-gradient(ellipse at 50% 0%, rgb(190 30 45 / 0.14), transparent 60%);
+  background: radial-gradient(ellipse at 50% 0%, rgb(200 30 45 / 0.3), transparent 65%);
 }
 .campaign-theme[data-system='ordem2']::before {
   background:
-    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 4px),
-    radial-gradient(ellipse at 50% 0%, rgb(140 0 20 / 0.14), transparent 60%);
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 50% 0%, rgb(160 0 25 / 0.32), transparent 65%);
 }
 .campaign-theme[data-system='triangle-agency']::before {
   background:
-    linear-gradient(90deg, transparent, rgb(210 30 40 / 0.5), transparent) top / 100% 2px no-repeat,
-    radial-gradient(ellipse at 50% 0%, rgb(200 210 220 / 0.08), transparent 60%);
+    linear-gradient(90deg, transparent, rgb(210 30 40 / 0.85), transparent) top / 100% 3px no-repeat,
+    radial-gradient(ellipse at 50% 0%, rgb(200 215 230 / 0.18), transparent 65%);
 }
 .campaign-theme[data-system='assimilacao']::before {
   background:
-    radial-gradient(circle at 15% 20%, rgb(90 150 60 / 0.12), transparent 35%),
-    radial-gradient(circle at 85% 60%, rgb(120 90 40 / 0.1), transparent 40%);
+    radial-gradient(circle at 15% 20%, rgb(90 160 60 / 0.25), transparent 40%),
+    radial-gradient(circle at 85% 60%, rgb(130 95 40 / 0.22), transparent 45%);
+}
+/* O banner da campanha ganha a cor do sistema na borda e no brilho. */
+.campaign-theme[data-system='dnd5e'] > header { border-color: rgb(232 211 163 / 0.5); }
+.campaign-theme[data-system='tormenta20'] > header {
+  border-color: rgb(210 40 50 / 0.6);
+  box-shadow: 0 24px 60px -30px rgb(210 40 50 / 0.9);
+}
+.campaign-theme[data-system='ordem2'] > header {
+  border-color: rgb(170 20 30 / 0.6);
+  box-shadow: 0 24px 60px -30px rgb(120 0 20 / 0.95);
+  filter: saturate(0.6) contrast(1.1);
+}
+.campaign-theme[data-system='triangle-agency'] > header { border-color: rgb(210 30 40 / 0.7); }
+.campaign-theme[data-system='assimilacao'] > header {
+  border-color: rgb(110 160 70 / 0.6);
+  box-shadow: 0 24px 60px -30px rgb(80 140 50 / 0.9);
+  filter: sepia(0.25) hue-rotate(40deg);
 }

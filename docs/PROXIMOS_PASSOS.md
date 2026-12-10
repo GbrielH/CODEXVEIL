@@ -2852,3 +2852,11 @@ Verificações: `pnpm check` (20 tarefas) e `pnpm build` passaram. Envio e efeit
   4. Som ambiente e música por cena, com mudo por jogador.
   5. Reações rápidas na mesa (canal ao vivo).
   6. Diário da campanha, carta de loot e modo teatro do mestre.
+
+### 2026-12-10 — Reteste ao vivo dos efeitos
+
+- Concluído: ampulheta visível (barra), temas mais fortes no banner, exclusão de personagem nas fichas de Ordem 2 e Triangle, e os dois personagens de teste apagados.
+- Pendente, em ordem:
+  1. Retestar o pavor (Ordem 2) e o selo de Caos (Triangle) com a publicação confirmada.
+  2. Testar capítulo, troca de cena e PV crítico com uma conta de jogador.
+  3. Repetir a troca de mapa ao vivo numa segunda conta.

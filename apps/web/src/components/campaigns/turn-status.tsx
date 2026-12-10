@@ -160,11 +160,14 @@ function TurnHourglass() {
   const seconds = String(elapsed % 60).padStart(2, '0');
   return (
     <p className="mt-1 flex items-center gap-2 text-xs text-fg-muted">
+      <Hourglass className="turn-hourglass-icon h-4 w-4 text-fg-accent" aria-hidden="true" />
       <span
         className="turn-hourglass"
         style={{ '--hourglass-seconds': `${HOURGLASS_SECONDS}s` } as CSSProperties}
         aria-hidden="true"
-      />
+      >
+        <span />
+      </span>
       <span aria-label="Tempo do turno">
         {minutes}:{seconds} neste turno
       </span>

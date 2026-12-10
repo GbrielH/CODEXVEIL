@@ -60,6 +60,17 @@
 
 ## Resumo
 
+**2026-12-10 (reteste ao vivo dos efeitos e correções):**
+
+- Teste ao vivo do responsável (produção, commit `c9055e4`): fogueira funcionou; ampulheta e temas parciais; pavor (Ordem 2) e selo de Caos (Triangle) não apareceram; capítulo, troca de cena e PV crítico sem verificar (precisam de uma conta de jogador; esses três só aparecem para jogadores, não para o mestre).
+- Pavor e Caos: o código chama os efeitos no lugar certo e usa o mesmo mecanismo da fogueira, que funcionou. A causa mais provável é o teste ter começado antes de a Vercel terminar a publicação (commit às 14:34, teste a partir das 14:39); não deu para confirmar o horário da publicação, porque a CLI da Vercel está sem login. Falta retestar.
+- Ampulheta: o ícone antigo era pequeno demais para se ver esvaziar. Agora é uma barra que esvazia em 1 minuto, com o ícone virando a cada 15 s. O contador continua mostrando o tempo corrido.
+- Temas: os fundos ficaram mais fortes e o banner ganhou a cor do sistema na borda e no brilho (Ordem 2 dessaturado, Assimilação esverdeado), porque Tormenta20, Ordem 2 e Assimilação usavam o mesmo banner.
+- Bug novo corrigido: as fichas de Ordem 2 e Triangle Agency não tinham "Excluir personagem". Agora o dono vê o cartão de exclusão abaixo da ficha (`character-sheet.tsx`). D&D, Tormenta20 e Assimilação já tinham.
+- Limpeza a pedido do responsável: "TESTE Agente Pavor" (Ordem 2) e "TESTE Agente Caos" (Triangle), sem campanha, apagados direto no banco de produção.
+- Troca de cena numa segunda aba do mesmo usuário só apareceu ao recarregar: não reproduzido. A página do mapa já assina `session_maps` ao vivo e recarrega ao voltar para a aba; falta repetir o teste com uma conta de jogador.
+- Verificações: `pnpm check` 20/20 e `pnpm build` 2/2. Nada visto no navegador depois destas correções.
+
 **2026-12-10 (imersão da mesa, só visual):**
 
 - **PV crítico:** com o próprio personagem acima de 0 e até 25% do PV máximo, a borda da tela pulsa em vermelho, em qualquer aba da campanha (`lib/table-moments.ts` `isHpCritical`).

@@ -9,6 +9,7 @@ import {
   listMyCampaigns,
   signedMediaUrls,
 } from '@codexveil/database';
+import { DeleteCharacterCard } from '@/components/characters/delete-character';
 import { canEditCharacterPlayState, canEditCharacterSheet } from '@codexveil/domain';
 import { findSystem } from '@codexveil/rpg-systems';
 import { parseDnd5eSheet } from '@codexveil/rpg-systems/dnd5e';
@@ -108,6 +109,16 @@ export async function CharacterSheet({
   }
 
   const system = findSystem(character.systemId);
+  // Ordem 2 e Triangle não têm aba de ajustes própria: a exclusão fica abaixo da ficha.
+  const ownerDeleteCard =
+    variant === 'full' && permissions.isOwner ? (
+      <DeleteCharacterCard
+        characterId={character.id}
+        name={character.name}
+        portraitPath={character.portraitPath}
+        className="mt-6 border-ember-400/40"
+      />
+    ) : null;
   let content;
   if (system?.id === 'dnd5e') {
     let sheet;
@@ -329,20 +340,23 @@ export async function CharacterSheet({
       console.error('[codexveil] ficha Ordem Paranormal 2 inválida', character.id, error);
     }
     content = sheet ? (
-      <Ordem2SheetScreen
-        character={{
-          id: character.id,
-          name: character.name,
-          version: character.version,
-          campaign: character.campaign
-            ? { id: character.campaign.id, name: character.campaign.name }
-            : null,
-        }}
-        sheet={sheet}
-        resources={resources}
-        permissions={permissions}
-        variant={variant}
-      />
+      <>
+        <Ordem2SheetScreen
+          character={{
+            id: character.id,
+            name: character.name,
+            version: character.version,
+            campaign: character.campaign
+              ? { id: character.campaign.id, name: character.campaign.name }
+              : null,
+          }}
+          sheet={sheet}
+          resources={resources}
+          permissions={permissions}
+          variant={variant}
+        />
+        {ownerDeleteCard}
+      </>
     ) : (
       <ErrorState
         title="Não foi possível abrir a ficha"
@@ -357,19 +371,22 @@ export async function CharacterSheet({
       console.error('[codexveil] ficha Triangle Agency inválida', character.id, error);
     }
     content = sheet ? (
-      <TriangleAgencySheetScreen
-        character={{
-          id: character.id,
-          name: character.name,
-          version: character.version,
-          campaign: character.campaign
-            ? { id: character.campaign.id, name: character.campaign.name }
-            : null,
-        }}
-        sheet={sheet}
-        permissions={permissions}
-        variant={variant}
-      />
+      <>
+        <TriangleAgencySheetScreen
+          character={{
+            id: character.id,
+            name: character.name,
+            version: character.version,
+            campaign: character.campaign
+              ? { id: character.campaign.id, name: character.campaign.name }
+              : null,
+          }}
+          sheet={sheet}
+          permissions={permissions}
+          variant={variant}
+        />
+        {ownerDeleteCard}
+      </>
     ) : (
       <ErrorState
         title="Não foi possível abrir a ficha"
