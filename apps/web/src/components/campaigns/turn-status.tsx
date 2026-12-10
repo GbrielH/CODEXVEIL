@@ -6,6 +6,7 @@ import { dnd5eActions, dnd5eTurnGuides } from '@codexveil/rpg-systems/dnd5e';
 import { Hourglass } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { ColoredName } from '@/components/dice/campaign-colors';
+import { Ordem2Phases } from '@/components/gm/ordem2-phases';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
 import { LiveBadge } from '@/components/ui/save-status';
@@ -90,6 +91,11 @@ export function TurnStatus({
         >
           {mine ? 'É a sua vez!' : turn.activeName ? `Vez de ${turn.activeName}` : 'Vez do mestre'}
         </p>
+      ) : null}
+      {active && systemId === 'ordem2' ? (
+        <div className="mt-3">
+          <Ordem2Phases round={turn.round} phase={turn.phase} canManage={false} />
+        </div>
       ) : null}
       {turn.order.length > 0 ? (
         <ol className="mt-3 flex flex-wrap gap-1.5" aria-label="Ordem dos turnos">

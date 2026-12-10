@@ -104,9 +104,53 @@ Próximo passo exato: conferir as doze cenas e seus sons em “Meus dados” na 
 
 Próximo passo exato: conferir as novas cenas e sons em “Meus dados” na produção.
 
-> Documento de retomada. Última atualização: **2026-12-10 (efeitos visuais e itens da verificação, sem commit).**
+> Documento de retomada. Última atualização: **2026-12-10 (2ª rodada de pendências, sem commit).**
 
-**2026-12-10 (efeitos visuais e itens da verificação, sem commit):**
+**2026-12-10 (2ª rodada de pendências, sem commit):**
+
+Fontes: pacotes importados na pasta de trabalho local (`t20-ameacas.book.json`, `triangle-agency.book.json`, `assimilacao-rpg.book.json`) e o texto dos playtests do Ordem 2. Quando a internet divergiu do pacote, valeu o pacote.
+
+- **Golem (Tormenta20).**
+  - O pacote de Ameaças de Arton (p. 134) confirma as proibições: Carne não pode ter fonte Elemental de água ou fogo nem Vapor; Gelo Eterno não pode ter Elemental de fogo nem Vapor. O assistente bloqueia todas, com a mensagem (`t20GolemComboError`).
+  - O pacote tem uma quarta fonte, Sagrada, que a wiki não lista.
+  - O elemento da fonte Elemental não vem estruturado no pacote. Virou a escolha "Elemento da fonte" no assistente, para o Golem básico e para o desperto com fonte Elemental.
+  - "Propósito de Criação" agora pede o poder geral no assistente, no site e no app. A ficha grava a habilidade e o poder com os mesmos rótulos que fecham a escolha pendente.
+  - Teste `golem-choices.test.ts`: 5 casos, com todas as combinações de chassi × fonte × elemento.
+  - Fichas antigas não foram alteradas.
+- **Triangle Agency** (Manual do Agente de Campo, p. 33–39 e 123).
+  - O Caos da jogada é um por dado sem 3 mais um por Burnout, e pode passar de 6. O "Caos 8" do teste estava certo.
+  - Triscendência são três 3s antes de qualquer ajuste: sucesso sem Caos, mesmo com Burnout. Antes o código marcava a Triscendência e deixava o resultado como falha; corrigido.
+  - Três 3s formados com GQs não são Triscendência, mas não geram Caos (já era assim).
+  - A ficha explica de onde veio o Caos da jogada.
+  - Tempo: 30 unidades na carreira. Gastar marca uma caixa do medidor e rasura a última caixa vazia dos outros dois. Agora há botões no site e no app, com o saldo, e o gasto para em 30.
+  - O teto de GQ por Qualidade é 9, como o esquema já tinha.
+  - Não existe Reserva de Caos acumulada da campanha; ficou como pendência, porque exige uma coluna nova.
+  - Testes em `rules.test.ts`: +4.
+- **Ordem 2.**
+  - O Beta cita o patamar na tabela de lesões (p. 22: +1 por patamar acima de iniciante), mas nenhum dos playtests diz qual nível corresponde a qual patamar. O campo fica, a tela diz que o mestre define, e nenhuma tabela foi inventada.
+  - Combate em fases: a Mesa do mestre mostra as três fases e o botão "Próxima fase" (depois de corpo a corpo vem uma nova rodada), com o Dado de Pavor de cada agente. Os jogadores veem a mesma fase no resumo do turno, ao vivo. Migração `20261210120000_encounter_phase.sql` (aplicada em produção); teste de RLS: o mestre muda a fase, o jogador vê e não muda, fase 3 é recusada. Teste de `ordem2NextPhase`.
+  - Equilíbrio, fechaduras e ajuda continuam só no motor.
+  - A Beta 1.1 depende do PDF que você vai mandar.
+- **Assimilação** (livro base, p. 90 e 94). A ficha ganhou a aba Equipamento, com:
+  - os nove pacotes iniciais;
+  - os itens com nível de Escassez de 0 a 6;
+  - a origem de cada item (pacote, extra da criação ou obtido em jogo);
+  - o aviso quando os extras passam de três comuns ou um Artefato, ou do teto de Escassez da campanha.
+
+  No app o equipamento só aparece para leitura. O teto não bloqueia: é um aviso, porque o livro deixa o mestre substituir os itens. Teste `equipment.test.ts`: 2 casos.
+
+- **Duelismo (D&D):** o ataque ganhou o campo Empunhadura (uma mão, duas mãos, outra arma na outra mão), no site e no app. O +2 só vale numa mão e sem outra arma. Testes: espada longa com duas mãos não ganha o bônus; numa mão com escudo, ganha. Ataques antigos ficam como "uma mão".
+- **Contagens de livros:** a causa foi confirmada no banco de produção, com uma consulta só de leitura.
+  - A aba Livros da campanha "O Trem para Lugar Nenhum" usa os exemplares do dono da campanha, importados de uma versão anterior: o Livro do Jogador tem 350 magias gravadas e o Manual dos Monstros, 428 monstros.
+  - "Meus livros" mostra o exemplar de quem vê, da versão atual, com 363 e 429.
+  - Não é duplicata nem filtro. A tela agora diz a diferença exata ("13 magias a menos") e que o dono precisa reimportar o livro.
+  - Teste `book-counts.test.ts`: 2 casos.
+- **Link da sessão:** não foi reproduzido, porque não houve navegador. A rota está correta. Hipótese: a página da sessão é pesada, e o carregador da campanha não aparece ao ir da lista para a sessão. Acrescentei `sessoes/[sessionId]/loading.tsx`. Falta confirmar no navegador.
+- **Exaustão:** ficou no cliente, documentada no código (`takeCharacterRest`). Mover para o RPC faria um app ainda sem a atualização baixar dois níveis num descanso.
+- **Perfil:** salvar o perfil não volta mais a densidade para o padrão, e também não apaga a arte e o som próprios das auras, que eram apagados antes (`mergeProfilePreferences`; teste: 2 casos).
+- **Verificações:** `pnpm check` 20/20 (rpg-systems 328, banco 258 + 11 pulados, domain 112, ui 34, web 34, validation 19) e `pnpm build` 2/2. Nada visto no navegador nem no Android.
+
+**2026-12-10 (efeitos visuais e itens da verificação):**
 
 - Preferência "Efeitos visuais" no Perfil, com quatro opções: Automático (todos no computador, leves no celular, abaixo de 640 px), Todos, Leves (sem clima no mapa nem faíscas) e Desligados. O "reduzir movimento" do sistema continua desligando tudo. A preferência já existia no esquema (`preferences.motion`), mas não tinha seletor, e salvar o perfil a voltava para o padrão. Agora fica no `<html data-motion>` e numa cópia no navegador, que a abertura lê antes de carregar (`apps/web/src/lib/motion.ts`, teste `motion.test.ts`: 3 casos).
 - Dano e cura: o número sobe da barra de vida (vermelho no dano, verde na cura) e a barra pisca. Vale na barra compartilhada (ficha D&D, grupo da campanha, rastreador de combate, painel do mestre) e na barra de PV da ficha do Tormenta20 (`components/characters/hp-change.tsx`). Abrir a ficha não mostra número.

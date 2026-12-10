@@ -51,6 +51,7 @@ const RACE_SPELLS: Record<string, { ability: string; rule: SpellRule; variant?: 
 /** Habilidades de raça que dão um poder geral à escolha. */
 const RACE_POWERS: Record<string, { ability: string; count: number }[]> = {
   golem: [{ ability: 'Propósito de Criação', count: 1 }],
+  'golem desperto': [{ ability: 'Propósito de Criação', count: 1 }],
 };
 
 const GENERAL_POWER_GROUPS = ['combate', 'destino', 'magia', 'tormenta'];

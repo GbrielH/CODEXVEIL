@@ -37,7 +37,11 @@ export function resolveTriangleRoll(
   const spent = Math.max(0, Math.min(assurancesSpent, TRIANGLE_DICE_COUNT - rawThrees));
   const adjustedThrees = rawThrees + spent;
   const appliedBurnout = Math.max(0, Math.trunc(burnout));
-  const finalThrees = Math.max(0, adjustedThrees - appliedBurnout);
+  // Triscendência (Manual do Agente de Campo, p. 36): exatamente três 3s ANTES de qualquer ajuste.
+  // O teste é bem-sucedido e não gera Caos, mesmo com Burnout (que é um ajuste); GQs não a criam.
+  const transcendence = rawThrees === 3;
+  const finalThrees = transcendence ? 3 : Math.max(0, adjustedThrees - appliedBurnout);
+  // Três 3s formados com GQs não são Triscendência, mas não geram Caos (Guia rápido, p. 39).
   const stability = finalThrees === 3;
   return {
     dice: [...dice],
@@ -46,11 +50,34 @@ export function resolveTriangleRoll(
     finalThrees,
     assurancesSpent: spent,
     burnout: appliedBurnout,
-    success: finalThrees > 0,
-    transcendence: rawThrees === 3,
+    success: transcendence || finalThrees > 0,
+    transcendence,
     stability,
+    // Caos (p. 33 e 35): cada dado sem 3 gera 1 e cada Burnout gera mais 1, mesmo sem 3 para
+    // queimar. Por isso uma jogada pode passar de 6 (seis Burnouts numa falha geram 12).
     chaos: stability ? 0 : TRIANGLE_DICE_COUNT - adjustedThrees + appliedBurnout,
   };
+}
+
+/** De onde veio o Caos da jogada, para a ficha explicar o número. */
+export function triangleChaosExplanation(roll: TriangleRoll): string {
+  if (roll.transcendence) return 'Triscendência: nenhum Caos.';
+  if (roll.stability) return 'Três 3s: nenhum Caos.';
+  const withoutThree = TRIANGLE_DICE_COUNT - roll.adjustedThrees;
+  const parts = [`${withoutThree} ${withoutThree === 1 ? 'dado' : 'dados'} sem 3`];
+  if (roll.burnout) parts.push(`${roll.burnout} de Burnout`);
+  return `${parts.join(' + ')} = ${roll.chaos} Caos nesta jogada (vai para a Reserva de Caos do mestre).`;
+}
+
+/** Tempo da carreira inteira de um Agente (Manual, p. 123). */
+export const TRIANGLE_TIME_TOTAL = 30;
+
+/** Tempo já gasto (caixas marcadas nos três medidores) e o que ainda resta. */
+export function triangleTimeSpent(sheet: TriangleAgencySheet): number {
+  return sheet.time.anomaly + sheet.time.reality + sheet.time.competency;
+}
+export function triangleTimeRemaining(sheet: TriangleAgencySheet): number {
+  return Math.max(0, TRIANGLE_TIME_TOTAL - triangleTimeSpent(sheet));
 }
 
 export function rollTriangleDice(
@@ -98,10 +125,15 @@ export function rechargeQualityAssurances(sheet: TriangleAgencySheet): TriangleA
   };
 }
 
+/**
+ * Gasta 1 de Tempo (entre missões): marca a primeira caixa vazia do medidor escolhido e rasura a
+ * última caixa vazia dos outros dois (Manual, p. 123). Sem Tempo restante, nada muda.
+ */
 export function spendTime(
   sheet: TriangleAgencySheet,
   track: 'anomaly' | 'reality' | 'competency',
 ): TriangleAgencySheet {
+  if (triangleTimeRemaining(sheet) <= 0) return sheet;
   const other = (['anomaly', 'reality', 'competency'] as const).filter((entry) => entry !== track);
   const unavailableKey = {
     anomaly: 'unavailableAnomaly',

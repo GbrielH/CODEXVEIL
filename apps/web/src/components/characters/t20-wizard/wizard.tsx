@@ -47,6 +47,8 @@ import {
   t20GenericPowerGroups,
   t20GenericPowerOptions,
   t20GrantedPowers,
+  t20RaceChoiceGroups,
+  t20RaceHasPurpose,
   t20GrantedSkills,
   t20Lineages,
   t20MustBeDevoted,
@@ -418,6 +420,7 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
                     raceOptionAttributeChoices: [],
                     raceSkills: [],
                     raceSkillPower: '',
+                    racePurposePower: '',
                   })
                 }
               />
@@ -452,7 +455,7 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
                   ))}
                 </SelectField>
               ) : null}
-              {race?.choices.map((group) =>
+              {(race ? t20RaceChoiceGroups(race, draft) : []).map((group) =>
                 group.pick === 1 ? (
                   <SelectField
                     key={group.name}
@@ -500,6 +503,27 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
               )}
               {errorFor('raceChoices') ? (
                 <Alert tone="danger">{errorFor('raceChoices')}</Alert>
+              ) : null}
+              {t20RaceHasPurpose(race) ? (
+                <SelectField
+                  id="t20-purpose-power"
+                  label="Propósito de Criação: poder geral"
+                  hint="O golem não escolhe origem; recebe um poder geral à escolha."
+                  value={draft.racePurposePower}
+                  onChange={(event) => update({ racePurposePower: event.target.value })}
+                  error={errorFor('racePurposePower')}
+                >
+                  <option value="">Escolha</option>
+                  {content.powers
+                    .filter((power) =>
+                      ['combate', 'destino', 'magia', 'tormenta'].includes(power.group),
+                    )
+                    .map((power) => (
+                      <option key={power.id} value={power.id}>
+                        {power.name} ({power.group})
+                      </option>
+                    ))}
+                </SelectField>
               ) : null}
               {race && optionAttributeChoice ? (
                 <MultiPick

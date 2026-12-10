@@ -102,7 +102,7 @@ export function Ordem2IdentityEditor({
       <SelectField
         id={`${id}-tier`}
         label="Patamar"
-        hint="+1 por patamar acima de iniciante nas tabelas de lesão e trauma."
+        hint="+1 por patamar acima de iniciante nas tabelas de lesão e trauma. O playtest não liga patamar ao nível: o mestre define."
         value={sheet.tier}
         disabled={disabled}
         onChange={(event) =>

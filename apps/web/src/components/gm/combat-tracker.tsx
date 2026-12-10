@@ -29,6 +29,7 @@ import {
   type TurnOrderMode,
 } from '@codexveil/domain';
 import { conditionLabel, conditionsLeftAfter, findSystem } from '@codexveil/rpg-systems';
+import { Ordem2Phases } from './ordem2-phases';
 import { dnd5eActions, dnd5eTurnGuides } from '@codexveil/rpg-systems/dnd5e';
 import {
   ArrowDown,
@@ -552,6 +553,27 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
             />
           </div>
         </div>
+      ) : null}
+
+      {/* Ordem 2: a rodada anda em fases (sem iniciativa); os jogadores veem a mesma fase. */}
+      {systemId === 'ordem2' && encounter.status === 'active' ? (
+        <Ordem2Phases
+          round={encounter.round}
+          phase={encounter.phase}
+          party={party}
+          canManage={canManage}
+          busy={busy}
+          onAdvance={(next) =>
+            void run('A fase não foi alterada', async () => {
+              await saveEncounterTurn(getSupabaseBrowserClient(), encounter.id, encounter.version, {
+                status: 'active',
+                round: next.round,
+                activeCombatantId: encounter.activeCombatantId,
+                phase: next.phase,
+              });
+            })
+          }
+        />
       ) : null}
 
       {/* Combate roleplay: o painel só define os turnos; cada um confere a ficha, rola e ajusta a vida. */}

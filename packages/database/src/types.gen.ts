@@ -748,6 +748,7 @@ export type Database = {
           encounter_id: string;
           mode: string;
           name: string;
+          phase: number;
           round: number;
           session_id: string;
           status: Database['public']['Enums']['encounter_status'];
@@ -761,6 +762,7 @@ export type Database = {
           encounter_id: string;
           mode: string;
           name: string;
+          phase?: number;
           round: number;
           session_id: string;
           status: Database['public']['Enums']['encounter_status'];
@@ -774,6 +776,7 @@ export type Database = {
           encounter_id?: string;
           mode?: string;
           name?: string;
+          phase?: number;
           round?: number;
           session_id?: string;
           status?: Database['public']['Enums']['encounter_status'];
@@ -1802,6 +1805,7 @@ export type Database = {
           mode: string;
           name: string;
           order_mode: string;
+          phase: number;
           round: number;
           session_id: string;
           status: Database['public']['Enums']['encounter_status'];
@@ -1816,6 +1820,7 @@ export type Database = {
           mode?: string;
           name?: string;
           order_mode?: string;
+          phase?: number;
           round?: number;
           session_id: string;
           status?: Database['public']['Enums']['encounter_status'];
@@ -1830,6 +1835,7 @@ export type Database = {
           mode?: string;
           name?: string;
           order_mode?: string;
+          phase?: number;
           round?: number;
           session_id?: string;
           status?: Database['public']['Enums']['encounter_status'];

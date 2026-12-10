@@ -104,6 +104,7 @@ export function weaponAttackEntry(weapon: WeaponDefinition, sheet: Dnd5eSheet): 
       extraDamageType: '',
       critRange: 20,
       critExtra: '',
+      grip: weapon.properties.includes('two_handed') ? 'two_hands' : 'one_hand',
     },
   };
 }

@@ -305,4 +305,22 @@ export const profileUpdateSchema = z.object({
   preferences: preferencesSchema,
 });
 export type ProfileUpdateInput = z.input<typeof profileUpdateSchema>;
+
+/**
+ * Preferências a gravar quando o formulário do perfil é salvo: só os campos que o formulário
+ * mostra mudam (retrato e, quando enviados, efeitos visuais e densidade); o resto (dados 3D,
+ * arte e som próprios das auras, densidade sem campo) continua como estava salvo.
+ */
+export function mergeProfilePreferences(
+  current: Preferences,
+  fromForm: Preferences,
+  sent: { motion: boolean; density: boolean },
+): Preferences {
+  return {
+    ...current,
+    avatar: fromForm.avatar,
+    motion: sent.motion ? fromForm.motion : current.motion,
+    density: sent.density ? fromForm.density : current.density,
+  };
+}
 export type ProfileUpdate = z.output<typeof profileUpdateSchema>;

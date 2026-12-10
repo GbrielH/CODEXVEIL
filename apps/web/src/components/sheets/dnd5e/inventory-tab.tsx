@@ -22,6 +22,9 @@ import {
 import {
   ABILITIES,
   CURRENCIES,
+  DND5E_ATTACK_GRIPS,
+  dnd5eAttackGripLabels,
+  type Dnd5eAttackGrip,
   abilityLabels,
   critRangeLabel,
   currencyLabels,
@@ -561,6 +564,13 @@ function ItemFormModal({
               ))}
             </SelectField>
             <TextField id={`${id}-atk-range`} label="Alcance" placeholder="1,5 m" maxLength={60} value={attack.range} onChange={(event) => setAttack((current) => ({ ...current, range: event.target.value }))} />
+            <SelectField id={`${id}-atk-grip`} label="Empunhadura" hint="Decide o Estilo de Luta Duelismo." value={attack.grip} onChange={(event) => setAttack((current) => ({ ...current, grip: event.target.value as Dnd5eAttackGrip }))}>
+              {DND5E_ATTACK_GRIPS.map((value) => (
+                <option key={value} value={value}>
+                  {dnd5eAttackGripLabels[value]}
+                </option>
+              ))}
+            </SelectField>
             <SelectField id={`${id}-atk-crit`} label="Crítico com" value={String(attack.critRange)} onChange={(event) => setAttack((current) => ({ ...current, critRange: Number(event.target.value) }))}>
               {[20, 19, 18, 17, 16, 15].map((value) => (
                 <option key={value} value={value}>

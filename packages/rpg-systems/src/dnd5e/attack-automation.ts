@@ -153,19 +153,19 @@ export function resolveDnd5eAttack(
 
   let damageBonus = abilityPart + magic + data.damageBonus;
   if (data.damageBonus) notes.push(`Bônus manual ${sign(data.damageBonus)} no dano`);
-  if (
-    weapon &&
-    !ranged &&
-    !weapon.properties.includes('two_handed') &&
-    hasFeature(features, 'duelismo', 'duelo', 'dueling')
-  ) {
-    damageBonus += 2;
-    // A ficha não registra a empunhadura: o +2 supõe a arma numa mão e nenhuma outra arma.
-    notes.push(
-      weapon.properties.includes('versatile')
-        ? 'Estilo de Luta (Duelismo) +2 no dano (só numa mão e sem outra arma: com as duas mãos, não vale)'
-        : 'Estilo de Luta (Duelismo) +2 no dano (só sem outra arma na outra mão)',
-    );
+  // Duelismo (SRD 5.2.1): +2 no dano com arma corpo a corpo numa mão e nenhuma outra arma.
+  if (weapon && !ranged && hasFeature(features, 'duelismo', 'duelo', 'dueling')) {
+    const twoHands = weapon.properties.includes('two_handed') || data.grip === 'two_hands';
+    if (!twoHands && data.grip === 'one_hand') {
+      damageBonus += 2;
+      notes.push('Estilo de Luta (Duelismo) +2 no dano (arma numa mão, sem outra arma)');
+    } else {
+      notes.push(
+        twoHands
+          ? 'Duelismo não vale: arma empunhada com as duas mãos'
+          : 'Duelismo não vale: há outra arma na outra mão',
+      );
+    }
   }
   if (effects.rage && ability === 'str' && !ranged) {
     const rage = rageDamageBonus(classLevel(sheet, 'Bárbaro', 'Barbarian'));

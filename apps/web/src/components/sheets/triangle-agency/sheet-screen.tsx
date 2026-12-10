@@ -3,11 +3,15 @@
 import { saveCharacterSheet } from '@codexveil/database';
 import {
   TRIANGLE_QUALITIES,
+  TRIANGLE_TIME_TOTAL,
   qualityBurnout,
   rechargeQualityAssurances,
   resolveTriangleRoll,
   spendQualityAssurances,
+  spendTime,
+  triangleChaosExplanation,
   triangleQualityLabels,
+  triangleTimeRemaining,
   type TriangleAgencySheet,
   type TriangleQuality,
   type TriangleRoll,
@@ -211,6 +215,7 @@ function TriangleSheetBody({ character, sheet: initial, permissions }: Props) {
                       ? ' · Estabilidade'
                       : ''}
                 </p>
+                <p className="text-xs text-fg-muted">{triangleChaosExplanation(lastRoll)}</p>
               </div>
             ) : null}
           </Card>
@@ -365,6 +370,32 @@ function TriangleSheetBody({ character, sheet: initial, permissions }: Props) {
                 indisponíveis
               </p>
             </div>
+            <p className="mt-3 text-sm text-fg-secondary">
+              Tempo restante na carreira: <strong>{triangleTimeRemaining(sheet)}</strong> de{' '}
+              {TRIANGLE_TIME_TOTAL}. Gaste entre as missões: marca uma caixa do medidor e rasura a
+              última caixa vazia dos outros dois.
+            </p>
+            {permissions.canEditSheet ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {(
+                  [
+                    ['anomaly', 'Anomalia'],
+                    ['reality', 'Realidade'],
+                    ['competency', 'Competência'],
+                  ] as const
+                ).map(([track, label]) => (
+                  <Button
+                    key={track}
+                    size="sm"
+                    variant="secondary"
+                    disabled={triangleTimeRemaining(sheet) <= 0}
+                    onClick={() => void save(spendTime(sheet, track))}
+                  >
+                    Gastar 1 de Tempo em {label}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
           </Card>
         </>
       ) : null}

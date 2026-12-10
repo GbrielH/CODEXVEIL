@@ -1,5 +1,7 @@
 # Modelo de dados e migrações
 
+**2026-12-10:** `20261210120000_encounter_phase.sql` adiciona `encounters.phase` e `campaign_turns.phase` (`smallint` 0–2: geral, ataques à distância, corpo a corpo; padrão 0), com UPDATE de coluna liberado em `encounters` (o RLS limita ao mestre) e o gatilho `encounters_sync_phase`, que copia a fase para o resumo que os jogadores leem (roda depois de `encounters_refresh_turn`). Usada só no Ordem Paranormal 2. Aplicada em produção depois do dry-run.
+
 **2026-12-09:** `20261209100000_map_weather.sql` adiciona `session_maps.weather` (`none`, `rain`, `storm`, `snow`, `fog`, `ash`; padrão `none`), com UPDATE de coluna liberado (o RLS de mapas limita ao mestre); aplicada em produção.
 
 ## Inativação das auras recentes (2026-11-19)

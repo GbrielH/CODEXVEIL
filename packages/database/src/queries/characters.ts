@@ -718,7 +718,14 @@ export async function deleteCharacterResource(
   assertChanged(data);
 }
 
-/** Descanso curto ou longo. Devolve quantas trilhas foram restauradas. */
+/**
+ * Descanso curto ou longo. Devolve quantas trilhas foram restauradas.
+ *
+ * O RPC `take_character_rest` só restaura as trilhas (PV, espaços, usos). Ele NÃO baixa a
+ * Exaustão do D&D: quem chama aplica `dnd5eLongRestConditionChanges` logo depois (site e app
+ * fazem isso). A regra ficou no cliente de propósito: mover para o RPC faria um app ainda sem a
+ * atualização baixar dois níveis num descanso.
+ */
 export async function takeCharacterRest(
   client: CodexveilClient,
   characterId: string,

@@ -96,3 +96,36 @@ describe('ataques automáticos do D&D', () => {
     expect(attack.damage).toBe('1d8+3');
   });
 });
+
+describe('Duelismo e empunhadura (SRD 5.2.1)', () => {
+  const fighter = sheet([{ name: 'Guerreiro', level: 1 }]);
+  const context = {
+    sheet: fighter,
+    derived: computeDnd5eDerived(fighter),
+    items: [],
+    features: ['Estilo de Luta: Duelismo'],
+    effects: { rage: false },
+  };
+
+  it('espada longa numa mão (com escudo) ganha +2', () => {
+    const data = dnd5eAttackDataSchema.parse({ damage: '1d8', grip: 'one_hand' });
+    expect(resolveDnd5eAttack('Espada longa', data, context).damage).toBe('1d8+5');
+  });
+
+  it('espada longa versátil com as duas mãos não ganha +2', () => {
+    const data = dnd5eAttackDataSchema.parse({ damage: '1d10', grip: 'two_hands' });
+    const attack = resolveDnd5eAttack('Espada longa', data, context);
+    expect(attack.damage).toBe('1d10+3');
+    expect(attack.notes.join(' ')).toContain('Duelismo não vale');
+  });
+
+  it('com outra arma na outra mão não ganha +2', () => {
+    const data = dnd5eAttackDataSchema.parse({ damage: '1d8', grip: 'dual' });
+    expect(resolveDnd5eAttack('Espada longa', data, context).damage).toBe('1d8+3');
+  });
+
+  it('arma de duas mãos nunca ganha, qualquer que seja a empunhadura marcada', () => {
+    const data = dnd5eAttackDataSchema.parse({ damage: '1d12', grip: 'one_hand' });
+    expect(resolveDnd5eAttack('Machado grande', data, context).damage).toBe('1d12+3');
+  });
+});

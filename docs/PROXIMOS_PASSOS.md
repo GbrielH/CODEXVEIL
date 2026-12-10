@@ -2823,3 +2823,21 @@ Verificações: `pnpm check` (20 tarefas) e `pnpm build` passaram. Envio e efeit
 - Pendente da verificação: P1.5 (Triangle, precisa do livro), P1.6 (Ordem 2), P1.7 (inventário e
   Escassez), P1.4 (restrições restantes de chassi e fonte), P1.10 (contagens no banco), P2.8 (link
   da sessão), Duelismo com empunhadura, reteste no navegador e no Android.
+
+### 2026-12-10 — 2ª rodada de pendências
+
+- Concluído:
+  - Golem: chassi × fonte, elemento e Propósito de Criação no assistente.
+  - Triangle: Triscendência, Caos explicado e Tempo com botão.
+  - Ordem 2: fases da rodada ao vivo; patamar documentado.
+  - Assimilação: equipamento e Escassez.
+  - D&D: Duelismo com empunhadura.
+  - Contagens de livros: causa achada no banco.
+  - Perfil: não apaga mais densidade nem arte e som das auras.
+- Pendente, em ordem:
+  1. Migração `20261210120000_encounter_phase.sql` aplicada em produção.
+  2. Conferir no navegador o link da sessão (hipótese do carregador), as fases do Ordem 2, o Tempo do Triangle e o equipamento do Assimilação.
+  3. O dono da campanha "O Trem para Lugar Nenhum" reimporta o Livro do Jogador e o Manual dos Monstros.
+  4. Ordem 2 Beta 1.1, quando o PDF chegar.
+  5. Reserva de Caos acumulada da campanha (Triangle), que precisa de coluna nova.
+  6. Telas de equilíbrio, fechadura e ajuda do Ordem 2.

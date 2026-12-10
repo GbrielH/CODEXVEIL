@@ -6,8 +6,8 @@ import { SystemBadge } from '@/components/books/system-badge';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/states';
-import { describeBookCounts } from '@/lib/book-counts';
-import { campaignBookPacks } from '@/lib/books';
+import { describeBookCountDifference, describeBookCounts } from '@/lib/book-counts';
+import { campaignBookPacks, ownReadyBookPacks } from '@/lib/books';
 import { loadCampaignOrNotFound } from '@/lib/campaigns';
 import { bookPath, campaignPath } from '@/lib/routes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -19,8 +19,15 @@ export default async function CampaignBooksPage({
 }: PageProps<'/campanhas/[campaignId]/livros'>) {
   const { campaignId } = await params;
   const { user, campaign } = await loadCampaignOrNotFound(campaignId);
-  const packs = await campaignBookPacks(await createSupabaseServerClient(), campaign);
+  const client = await createSupabaseServerClient();
+  const [packs, ownPacks] = await Promise.all([
+    campaignBookPacks(client, campaign),
+    ownReadyBookPacks(client, user.id),
+  ]);
   const isGm = campaign.role === 'gm';
+  // Cada conta tem o próprio exemplar: a campanha usa o do dono dela. Quando o exemplar da pessoa
+  // é de outra importação (versão do pacote), as contagens diferem e o aviso diz quanto.
+  const ownByKey = new Map(ownPacks.map((pack) => [pack.bookKey, pack]));
 
   if (packs.length === 0) {
     return (
@@ -60,12 +67,22 @@ export default async function CampaignBooksPage({
                 <span className="text-sm text-fg-muted">
                   {describeBookCounts(pack.entryCounts, pack.systemId)}
                 </span>
-                {pack.ownerId !== user.id ? (
-                  <span className="text-xs text-fg-subtle">
-                    Exemplar importado pelo dono da campanha: as contagens são as da importação dele
-                    e podem diferir do mesmo livro em Meus livros.
-                  </span>
-                ) : null}
+                {(() => {
+                  const own = ownByKey.get(pack.bookKey);
+                  if (pack.ownerId === user.id || !own) return null;
+                  const difference = describeBookCountDifference(
+                    pack.entryCounts,
+                    own.entryCounts,
+                    pack.systemId,
+                  );
+                  return difference ? (
+                    <span className="text-xs text-amber-300">
+                      Esta mesa usa o exemplar do dono da campanha, importado de outra versão do
+                      pacote: ele tem {difference} que o seu em Meus livros. Para igualar, o dono
+                      reimporta o livro atual.
+                    </span>
+                  ) : null;
+                })()}
               </Card>
             </Link>
           </li>

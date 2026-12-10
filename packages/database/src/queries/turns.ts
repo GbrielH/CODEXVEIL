@@ -26,6 +26,8 @@ export interface CampaignTurn {
   mode: TurnMode;
   status: EncounterStatus;
   round: number;
+  /** Fase da rodada no Ordem 2 (0 geral, 1 à distância, 2 corpo a corpo). */
+  phase: number;
   /** `null` quando ninguém está na vez ou quando é a vez de alguém oculto. */
   activeName: string | null;
   activeCharacterId: string | null;
@@ -80,7 +82,7 @@ export async function isSessionInProgress(client: CodexveilClient, campaignId: s
 export async function getCampaignTurn(client: CodexveilClient, campaignId: string): Promise<CampaignTurn | null> {
   const { data, error } = await client
     .from('campaign_turns')
-    .select('campaign_id, encounter_id, session_id, name, mode, status, round, active_name, active_character_id, turn_order, updated_at')
+    .select('campaign_id, encounter_id, session_id, name, mode, status, round, phase, active_name, active_character_id, turn_order, updated_at')
     .eq('campaign_id', campaignId)
     .maybeSingle();
   if (error) throw toAppError(error);
@@ -93,6 +95,7 @@ export async function getCampaignTurn(client: CodexveilClient, campaignId: strin
     mode: (TURN_MODES as readonly string[]).includes(data.mode) ? (data.mode as TurnMode) : 'combat',
     status: data.status,
     round: data.round,
+    phase: data.phase,
     activeName: data.active_name,
     activeCharacterId: data.active_character_id,
     order: parseOrder(data.turn_order),

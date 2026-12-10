@@ -6,11 +6,13 @@ import {
 } from '@codexveil/database';
 import {
   ABILITIES,
+  DND5E_ATTACK_GRIPS,
   SPELL_SCHOOLS,
   spellNamePt,
   SRD_SPELLS,
   abilityLabels,
   dnd5eAttackDataSchema,
+  dnd5eAttackGripLabels,
   dnd5eSpellDataSchema,
   spellSchoolLabels,
   type Dnd5eAttackData,
@@ -334,6 +336,17 @@ export function AbilityEditor({
             onChangeText={(extraDamageType) => setAttack({ extraDamageType })}
             placeholder="Ex.: Fogo"
           />
+          <AppText variant="small">Empunhadura (decide o Duelismo)</AppText>
+          <ChipRow>
+            {DND5E_ATTACK_GRIPS.map((option) => (
+              <Chip
+                key={option}
+                label={dnd5eAttackGripLabels[option]}
+                selected={draft.attack.grip === option}
+                onPress={() => setAttack({ grip: option })}
+              />
+            ))}
+          </ChipRow>
           <NumberField
             label="Crítico a partir de (no d20)"
             value={draft.attack.critRange}

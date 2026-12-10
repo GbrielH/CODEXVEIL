@@ -581,6 +581,17 @@ export const ORDEM2_COMBAT_PHASES = [
 ] as const;
 
 /**
+ * Próxima fase da rodada (playtest Beta): geral → à distância → corpo a corpo → nova rodada.
+ * Não há iniciativa; dentro de cada fase os personagens agem na ordem que a mesa combinar.
+ */
+export function ordem2NextPhase(round: number, phase: number): { round: number; phase: number } {
+  const current = Math.max(0, Math.min(ORDEM2_COMBAT_PHASES.length - 1, Math.trunc(phase)));
+  return current >= ORDEM2_COMBAT_PHASES.length - 1
+    ? { round: round + 1, phase: 0 }
+    : { round, phase: current + 1 };
+}
+
+/**
  * Pendências para concluir um personagem. O playtest só traz personagens prontos (sem regras de
  * criação): a ficha precisa do perfil e da vocação; os números vêm da ficha pronta ou do mestre.
  */

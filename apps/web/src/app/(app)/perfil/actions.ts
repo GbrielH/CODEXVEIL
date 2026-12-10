@@ -6,6 +6,8 @@ import {
   googlePhotoFrom,
   isAvatarPhoto,
   diceLookSchema,
+  mergeProfilePreferences,
+  preferencesSchema,
   profileUpdateSchema,
 } from '@codexveil/validation';
 import { revalidatePath } from 'next/cache';
@@ -46,12 +48,17 @@ export async function updateProfileAction(
   }
   try {
     const supabase = await createSupabaseServerClient();
-    // O formulário não tem os dados 3D (aba Meus dados): mantém a escolha que já estava salva.
+    // O formulário não tem os dados 3D, a arte/som das auras nem a densidade: mantém o que já
+    // estava salvo e troca só o que o formulário enviou.
     const current = await getProfile(supabase, user.id);
-    const preferences = {
-      ...parsed.data.preferences,
-      dice: current?.preferences.dice ?? parsed.data.preferences.dice,
-    };
+    const preferences = mergeProfilePreferences(
+      current?.preferences ?? preferencesSchema.parse({}),
+      parsed.data.preferences,
+      {
+        motion: raw.preferences.motion !== undefined,
+        density: raw.preferences.density !== undefined,
+      },
+    );
     await updateProfile(supabase, user.id, { ...parsed.data, preferences });
   } catch (error) {
     return { status: 'error', message: failureMessage(error) };

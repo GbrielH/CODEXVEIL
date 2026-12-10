@@ -249,6 +249,8 @@ export interface Encounter {
   mode: TurnMode;
   orderMode: TurnOrderMode;
   round: number;
+  /** Fase da rodada no Ordem 2 (0 geral, 1 à distância, 2 corpo a corpo); 0 nos outros sistemas. */
+  phase: number;
   activeCombatantId: string | null;
   version: number;
   combatants: EncounterCombatant[];
@@ -261,7 +263,7 @@ export const encounterStatusLabels: Record<EncounterStatus, string> = {
 };
 
 const ENCOUNTER_COLUMNS =
-  'id, session_id, campaign_id, name, status, mode, order_mode, round, active_combatant_id, version' as const;
+  'id, session_id, campaign_id, name, status, mode, order_mode, round, phase, active_combatant_id, version' as const;
 const COMBATANT_COLUMNS =
   'id, session_entity_id, character_id, initiative, tiebreaker, is_defeated, sort_order, is_hidden, turn_state' as const;
 
@@ -332,6 +334,7 @@ export async function getOpenEncounter(
     mode: asTurnMode(data.mode),
     orderMode: asTurnOrderMode(data.order_mode),
     round: data.round,
+    phase: data.phase,
     activeCombatantId: data.active_combatant_id,
     version: data.version,
     combatants: combatants.map(toCombatant),
@@ -453,7 +456,7 @@ export async function saveEncounterTurn(
   client: CodexveilClient,
   encounterId: string,
   expectedVersion: number,
-  state: { status: EncounterStatus; round: number; activeCombatantId: string | null },
+  state: { status: EncounterStatus; round: number; activeCombatantId: string | null; phase?: number },
 ): Promise<number> {
   const { data, error } = await client
     .from('encounters')
@@ -461,6 +464,7 @@ export async function saveEncounterTurn(
       status: state.status,
       round: state.round,
       active_combatant_id: state.activeCombatantId,
+      ...(state.phase === undefined ? {} : { phase: state.phase }),
     })
     .eq('id', encounterId)
     .eq('version', expectedVersion)

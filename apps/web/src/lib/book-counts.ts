@@ -50,17 +50,46 @@ const ORDEM2_COUNT_LABELS: [string, string, string][] = [
   ['section', 'página', 'páginas'],
 ];
 
+function labelsFor(systemId: string): [string, string, string][] {
+  return systemId === 'tormenta20'
+    ? T20_COUNT_LABELS
+    : systemId === 'assimilacao'
+      ? ASSIMILACAO_COUNT_LABELS
+      : systemId === 'triangle-agency'
+        ? TRIANGLE_COUNT_LABELS
+        : systemId === 'ordem2'
+          ? ORDEM2_COUNT_LABELS
+          : COUNT_LABELS;
+}
+
+/**
+ * Diferença entre o exemplar do dono da campanha e o exemplar da pessoa do mesmo livro
+ * ("13 magias e 1 monstro a menos"). Cada conta importa o próprio exemplar; quem importou uma
+ * versão anterior do pacote fica com menos entradas. `null` quando batem.
+ */
+export function describeBookCountDifference(
+  campaignCounts: Record<string, number>,
+  ownCounts: Record<string, number>,
+  systemId = 'dnd5e',
+): string | null {
+  const fewer: string[] = [];
+  const more: string[] = [];
+  for (const [kind, one, many] of labelsFor(systemId)) {
+    const diff = (ownCounts[kind] ?? 0) - (campaignCounts[kind] ?? 0);
+    if (diff === 0) continue;
+    const text = `${Math.abs(diff)} ${Math.abs(diff) === 1 ? one : many}`;
+    (diff > 0 ? fewer : more).push(text);
+  }
+  const join = (parts: string[]) =>
+    parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}` : (parts[0] ?? '');
+  const out: string[] = [];
+  if (fewer.length) out.push(`${join(fewer)} a menos`);
+  if (more.length) out.push(`${join(more)} a mais`);
+  return out.length ? out.join('; ') : null;
+}
+
 export function describeBookCounts(counts: Record<string, number>, systemId = 'dnd5e'): string {
-  const labels =
-    systemId === 'tormenta20'
-      ? T20_COUNT_LABELS
-      : systemId === 'assimilacao'
-        ? ASSIMILACAO_COUNT_LABELS
-        : systemId === 'triangle-agency'
-          ? TRIANGLE_COUNT_LABELS
-          : systemId === 'ordem2'
-            ? ORDEM2_COUNT_LABELS
-            : COUNT_LABELS;
+  const labels = labelsFor(systemId);
   return labels
     .filter(([kind]) => (counts[kind] ?? 0) > 0)
     .map(([kind, one, many]) => `${counts[kind]} ${counts[kind] === 1 ? one : many}`)

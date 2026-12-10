@@ -367,6 +367,41 @@ describe('turnos', () => {
     expect(turn.turn_order).toEqual([]);
   });
 
+  it('Ordem 2: o mestre avança a fase da rodada e os jogadores veem a mesma fase', async () => {
+    const { gm, player, campaign, encounter } = await setupEncounter();
+    await db.as(gm, (s) =>
+      s.query(
+        `update public.encounters set status = 'active', round = 1, phase = 2 where id = $1`,
+        [encounter],
+      ),
+    );
+    const seen = await db.as(player, (s) =>
+      s.one<{ phase: number; round: number }>(
+        `select phase, round from public.campaign_turns where campaign_id = $1`,
+        [campaign.id],
+      ),
+    );
+    expect(seen).toEqual({ phase: 2, round: 1 });
+    // O jogador não muda a fase do encontro nem a do resumo.
+    const changed = await db.as(player, (s) =>
+      s.query(`update public.encounters set phase = 0 where id = $1 returning id`, [encounter]),
+    );
+    expect(changed).toEqual([]);
+    await expectSqlError(
+      db.as(player, (s) =>
+        s.query(`update public.campaign_turns set phase = 0 where campaign_id = $1`, [campaign.id]),
+      ),
+      '42501',
+    );
+    // Fase fora de 0–2 é recusada.
+    await expectSqlError(
+      db.as(gm, (s) =>
+        s.query(`update public.encounters set phase = 3 where id = $1`, [encounter]),
+      ),
+      '23514',
+    );
+  });
+
   it('o resumo some quando o encontro termina e jogadores não alteram o turno', async () => {
     const { gm, player, campaign, encounter, combatants } = await setupEncounter();
     const changed = await db.as(player, (s) =>

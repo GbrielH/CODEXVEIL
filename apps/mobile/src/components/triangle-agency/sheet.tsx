@@ -6,7 +6,11 @@ import {
   resolveTriangleRoll,
   rollTriangleDice,
   spendQualityAssurances,
+  spendTime,
+  TRIANGLE_TIME_TOTAL,
+  triangleChaosExplanation,
   triangleQualityLabels,
+  triangleTimeRemaining,
   type TriangleAgencySheet,
   type TriangleQuality,
   type TriangleRoll,
@@ -126,6 +130,7 @@ export function TriangleAgencyMobileSheet({
                 {last.transcendence ? ' · Triscendência' : last.stability ? ' · Estabilidade' : ''}
               </AppText>
             ) : null}
+            {last ? <AppText variant="muted">{triangleChaosExplanation(last)}</AppText> : null}
             <Button
               label="Intermissão: recarregar GQs"
               variant="ghost"
@@ -216,6 +221,27 @@ export function TriangleAgencyMobileSheet({
               Anomalia {sheet.time.anomaly} · Realidade {sheet.time.reality} · Competência{' '}
               {sheet.time.competency}
             </AppText>
+            <AppText variant="muted">
+              Restam {triangleTimeRemaining(sheet)} de {TRIANGLE_TIME_TOTAL}. Gaste entre as
+              missões.
+            </AppText>
+            {canEditSheet
+              ? (
+                  [
+                    ['anomaly', 'Anomalia'],
+                    ['reality', 'Realidade'],
+                    ['competency', 'Competência'],
+                  ] as const
+                ).map(([track, label]) => (
+                  <Button
+                    key={track}
+                    variant="secondary"
+                    label={`Gastar 1 de Tempo em ${label}`}
+                    disabled={triangleTimeRemaining(sheet) <= 0}
+                    onPress={() => void save(spendTime(sheet, track))}
+                  />
+                ))
+              : null}
           </Card>
         </>
       ) : null}

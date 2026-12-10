@@ -69,6 +69,7 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { ArcaneScene } from '@/components/brand/arcane-scene';
 import { ZoomableImage } from '@/components/ui/zoomable-image';
 import { GhostAura } from '@/components/characters/ghost-aura';
+import { AssimilacaoEquipmentCard } from './equipment-card';
 
 export interface AssimilacaoBookSource {
   book: { id: string; name: string };
@@ -93,6 +94,8 @@ interface AssimilacaoSheetScreenProps {
   campaigns?: LinkCampaignOption[];
   /** Na campanha, as rolagens vão para o mural e só valem com a sessão em andamento. */
   variant?: 'full' | 'campaign';
+  /** Teto de Escassez da campanha da ficha (`null` sem campanha). */
+  scarcityCap?: number | null;
 }
 
 /** Faixas da ficha do livro: cada par de Níveis tem a mesma recuperação. */
@@ -146,6 +149,7 @@ function SheetBody({
   shareCard,
   campaigns,
   variant = 'full',
+  scarcityCap = null,
 }: AssimilacaoSheetScreenProps) {
   const { toast } = useToast();
   const dice = useDice();
@@ -1608,6 +1612,18 @@ function SheetBody({
                   {assimilationsCard}
                 </div>
               </div>
+            ),
+          },
+          {
+            value: 'equipamento',
+            label: 'Equipamento',
+            content: (
+              <AssimilacaoEquipmentCard
+                sheet={sheet}
+                editable={editable}
+                scarcityCap={scarcityCap}
+                onSave={(next) => void save(next)}
+              />
             ),
           },
           { value: 'historia', label: 'História', content: identityCard },

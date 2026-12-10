@@ -37,6 +37,8 @@ import {
   t20GenericPowerGroups,
   t20GenericPowerOptions,
   t20GrantedPowers,
+  t20RaceChoiceGroups,
+  t20RaceHasPurpose,
   t20GrantedSkills,
   t20Lineages,
   t20PointsSpent,
@@ -497,6 +499,7 @@ export function T20MobileWizard({
                   raceOptionAttributeChoices: [],
                   raceSkills: [],
                   raceSkillPower: '',
+                  racePurposePower: '',
                 })
               }
             />
@@ -523,7 +526,7 @@ export function T20MobileWizard({
               }))}
             />
           ) : null}
-          {race?.choices.map((group) =>
+          {(race ? t20RaceChoiceGroups(race, draft) : []).map((group) =>
             group.pick === 1 ? (
               <PickerField
                 key={group.name}
@@ -563,6 +566,18 @@ export function T20MobileWizard({
                 (value) => update({ raceOptionAttributeChoices: value as T20Attribute[] }),
               )
             : null}
+          {t20RaceHasPurpose(race) ? (
+            <PickerField
+              label="Propósito de Criação: poder geral"
+              value={draft.racePurposePower}
+              onChange={(racePurposePower) => update({ racePurposePower })}
+              options={content.powers
+                .filter((power) =>
+                  ['combate', 'destino', 'magia', 'tormenta'].includes(power.group),
+                )
+                .map((power) => ({ value: power.id, label: `${power.name} (${power.group})` }))}
+            />
+          ) : null}
         </View>
       ) : null}
 

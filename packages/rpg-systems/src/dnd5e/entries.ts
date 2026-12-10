@@ -47,6 +47,15 @@ export const dnd5eSpellDataSchema = z.object({
 });
 export type Dnd5eSpellData = z.output<typeof dnd5eSpellDataSchema>;
 
+/** Empunhadura de um ataque com arma. */
+export const DND5E_ATTACK_GRIPS = ['one_hand', 'two_hands', 'dual'] as const;
+export type Dnd5eAttackGrip = (typeof DND5E_ATTACK_GRIPS)[number];
+export const dnd5eAttackGripLabels: Record<Dnd5eAttackGrip, string> = {
+  one_hand: 'Uma mão (outra livre ou com escudo)',
+  two_hands: 'Duas mãos',
+  dual: 'Outra arma na outra mão',
+};
+
 export const dnd5eAttackDataSchema = z.object({
   /** Atributo usado no ataque; `null` para bônus fixo (ex.: ataques de criaturas invocadas). */
   ability: z.enum(ABILITIES).nullable().default('str'),
@@ -64,6 +73,11 @@ export const dnd5eAttackDataSchema = z.object({
   critRange: z.number().int().min(2).max(20).default(20),
   /** Dano a mais só no crítico (ex.: "1d8" de Ataque Brutal), além de dobrar os dados. */
   critExtra: text(40),
+  /**
+   * Como a arma é empunhada: numa mão (outra mão livre ou com escudo), com as duas mãos ou com
+   * outra arma na outra mão. Decide o Estilo de Luta Duelismo (SRD 5.2.1).
+   */
+  grip: z.enum(DND5E_ATTACK_GRIPS).default('one_hand'),
 });
 export type Dnd5eAttackData = z.output<typeof dnd5eAttackDataSchema>;
 

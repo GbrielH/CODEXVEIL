@@ -281,3 +281,12 @@ describe('Ordem Paranormal 2: PV/PD não ficam 20/12 em silêncio (auditoria 202
     expect(ordem2CreationIssues({ ...base, maxHitPoints: 22 })).toEqual([]);
   });
 });
+
+describe('Ordem 2: fases da rodada (playtest Beta)', () => {
+  it('geral → à distância → corpo a corpo → nova rodada', async () => {
+    const { ordem2NextPhase } = await import('./rules');
+    expect(ordem2NextPhase(1, 0)).toEqual({ round: 1, phase: 1 });
+    expect(ordem2NextPhase(1, 1)).toEqual({ round: 1, phase: 2 });
+    expect(ordem2NextPhase(1, 2)).toEqual({ round: 2, phase: 0 });
+  });
+});

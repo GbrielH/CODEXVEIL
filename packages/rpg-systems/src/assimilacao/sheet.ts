@@ -181,6 +181,29 @@ export const assimilacaoSheetSchema = z.object({
     )
     .max(60)
     .default([]),
+  /**
+   * Equipamento (Cap. 3, p. 90–96): o pacote inicial escolhido e os itens do inventário, cada um
+   * com o nível de Escassez (0 Abundante a 6 Quase Extinto). `origin` separa os itens do pacote dos
+   * extras da criação (até três comuns ou um Artefato, dentro do teto da campanha) e do que veio
+   * depois, em jogo.
+   */
+  equipment: z
+    .object({
+      package: text(40),
+      items: z
+        .array(
+          z.object({
+            name: z.string().trim().min(1).max(120),
+            scarcity: z.number().int().min(0).max(6).default(1),
+            artifact: z.boolean().default(false),
+            origin: z.enum(['pacote', 'inicial', 'jogo']).default('jogo'),
+            notes: text(500),
+          }),
+        )
+        .max(60)
+        .default([]),
+    })
+    .prefault({}),
   notes: text(20000),
 });
 

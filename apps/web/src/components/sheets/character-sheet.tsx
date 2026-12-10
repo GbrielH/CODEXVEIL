@@ -13,7 +13,10 @@ import { canEditCharacterPlayState, canEditCharacterSheet } from '@codexveil/dom
 import { findSystem } from '@codexveil/rpg-systems';
 import { parseDnd5eSheet } from '@codexveil/rpg-systems/dnd5e';
 import { parseT20Sheet } from '@codexveil/rpg-systems/tormenta20';
-import { parseAssimilacaoSheet } from '@codexveil/rpg-systems/assimilacao';
+import {
+  parseAssimilacaoCampaignRules,
+  parseAssimilacaoSheet,
+} from '@codexveil/rpg-systems/assimilacao';
 import { parseTriangleAgencySheet } from '@codexveil/rpg-systems/triangle-agency';
 import { parseOrdem2Sheet } from '@codexveil/rpg-systems/ordem2';
 import { Dnd5eSheetScreen } from '@/components/sheets/dnd5e/sheet-screen';
@@ -293,6 +296,14 @@ export async function CharacterSheet({
             ? { id: character.campaign.id, name: character.campaign.name }
             : null,
         }}
+        scarcityCap={
+          character.campaign
+            ? parseAssimilacaoCampaignRules(
+                campaigns.find((campaign) => campaign.id === character.campaign?.id)
+                  ?.characterRules,
+              ).scarcityCap
+            : null
+        }
         sheet={sheet}
         resources={resources}
         permissions={{

@@ -102,6 +102,8 @@ export interface T20Draft {
   /** Humano (Versátil): duas perícias; a segunda pode virar um poder geral. */
   raceSkills: T20Skill[];
   raceSkillPower: string;
+  /** Propósito de Criação (golem): o poder geral escolhido no lugar da origem. */
+  racePurposePower: string;
   classId: string;
   /** Uma perícia de cada grupo "X ou Y" da classe. */
   classFixedChoices: T20Skill[];
@@ -170,6 +172,7 @@ export function createT20Draft(level = 1, method: T20AttributeMethodChoice = 'po
     raceOptionAttributeChoices: [],
     raceSkills: [],
     raceSkillPower: '',
+    racePurposePower: '',
     classId: '',
     classFixedChoices: [],
     classSkills: [],
@@ -260,9 +263,84 @@ export type T20RaceChoiceOption = T20RaceItem['choices'][number]['options'][numb
   group: string;
 };
 
+/**
+ * Elementos da fonte elemental do golem (livro básico, "Fonte Elemental"; Ameaças de Arton, fonte
+ * de energia "Elemental"): imune ao dano do tipo; dano mágico do tipo cura metade. Os nomes são os
+ * mesmos da escolha pendente da ficha (`grants.ts`).
+ */
+export const T20_GOLEM_ELEMENTS = [
+  'Água (frio)',
+  'Ar (eletricidade)',
+  'Fogo (fogo)',
+  'Terra (ácido)',
+] as const;
+export const T20_ELEMENT_GROUP = 'Elemento da fonte';
+const ELEMENT_TEXT =
+  'Você é imune a dano desse tipo. Se fosse sofrer dano mágico desse tipo, em vez disso cura PV em quantidade igual à metade do dano.';
+
+/** A raça tem a habilidade (pelo nome exato do livro). */
+function raceHasAbility(race: T20RaceItem, name: string): boolean {
+  return race.abilities.some((ability) => ability.name === name);
+}
+
+/** O golem precisa escolher o elemento: Fonte Elemental do livro básico ou fonte "Elemental" escolhida. */
+export function t20NeedsGolemElement(
+  race: T20RaceItem,
+  draft: Pick<T20Draft, 'raceChoices'>,
+): boolean {
+  return (
+    raceHasAbility(race, 'Fonte Elemental') ||
+    draft.raceChoices['Fonte de energia']?.[0] === 'Elemental'
+  );
+}
+
+/** Raça com "Propósito de Criação": um poder geral à escolha no lugar da origem. */
+export function t20RaceHasPurpose(race: T20RaceItem | undefined): boolean {
+  return Boolean(race && raceHasAbility(race, 'Propósito de Criação'));
+}
+
+/**
+ * Golem desperto (Ameaças de Arton, p. 134): chassis que não aceitam certas fontes de energia.
+ * Carne: nem elemental (água ou fogo) nem vapor. Gelo Eterno: nem elemental (fogo) nem vapor.
+ */
+export function t20GolemComboError(
+  chassis: string | undefined,
+  source: string | undefined,
+  element: string | undefined,
+): string | null {
+  const forbidden: Record<string, { sources: string[]; elements: string[] }> = {
+    Carne: { sources: ['Vapor'], elements: ['Água (frio)', 'Fogo (fogo)'] },
+    'Gelo Eterno': { sources: ['Vapor'], elements: ['Fogo (fogo)'] },
+  };
+  const rule = chassis ? forbidden[chassis] : undefined;
+  if (!rule) return null;
+  if (source && rule.sources.includes(source))
+    return `O chassi de ${chassis} não pode usar a fonte de energia ${source}.`;
+  if (source === 'Elemental' && element && rule.elements.includes(element))
+    return `O chassi de ${chassis} não pode usar a fonte elemental de ${element.replace(/\s*\(.*\)$/, '').toLowerCase()}.`;
+  return null;
+}
+
+/** Grupos de escolha da raça, mais o elemento do golem quando ele é pedido. */
+export function t20RaceChoiceGroups(race: T20RaceItem, draft: Pick<T20Draft, 'raceChoices'>) {
+  if (!t20NeedsGolemElement(race, draft)) return race.choices;
+  return [
+    ...race.choices,
+    {
+      name: T20_ELEMENT_GROUP,
+      pick: 1,
+      options: T20_GOLEM_ELEMENTS.map((name) => ({
+        name,
+        text: `Elemento: ${name}. ${ELEMENT_TEXT}`,
+        attributes: {},
+      })),
+    } as T20RaceItem['choices'][number],
+  ];
+}
+
 /** Opções escolhidas nos grupos da raça (só as que existem e até o limite de cada grupo). */
 export function t20RaceChoiceOptions(race: T20RaceItem, draft: T20Draft): T20RaceChoiceOption[] {
-  return race.choices.flatMap((group) =>
+  return t20RaceChoiceGroups(race, draft).flatMap((group) =>
     (draft.raceChoices[group.name] ?? []).slice(0, group.pick).flatMap((name) => {
       const option = group.options.find((entry) => entry.name === name);
       return option ? [{ ...option, group: group.name }] : [];
@@ -658,6 +736,8 @@ export function t20DraftPowerNames(content: T20Content, draft: T20Draft): string
   if (granted) names.push(granted.name);
   const raceSkillPower = content.powers.find((power) => power.id === draft.raceSkillPower);
   if (raceSkillPower) names.push(raceSkillPower.name);
+  const purposePower = content.powers.find((power) => power.id === draft.racePurposePower);
+  if (purposePower) names.push(purposePower.name);
   for (const id of Object.values(draft.levelPowers)) {
     const power = content.powers.find((entry) => entry.id === id);
     if (power) names.push(power.name);
@@ -769,7 +849,7 @@ export function t20DraftIssues(
       !race.variants.some((variant) => variant.name === draft.raceVariant)
     )
       add('raca', 'raceVariant', 'Escolha a variante da raça.');
-    for (const group of race.choices) {
+    for (const group of t20RaceChoiceGroups(race, draft)) {
       const chosen = (draft.raceChoices[group.name] ?? []).filter((name) =>
         group.options.some((option) => option.name === name),
       );
@@ -783,14 +863,21 @@ export function t20DraftIssues(
         );
     }
     // Golem desperto: chassis que não combinam com certas fontes de energia (Ameaças de Arton).
-    const chosenChassis = draft.raceChoices['Chassi']?.[0];
-    const chosenSource = draft.raceChoices['Fonte de energia']?.[0];
-    if (chosenSource === 'Vapor' && (chosenChassis === 'Carne' || chosenChassis === 'Gelo Eterno'))
-      add(
-        'raca',
-        'raceChoices',
-        `O chassi de ${chosenChassis} não pode usar a fonte de energia Vapor.`,
-      );
+    const comboError = t20GolemComboError(
+      draft.raceChoices['Chassi']?.[0],
+      draft.raceChoices['Fonte de energia']?.[0],
+      draft.raceChoices[T20_ELEMENT_GROUP]?.[0],
+    );
+    if (comboError) add('raca', 'raceChoices', comboError);
+    if (
+      t20RaceHasPurpose(race) &&
+      !content.powers.some(
+        (power) =>
+          power.id === draft.racePurposePower &&
+          ['combate', 'destino', 'magia', 'tormenta'].includes(power.group),
+      )
+    )
+      add('raca', 'racePurposePower', 'Propósito de Criação: escolha um poder geral.');
     const optionChoice = t20RaceOptionAttributeChoice(race, draft);
     if (optionChoice) {
       const picks = new Set(draft.raceOptionAttributeChoices);
@@ -1108,6 +1195,13 @@ export function buildT20Character(
     `Raça: ${race?.name ?? ''} (Versátil)`,
     1,
   );
+  // Mesmo rótulo que a ficha procura para dar a escolha por feita (`grants.ts`).
+  if (race && t20RaceHasPurpose(race))
+    pushPower(
+      content.powers.find((power) => power.id === draft.racePurposePower),
+      `${race.name} (Propósito de Criação)`,
+      1,
+    );
   for (const [level, id] of Object.entries(draft.levelPowers)) {
     if (!klass || !t20PowerLevels(klass, draft.level).includes(Number(level))) continue;
     const power = content.powers.find((entry) => entry.id === id);
@@ -1312,15 +1406,21 @@ export function buildT20Character(
   const abilities: AbilityEntryTemplate[] = [];
   const addAbility = (entry: Omit<AbilityEntryTemplate, 'sortOrder'>) =>
     abilities.push({ ...entry, sortOrder: abilities.length });
+  const element = draft.raceChoices[T20_ELEMENT_GROUP]?.[0];
   for (const ability of race?.abilities ?? [])
     addAbility({
       kind: 'species_trait',
-      name: ability.name,
+      // Fonte Elemental com o elemento no nome: a ficha não pede a escolha de novo.
+      name:
+        ability.name === 'Fonte Elemental' && element
+          ? `Fonte Elemental (${element})`
+          : ability.name,
       source: race!.name,
       description: ability.text,
       data: {},
     });
-  for (const option of race ? t20RaceChoiceOptions(race, draft) : [])
+  for (const option of race ? t20RaceChoiceOptions(race, draft) : []) {
+    if (option.group === T20_ELEMENT_GROUP && raceHasAbility(race!, 'Fonte Elemental')) continue;
     addAbility({
       kind: 'species_trait',
       name: `${option.group}: ${option.name}`,
@@ -1328,6 +1428,7 @@ export function buildT20Character(
       description: option.text,
       data: {},
     });
+  }
   for (const ability of klass?.abilities ?? []) {
     if (ability.level > draft.level || /^poder de /i.test(ability.name)) continue;
     const description = ability.options.length
@@ -1479,6 +1580,7 @@ const t20DraftSchema = z.object({
     .max(4)
     .catch([]),
   raceSkillPower: shortText(160),
+  racePurposePower: shortText(160),
   classId: shortText(160),
   classFixedChoices: z
     .array(z.enum(T20_SKILL_IDS as [T20Skill, ...T20Skill[]]))
