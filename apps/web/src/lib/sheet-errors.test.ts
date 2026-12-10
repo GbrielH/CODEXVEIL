@@ -45,3 +45,15 @@ describe('pendências do assistente do Triangle', () => {
     expect(creationIssues(sheet)).toContain('Registre os 3 Relacionamentos.');
   });
 });
+
+describe('Habilidades Anômalas na criação', () => {
+  it('habilidades sem nome viram pendência antes do envio, não erro do servidor', async () => {
+    const { creationIssues } = await import('@codexveil/rpg-systems/triangle-agency');
+    const ability = (name: string) => ({ name, quality: 'atencao', notes: '' });
+    const sheet = parseTriangleAgencySheet(
+      dropBlankRelationships({ anomalousAbilities: [ability(''), ability('Eco'), ability('')] }),
+    );
+    expect(sheet.anomalousAbilities.map((entry) => entry.name)).toEqual(['Eco']);
+    expect(creationIssues(sheet)).toContain('Registre as 3 Habilidades Anômalas.');
+  });
+});

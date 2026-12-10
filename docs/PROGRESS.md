@@ -104,7 +104,13 @@ Próximo passo exato: conferir as doze cenas e seus sons em “Meus dados” na 
 
 Próximo passo exato: conferir as novas cenas e sons em “Meus dados” na produção.
 
-> Documento de retomada. Última atualização: **2026-12-10 (relacionamentos do Triangle obrigatórios).**
+> Documento de retomada. Última atualização: **2026-12-10 (Habilidades Anômalas do Triangle obrigatórias).**
+
+**2026-12-10 (Habilidades Anômalas do Triangle obrigatórias):**
+
+- Reteste ao vivo de `a1aa10e`: os Relacionamentos obrigatórios funcionaram (texto, asteriscos, pendência antes do envio e criação com os 3 nomes). O teste achou o mesmo problema nas Habilidades Anômalas: sem nome, o botão habilitava e o envio falhava com "anomalousAbilities 1: nome está vazio…".
+- Correção: as Habilidades Anômalas sem nome agora são tratadas como as linhas em branco dos Relacionamentos (descartadas antes da conferência, no assistente e no servidor). A pendência "Registre as 3 Habilidades Anômalas." aparece antes do envio, os nomes têm asterisco, a seção diz que é obrigatório e o erro do servidor diz "Habilidade Anômala N". Teste novo em `sheet-errors.test.ts` (6 casos no arquivo). Só essas duas listas começam com linhas em branco no assistente.
+- Verificações: `pnpm check` 20/20 e `pnpm build` 2/2. Não testado no navegador depois da correção.
 
 **2026-12-10 (relacionamentos do Triangle obrigatórios):**
 

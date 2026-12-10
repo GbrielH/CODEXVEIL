@@ -2874,3 +2874,8 @@ Verificações: `pnpm check` (20 tarefas) e `pnpm build` passaram. Envio e efeit
 
 - Concluído: o assistente marca os 3 Relacionamentos como obrigatórios e avisa antes do envio (o texto "opcional" da rodada anterior estava errado).
 - Pendente: conferir no navegador; troca de mapa em duas abas e efeitos de jogador com duas contas continuam pendentes.
+
+### 2026-12-10 — Habilidades Anômalas do Triangle obrigatórias
+
+- Concluído: Relacionamentos conferidos ao vivo; Habilidades Anômalas sem nome viram pendência antes do envio.
+- Pendente: conferir no navegador; troca de mapa em duas abas e efeitos de jogador com duas contas.

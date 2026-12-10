@@ -51,7 +51,7 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const questions = campaign?.questions ?? [];
-  // Linhas em branco não contam: o servidor as descarta antes de conferir os 3 Relacionamentos.
+  // Linhas em branco não contam: o servidor as descarta antes de conferir Relacionamentos e Habilidades.
   const issues = creationIssues(dropBlankRelationships(sheet));
   const gqTotal = Object.values(sheet.qualityAssurances.maximum).reduce(
     (sum, value) => sum + value,
@@ -168,6 +168,7 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
 
       <section className="flex flex-col gap-4 border-t border-line pt-5">
         <h3 className="font-display text-xl">3 Habilidades Anômalas</h3>
+        <p className="text-sm text-fg-muted">Obrigatório: dê nome às 3 Habilidades Anômalas.</p>
         {sheet.anomalousAbilities.map((ability, index) => (
           <div
             key={index}
@@ -176,6 +177,7 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
             <TextField
               id={`triangle-ability-${index}`}
               label={`Habilidade ${index + 1}`}
+              required
               value={ability.name}
               onChange={(event) =>
                 setSheet({

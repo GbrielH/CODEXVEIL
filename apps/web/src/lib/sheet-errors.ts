@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 /** Nomes legíveis dos campos que mais aparecem nos erros de ficha. */
 const FIELD_LABELS: Record<string, string> = {
   relationships: 'Relacionamento',
+  anomalousAbilities: 'Habilidade Anômala',
   name: 'nome',
   description: 'descrição',
   identity: 'Identidade',
@@ -37,17 +38,27 @@ export function sheetErrorMessage(cause: unknown, fallback: string): string {
   return `${fallback.replace(/\.$/, '')}. Confira ${where}${blank}.`;
 }
 
-/** Relacionamentos sem nome são linhas em branco do formulário: não entram na ficha. */
-export function dropBlankRelationships<T extends { relationships?: unknown }>(sheet: T): T {
-  if (!sheet || !Array.isArray(sheet.relationships)) return sheet;
-  return {
-    ...sheet,
-    relationships: sheet.relationships.filter(
-      (entry: unknown) =>
-        entry &&
-        typeof entry === 'object' &&
-        typeof (entry as { name?: unknown }).name === 'string' &&
-        (entry as { name: string }).name.trim() !== '',
-    ),
-  };
+const NAMED_LISTS = ['relationships', 'anomalousAbilities'] as const;
+
+function named(entry: unknown): boolean {
+  return (
+    Boolean(entry) &&
+    typeof entry === 'object' &&
+    typeof (entry as { name?: unknown }).name === 'string' &&
+    (entry as { name: string }).name.trim() !== ''
+  );
+}
+
+/**
+ * Linhas sem nome (Relacionamentos e Habilidades Anômalas do Triangle) são linhas em branco do
+ * formulário: não entram na ficha, e a regra de criação as conta como faltando.
+ */
+export function dropBlankRelationships<T>(sheet: T): T {
+  if (!sheet || typeof sheet !== 'object') return sheet;
+  const next: Record<string, unknown> = { ...(sheet as Record<string, unknown>) };
+  for (const key of NAMED_LISTS) {
+    const list = next[key];
+    if (Array.isArray(list)) next[key] = list.filter(named);
+  }
+  return next as T;
 }

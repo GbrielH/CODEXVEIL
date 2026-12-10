@@ -31,9 +31,7 @@ export async function createTriangleAgencyCharacterAction(
   if (!parsed.success) return { ok: false, message: 'Requisição inválida.' };
   let sheet;
   try {
-    sheet = parseTriangleAgencySheet(
-      dropBlankRelationships(parsed.data.sheet as { relationships?: unknown }),
-    );
+    sheet = parseTriangleAgencySheet(dropBlankRelationships(parsed.data.sheet));
   } catch (cause) {
     return {
       ok: false,
