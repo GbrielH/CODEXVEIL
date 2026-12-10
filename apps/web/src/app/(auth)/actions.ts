@@ -35,12 +35,19 @@ function text(formData: FormData, key: string): string {
   return typeof value === 'string' ? value : '';
 }
 
-export async function signInAction(_previous: AuthFormState, formData: FormData): Promise<AuthFormState> {
+export async function signInAction(
+  _previous: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
   if (!supabaseConfig.ok) return notConfigured;
   const raw = { email: text(formData, 'email'), password: text(formData, 'password') };
   const parsed = signInSchema.safeParse(raw);
   if (!parsed.success) {
-    return { status: 'error', fieldErrors: fieldErrorsFrom(parsed.error), values: { email: raw.email } };
+    return {
+      status: 'error',
+      fieldErrors: fieldErrorsFrom(parsed.error),
+      values: { email: raw.email },
+    };
   }
 
   const supabase = await createSupabaseServerClient();
@@ -52,7 +59,10 @@ export async function signInAction(_previous: AuthFormState, formData: FormData)
   redirect(safeRedirectPath(text(formData, 'next'), routes.dashboard) as Route);
 }
 
-export async function signUpAction(_previous: AuthFormState, formData: FormData): Promise<AuthFormState> {
+export async function signUpAction(
+  _previous: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
   if (!supabaseConfig.ok) return notConfigured;
   const raw = {
     displayName: text(formData, 'displayName'),
@@ -121,7 +131,10 @@ export async function resetPasswordAction(
   formData: FormData,
 ): Promise<AuthFormState> {
   if (!supabaseConfig.ok) return notConfigured;
-  const raw = { password: text(formData, 'password'), confirmPassword: text(formData, 'confirmPassword') };
+  const raw = {
+    password: text(formData, 'password'),
+    confirmPassword: text(formData, 'confirmPassword'),
+  };
   const parsed = resetPasswordSchema.safeParse(raw);
   if (!parsed.success) {
     return { status: 'error', fieldErrors: fieldErrorsFrom(parsed.error) };
@@ -132,7 +145,8 @@ export async function resetPasswordAction(
   if (!data?.claims) {
     return {
       status: 'error',
-      message: 'O link de redefinição expirou ou já foi usado. Peça um novo na tela de recuperação.',
+      message:
+        'O link de redefinição expirou ou já foi usado. Peça um novo na tela de recuperação.',
     };
   }
 
@@ -142,12 +156,4 @@ export async function resetPasswordAction(
   }
 
   redirect(`${routes.dashboard}?aviso=senha-alterada` as Route);
-}
-
-export async function signOutAction(): Promise<void> {
-  if (supabaseConfig.ok) {
-    const supabase = await createSupabaseServerClient();
-    await supabase.auth.signOut();
-  }
-  redirect(routes.home);
 }

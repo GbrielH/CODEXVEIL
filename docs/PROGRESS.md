@@ -104,7 +104,19 @@ Próximo passo exato: conferir as doze cenas e seus sons em “Meus dados” na 
 
 Próximo passo exato: conferir as novas cenas e sons em “Meus dados” na produção.
 
-> Documento de retomada. Última atualização: **2026-12-10 (reteste ao vivo dos efeitos e correções).**
+> Documento de retomada. Última atualização: **2026-12-10 (correções do reteste ao vivo).**
+
+**2026-12-10 (correções do reteste ao vivo):**
+
+- Reteste do responsável em produção (`f88a27a`): pavor, Caos, ampulheta em barra, temas e exclusão de personagem funcionaram no navegador.
+- **Sair na aba Jogo com combate ao vivo dava "Algo deu errado":** causa encontrada no código. O botão encerrava a sessão no navegador e depois chamava uma ação do servidor; sem os cookies, essa ação ia para a página atual, que é privada, e o proxy a redirecionava para o login, quebrando a ação. Agora a saída é só no navegador: fecha os canais ao vivo, encerra a sessão e recarrega a página inicial do zero (`lib/sign-out.ts`; a ação `signOutAction` saiu). Teste `sign-out.test.ts`: 2 casos (ordem das etapas e saída mesmo com a rede falhando). Falta repetir no navegador.
+- **Triangle exigia os 3 relacionamentos sem avisar:** o assistente começa com 3 linhas em branco e a ficha exige nome em cada relacionamento. Agora linhas sem nome são descartadas no servidor, e o assistente diz que os relacionamentos são opcionais na criação. Ordem 2, Triangle e Assimilação passaram a dizer qual campo falhou ("Confira Relacionamento 2: nome…") em vez de só "dados inválidos" (`lib/sheet-errors.ts`; teste: 4 casos).
+- **Campanha recém-criada fora de "Numa campanha":** não era cache. A lista só mostra campanhas em que a pessoa é jogadora; a campanha de teste era mestrada pela própria conta. Agora as campanhas mestradas aparecem abaixo, com atalho para criar um NPC com ficha completa (`lib/new-character-campaigns.ts`; teste: 2 casos).
+- **Troca de mapa numa segunda aba:** não reproduzido (sem navegador nesta rodada). A página do mapa assina `session_maps` da campanha e recarrega ao voltar para a aba. Pendente de reprodução com duas abas e com duas contas.
+- **Selos fixos:** o último teste do Ordem 2 mostra "PAVOR N" quando o pavor anulou dados, e a última rolagem do Triangle mostra "CAOS +N", para quem chegou depois da animação.
+- **Teste dos efeitos de jogador (pendente):** capítulo, troca de cena e PV crítico só aparecem para jogadores. Procedimento: (1) uma conta descartável com e-mail acessível cria uma campanha e convida a conta do responsável; (2) o responsável entra como jogador, cria um personagem e abre qualquer aba da campanha; (3) o mestre publica uma sessão com resumo, cria outra e muda para "Em andamento" → capítulo com "Anteriormente…"; (4) o mestre troca o mapa ativo → névoa com o nome do mapa; (5) o mestre baixa o PV do personagem para até 25% → borda vermelha pulsando; (6) apagar a campanha e a conta descartável.
+- **Conta descartável:** `teste.mestre.descartavel@gmail.com` está no Auth de produção, sem confirmação, sem personagens e sem campanhas (consulta só de leitura). Apagada do Auth de produção a pedido do responsável.
+- Verificações: `pnpm check` 20/20 (web 49 testes) e `pnpm build` 2/2. Nada testado no navegador depois destas correções.
 
 **2026-12-10 (reteste ao vivo dos efeitos e correções):**
 

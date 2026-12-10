@@ -206,8 +206,13 @@ function TriangleSheetBody({ character, sheet: initial, permissions }: Props) {
             </div>
             {lastRoll ? (
               <div className="mt-4 rounded-md border border-line bg-sunken p-4">
-                <p className="font-display text-xl">
+                <p className="flex flex-wrap items-center gap-2 font-display text-xl">
                   {lastRoll.success ? 'Sucesso' : 'Falha'} · {lastRoll.chaos} Caos
+                  {lastRoll.chaos > 0 ? (
+                    <span className="rounded-sm border-2 border-double border-red-600 px-1.5 font-mono text-sm tracking-wider text-red-500 uppercase">
+                      Caos +{lastRoll.chaos}
+                    </span>
+                  ) : null}
                 </p>
                 <p className="text-sm text-fg-muted">
                   Dados: {lastRoll.dice.join(', ')} · 3s finais: {lastRoll.finalThrees}

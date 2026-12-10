@@ -246,6 +246,9 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
 
       <section className="flex flex-col gap-4 border-t border-line pt-5">
         <h3 className="font-display text-xl">3 Relacionamentos</h3>
+        <p className="text-sm text-fg-muted">
+          Opcional na criação: linhas sem nome não entram na ficha, e dá para completar depois.
+        </p>
         {sheet.relationships.map((relationship, index) => (
           <div key={index} className="grid gap-3 sm:grid-cols-2">
             <TextField

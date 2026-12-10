@@ -1,5 +1,6 @@
 'use server';
 
+import { sheetErrorMessage } from '@/lib/sheet-errors';
 import { createCharacter, getCampaign } from '@codexveil/database';
 import {
   ordem2CreationIssues,
@@ -34,8 +35,11 @@ export async function createOrdem2CharacterAction(
   let sheet;
   try {
     sheet = parseOrdem2Sheet(parsed.data.sheet);
-  } catch {
-    return { ok: false, message: 'A ficha do agente tem dados inválidos.' };
+  } catch (cause) {
+    return {
+      ok: false,
+      message: sheetErrorMessage(cause, 'A ficha do agente tem dados inválidos.'),
+    };
   }
   const pending = ordem2CreationIssues(sheet, { vitalsConfirmed: parsed.data.vitalsConfirmed });
   if (pending.length) return { ok: false, message: `Ainda há pendências: ${pending[0]}` };

@@ -1,5 +1,6 @@
 'use server';
 
+import { sheetErrorMessage } from '@/lib/sheet-errors';
 import { createCharacter, getCampaign } from '@codexveil/database';
 import {
   assimilacaoDefaultResources,
@@ -39,8 +40,8 @@ export async function createAssimilacaoCharacterAction(
   let sheet;
   try {
     sheet = parseAssimilacaoSheet(parsed.data.sheet);
-  } catch {
-    return { ok: false, message: 'A ficha tem dados inválidos.' };
+  } catch (cause) {
+    return { ok: false, message: sheetErrorMessage(cause, 'A ficha tem dados inválidos.') };
   }
   const { campaignId, answers } = parsed.data;
 

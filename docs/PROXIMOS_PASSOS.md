@@ -2860,3 +2860,12 @@ Verificações: `pnpm check` (20 tarefas) e `pnpm build` passaram. Envio e efeit
   1. Retestar o pavor (Ordem 2) e o selo de Caos (Triangle) com a publicação confirmada.
   2. Testar capítulo, troca de cena e PV crítico com uma conta de jogador.
   3. Repetir a troca de mapa ao vivo numa segunda conta.
+
+### 2026-12-10 — Correções do reteste ao vivo
+
+- Concluído: sair sem tela de erro (inclusive na aba Jogo), relacionamentos do Triangle opcionais na criação, erros de ficha dizendo o campo, campanhas mestradas explicadas em "Novo personagem", selos fixos de pavor e Caos.
+- Pendente, em ordem:
+  1. Repetir no navegador a saída na aba Jogo com combate ao vivo.
+  2. Reproduzir a troca de mapa com duas abas e com duas contas.
+  3. Testar capítulo, troca de cena e PV crítico com o procedimento de duas contas (PENDENCIAS.md).
+  4. (Feito) Conta descartável não confirmada apagada do Auth.

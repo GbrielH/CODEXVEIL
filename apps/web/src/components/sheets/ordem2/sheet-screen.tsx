@@ -947,6 +947,9 @@ function LastTestCard({
         <span className="tabular font-display text-4xl text-fg">{result.total}</span>
         {result.critical ? <Badge tone="success">Sucesso crítico</Badge> : null}
         {result.fumble ? <Badge tone="danger">Falha crítica</Badge> : null}
+        {result.fear !== null && fearStruck(result) ? (
+          <Badge tone="danger">PAVOR {result.fear}</Badge>
+        ) : null}
         {result.success === true && !result.critical ? <Badge tone="success">Passou</Badge> : null}
         {result.success === false && !result.fumble ? <Badge tone="warning">Falhou</Badge> : null}
         <span className="text-sm text-fg-muted">

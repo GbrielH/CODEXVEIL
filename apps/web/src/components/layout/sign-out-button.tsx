@@ -2,14 +2,11 @@
 
 import { LogOut } from 'lucide-react';
 import { useTransition } from 'react';
-import { signOutAction } from '@/app/(auth)/actions';
+import { routes } from '@/lib/routes';
+import { signOutEverywhere } from '@/lib/sign-out';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
-/**
- * Sair da conta. Encerra primeiro a sessão no navegador (derruba as assinaturas em tempo real e as
- * consultas da página) e só então a do servidor, que redireciona: antes, sair pelo painel deixava
- * componentes da página consultando sem sessão e a tela de erro aparecia.
- */
+/** Sair da conta de qualquer página (aba Jogo, ficha, painel); ver `lib/sign-out.ts`. */
 export function SignOutButton({ compact = false }: { compact?: boolean }) {
   const [pending, startTransition] = useTransition();
   return (
@@ -18,10 +15,11 @@ export function SignOutButton({ compact = false }: { compact?: boolean }) {
       disabled={pending}
       onClick={() =>
         startTransition(async () => {
-          const client = getSupabaseBrowserClient();
-          void client.removeAllChannels();
-          await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
-          await signOutAction();
+          await signOutEverywhere(
+            getSupabaseBrowserClient(),
+            (path) => window.location.assign(path),
+            routes.home,
+          );
         })
       }
       className={

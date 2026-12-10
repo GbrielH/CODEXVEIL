@@ -1,4 +1,5 @@
 import { getCharacterDraft, listMyCampaigns, type CampaignSummary } from '@codexveil/database';
+import { splitStartCampaigns } from '@/lib/new-character-campaigns';
 import { findSystem } from '@codexveil/rpg-systems';
 import { parseDnd5eCampaignRules } from '@codexveil/rpg-systems/dnd5e';
 import { parseT20CampaignRules } from '@codexveil/rpg-systems/tormenta20';
@@ -29,7 +30,13 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Novo personagem' };
 
-const SYSTEMS_WITH_WIZARD = ['dnd5e', 'tormenta20', 'assimilacao', 'triangle-agency', 'ordem2'] as const;
+const SYSTEMS_WITH_WIZARD = [
+  'dnd5e',
+  'tormenta20',
+  'assimilacao',
+  'triangle-agency',
+  'ordem2',
+] as const;
 type WizardSystem = (typeof SYSTEMS_WITH_WIZARD)[number];
 const isWizardSystem = (value: string): value is WizardSystem =>
   (SYSTEMS_WITH_WIZARD as readonly string[]).includes(value);
@@ -43,12 +50,7 @@ export default async function NewCharacterPage({ searchParams }: PageProps<'/per
   const supabase = await createSupabaseServerClient();
   const [campaigns, params] = await Promise.all([listMyCampaigns(supabase, user.id), searchParams]);
   // Personagens de campanha são dos jogadores; o mestre cria NPCs e monstros na biblioteca.
-  const playable = campaigns.filter(
-    (campaign) =>
-      campaign.status === 'active' &&
-      campaign.role === 'player' &&
-      isWizardSystem(campaign.systemId),
-  );
+  const { playable, mastered } = splitStartCampaigns(campaigns, isWizardSystem);
   const campaign =
     typeof params.campanha === 'string'
       ? playable.find((entry) => entry.id === params.campanha)
@@ -71,7 +73,7 @@ export default async function NewCharacterPage({ searchParams }: PageProps<'/per
       ? params.sistema
       : undefined;
 
-  if (!campaign && !personalSystem) return <ChooseStart campaigns={playable} />;
+  if (!campaign && !personalSystem) return <ChooseStart campaigns={playable} mastered={mastered} />;
 
   const systemId: WizardSystem = campaign ? (campaign.systemId as WizardSystem) : personalSystem!;
   const system = findSystem(systemId);
@@ -216,7 +218,13 @@ export default async function NewCharacterPage({ searchParams }: PageProps<'/per
 }
 
 /** Primeiro passo: em qual campanha o personagem vai jogar (ou ficha pessoal, com o sistema). */
-function ChooseStart({ campaigns }: { campaigns: CampaignSummary[] }) {
+function ChooseStart({
+  campaigns,
+  mastered,
+}: {
+  campaigns: CampaignSummary[];
+  mastered: CampaignSummary[];
+}) {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
@@ -252,6 +260,26 @@ function ChooseStart({ campaigns }: { campaigns: CampaignSummary[] }) {
             ))}
           </ul>
         )}
+        {mastered.length > 0 ? (
+          <div className="mt-4 border-t border-line pt-4">
+            <p className="text-sm text-fg-secondary">
+              Nas campanhas que você mestra, a ficha de jogador é de quem joga. Você pode criar um
+              NPC com ficha completa:
+            </p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {mastered.map((entry) => (
+                <li key={entry.id}>
+                  <Link
+                    href={`${routes.newCharacter}?npc=${entry.id}` as Route}
+                    className="inline-flex rounded-md border border-line px-3 py-2 text-sm text-fg hover:border-line-strong hover:bg-hover"
+                  >
+                    NPC em {entry.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </Card>
       <Card>
         <CardHeader

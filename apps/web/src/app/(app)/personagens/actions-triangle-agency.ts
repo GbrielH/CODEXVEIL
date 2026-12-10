@@ -1,5 +1,6 @@
 'use server';
 
+import { dropBlankRelationships, sheetErrorMessage } from '@/lib/sheet-errors';
 import { createCharacter, getCampaign } from '@codexveil/database';
 import {
   creationIssues,
@@ -30,9 +31,14 @@ export async function createTriangleAgencyCharacterAction(
   if (!parsed.success) return { ok: false, message: 'Requisição inválida.' };
   let sheet;
   try {
-    sheet = parseTriangleAgencySheet(parsed.data.sheet);
-  } catch {
-    return { ok: false, message: 'A ficha do Agente tem dados inválidos.' };
+    sheet = parseTriangleAgencySheet(
+      dropBlankRelationships(parsed.data.sheet as { relationships?: unknown }),
+    );
+  } catch (cause) {
+    return {
+      ok: false,
+      message: sheetErrorMessage(cause, 'A ficha do Agente tem dados inválidos.'),
+    };
   }
   const pending = creationIssues(sheet);
   if (pending.length) return { ok: false, message: `Ainda há pendências: ${pending[0]}` };
