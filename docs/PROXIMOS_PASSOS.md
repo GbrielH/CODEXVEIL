@@ -2869,3 +2869,8 @@ Verificações: `pnpm check` (20 tarefas) e `pnpm build` passaram. Envio e efeit
   2. Reproduzir a troca de mapa com duas abas e com duas contas.
   3. Testar capítulo, troca de cena e PV crítico com o procedimento de duas contas (PENDENCIAS.md).
   4. (Feito) Conta descartável não confirmada apagada do Auth.
+
+### 2026-12-10 — Relacionamentos do Triangle obrigatórios
+
+- Concluído: o assistente marca os 3 Relacionamentos como obrigatórios e avisa antes do envio (o texto "opcional" da rodada anterior estava errado).
+- Pendente: conferir no navegador; troca de mapa em duas abas e efeitos de jogador com duas contas continuam pendentes.

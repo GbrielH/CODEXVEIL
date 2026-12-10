@@ -104,7 +104,13 @@ Próximo passo exato: conferir as doze cenas e seus sons em “Meus dados” na 
 
 Próximo passo exato: conferir as novas cenas e sons em “Meus dados” na produção.
 
-> Documento de retomada. Última atualização: **2026-12-10 (correções do reteste ao vivo).**
+> Documento de retomada. Última atualização: **2026-12-10 (relacionamentos do Triangle obrigatórios).**
+
+**2026-12-10 (relacionamentos do Triangle obrigatórios):**
+
+- Reteste ao vivo de `0602860`: sair na aba Jogo com combate, campanhas mestradas em "Novo personagem" e selos fixos de pavor e Caos funcionaram. O agente Triangle sem relacionamentos travou com "Ainda há pendências: Registre os 3 Relacionamentos.", contradizendo o texto "Opcional" posto na rodada anterior.
+- Correção: o texto estava errado. A regra de criação (`creationIssues`) exige 3 Relacionamentos. O assistente agora diz que dar nome aos 3 é obrigatório, marca os campos com asterisco e confere as pendências já sem as linhas em branco, então o aviso aparece antes do envio e o botão fica bloqueado. Teste novo em `sheet-errors.test.ts` (5 casos no arquivo).
+- Verificações: `pnpm check` 20/20 e `pnpm build` 2/2. Não testado no navegador depois da correção.
 
 **2026-12-10 (correções do reteste ao vivo):**
 

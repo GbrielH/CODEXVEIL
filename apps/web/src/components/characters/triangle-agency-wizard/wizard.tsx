@@ -1,5 +1,6 @@
 'use client';
 
+import { dropBlankRelationships } from '@/lib/sheet-errors';
 import {
   TRIANGLE_ANOMALIES,
   TRIANGLE_COMPETENCIES,
@@ -50,7 +51,8 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const questions = campaign?.questions ?? [];
-  const issues = creationIssues(sheet);
+  // Linhas em branco não contam: o servidor as descarta antes de conferir os 3 Relacionamentos.
+  const issues = creationIssues(dropBlankRelationships(sheet));
   const gqTotal = Object.values(sheet.qualityAssurances.maximum).reduce(
     (sum, value) => sum + value,
     0,
@@ -247,13 +249,14 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
       <section className="flex flex-col gap-4 border-t border-line pt-5">
         <h3 className="font-display text-xl">3 Relacionamentos</h3>
         <p className="text-sm text-fg-muted">
-          Opcional na criação: linhas sem nome não entram na ficha, e dá para completar depois.
+          Obrigatório: dê nome aos 3 Relacionamentos. A descrição pode ficar para depois.
         </p>
         {sheet.relationships.map((relationship, index) => (
           <div key={index} className="grid gap-3 sm:grid-cols-2">
             <TextField
               id={`triangle-relationship-${index}`}
               label={`Relacionamento ${index + 1}`}
+              required
               value={relationship.name}
               onChange={(event) =>
                 setSheet({

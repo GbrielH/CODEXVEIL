@@ -35,3 +35,13 @@ describe('relacionamentos do Triangle na criação', () => {
     expect(sheetErrorMessage(new Error('x'), 'Falhou.')).toBe('Falhou.');
   });
 });
+
+describe('pendências do assistente do Triangle', () => {
+  it('linhas em branco contam como Relacionamentos faltando, antes do envio', async () => {
+    const { creationIssues } = await import('@codexveil/rpg-systems/triangle-agency');
+    const sheet = parseTriangleAgencySheet(
+      dropBlankRelationships({ relationships: [blank, blank, blank] }),
+    );
+    expect(creationIssues(sheet)).toContain('Registre os 3 Relacionamentos.');
+  });
+});
