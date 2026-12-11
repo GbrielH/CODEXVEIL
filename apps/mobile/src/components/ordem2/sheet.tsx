@@ -479,6 +479,11 @@ function Body({
             <Card ornate>
               <AppText variant="small">{last.title}</AppText>
               <AppText variant="display">{last.result.total}</AppText>
+              {last.result.fear !== null && last.result.kept.length < last.result.values.length ? (
+                <View style={{ flexDirection: 'row' }}>
+                  <Badge tone="danger" label={`PAVOR ${last.result.fear}`} />
+                </View>
+              ) : null}
               <AppText variant="muted">
                 {last.result.critical
                   ? 'Sucesso crítico · '

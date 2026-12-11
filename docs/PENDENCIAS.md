@@ -5,8 +5,10 @@
 - [x] Criar campanha pelo app escolhendo o sistema (6 sistemas).
 - [x] Convite no app leva à criação de personagem no sistema da campanha.
 - [x] Painel de dados nasce no dado do sistema (site e app).
-- [ ] Paridade das fichas no app (O Som das Seis completo, Assimilação com equipamento editável,
-      selos e fases do Triangle e do Ordem 2, Dado de Pavor chegando ao jogador).
+- [x] Paridade das fichas no app (2026-12-11): O Som das Seis com abas, Assimilação com
+      equipamento editável, selos de Caos e Pavor, fases do Ordem 2 e Dado de Pavor chegando ao
+      jogador. Ficam no site: duelo de poker, catálogo de compras e montar a montaria do Som das
+      Seis. Não testado num Android.
 - [ ] Efeitos do jogador no app (capítulo, troca de cena, PV crítico, "Sua vez!", ampulheta, dano
       flutuante) com o interruptor de efeitos.
 - [ ] Teste num Android real com duas contas, sistema a sistema (não pode ser feito pelo agente).

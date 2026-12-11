@@ -1,4 +1,11 @@
-import { encounterStatusLabels, getCampaignTurn, type CampaignTurn } from '@codexveil/database';
+import {
+  encounterStatusLabels,
+  getCampaignTurn,
+  listCampaignCharacters,
+  type CampaignTurn,
+  type PartyCharacter,
+} from '@codexveil/database';
+import { ORDEM2_COMBAT_PHASES, parseOrdem2Sheet } from '@codexveil/rpg-systems/ordem2';
 import { turnModeLabels } from '@codexveil/domain';
 import { dnd5eActions, dnd5eTurnGuides } from '@codexveil/rpg-systems/dnd5e';
 import { useCallback, useEffect, useState } from 'react';
@@ -24,6 +31,33 @@ export function TurnStatus({
 }) {
   const [turn, setTurn] = useState<CampaignTurn | null>(null);
   const palette = useDicePalette(campaignId);
+  // Ordem 2: fases da rodada e o Dado de Pavor dos agentes que o jogador pode ver (RLS).
+  const [party, setParty] = useState<PartyCharacter[]>([]);
+  const reloadParty = useCallback(async () => {
+    if (systemId !== 'ordem2') return;
+    try {
+      setParty(await listCampaignCharacters(getSupabase(), campaignId));
+    } catch {
+      // Sem conexão: mantém o que já estava.
+    }
+  }, [campaignId, systemId]);
+  useEffect(() => {
+    if (systemId !== 'ordem2') return;
+    let active = true;
+    listCampaignCharacters(getSupabase(), campaignId)
+      .then((loaded) => {
+        if (active) setParty(loaded);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [campaignId, systemId]);
+  useRealtimeRefresh(
+    `turno-pavor:${campaignId}`,
+    [{ table: 'characters', filter: `campaign_id=eq.${campaignId}` }],
+    () => void reloadParty(),
+  );
 
   const reload = useCallback(async () => {
     try {
@@ -72,6 +106,44 @@ export function TurnStatus({
       ) : (
         <AppText variant="muted">O mestre está preparando a ordem dos turnos.</AppText>
       )}
+      {active && systemId === 'ordem2' ? (
+        <View style={{ gap: spacing[2] }} accessibilityLabel="Fases da rodada">
+          {ORDEM2_COMBAT_PHASES.map((entry, index) => (
+            <View key={entry.key} style={[styles.phase, index === turn.phase && styles.current]}>
+              <AppText
+                variant="small"
+                style={{
+                  fontFamily: fonts.sansMedium,
+                  color: index === turn.phase ? colors.fg : colors.fgMuted,
+                }}
+              >
+                {entry.label}
+                {index === turn.phase ? ' · agora' : ''}
+              </AppText>
+              {index === turn.phase ? <AppText variant="small">{entry.text}</AppText> : null}
+            </View>
+          ))}
+          <View style={styles.order} accessibilityLabel="Dado de Pavor dos agentes">
+            {party
+              .filter((character) => character.systemId === 'ordem2')
+              .map((character) => {
+                let die = 0;
+                try {
+                  die = parseOrdem2Sheet(character.sheet).fearDie;
+                } catch {
+                  die = 0;
+                }
+                return (
+                  <Badge
+                    key={character.id}
+                    tone={die ? 'danger' : 'neutral'}
+                    label={`${character.name}: ${die ? `pavor d${die}` : 'sem pavor'}`}
+                  />
+                );
+              })}
+          </View>
+        </View>
+      ) : null}
       {turn.order.length > 0 ? (
         <View style={styles.order} accessibilityLabel="Ordem dos turnos">
           {turn.order.map((entry, index) => (
@@ -125,6 +197,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radii.full,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  phase: {
+    padding: spacing[2],
+    borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.line,
   },

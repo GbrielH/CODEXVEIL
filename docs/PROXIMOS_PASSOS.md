@@ -4,7 +4,8 @@
 
 1. [x] Fase 1: O Som das Seis publicado, com ficha e criação no app.
 2. [x] Fase 2: campanha com escolha de sistema no app, convite levando à criação, dados por sistema.
-3. [ ] Fase 3: paridade das fichas no app, sistema a sistema.
+3. [x] Fase 3: paridade das fichas no app, sistema a sistema (2026-12-11). Ficam no site: duelo
+       de poker, catálogo de compras e montar a montaria de O Som das Seis.
 4. [ ] Fase 4: ao vivo e efeitos do jogador no app; troca de mapa ao vivo com duas contas.
 5. [ ] Fase 5: teste num Android real com duas contas (responsável).
 

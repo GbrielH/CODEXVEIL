@@ -1,5 +1,37 @@
 # Progresso do Codexveil
 
+## 2026-12-11 — Fichas do app em paridade (fase 3 do "APK liso")
+
+- **O Som das Seis no app, com abas:**
+  - **Jogo:** PV, rolagem da morte, Fortunate Son (uma vez no combate), descanso no mato e na cama,
+    testes com alvo e Forçar, ataques gastando a munição do tambor, recarga, confirmação de crítico
+    e de falha crítica com as tabelas, e "Fim do combate" (renova usos e rola a quebra das armas
+    modificadas e do item de defesa).
+  - **Sina:** puxar Carta de Sina (máx. 2 por sessão), usar para refazer teste ou reduzir 1d6 de
+    dano, e "Fim da sessão".
+  - **Evolução:** as 5 perguntas de XP mais as extras da campanha, subir de nível com o XP por
+    nível da campanha, gastar o ponto de atributo (Físico rola 1d6+2 de PV) e aprender a habilidade
+    nova (com manobra quando repetível).
+  - **Montaria e bolsa:** vida, Fidelidade 0–4 com os efeitos, gastar e receber dinheiro, anotar e
+    tirar itens.
+  - **Ficha:** habilidades, Tormento, reputação, recompensa, crimes e duelos fugidos.
+  - Tudo usa as regras do pacote `som-das-seis`; nenhuma regra foi duplicada no app. Ficam no site:
+    duelo de poker, catálogo de compras com preços e montar a montaria.
+- **Assimilação no app:** o equipamento passou a ser editável (`equipment-editor.tsx`): escolher um
+  dos 9 pacotes iniciais, anotar e tirar itens com Escassez 0–6, marcar Artefato e a origem, com os
+  avisos do teto de Escassez da campanha (`assimilacaoStartingEquipmentIssues`).
+- **Triangle no app:** selo fixo "CAOS +N" na última rolagem (Tempo e Burnout já existiam).
+- **Ordem 2:** selo fixo "PAVOR N" no app. As três fases do turno aparecem para o jogador no app, e
+  o Dado de Pavor de cada agente que o jogador pode ver chega a ele no site e no app (o resumo do
+  turno agora carrega o grupo pela RLS, ao vivo).
+- Sem migração e sem mudança nativa: vai por atualização automática do app. Sem testes novos: as
+  telas só chamam regras do pacote que já têm testes.
+- Verificações: `pnpm check` 20/20 (rpg-systems 362, banco 258 + 11 pulados, domain 112, web 51,
+  ui 34, validation 19) e `pnpm build` 2/2 (web e Android/Hermes). Nada visto no navegador nem num Android.
+
+Próximo passo exato: fase 4 (efeitos do jogador no app com o interruptor de efeitos; troca de mapa
+ao vivo, a reproduzir com duas contas).
+
 ## 2026-12-11 — App para a sessão presencial (fase 2 do "APK liso")
 
 - **Criar campanha pelo app com escolha de sistema:** os 6 sistemas aparecem para escolher. D&D

@@ -20,7 +20,7 @@ import { ScrollView, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
-import { AppText, Card } from '@/components/ui/primitives';
+import { AppText, Badge, Card } from '@/components/ui/primitives';
 import { Segmented } from '@/components/ui/segmented';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
@@ -129,6 +129,11 @@ export function TriangleAgencyMobileSheet({
                 {last.success ? 'Sucesso' : 'Falha'} · {last.chaos} Caos
                 {last.transcendence ? ' · Triscendência' : last.stability ? ' · Estabilidade' : ''}
               </AppText>
+            ) : null}
+            {last && last.chaos > 0 ? (
+              <View style={{ flexDirection: 'row' }}>
+                <Badge tone="danger" label={`CAOS +${last.chaos}`} />
+              </View>
             ) : null}
             {last ? <AppText variant="muted">{triangleChaosExplanation(last)}</AppText> : null}
             <Button

@@ -3,6 +3,7 @@ import {
   saveCharacterSheet,
   type CharacterResource,
 } from '@codexveil/database';
+import { AssimilacaoEquipmentEditor } from './equipment-editor';
 import type { TrackOperation } from '@codexveil/domain';
 import {
   ASSIMILACAO_RESOURCE_KEYS,
@@ -23,8 +24,6 @@ import {
   suggestKeep,
   sumFaces,
   tugOfWar,
-  ASSIMILACAO_SCARCITY_LABELS,
-  ASSIMILACAO_STARTING_PACKAGES,
   type AssimilacaoSheet,
   type Instinct,
   type Knowledge,
@@ -95,6 +94,7 @@ function Symbols({ result }: { result: { sucesso: number; adaptacao: number; pre
 
 function Body({
   character,
+  campaignId,
   sheet: initial,
   resources: initialResources,
   canEditSheet,
@@ -704,27 +704,12 @@ function Body({
                 </View>
               ))}
             </Card>
-            <Card>
-              <AppText variant="heading">Equipamento</AppText>
-              {sheet.equipment.package ? (
-                <AppText variant="muted">
-                  Pacote:{' '}
-                  {ASSIMILACAO_STARTING_PACKAGES.find((entry) => entry.id === sheet.equipment.package)
-                    ?.name ?? sheet.equipment.package}
-                </AppText>
-              ) : null}
-              {sheet.equipment.items.length === 0 ? (
-                <AppText variant="muted">Nenhum item anotado. Edite o equipamento no site.</AppText>
-              ) : (
-                sheet.equipment.items.map((item, index) => (
-                  <AppText key={`${item.name}-${index}`}>
-                    {item.name}
-                    {item.artifact ? ' (Artefato)' : ''} · Escassez {item.scarcity} (
-                    {ASSIMILACAO_SCARCITY_LABELS[item.scarcity]})
-                  </AppText>
-                ))
-              )}
-            </Card>
+            <AssimilacaoEquipmentEditor
+              sheet={sheet}
+              campaignId={campaignId}
+              canEdit={canEditSheet}
+              onSave={(next) => void save(next)}
+            />
             <Card>
               <AppText variant="heading">Características</AppText>
               {sheet.characteristics.map((entry, index) => (

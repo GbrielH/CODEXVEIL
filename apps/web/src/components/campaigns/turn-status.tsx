@@ -1,6 +1,12 @@
 'use client';
 
-import { encounterStatusLabels, getCampaignTurn, type CampaignTurn } from '@codexveil/database';
+import {
+  encounterStatusLabels,
+  getCampaignTurn,
+  listCampaignCharacters,
+  type CampaignTurn,
+  type PartyCharacter,
+} from '@codexveil/database';
 import { turnModeLabels } from '@codexveil/domain';
 import { dnd5eActions, dnd5eTurnGuides } from '@codexveil/rpg-systems/dnd5e';
 import { Hourglass } from 'lucide-react';
@@ -34,6 +40,34 @@ export function TurnStatus({
   systemId,
 }: TurnStatusProps) {
   const [turn, setTurn] = useState<CampaignTurn | null>(initialTurn ?? null);
+  // Ordem 2: o Dado de Pavor de cada agente que o jogador pode ver (as fichas que o RLS libera).
+  const [party, setParty] = useState<PartyCharacter[]>([]);
+  const reloadParty = useCallback(async () => {
+    if (systemId !== 'ordem2') return;
+    try {
+      setParty(await listCampaignCharacters(getSupabaseBrowserClient(), campaignId));
+    } catch {
+      // Sem conexão: mantém o que já estava.
+    }
+  }, [campaignId, systemId]);
+  useEffect(() => {
+    if (systemId !== 'ordem2') return;
+    let active = true;
+    listCampaignCharacters(getSupabaseBrowserClient(), campaignId)
+      .then((loaded) => {
+        if (active) setParty(loaded);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [campaignId, systemId]);
+  useRealtimeRefresh(
+    `turno-pavor:${campaignId}`,
+    [{ table: 'characters', filter: `campaign_id=eq.${campaignId}` }],
+    () => void reloadParty(),
+    systemId === 'ordem2',
+  );
 
   const reload = useCallback(async () => {
     try {
@@ -97,7 +131,7 @@ export function TurnStatus({
       ) : null}
       {active && systemId === 'ordem2' ? (
         <div className="mt-3">
-          <Ordem2Phases round={turn.round} phase={turn.phase} canManage={false} />
+          <Ordem2Phases round={turn.round} phase={turn.phase} party={party} canManage={false} />
         </div>
       ) : null}
       {turn.order.length > 0 ? (

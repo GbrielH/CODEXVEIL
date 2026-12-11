@@ -188,6 +188,7 @@ export default function CharacterScreen() {
             version: data.character.version,
           }}
           sheet={sdsSheet}
+          campaignId={data.character.campaign?.id ?? null}
           canEditPlay={canEditCharacterPlayState(access)}
         />
       </>

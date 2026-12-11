@@ -80,9 +80,11 @@ Todas aparecem na interface marcadas como “Regra da casa do Codexveil”.
 
 ## Não implementado ainda
 
-- No app Android (desde 2026-12-11) há criação e ficha para jogar, sem compras, armas, montaria,
-  Cartas de Sina para puxar nem duelo de poker: isso continua no site. No app, a criação deixa os
-  $150 intactos e as rolagens são locais (não vão ao mural), como nas outras fichas do app.
+- No app Android (desde 2026-12-11) há criação e ficha com abas: jogo (munição, recarga, crítico,
+  morte, descanso, fim do combate), Cartas de Sina, XP e subida de nível, montaria (vida e
+  Fidelidade) e bolsa. Ficam só no site o duelo de poker, o catálogo de compras e montar a
+  montaria. No app, a criação deixa os $150 intactos e as rolagens são locais (não vão ao mural),
+  como nas outras fichas do app.
 - Visualização própria do PDJ no editor da biblioteca (o roteiro mostra NP, PV, Defesa, ações e
   dano; o editor de criaturas continua genérico).
 - Nada foi conferido no navegador nem no Android: as verificações foram typecheck, lint, testes

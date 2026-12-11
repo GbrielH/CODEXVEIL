@@ -1,66 +1,129 @@
 import { saveCharacterSheet } from '@codexveil/database';
 import {
+  FORTUNATE_SON_USE,
   SDS_ABILITIES,
   SDS_ATTRIBUTES,
   SDS_BACKGROUNDS,
+  SDS_CRITICAL_FAIL,
+  SDS_CRITICAL_HIT,
   SDS_DEFAULT_TARGET,
+  SDS_HOUSE_RULES,
+  SDS_LOYALTY,
+  SDS_MANEUVERS,
+  SDS_XP_QUESTIONS,
+  addAbility,
   attackBonus,
+  canDrawFate,
+  canLevelUp,
   cardLabel,
+  confirmCritical,
+  createDeck,
   damageTotal,
+  deathRoll,
   defaultRandom,
+  defenseItemBreaks,
+  drawFate,
+  endCombat,
+  endSession,
+  fire,
+  fortunateSon,
+  hpRollFromD6,
+  levelUp,
+  mountDerived,
   parseDamage,
+  parseSdsCampaignRules,
+  reload,
+  reputationLabel,
   resolveAttack,
   resolveAttributeTest,
   resolveTest,
+  restHealing,
+  sdsAbilityByKey,
   sdsAttributeLabels,
   sdsBackgroundLabels,
   sdsDerived,
+  spendAttributePoint,
+  spendFate,
+  weaponBreaks,
   weaponDamage,
+  xpForNextLevel,
+  xpFromAnswers,
   type SdsAttribute,
   type SdsBackground,
+  type SdsCard,
   type SdsSheet,
   type SdsWeaponEntry,
 } from '@codexveil/rpg-systems/som-das-seis';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Button } from '@/components/ui/button';
-import { Chip } from '@/components/ui/controls';
+import { CheckRow, Chip } from '@/components/ui/controls';
+import { Field } from '@/components/ui/field';
 import { AppText, Card } from '@/components/ui/primitives';
+import { Segmented } from '@/components/ui/segmented';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
 import { colors, spacing } from '@/lib/theme';
 
-const abilityName = new Map(SDS_ABILITIES.map((ability) => [ability.key, ability]));
-
 function money(cents: number) {
   return `$${(cents / 100).toFixed(2).replace('.', ',')}`;
 }
 
+const pick = <T,>(list: readonly T[], value: number) => list[Math.max(0, value - 1)]!;
+
+function randomCard(exclude: readonly SdsCard[]): SdsCard {
+  const deck = createDeck().filter(
+    (card) => !exclude.some((other) => other.rank === card.rank && other.suit === card.suit),
+  );
+  return deck[defaultRandom(deck.length) - 1]!;
+}
+
 type Last = { title: string; detail: string; success: boolean | null };
+type Tab = 'jogo' | 'sina' | 'evolucao' | 'montaria' | 'ficha';
+
+const row = { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 } as const;
 
 /**
- * Ficha de O Som das Seis no app (só jogar): PV, testes de Antecedente e de Atributo contra o alvo
- * (7 por padrão), ataque e dano das armas, Cartas de Sina guardadas e o resto da ficha para ler.
- * Edição completa, compras, montaria e o duelo de poker ficam no site.
+ * Ficha de O Som das Seis no app. Abas: Jogo (PV, morte, descanso, testes, ataques com munição e
+ * fim do combate), Sina (Cartas de Sina e fim da sessão), Evolução (XP e subida de nível),
+ * Montaria e bolsa, e Ficha (habilidades, Tormento, reputação). As rolagens são locais. O duelo de
+ * poker, o catálogo de compras e a Fronteira ficam no site.
  */
 export function SomDasSeisMobileSheet({
   character,
   sheet: initial,
+  campaignId,
   canEditPlay,
 }: {
   character: { id: string; name: string; version: number };
   sheet: SdsSheet;
+  campaignId: string | null;
   canEditPlay: boolean;
 }) {
   const toast = useToast();
+  const [tab, setTab] = useState<Tab>('jogo');
   const [sheet, setSheet] = useState(initial);
   const [version, setVersion] = useState(character.version);
-  const [target, setTarget] = useState(SDS_DEFAULT_TARGET);
-  const [forced, setForced] = useState(false);
-  const [defense, setDefense] = useState(5);
-  const [last, setLast] = useState<Last | null>(null);
-  const derived = sdsDerived(sheet);
+  const [rulesData, setRulesData] = useState<unknown>(null);
+  const rules = parseSdsCampaignRules(rulesData ?? {});
+  const derived = sdsDerived(sheet, rules.backgroundPoints);
+
+  useEffect(() => {
+    if (!campaignId) return;
+    let active = true;
+    void getSupabase()
+      .from('campaigns')
+      .select('character_rules')
+      .eq('id', campaignId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active && data) setRulesData(data.character_rules);
+      });
+    return () => {
+      active = false;
+    };
+  }, [campaignId]);
 
   const save = async (next: SdsSheet) => {
     const previous = sheet;
@@ -73,50 +136,16 @@ export function SomDasSeisMobileSheet({
       toast({ tone: 'danger', title: 'A ficha não foi salva', description: failureMessage(error) });
     }
   };
-
-  const testBackground = (key: SdsBackground) => {
-    const result = resolveTest({
-      roll: defaultRandom(6),
-      bonus: sheet.backgrounds[key] - (sheet.drunk ? 1 : 0),
-      target,
-      forced,
-    });
-    setLast({
-      title: `${sdsBackgroundLabels[key]}${result.forced ? ' (forçado)' : ''}`,
-      detail: `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra ${result.target}`,
-      success: result.success,
-    });
-    setForced(false);
-  };
-  const testAttribute = (key: SdsAttribute) => {
-    const result = resolveAttributeTest(defaultRandom(6), sheet.attributes[key]);
-    setLast({
-      title: sdsAttributeLabels[key],
-      detail: `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra ${result.target}`,
-      success: result.success,
-    });
-  };
-  const attack = (weapon: SdsWeaponEntry | null) => {
-    const result = resolveAttack({
-      roll: defaultRandom(6),
-      attackBonus: attackBonus(sheet, weapon),
-      targetDefense: defense,
-    });
-    let detail = `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra Defesa ${result.defense}`;
-    if (result.naturalOne) detail += ' · 1 no dado: falha (confirme a falha crítica)';
-    if (result.hit) {
-      const formula = weaponDamage(sheet, weapon);
-      const parsed = parseDamage(formula);
-      if (parsed) {
-        const values = Array.from({ length: parsed.count }, () => defaultRandom(6));
-        detail += ` · dano ${formula} = ${damageTotal(parsed, values)}`;
-      }
-      if (result.criticalCandidate) detail += ' · 6 no dado: confirme o crítico';
+  /** Aplica uma regra que pode recusar (ex.: subir de nível sem XP) e avisa o motivo. */
+  const tryAction = (action: () => SdsSheet) => {
+    try {
+      void save(action());
+    } catch (error) {
+      toast({ tone: 'warning', title: (error as Error).message });
     }
-    setLast({ title: `Ataque · ${weapon?.name ?? 'Desarmado'}`, detail, success: result.hit });
   };
 
-  const row = { flexDirection: 'row', alignItems: 'center', gap: 8 } as const;
+  const shared = { sheet, save, tryAction, canEditPlay };
 
   return (
     <ScrollView
@@ -126,20 +155,187 @@ export function SomDasSeisMobileSheet({
       <Card ornate>
         <AppText variant="title">{character.name}</AppText>
         <AppText variant="muted">
-          Nível {sheet.level} · XP {sheet.xp} · {money(sheet.moneyCents)}
+          Nível {sheet.level} · XP {sheet.xp}/{xpForNextLevel(sheet.level, rules.xpPerLevel)} ·{' '}
+          {money(sheet.moneyCents)}
           {sheet.bounty ? ` · Recompensa $${sheet.bounty}` : ''}
         </AppText>
         <AppText>
-          Ações {derived.actions} · Iniciativa {derived.initiative} · Defesa {derived.defense}
+          PV {sheet.hp}/{derived.hpMax} · Ações {derived.actions} · Iniciativa {derived.initiative}{' '}
+          · Defesa {derived.defense}
         </AppText>
-        {sheet.torment.text ? (
-          <AppText variant="small">Tormento: {sheet.torment.text}</AppText>
-        ) : null}
       </Card>
 
+      <Segmented
+        value={tab}
+        onChange={setTab}
+        accessibilityLabel="Partes da ficha"
+        options={[
+          { value: 'jogo', label: 'Jogo' },
+          { value: 'sina', label: 'Sina' },
+          { value: 'evolucao', label: 'Evolução' },
+          { value: 'montaria', label: 'Montaria e bolsa' },
+          { value: 'ficha', label: 'Ficha' },
+        ]}
+      />
+
+      {tab === 'jogo' ? <PlayTab {...shared} hpMax={derived.hpMax} /> : null}
+      {tab === 'sina' ? <FateTab {...shared} /> : null}
+      {tab === 'evolucao' ? (
+        <GrowthTab {...shared} xpPerLevel={rules.xpPerLevel} extra={rules.extraXpQuestions} />
+      ) : null}
+      {tab === 'montaria' ? <MountTab {...shared} /> : null}
+      {tab === 'ficha' ? <InfoTab sheet={sheet} /> : null}
+    </ScrollView>
+  );
+}
+
+interface Shared {
+  sheet: SdsSheet;
+  save: (next: SdsSheet) => Promise<void>;
+  tryAction: (action: () => SdsSheet) => void;
+  canEditPlay: boolean;
+}
+
+// ------------------------------------------------------------------------------------- Jogo
+
+function PlayTab({ sheet, save, canEditPlay, hpMax }: Shared & { hpMax: number }) {
+  const toast = useToast();
+  const [target, setTarget] = useState(SDS_DEFAULT_TARGET);
+  const [forced, setForced] = useState(false);
+  const [defense, setDefense] = useState(5);
+  const [last, setLast] = useState<Last | null>(null);
+  const [pendingCrit, setPendingCrit] = useState<number | null>(null);
+
+  const testBackground = (key: SdsBackground) => {
+    const result = resolveTest({
+      roll: defaultRandom(6),
+      bonus: sheet.backgrounds[key] - (sheet.drunk ? 1 : 0),
+      target,
+      forced,
+    });
+    setPendingCrit(null);
+    setLast({
+      title: `${sdsBackgroundLabels[key]}${result.forced ? ' (forçado)' : ''}`,
+      detail: `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra ${result.target}`,
+      success: result.success,
+    });
+    setForced(false);
+  };
+  const testAttribute = (key: SdsAttribute) => {
+    const result = resolveAttributeTest(defaultRandom(6), sheet.attributes[key]);
+    setPendingCrit(null);
+    setLast({
+      title: sdsAttributeLabels[key],
+      detail: `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra ${result.target}`,
+      success: result.success,
+    });
+  };
+
+  const attack = (weapon: SdsWeaponEntry | null) => {
+    let afterShot = sheet;
+    if (weapon) {
+      try {
+        const fired = fire(weapon);
+        if (fired !== weapon)
+          afterShot = {
+            ...sheet,
+            weapons: sheet.weapons.map((entry) => (entry.id === fired.id ? fired : entry)),
+          };
+      } catch (error) {
+        toast({
+          tone: 'warning',
+          title: (error as Error).message,
+          description: 'Recarregue antes de atirar.',
+        });
+        return;
+      }
+    }
+    const result = resolveAttack({
+      roll: defaultRandom(6),
+      attackBonus: attackBonus(sheet, weapon),
+      targetDefense: defense,
+    });
+    let detail = `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra Defesa ${result.defense}`;
+    if (result.hit) {
+      const formula = weaponDamage(sheet, weapon);
+      const parsed = parseDamage(formula);
+      if (parsed) {
+        const values = Array.from({ length: parsed.count }, () => defaultRandom(6));
+        detail += ` · dano ${formula} = ${damageTotal(parsed, values)}`;
+      }
+    }
+    if (result.naturalOne) detail += ' · 1 no dado: falha';
+    setPendingCrit(result.criticalCandidate || result.fumbleCandidate ? result.roll : null);
+    setLast({ title: `Ataque · ${weapon?.name ?? 'Desarmado'}`, detail, success: result.hit });
+    if (afterShot !== sheet) void save(afterShot);
+  };
+
+  const confirm = () => {
+    if (pendingCrit === null) return;
+    const second = defaultRandom(6);
+    const outcome = confirmCritical(pendingCrit, second);
+    setPendingCrit(null);
+    if (!outcome) {
+      setLast({
+        title: 'Confirmação',
+        detail: `Segundo dado: ${second}. Sem crítico: o ataque vale como rolado.`,
+        success: null,
+      });
+      return;
+    }
+    const table = defaultRandom(6);
+    setLast({
+      title: outcome === 'critical' ? 'ACERTO CRÍTICO' : 'FALHA CRÍTICA',
+      detail: `(${table}) ${pick(outcome === 'critical' ? SDS_CRITICAL_HIT : SDS_CRITICAL_FAIL, table)}`,
+      success: outcome === 'critical',
+    });
+  };
+
+  const updateWeapon = (next: SdsWeaponEntry) =>
+    void save({
+      ...sheet,
+      weapons: sheet.weapons.map((entry) => (entry.id === next.id ? next : entry)),
+    });
+
+  const finishCombat = () => {
+    let next = endCombat(sheet);
+    const notes: string[] = [];
+    next = {
+      ...next,
+      weapons: next.weapons.map((entry) => {
+        if (entry.broken || !entry.mods.some((mod) => mod !== 'aparencia')) return entry;
+        if (!weaponBreaks(entry, defaultRandom(6))) return entry;
+        notes.push(`${entry.name} quebrou (conserto $500).`);
+        return { ...entry, broken: true };
+      }),
+    };
+    if (sheet.defenseItem && defenseItemBreaks(sheet.defenseItem, defaultRandom(6))) {
+      notes.push(`O item de defesa +${sheet.defenseItem} quebrou.`);
+      next = { ...next, defenseItem: 0 };
+    }
+    void save(next);
+    toast({
+      tone: notes.length ? 'warning' : 'success',
+      title: 'Fim do combate',
+      description: notes.length ? notes.join(' ') : 'Usos por combate renovados. Nada quebrou.',
+    });
+  };
+
+  const rest = (place: 'mato' | 'cama') => {
+    const heal = restHealing(sheet, place, defaultRandom(6));
+    const hp = Math.min(hpMax, sheet.hp + heal);
+    void save({ ...sheet, hp, dying: hp <= 0 });
+    toast({ tone: 'success', title: `Recuperou ${heal} PV` });
+  };
+
+  const setHp = (hp: number) => void save({ ...sheet, hp, dying: hp <= 0 });
+  const rescued = fortunateSon(sheet);
+
+  return (
+    <>
       <Card>
         <AppText variant="heading">
-          Pontos de Vida · {sheet.hp}/{derived.hpMax}
+          Pontos de Vida · {sheet.hp}/{hpMax}
         </AppText>
         <View style={row}>
           <Button
@@ -147,29 +343,76 @@ export function SomDasSeisMobileSheet({
             variant="secondary"
             compact
             disabled={!canEditPlay}
-            onPress={() => void save({ ...sheet, hp: Math.max(-99, sheet.hp - 1) })}
+            onPress={() => setHp(Math.max(-99, sheet.hp - 1))}
           />
           <Button
             label="+1"
             variant="secondary"
             compact
-            disabled={!canEditPlay || sheet.hp >= derived.hpMax}
-            onPress={() => void save({ ...sheet, hp: Math.min(derived.hpMax, sheet.hp + 1) })}
+            disabled={!canEditPlay || sheet.hp >= hpMax}
+            onPress={() => setHp(Math.min(hpMax, sheet.hp + 1))}
           />
           <Chip
             role="checkbox"
-            label="Bêbado"
+            label="Bêbado (−1 nos testes)"
             selected={sheet.drunk}
             disabled={!canEditPlay}
             onPress={() => void save({ ...sheet, drunk: !sheet.drunk })}
           />
         </View>
         {sheet.hp <= 0 ? (
-          <AppText style={{ color: colors.danger }}>
-            Caída: no início do turno, faça a rolagem contra a morte (na ficha do site ou com a
-            Juíza).
-          </AppText>
+          <View style={{ gap: 6 }}>
+            <AppText style={{ color: colors.danger }}>
+              Caída. No início do turno, role a morte: 1 ou 6 volta com 1 PV.
+            </AppText>
+            <View style={row}>
+              <Button
+                label="Rolar a morte"
+                compact
+                disabled={!canEditPlay}
+                onPress={() => {
+                  const value = defaultRandom(6);
+                  const outcome = deathRoll(value);
+                  toast({
+                    tone: outcome.survives ? 'success' : 'danger',
+                    title: outcome.survives
+                      ? `${value}: volta com 1 PV!`
+                      : `${value}: continua caída`,
+                    description: outcome.survives ? undefined : 'A Juíza decide o que acontece.',
+                  });
+                  if (outcome.survives) void save({ ...sheet, hp: 1, dying: false });
+                }}
+              />
+              {rescued ? (
+                <Button
+                  label="Fortunate Son: levantar com 3 PV"
+                  compact
+                  variant="secondary"
+                  disabled={!canEditPlay}
+                  onPress={() => void save(rescued)}
+                />
+              ) : sheet.uses[FORTUNATE_SON_USE] ? (
+                <AppText variant="small">Fortunate Son já usada neste combate.</AppText>
+              ) : null}
+            </View>
+          </View>
         ) : null}
+        <View style={row}>
+          <Button
+            label="Descansar no mato (1d3+1)"
+            compact
+            variant="secondary"
+            disabled={!canEditPlay}
+            onPress={() => rest('mato')}
+          />
+          <Button
+            label="Descansar na cama (1d6+2)"
+            compact
+            variant="secondary"
+            disabled={!canEditPlay}
+            onPress={() => rest('cama')}
+          />
+        </View>
       </Card>
 
       <Card>
@@ -196,7 +439,7 @@ export function SomDasSeisMobileSheet({
           />
         </View>
         <AppText variant="small">Antecedentes (a Juíza define o alvo; 7 por padrão)</AppText>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        <View style={row}>
           {SDS_BACKGROUNDS.map((key) => (
             <Button
               key={key}
@@ -209,7 +452,7 @@ export function SomDasSeisMobileSheet({
           ))}
         </View>
         <AppText variant="small">Atributos (sempre contra 7, sem forçar)</AppText>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        <View style={row}>
           {SDS_ATTRIBUTES.map((key) => (
             <Button
               key={key}
@@ -241,13 +484,28 @@ export function SomDasSeisMobileSheet({
           />
         </View>
         {sheet.weapons.map((weapon) => (
-          <Button
-            key={weapon.id}
-            variant="secondary"
-            label={`${weapon.name} · ${weaponDamage(sheet, weapon)}${weapon.broken ? ' (quebrada)' : ''}`}
-            disabled={!canEditPlay || weapon.broken}
-            onPress={() => attack(weapon)}
-          />
+          <View key={weapon.id} style={{ gap: 4 }}>
+            <Button
+              variant="secondary"
+              label={`${weapon.name} · ${weaponDamage(sheet, weapon)}${weapon.broken ? ' (quebrada)' : ''}`}
+              disabled={!canEditPlay || weapon.broken}
+              onPress={() => attack(weapon)}
+            />
+            {weapon.ammo !== null ? (
+              <View style={row}>
+                <AppText variant="small">
+                  Tambor {weapon.loaded}/{weapon.ammo}
+                </AppText>
+                <Button
+                  label="Recarregar"
+                  compact
+                  variant="ghost"
+                  disabled={!canEditPlay || weapon.loaded >= weapon.ammo}
+                  onPress={() => updateWeapon(reload(weapon))}
+                />
+              </View>
+            ) : null}
+          </View>
         ))}
         <Button
           variant="ghost"
@@ -255,8 +513,14 @@ export function SomDasSeisMobileSheet({
           disabled={!canEditPlay}
           onPress={() => attack(null)}
         />
+        <Button
+          variant="secondary"
+          label="Fim do combate"
+          disabled={!canEditPlay}
+          onPress={finishCombat}
+        />
         <AppText variant="small">
-          Munição, recarga e quebra de armas ficam na ficha do site.
+          Fim do combate renova os usos por combate e rola a quebra das armas modificadas.
         </AppText>
       </Card>
 
@@ -269,19 +533,375 @@ export function SomDasSeisMobileSheet({
             </AppText>
           ) : null}
           <AppText variant="muted">{last.detail}</AppText>
+          {pendingCrit !== null ? (
+            <Button
+              label={pendingCrit === 6 ? 'Confirmar o crítico' : 'Confirmar a falha crítica'}
+              compact
+              onPress={confirm}
+            />
+          ) : null}
         </Card>
       ) : null}
+    </>
+  );
+}
 
+// ------------------------------------------------------------------------------------- Sina
+
+function FateTab({ sheet, save, canEditPlay }: Shared) {
+  const toast = useToast();
+  return (
+    <Card>
+      <AppText variant="heading">Cartas de Sina</AppText>
+      <AppText variant="small">
+        Interpretou o Tormento de forma dramática? Com a permissão da Juíza, puxe uma carta. Máximo
+        de 2 por sessão.
+      </AppText>
+      {sheet.fate.cards.length === 0 ? <AppText variant="muted">Nenhuma guardada.</AppText> : null}
+      {sheet.fate.cards.map((card, index) => (
+        <View key={`${card.rank}-${card.suit}`} style={{ gap: 4 }}>
+          <AppText variant="number">{cardLabel(card)}</AppText>
+          <View style={row}>
+            <Button
+              label="Refazer teste"
+              compact
+              variant="secondary"
+              disabled={!canEditPlay}
+              onPress={() => {
+                void save(spendFate(sheet, index));
+                toast({ tone: 'info', title: 'Carta usada', description: 'Refaça o teste.' });
+              }}
+            />
+            <Button
+              label="Reduzir 1d6 de dano"
+              compact
+              variant="secondary"
+              disabled={!canEditPlay}
+              onPress={() => {
+                const value = defaultRandom(6);
+                void save(spendFate(sheet, index));
+                toast({
+                  tone: 'info',
+                  title: `Reduz ${value} de dano`,
+                  description: 'Vale também para uma companheira.',
+                });
+              }}
+            />
+          </View>
+        </View>
+      ))}
+      <AppText variant="small">
+        Puxadas nesta sessão: {sheet.fate.drawnThisSession}/2. As cartas também valem no Duelo (no
+        site).
+      </AppText>
+      <View style={row}>
+        <Button
+          label="Puxar Carta de Sina"
+          disabled={!canEditPlay || !canDrawFate(sheet)}
+          onPress={() => void save(drawFate(sheet, randomCard(sheet.fate.cards)))}
+        />
+        <Button
+          label="Fim da sessão"
+          variant="secondary"
+          disabled={!canEditPlay}
+          onPress={() => void save(endSession(sheet))}
+        />
+      </View>
+      <AppText variant="small">
+        Fim da sessão: as cartas voltam ao baralho e os usos por sessão das habilidades recomeçam.
+      </AppText>
+    </Card>
+  );
+}
+
+// --------------------------------------------------------------------------------- Evolução
+
+function GrowthTab({
+  sheet,
+  save,
+  tryAction,
+  canEditPlay,
+  xpPerLevel,
+  extra,
+}: Shared & { xpPerLevel: number; extra: readonly string[] }) {
+  const toast = useToast();
+  const questions = [...SDS_XP_QUESTIONS, ...extra];
+  const [answers, setAnswers] = useState<boolean[]>(() => questions.map(() => false));
+  const [abilityKey, setAbilityKey] = useState('');
+  const [maneuver, setManeuver] = useState('');
+  const chosen = sdsAbilityByKey.get(abilityKey);
+  const available = SDS_ABILITIES.filter(
+    (ability) => ability.repeatable || !sheet.abilities.some((entry) => entry.key === ability.key),
+  );
+
+  return (
+    <Card>
+      <AppText variant="heading">XP do fim da sessão</AppText>
+      {questions.map((question, index) => (
+        <CheckRow
+          key={question}
+          label={question}
+          checked={answers[index] ?? false}
+          onChange={(checked) =>
+            setAnswers(answers.map((value, position) => (position === index ? checked : value)))
+          }
+        />
+      ))}
+      <View style={row}>
+        <Button
+          label={`Somar XP (${xpFromAnswers(answers)})`}
+          disabled={!canEditPlay}
+          onPress={() => {
+            const gained = xpFromAnswers(answers);
+            void save({ ...sheet, xp: sheet.xp + gained });
+            setAnswers(questions.map(() => false));
+            toast({ tone: 'success', title: `+${gained} XP` });
+          }}
+        />
+        <Button
+          label="Subir de nível"
+          variant="secondary"
+          disabled={!canEditPlay || !canLevelUp(sheet, xpPerLevel)}
+          onPress={() => tryAction(() => levelUp(sheet, xpPerLevel))}
+        />
+      </View>
+      <AppText variant="small">
+        {SDS_HOUSE_RULES.levelUp} XP por nível nesta mesa: {xpPerLevel} × nível atual.
+      </AppText>
+
+      {sheet.pendingAttributePoints ? (
+        <View style={{ gap: 6 }}>
+          <AppText>Ponto de atributo do nível ({sheet.pendingAttributePoints})</AppText>
+          <View style={row}>
+            {SDS_ATTRIBUTES.map((key) => (
+              <Button
+                key={key}
+                compact
+                variant="secondary"
+                label={`+1 ${sdsAttributeLabels[key]}`}
+                disabled={!canEditPlay}
+                onPress={() =>
+                  tryAction(() =>
+                    key === 'fisico'
+                      ? spendAttributePoint(sheet, key, hpRollFromD6(defaultRandom(6)))
+                      : spendAttributePoint(sheet, key),
+                  )
+                }
+              />
+            ))}
+          </View>
+          <AppText variant="small">Físico rola 1d6+2 de PV na hora.</AppText>
+        </View>
+      ) : null}
+
+      {sheet.pendingAbilityPicks ? (
+        <View style={{ gap: 6 }}>
+          <AppText>Nova habilidade ({sheet.pendingAbilityPicks})</AppText>
+          <View style={row}>
+            {available.map((ability) => (
+              <Chip
+                key={ability.key}
+                label={ability.name}
+                selected={abilityKey === ability.key}
+                onPress={() => {
+                  setAbilityKey(ability.key);
+                  setManeuver('');
+                }}
+              />
+            ))}
+          </View>
+          {chosen ? <AppText variant="small">{chosen.text}</AppText> : null}
+          {chosen?.repeatable ? (
+            <View style={row}>
+              {SDS_MANEUVERS.map((item) => (
+                <Chip
+                  key={item.key}
+                  label={item.name}
+                  selected={maneuver === item.key}
+                  onPress={() => setManeuver(item.key)}
+                />
+              ))}
+            </View>
+          ) : null}
+          <Button
+            label="Aprender"
+            disabled={!canEditPlay || !abilityKey || Boolean(chosen?.repeatable && !maneuver)}
+            onPress={() => {
+              tryAction(() => addAbility(sheet, abilityKey, maneuver));
+              setAbilityKey('');
+              setManeuver('');
+            }}
+          />
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------------------- Montaria e bolsa
+
+function MountTab({ sheet, save, canEditPlay }: Shared) {
+  const mount = sheet.mount;
+  const stats = mountDerived(mount);
+  const [amount, setAmount] = useState('');
+  const [item, setItem] = useState('');
+  const setMount = (patch: Partial<SdsSheet['mount']>) =>
+    void save({ ...sheet, mount: { ...mount, ...patch } });
+  const cents = Math.round(Number(amount.replace(',', '.')) * 100);
+  const validAmount = Number.isFinite(cents) && cents > 0;
+
+  return (
+    <>
+      <Card>
+        <AppText variant="heading">Montaria</AppText>
+        {mount.has ? (
+          <>
+            <AppText>
+              {mount.name || 'Sem nome'}
+              {mount.kind ? ` · ${mount.kind}` : ''}
+            </AppText>
+            <AppText>
+              Potência {stats.potencia} · Vigor {stats.vigor} · Defesa {stats.defense} · Dano{' '}
+              {stats.damage}
+            </AppText>
+            <View style={row}>
+              <AppText>
+                Vida {mount.life}/{stats.lifeMax}
+              </AppText>
+              <Button
+                label="−1"
+                compact
+                variant="ghost"
+                disabled={!canEditPlay}
+                onPress={() => setMount({ life: mount.life - 1 })}
+              />
+              <Button
+                label="+1"
+                compact
+                variant="ghost"
+                disabled={!canEditPlay || mount.life >= stats.lifeMax}
+                onPress={() => setMount({ life: Math.min(stats.lifeMax, mount.life + 1) })}
+              />
+            </View>
+            <AppText>Fidelidade {mount.loyalty}/4</AppText>
+            <View style={row}>
+              {[0, 1, 2, 3, 4].map((level) => (
+                <Chip
+                  key={level}
+                  label={String(level)}
+                  selected={mount.loyalty === level}
+                  disabled={!canEditPlay}
+                  onPress={() => setMount({ loyalty: level })}
+                />
+              ))}
+            </View>
+            {SDS_LOYALTY.map((entry) => (
+              <AppText
+                key={entry.level}
+                variant="small"
+                style={{ color: entry.level <= mount.loyalty ? colors.fg : colors.fgMuted }}
+              >
+                {entry.level}. {entry.text}
+              </AppText>
+            ))}
+            <AppText variant="small">{SDS_HOUSE_RULES.mount}</AppText>
+          </>
+        ) : (
+          <AppText variant="muted">Sem montaria. Comprar e montar a montaria é pelo site.</AppText>
+        )}
+      </Card>
+
+      <Card>
+        <AppText variant="heading">Bolsa · {money(sheet.moneyCents)}</AppText>
+        <Field
+          label="Valor em dólares"
+          keyboardType="decimal-pad"
+          value={amount}
+          onChangeText={setAmount}
+          placeholder="Ex.: 2,50"
+        />
+        <View style={row}>
+          <Button
+            label="Gastar"
+            compact
+            variant="secondary"
+            disabled={!canEditPlay || !validAmount}
+            onPress={() => {
+              void save({ ...sheet, moneyCents: sheet.moneyCents - cents });
+              setAmount('');
+            }}
+          />
+          <Button
+            label="Receber"
+            compact
+            variant="secondary"
+            disabled={!canEditPlay || !validAmount}
+            onPress={() => {
+              void save({ ...sheet, moneyCents: sheet.moneyCents + cents });
+              setAmount('');
+            }}
+          />
+        </View>
+      </Card>
+
+      <Card>
+        <AppText variant="heading">Equipamento</AppText>
+        {sheet.equipment.length === 0 ? <AppText variant="muted">Nada anotado.</AppText> : null}
+        {sheet.equipment.map((entry, index) => (
+          <View key={`${entry.name}-${index}`} style={row}>
+            <AppText style={{ flex: 1 }}>
+              {entry.quantity > 1 ? `${entry.quantity}× ` : ''}
+              {entry.name}
+            </AppText>
+            <Button
+              label="Tirar"
+              compact
+              variant="ghost"
+              disabled={!canEditPlay}
+              onPress={() =>
+                void save({
+                  ...sheet,
+                  equipment: sheet.equipment.filter((_, position) => position !== index),
+                })
+              }
+            />
+          </View>
+        ))}
+        <Field label="Novo item" value={item} onChangeText={setItem} maxLength={120} />
+        <Button
+          label="Anotar item"
+          compact
+          disabled={!canEditPlay || !item.trim()}
+          onPress={() => {
+            void save({
+              ...sheet,
+              equipment: [...sheet.equipment, { name: item.trim(), quantity: 1, notes: '' }],
+            });
+            setItem('');
+          }}
+        />
+        <AppText variant="small">O catálogo de compras com preços do livro fica no site.</AppText>
+      </Card>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------------------------ Ficha
+
+function InfoTab({ sheet }: { sheet: SdsSheet }) {
+  return (
+    <>
       <Card>
         <AppText variant="heading">Habilidades</AppText>
         {sheet.abilities.length === 0 ? <AppText variant="muted">Nenhuma.</AppText> : null}
         {sheet.abilities.map((entry, index) => {
-          const ability = abilityName.get(entry.key);
+          const ability = sdsAbilityByKey.get(entry.key);
+          const maneuver = SDS_MANEUVERS.find((item) => item.key === entry.maneuver);
           return (
             <View key={`${entry.key}-${index}`} style={{ gap: 2 }}>
               <AppText>
                 {ability?.name ?? entry.key}
-                {entry.maneuver ? ` · ${entry.maneuver}` : ''}
+                {entry.maneuver ? ` · ${maneuver?.name ?? entry.maneuver}` : ''}
                 {ability?.limit ? ` (${ability.limit})` : ''}
               </AppText>
               {ability ? <AppText variant="small">{ability.summary}</AppText> : null}
@@ -289,32 +909,25 @@ export function SomDasSeisMobileSheet({
           );
         })}
       </Card>
-
       <Card>
-        <AppText variant="heading">Cartas de Sina</AppText>
-        <AppText>
-          {sheet.fate.cards.length
-            ? sheet.fate.cards.map(cardLabel).join(' · ')
-            : 'Nenhuma guardada.'}
-        </AppText>
-        <AppText variant="small">Puxar e usar cartas é pelo site, junto da Juíza.</AppText>
+        <AppText variant="heading">Tormento</AppText>
+        <AppText>{sheet.torment.text || 'Sem Tormento anotado.'}</AppText>
+        {sheet.torment.redeemed ? <AppText variant="small">Redimido.</AppText> : null}
       </Card>
-
       <Card>
-        <AppText variant="heading">Equipamento</AppText>
-        {sheet.equipment.length === 0 ? <AppText variant="muted">Nada anotado.</AppText> : null}
-        {sheet.equipment.map((item, index) => (
-          <AppText key={`${item.name}-${index}`}>
-            {item.quantity > 1 ? `${item.quantity}× ` : ''}
-            {item.name}
-          </AppText>
-        ))}
-        {sheet.mount.has ? (
-          <AppText>
-            Montaria: {sheet.mount.name || sheet.mount.kind || 'sem nome'} · vida {sheet.mount.life}
-          </AppText>
+        <AppText variant="heading">Reputação e recompensa</AppText>
+        <AppText>
+          {reputationLabel(sheet.reputation.value)}
+          {sheet.reputation.name ? ` · ${sheet.reputation.name}` : ''}
+        </AppText>
+        <AppText>Recompensa pela cabeça: ${sheet.bounty}</AppText>
+        {sheet.crimes.length ? (
+          <AppText variant="small">Crimes: {sheet.crimes.join(', ')}</AppText>
+        ) : null}
+        {sheet.dishonor.length ? (
+          <AppText variant="small">Fugiu de duelo contra: {sheet.dishonor.join(', ')}</AppText>
         ) : null}
       </Card>
-    </ScrollView>
+    </>
   );
 }
