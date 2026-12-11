@@ -10,7 +10,7 @@ import { CampaignCover } from './campaign-cover';
  * Capa escolhida no formulário de criação. A imagem é reduzida no navegador e vai no campo
  * `cover` do formulário; a ação do servidor envia ao Storage depois de criar a campanha.
  */
-export function CoverPicker({ name }: { name: string }) {
+export function CoverPicker({ name, systemId }: { name: string; systemId?: string }) {
   const id = useId();
   const pickerRef = useRef<HTMLInputElement>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
@@ -57,6 +57,7 @@ export function CoverPicker({ name }: { name: string }) {
       <CampaignCover
         url={preview}
         name={name}
+        systemId={systemId}
         className="aspect-[16/9] w-full rounded-md border border-line"
       />
       <input

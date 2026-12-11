@@ -62,7 +62,12 @@ import {
   sdsPokerHandLabels,
   sdsWeaponByKey,
   sessionUses,
-  shuffle,
+  startDuel,
+  swapDuelCard,
+  advanceDuel,
+  buyShopItem,
+  addEquipment,
+  type SdsDuel,
   spendAttributePoint,
   spendFate,
   weaponBreaks,
@@ -1515,13 +1520,11 @@ function MountTab({ sheet, save, rollDice, busy, canPlay, canEdit, toast }: Shar
                   )
                 }
                 onClick={() => {
-                  const entry = SDS_SHOP.find((shopItem) => shopItem.name === item)!;
-                  void save(
-                    addEquipment(
-                      { ...sheet, moneyCents: sheet.moneyCents - Math.round(entry.price! * 100) },
-                      entry.name,
-                    ),
-                  );
+                  try {
+                    void save(buyShopItem(sheet, item));
+                  } catch (error) {
+                    toast({ tone: 'warning', title: (error as Error).message });
+                  }
                 }}
               >
                 Comprar
@@ -1558,18 +1561,6 @@ function MountTab({ sheet, save, rollDice, busy, canPlay, canEdit, toast }: Shar
       </Card>
     </div>
   );
-}
-
-function addEquipment(sheet: SdsSheet, name: string): SdsSheet {
-  const existing = sheet.equipment.findIndex((entry) => entry.name === name);
-  if (existing >= 0)
-    return {
-      ...sheet,
-      equipment: sheet.equipment.map((entry, index) =>
-        index === existing ? { ...entry, quantity: entry.quantity + 1 } : entry,
-      ),
-    };
-  return { ...sheet, equipment: [...sheet.equipment, { name, quantity: 1, notes: '' }] };
 }
 
 // ------------------------------------------------------------------------- XP e reputação
@@ -1856,45 +1847,20 @@ function ReputationName({ sheet, save, canEdit }: Pick<Shared, 'sheet' | 'save' 
 
 // -------------------------------------------------------------------------------------- duelo
 
-interface DuelState {
-  deck: SdsCard[];
-  mine: SdsCard[];
-  theirs: SdsCard[];
-  board: SdsCard[];
-  shown: number;
-  revealed: boolean;
-  usedFate: boolean;
-}
-
 function DuelTab({ sheet, save, canPlay, toast }: Shared) {
   const [opponent, setOpponent] = useState('');
   const [bet, setBet] = useState('Revólver (tiro de desarme)');
   const [useFate, setUseFate] = useState(sheet.fate.cards.length === 2);
-  const [duel, setDuel] = useState<DuelState | null>(null);
-  const random = (sides: number) => rollN(sides);
+  const [duel, setDuel] = useState<SdsDuel | null>(null);
 
-  const start = () => {
-    const held = useFate && sheet.fate.cards.length === 2 ? sheet.fate.cards : [];
-    const deck = shuffle(
-      createDeck().filter(
-        (card) => !held.some((other) => other.rank === card.rank && other.suit === card.suit),
+  const start = () =>
+    setDuel(
+      startDuel(useFate && sheet.fate.cards.length === 2 ? sheet.fate.cards : [], (sides) =>
+        rollN(sides),
       ),
-      random,
     );
-    const mine = held.length ? [...held] : deck.splice(0, 2);
-    const theirs = deck.splice(0, 2);
-    const board = deck.splice(0, 5);
-    setDuel({ deck, mine, theirs, board, shown: 3, revealed: false, usedFate: held.length > 0 });
-  };
-
   const swap = (index: number) => {
-    if (!duel || duel.revealed || !duel.usedFate || !duel.deck.length) return;
-    const [replacement, ...rest] = duel.deck;
-    setDuel({
-      ...duel,
-      deck: rest,
-      mine: duel.mine.map((card, position) => (position === index ? replacement! : card)),
-    });
+    if (duel) setDuel(swapDuelCard(duel, index));
   };
 
   const result = duel?.revealed ? duelWinner(duel.mine, duel.theirs, duel.board) : null;
@@ -1999,14 +1965,12 @@ function DuelTab({ sheet, save, canPlay, toast }: Shared) {
           ) : null}
           <div className="flex flex-wrap gap-2">
             {!duel.revealed && duel.shown < 5 ? (
-              <Button onClick={() => setDuel({ ...duel, shown: duel.shown + 1 })}>
+              <Button onClick={() => setDuel(advanceDuel(duel))}>
                 Puxar a {duel.shown === 3 ? 'quarta' : 'quinta'} carta
               </Button>
             ) : null}
             {!duel.revealed && duel.shown === 5 ? (
-              <Button onClick={() => setDuel({ ...duel, revealed: true })}>
-                Revelar as cartas
-              </Button>
+              <Button onClick={() => setDuel(advanceDuel(duel))}>Revelar as cartas</Button>
             ) : null}
             {!duel.revealed ? (
               <Button

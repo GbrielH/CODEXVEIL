@@ -2908,3 +2908,8 @@ Verificações: `pnpm check` (20 tarefas) e `pnpm build` passaram. Envio e efeit
 
 - Concluído: excluir personagem (Som das Seis no site e no app; Assimilação, Ordem 2 e Triangle no app), personagem de teste apagado, bolsa com as armas, compra acima do dinheiro bloqueada na hora, Carta de Sina refazendo o teste e reduzindo o dano, banner de faroeste, crédito sem repetição, origem dos bônus, −1 de bêbada no site, troca de mapa na segunda aba do mestre e aviso de APK antigo.
 - Pendente: B1 (duelo, loja e montaria do Som das Seis no app) e o teste num Android real com o roteiro de `PENDENCIAS.md`. Continuam: Reserva de Caos do Triangle, telas do motor e Beta 1.1 do Ordem 2, fonte Sagrada do Golem, contagens PHB/MM (reimportação do dono da campanha) e causa do link da sessão.
+
+### 2026-12-11 — Reteste do Som das Seis e B1 no app
+
+- Concluído: banner de faroeste também no cabeçalho, nas Configurações, na criação e no app; Revólver conferido no livro (1d6, igual em todas as telas); duelo, loja e montar a montaria no app, com as regras no pacote.
+- Pendente: teste num Android real (roteiro em `PENDENCIAS.md`). Continuam: Reserva de Caos do Triangle, telas do motor e Beta 1.1 do Ordem 2, fonte Sagrada do Golem, contagens PHB/MM e causa do link da sessão.

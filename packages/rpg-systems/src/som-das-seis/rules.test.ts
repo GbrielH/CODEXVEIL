@@ -9,6 +9,14 @@ import {
   sdsCartCents,
   sdsDerivedBreakdown,
   sdsPossessions,
+  addEquipment,
+  advanceDuel,
+  buyShopItem,
+  rollMountLife,
+  sdsShopItems,
+  setMountPoints,
+  startDuel,
+  swapDuelCard,
   applyDamage,
   attackBonus,
   bestHand,
@@ -489,5 +497,88 @@ describe('pendência da rolagem de PV', () => {
     expect(creationIssues(rolled).some((issue) => issue.startsWith('Role 1d6+2 de PV'))).toBe(
       false,
     );
+  });
+});
+
+describe('armas conferidas com a tabela do livro (p. 36)', () => {
+  // ARMA, CUSTO, MUNIÇÃO, RECARGA, DANO — como impresso no livro.
+  const book: Record<string, [number, number | null, number | 'turn' | null, string]> = {
+    revolver: [6, 6, 2, '1d6'],
+    espingarda: [20, 9, 2, '1d6+3'],
+    escopeta: [15, 2, 3, '2d6'],
+    metralhadora: [1000, 1, 'turn', '3d6'],
+    faca: [2, null, null, '1d3'],
+  };
+
+  it('preço, munição, recarga e dano batem com o livro', () => {
+    for (const [key, [price, ammo, reload, damage]] of Object.entries(book)) {
+      const weapon = SDS_WEAPONS.find((entry) => entry.key === key);
+      expect(weapon, key).toBeDefined();
+      expect([weapon!.price, weapon!.ammo, weapon!.reload, weapon!.damage], key).toEqual([
+        price,
+        ammo,
+        reload,
+        damage,
+      ]);
+    }
+  });
+
+  it('o Revólver dá 1d6 na ficha sem habilidade nem modificação', () => {
+    const sheet = { ...createDefaultSdsSheet(), abilities: [] };
+    const revolver = SDS_WEAPONS.find((entry) => entry.key === 'revolver')!;
+    const entry: SdsWeaponEntry = {
+      id: 'revolver-1',
+      key: 'revolver',
+      name: revolver.name,
+      damage: revolver.damage,
+      ammo: revolver.ammo,
+      loaded: revolver.ammo ?? 0,
+      mods: [],
+      broken: false,
+      notes: '',
+    };
+    expect(weaponDamage(sheet, entry)).toBe('1d6');
+    expect(sdsPossessions({ ...sheet, weapons: [entry] })[0]!.detail).toContain('dano 1d6');
+  });
+});
+
+describe('loja, montaria e duelo (regras usadas no site e no app)', () => {
+  it('compra da loja tira o dinheiro e anota o item; recusa sem dinheiro', () => {
+    const item = sdsShopItems()[0]!;
+    const sheet = { ...createDefaultSdsSheet(), moneyCents: Math.round(item.price! * 100) };
+    const bought = buyShopItem(sheet, item.name);
+    expect(bought.moneyCents).toBe(0);
+    expect(bought.equipment).toEqual([{ name: item.name, quantity: 1, notes: '' }]);
+    expect(() => buyShopItem(bought, item.name)).toThrow('Dinheiro insuficiente');
+    expect(addEquipment(bought, item.name).equipment[0]!.quantity).toBe(2);
+  });
+
+  it('montaria: Potência + Vigor até 3 pontos e vida 1d6+6 por Vigor', () => {
+    let sheet = setMountPoints(createDefaultSdsSheet(), 'vigor', 2);
+    sheet = setMountPoints(sheet, 'potencia', 1);
+    expect(() => setMountPoints(sheet, 'potencia', 2)).toThrow('no máximo 3');
+    const rolled = rollMountLife(sheet, () => 4);
+    expect(rolled.mount.lifeRolls).toEqual([10, 10]);
+    expect(rolled.mount.life).toBe(20);
+    expect(setMountPoints(rolled, 'vigor', 1).mount.lifeRolls).toEqual([10]);
+  });
+
+  it('duelo: 2 cartas para cada um, 5 na mesa, troca só com as Cartas de Sina', () => {
+    const plain = startDuel([], () => 1);
+    expect([plain.mine.length, plain.theirs.length, plain.board.length, plain.shown]).toEqual([
+      2, 2, 5, 3,
+    ]);
+    expect(swapDuelCard(plain, 0)).toBe(plain);
+    const fate: SdsCard[] = [
+      { rank: 14, suit: 'copas' },
+      { rank: 14, suit: 'ouros' },
+    ];
+    const withFate = startDuel(fate, () => 1);
+    expect(withFate.mine).toEqual(fate);
+    expect(withFate.deck.some((card) => card.rank === 14 && card.suit === 'copas')).toBe(false);
+    expect(swapDuelCard(withFate, 0).mine[0]).not.toEqual(fate[0]);
+    const opened = advanceDuel(advanceDuel(withFate));
+    expect(opened.shown).toBe(5);
+    expect(advanceDuel(opened).revealed).toBe(true);
   });
 });

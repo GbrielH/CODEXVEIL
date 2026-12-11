@@ -57,6 +57,7 @@ export default async function CampaignSettingsPage({ params }: PageProps<'/campa
       <CampaignCoverCard
         campaignId={campaign.id}
         name={campaign.name}
+        systemId={campaign.systemId}
         coverPath={campaign.coverPath}
         coverUrl={campaign.coverPath ? (covers[campaign.coverPath] ?? null) : null}
         disabled={archived}

@@ -516,6 +516,64 @@ export function sdsCanAfford(sheet: SdsSheet, priceCents: number): boolean {
   return priceCents <= sheet.moneyCents;
 }
 
+/** Anota um item na bolsa (somando à quantidade, se já existir). */
+export function addEquipment(sheet: SdsSheet, name: string): SdsSheet {
+  const existing = sheet.equipment.findIndex((entry) => entry.name === name);
+  if (existing >= 0)
+    return {
+      ...sheet,
+      equipment: sheet.equipment.map((entry, index) =>
+        index === existing ? { ...entry, quantity: entry.quantity + 1 } : entry,
+      ),
+    };
+  return { ...sheet, equipment: [...sheet.equipment, { name, quantity: 1, notes: '' }] };
+}
+
+/** Itens da loja com preço fixo (os de faixa de preço ficam para combinar com a Juíza). */
+export function sdsShopItems() {
+  return SDS_SHOP.filter((entry) => entry.price !== null);
+}
+
+/**
+ * Compra um item da loja: tira o preço da bolsa e anota o item. Recusa (com o motivo) quando o
+ * item não tem preço fixo ou quando o dinheiro não basta.
+ */
+export function buyShopItem(sheet: SdsSheet, name: string): SdsSheet {
+  const item = SDS_SHOP.find((entry) => entry.name === name);
+  if (!item || item.price === null)
+    throw new Error('Este item não tem preço fixo: combine com a Juíza.');
+  const cents = Math.round(item.price * 100);
+  if (!sdsCanAfford(sheet, cents)) throw new Error('Dinheiro insuficiente para este item.');
+  return addEquipment({ ...sheet, moneyCents: sheet.moneyCents - cents }, item.name);
+}
+
+/** Montar a montaria: Potência e Vigor somam no máximo os pontos do livro. */
+export function setMountPoints(
+  sheet: SdsSheet,
+  key: 'potencia' | 'vigor',
+  value: number,
+): SdsSheet {
+  const other = key === 'potencia' ? sheet.mount.vigor : sheet.mount.potencia;
+  const next = Math.max(0, Math.min(3, Math.trunc(value)));
+  if (next + other > SDS_MOUNT_POINTS)
+    throw new Error(`Potência e Vigor somam no máximo ${SDS_MOUNT_POINTS} pontos.`);
+  return {
+    ...sheet,
+    mount: {
+      ...sheet.mount,
+      [key]: next,
+      lifeRolls: key === 'vigor' ? sheet.mount.lifeRolls.slice(0, next) : sheet.mount.lifeRolls,
+    },
+  };
+}
+
+/** Rola a vida da montaria (1d6+6 por ponto de Vigor) e enche a vida atual. */
+export function rollMountLife(sheet: SdsSheet, random: Random = defaultRandom): SdsSheet {
+  const lifeRolls = Array.from({ length: sheet.mount.vigor }, () => mountLifeRollFromD6(random(6)));
+  const life = lifeRolls.reduce((sum, value) => sum + value, 0);
+  return { ...sheet, mount: { ...sheet.mount, lifeRolls, life } };
+}
+
 export interface SdsPossession {
   kind: 'arma' | 'item';
   name: string;
@@ -911,6 +969,50 @@ export function duelWinner(
   const a = bestHand([...first, ...board]);
   const b = bestHand([...second, ...board]);
   return { result: compareHands(a, b), first: a, second: b };
+}
+
+export interface SdsDuel {
+  deck: SdsCard[];
+  mine: SdsCard[];
+  theirs: SdsCard[];
+  board: SdsCard[];
+  /** Cartas da mesa já abertas (começa com 3, o flop). */
+  shown: number;
+  revealed: boolean;
+  /** Entrou com as 2 Cartas de Sina: pode trocá-las por cartas do baralho. */
+  usedFate: boolean;
+}
+
+/** Embaralha e dá as cartas: 2 para cada duelista (ou as 2 Cartas de Sina) e 5 na mesa. */
+export function startDuel(held: readonly SdsCard[], random: Random = defaultRandom): SdsDuel {
+  const fate = held.length === 2 ? [...held] : [];
+  const deck = shuffle(
+    createDeck().filter(
+      (card) => !fate.some((other) => other.rank === card.rank && other.suit === card.suit),
+    ),
+    random,
+  );
+  const mine = fate.length ? fate : deck.splice(0, 2);
+  const theirs = deck.splice(0, 2);
+  const board = deck.splice(0, 5);
+  return { deck, mine, theirs, board, shown: 3, revealed: false, usedFate: fate.length > 0 };
+}
+
+/** Troca uma das Cartas de Sina pela próxima do baralho (só antes de revelar). */
+export function swapDuelCard(duel: SdsDuel, index: number): SdsDuel {
+  if (duel.revealed || !duel.usedFate || !duel.deck.length) return duel;
+  const [replacement, ...rest] = duel.deck;
+  return {
+    ...duel,
+    deck: rest,
+    mine: duel.mine.map((card, position) => (position === index ? replacement! : card)),
+  };
+}
+
+/** Abre a próxima carta da mesa; com as 5 abertas, revela as mãos. */
+export function advanceDuel(duel: SdsDuel): SdsDuel {
+  if (duel.revealed) return duel;
+  return duel.shown < 5 ? { ...duel, shown: duel.shown + 1 } : { ...duel, revealed: true };
 }
 
 /** Fugir do duelo: tiro no revólver (honra ferida) e −1 permanente contra o oponente. */

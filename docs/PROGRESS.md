@@ -1,5 +1,31 @@
 # Progresso do Codexveil
 
+## 2026-12-11 — Reteste do Som das Seis e duelo, loja e montaria no app (B1)
+
+- **Banner de faroeste em todas as telas:** o cabeçalho da campanha não recebia o sistema (o
+  `systemId` tinha ido só para o ramo com capa enviada). Agora o pôr do sol aparece no cabeçalho,
+  na prévia da capa em Configurações, na prévia ao criar a campanha e no cartão do app
+  (`CampaignScene`), além do cartão e do painel do site.
+- **Dano do Revólver:** conferido na tabela de armas do livro (p. 36): Revólver 1d6 perto e longe.
+  O pacote, o assistente (que copia `weapon.damage` do pacote), a ficha, a bolsa e o app mostram
+  1d6. Não achei "2d6" para o Revólver em nenhuma tela; na mesma tabela, a linha de baixo é a
+  Escopeta (2d6 perto / 1d6 longe). As 14 armas do pacote batem com o livro (preço, munição,
+  recarga e dano). Um teste fixa a tabela do livro.
+- **B1 no app:**
+  - aba **Duelo** com o poker Texas Hold'em: cartas do oponente, da mesa e as suas; Cartas de Sina
+    trocáveis; puxar a quarta e a quinta, revelar, resultado com as mãos, correr do duelo;
+  - **loja** na bolsa: busca pelo nome, preço e "Comprar" desligado quando falta dinheiro;
+  - **montar a montaria:** ter ou não, nome e tipo, Potência e Vigor (até 3 pontos) e rolar a vida
+    (1d6+6 por Vigor).
+  - As regras saíram do site para o pacote e valem nos dois: `buyShopItem`, `addEquipment`,
+    `sdsShopItems`, `setMountPoints`, `rollMountLife`, `startDuel`, `swapDuelCard` e
+    `advanceDuel`. A aba Fronteira continua só no site.
+- Sem migração e sem mudança nativa: vai por atualização automática.
+- Verificações: `pnpm check` 20/20 (rpg-systems 374, banco 258 + 11 pulados, domain 112, web 51,
+  ui 36, validation 19) e `pnpm build` 2/2 (web e Android/Hermes). Nada visto no navegador nem num Android.
+
+Próximo passo exato: teste num Android real com o roteiro de `PENDENCIAS.md` (com o responsável).
+
 ## 2026-12-11 — Correções do teste ao vivo de O Som das Seis, mapa do mestre e APK antigo
 
 - **Excluir personagem:** a ficha do Som das Seis ganhou o cartão "Excluir personagem" (site e

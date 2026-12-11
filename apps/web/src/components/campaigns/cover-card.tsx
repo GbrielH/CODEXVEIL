@@ -19,6 +19,8 @@ interface CoverCardProps {
   coverPath: string | null;
   coverUrl: string | null;
   disabled: boolean;
+  /** Sistema da campanha: decide a paisagem padrão (faroeste no Som das Seis). */
+  systemId?: string;
 }
 
 /** Envio, troca e remoção da capa (só mestres de campanhas ativas enviam, pelo Storage). */
@@ -28,6 +30,7 @@ export function CampaignCoverCard({
   coverPath,
   coverUrl,
   disabled,
+  systemId,
 }: CoverCardProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -99,6 +102,7 @@ export function CampaignCoverCard({
         <CampaignCover
           url={coverUrl}
           name={name}
+          systemId={systemId}
           className="aspect-[16/9] w-full rounded-md border border-line"
         />
         <div className="flex flex-col gap-2">

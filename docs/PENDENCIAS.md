@@ -9,9 +9,13 @@
       tem loja.
 - [x] A4: rolagem de PV já era pendência do assistente (Físico ≥ 1); ganhou teste.
 - [x] A5: Carta de Sina refaz o último teste e reduz o dano de verdade (site e app).
-- [x] A6: banner de faroeste próprio e crédito sem repetição.
+- [x] A6: banner de faroeste próprio e crédito sem repetição. O reteste achou o cabeçalho e a
+      prévia de Configurações ainda com a cena antiga; corrigido no mesmo dia (site e app).
+- [x] Dano do Revólver: 1d6, conferido no livro (p. 36) e igual em todas as telas; o "2d6" do
+      reteste não foi reproduzido. Teste fixa a tabela de armas do livro.
 - [x] A7: origem dos bônus derivados na criação (site) e na ficha (site e app).
-- [ ] B1: duelo, loja e montar a montaria no app (ainda só no site).
+- [x] B1: duelo, loja e montar a montaria no app (2026-12-11), com as regras no pacote. Não
+      testado num Android.
 - [x] B2: troca de mapa numa segunda aba do mestre: causa achada e corrigida no código; falta
       conferir no navegador.
 - [x] Aviso de APK antigo (`/app/versao.json`); o APK atual recebe as atualizações.

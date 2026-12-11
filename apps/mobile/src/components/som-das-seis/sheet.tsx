@@ -12,6 +12,19 @@ import {
   SDS_MANEUVERS,
   SDS_XP_QUESTIONS,
   addAbility,
+  advanceDuel,
+  buyShopItem,
+  duelWinner,
+  fleeDuel,
+  rollMountLife,
+  sdsCanAfford,
+  sdsPokerHandLabels,
+  sdsShopItems,
+  setMountPoints,
+  startDuel,
+  swapDuelCard,
+  SDS_MOUNT_POINTS,
+  type SdsDuel,
   attackBonus,
   canDrawFate,
   canLevelUp,
@@ -89,7 +102,7 @@ type Last = { title: string; detail: string; success: boolean | null };
 type TestSpec =
   | { kind: 'background'; key: SdsBackground; target: number; forced: boolean }
   | { kind: 'attribute'; key: SdsAttribute };
-type Tab = 'jogo' | 'sina' | 'evolucao' | 'montaria' | 'ficha';
+type Tab = 'jogo' | 'sina' | 'duelo' | 'evolucao' | 'montaria' | 'ficha';
 
 const row = { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 } as const;
 
@@ -228,6 +241,7 @@ export function SomDasSeisMobileSheet({
         options={[
           { value: 'jogo', label: 'Jogo' },
           { value: 'sina', label: 'Sina' },
+          { value: 'duelo', label: 'Duelo' },
           { value: 'evolucao', label: 'Evolução' },
           { value: 'montaria', label: 'Montaria e bolsa' },
           { value: 'ficha', label: 'Ficha' },
@@ -259,6 +273,7 @@ export function SomDasSeisMobileSheet({
       {tab === 'evolucao' ? (
         <GrowthTab {...shared} xpPerLevel={rules.xpPerLevel} extra={rules.extraXpQuestions} />
       ) : null}
+      {tab === 'duelo' ? <DuelTab {...shared} /> : null}
       {tab === 'montaria' ? <MountTab {...shared} /> : null}
       {tab === 'ficha' ? <InfoTab sheet={sheet} /> : null}
       {footer}
@@ -841,13 +856,183 @@ function GrowthTab({
   );
 }
 
+// ------------------------------------------------------------------------------------ Duelo
+
+function CardFace({ label }: { label: string | null }) {
+  return (
+    <View
+      style={{
+        minWidth: 44,
+        paddingVertical: 10,
+        paddingHorizontal: 6,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: colors.line,
+        backgroundColor: label ? colors.card : colors.sunken,
+        alignItems: 'center',
+      }}
+    >
+      <AppText variant="number">{label ?? '?'}</AppText>
+    </View>
+  );
+}
+
+function DuelTab({ sheet, save, canEditPlay }: Shared) {
+  const toast = useToast();
+  const [opponent, setOpponent] = useState('');
+  const [bet, setBet] = useState('Revólver (tiro de desarme)');
+  const [useFate, setUseFate] = useState(sheet.fate.cards.length === 2);
+  const [duel, setDuel] = useState<SdsDuel | null>(null);
+  const result = duel?.revealed ? duelWinner(duel.mine, duel.theirs, duel.board) : null;
+
+  return (
+    <Card>
+      <AppText variant="heading">Duelo ao pôr do sol</AppText>
+      <AppText variant="small">
+        Poker Texas Hold’em: 2 cartas para cada duelista e 5 na mesa. A Juíza decide o momento do
+        duelo. As apostas vão das partes menos vitais às mais importantes.
+      </AppText>
+      {!duel ? (
+        <>
+          <Field label="Oponente" value={opponent} onChangeText={setOpponent} maxLength={120} />
+          <Field
+            label="Aposta (onde o tiro vai acertar)"
+            value={bet}
+            onChangeText={setBet}
+            maxLength={80}
+          />
+          <CheckRow
+            label="Usar minhas 2 Cartas de Sina (podem ser trocadas)"
+            checked={useFate && sheet.fate.cards.length === 2}
+            disabled={sheet.fate.cards.length < 2}
+            onChange={setUseFate}
+          />
+          <Button
+            label="Embaralhar e dar as cartas"
+            disabled={!canEditPlay}
+            onPress={() =>
+              setDuel(startDuel(useFate && sheet.fate.cards.length === 2 ? sheet.fate.cards : []))
+            }
+          />
+        </>
+      ) : (
+        <>
+          <AppText variant="eyebrow">{opponent.trim() || 'Oponente'}</AppText>
+          <View style={row}>
+            {duel.theirs.map((card) => (
+              <CardFace
+                key={`${card.rank}-${card.suit}`}
+                label={duel.revealed ? cardLabel(card) : null}
+              />
+            ))}
+          </View>
+          <AppText variant="eyebrow">Mesa · aposta: {bet || '—'}</AppText>
+          <View style={row}>
+            {duel.board.map((card, index) => (
+              <CardFace
+                key={`${card.rank}-${card.suit}`}
+                label={index < duel.shown ? cardLabel(card) : null}
+              />
+            ))}
+          </View>
+          <AppText variant="eyebrow">Suas cartas</AppText>
+          <View style={row}>
+            {duel.mine.map((card, index) => (
+              <View key={`${card.rank}-${card.suit}`} style={{ alignItems: 'center', gap: 4 }}>
+                <CardFace label={cardLabel(card)} />
+                {duel.usedFate && !duel.revealed ? (
+                  <Button
+                    label="Trocar"
+                    compact
+                    variant="ghost"
+                    onPress={() => setDuel(swapDuelCard(duel, index))}
+                  />
+                ) : null}
+              </View>
+            ))}
+          </View>
+          {result ? (
+            <View style={{ gap: 4 }}>
+              <AppText
+                variant="heading"
+                style={{
+                  color:
+                    result.result > 0
+                      ? colors.success
+                      : result.result < 0
+                        ? colors.danger
+                        : colors.fg,
+                }}
+              >
+                {result.result > 0
+                  ? 'Você vence o duelo'
+                  : result.result < 0
+                    ? 'O oponente vence o duelo'
+                    : 'Empate'}
+              </AppText>
+              <AppText variant="small">
+                Sua mão: {sdsPokerHandLabels[result.first.name]} (
+                {result.first.cards.map(cardLabel).join(' ')}). Oponente:{' '}
+                {sdsPokerHandLabels[result.second.name]} (
+                {result.second.cards.map(cardLabel).join(' ')}). Aposta: {bet}.
+              </AppText>
+            </View>
+          ) : null}
+          <View style={row}>
+            {!duel.revealed ? (
+              <Button
+                label={
+                  duel.shown < 5
+                    ? `Puxar a ${duel.shown === 3 ? 'quarta' : 'quinta'} carta`
+                    : 'Revelar as cartas'
+                }
+                compact
+                onPress={() => setDuel(advanceDuel(duel))}
+              />
+            ) : null}
+            {!duel.revealed ? (
+              <Button
+                label="Correr do duelo"
+                compact
+                variant="danger"
+                disabled={!canEditPlay}
+                onPress={() => {
+                  void save(fleeDuel(sheet, opponent));
+                  setDuel(null);
+                  toast({
+                    tone: 'warning',
+                    title: 'Você correu do duelo',
+                    description:
+                      'Tiro no revólver: a ferida é na honra. −1 em todos os testes contra esse oponente.',
+                  });
+                }}
+              />
+            ) : null}
+            <Button label="Novo duelo" compact variant="secondary" onPress={() => setDuel(null)} />
+          </View>
+        </>
+      )}
+    </Card>
+  );
+}
+
 // ------------------------------------------------------------------------- Montaria e bolsa
 
-function MountTab({ sheet, save, canEditPlay }: Shared) {
+function MountTab({ sheet, save, tryAction, canEditPlay }: Shared) {
+  const toast = useToast();
   const mount = sheet.mount;
   const stats = mountDerived(mount);
   const [amount, setAmount] = useState('');
   const [item, setItem] = useState('');
+  const [search, setSearch] = useState('');
+  const [mountName, setMountName] = useState(mount.name);
+  const [mountKind, setMountKind] = useState(mount.kind);
+  const query = search.trim().toLowerCase();
+  const shop = query
+    ? sdsShopItems()
+        .filter((entry) => entry.name.toLowerCase().includes(query))
+        .slice(0, 8)
+    : [];
   const setMount = (patch: Partial<SdsSheet['mount']>) =>
     void save({ ...sheet, mount: { ...mount, ...patch } });
   const cents = Math.round(Number(amount.replace(',', '.')) * 100);
@@ -910,9 +1095,74 @@ function MountTab({ sheet, save, canEditPlay }: Shared) {
             <AppText variant="small">{SDS_HOUSE_RULES.mount}</AppText>
           </>
         ) : (
-          <AppText variant="muted">Sem montaria. Comprar e montar a montaria é pelo site.</AppText>
+          <>
+            <AppText variant="muted">Sem montaria.</AppText>
+            <Button
+              label="Tenho uma montaria"
+              compact
+              variant="secondary"
+              disabled={!canEditPlay}
+              onPress={() => setMount({ has: true })}
+            />
+          </>
         )}
       </Card>
+
+      {mount.has ? (
+        <Card>
+          <AppText variant="heading">Montar a montaria</AppText>
+          <Field label="Nome" value={mountName} onChangeText={setMountName} maxLength={80} />
+          <Field
+            label="Tipo (ex.: cavalo, mula)"
+            value={mountKind}
+            onChangeText={setMountKind}
+            maxLength={40}
+          />
+          <Button
+            label="Salvar nome e tipo"
+            compact
+            variant="secondary"
+            disabled={!canEditPlay || (mountName === mount.name && mountKind === mount.kind)}
+            onPress={() => setMount({ name: mountName.trim(), kind: mountKind.trim() })}
+          />
+          <AppText>
+            Distribua {SDS_MOUNT_POINTS} pontos ({mount.potencia + mount.vigor}/{SDS_MOUNT_POINTS})
+          </AppText>
+          {(['potencia', 'vigor'] as const).map((key) => (
+            <View key={key} style={row}>
+              <AppText style={{ width: 80 }}>{key === 'potencia' ? 'Potência' : 'Vigor'}</AppText>
+              {[0, 1, 2, 3].map((value) => (
+                <Chip
+                  key={value}
+                  label={String(value)}
+                  selected={mount[key] === value}
+                  disabled={!canEditPlay}
+                  onPress={() => tryAction(() => setMountPoints(sheet, key, value))}
+                />
+              ))}
+            </View>
+          ))}
+          <AppText variant="small">
+            Vida (1d6+6 por Vigor):{' '}
+            {mount.lifeRolls.length
+              ? `${mount.lifeRolls.join(' + ')} = ${mount.lifeRolls.reduce((a, b) => a + b, 0)}`
+              : '—'}
+          </AppText>
+          <Button
+            label={mount.lifeRolls.length ? 'Rolar a vida de novo' : 'Rolar a vida'}
+            compact
+            disabled={!canEditPlay || mount.vigor === 0}
+            onPress={() => void save(rollMountLife(sheet))}
+          />
+          <Button
+            label="Não tenho mais montaria"
+            compact
+            variant="ghost"
+            disabled={!canEditPlay}
+            onPress={() => setMount({ has: false })}
+          />
+        </Card>
+      ) : null}
 
       <Card>
         <AppText variant="heading">Bolsa · {money(sheet.moneyCents)}</AppText>
@@ -993,7 +1243,44 @@ function MountTab({ sheet, save, canEditPlay }: Shared) {
             setItem('');
           }}
         />
-        <AppText variant="small">O catálogo de compras com preços do livro fica no site.</AppText>
+        <AppText variant="heading">Loja</AppText>
+        <Field
+          label="Procurar item da loja"
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Ex.: corda, whisky, sela"
+        />
+        {query && shop.length === 0 ? (
+          <AppText variant="muted">Nenhum item com esse nome.</AppText>
+        ) : null}
+        {shop.map((entry) => {
+          const price = Math.round(entry.price! * 100);
+          const affordable = sdsCanAfford(sheet, price);
+          return (
+            <View key={entry.name} style={row}>
+              <AppText style={{ flex: 1 }}>
+                {entry.name} · {money(price)}
+              </AppText>
+              <Button
+                label={affordable ? 'Comprar' : 'Sem dinheiro'}
+                compact
+                variant="secondary"
+                disabled={!canEditPlay || !affordable}
+                onPress={() => {
+                  try {
+                    void save(buyShopItem(sheet, entry.name));
+                    toast({ tone: 'success', title: `Comprou ${entry.name}` });
+                  } catch (error) {
+                    toast({ tone: 'warning', title: (error as Error).message });
+                  }
+                }}
+              />
+            </View>
+          );
+        })}
+        <AppText variant="small">
+          Itens de preço variável (cavalo, ferreiro, etc.) você combina com a Juíza e anota acima.
+        </AppText>
       </Card>
     </>
   );

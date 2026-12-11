@@ -89,6 +89,7 @@ export default async function CampaignLayout({
             <CampaignCover
               url={null}
               name={campaign.name}
+              systemId={campaign.systemId}
               className="absolute inset-0 -z-10 h-full w-full"
             />
           )}

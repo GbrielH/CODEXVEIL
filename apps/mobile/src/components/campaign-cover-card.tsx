@@ -2,7 +2,7 @@ import type { CampaignSummary } from '@codexveil/database';
 import { campaignRoleLabels, campaignStatusLabels } from '@codexveil/domain';
 import { findSystem } from '@codexveil/rpg-systems';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
-import { ArcaneScene } from '@/components/ui/arcane-scene';
+import { CampaignScene } from '@/components/ui/campaign-scene';
 import { AppText, Badge } from '@/components/ui/primitives';
 import { colors, fonts, palette, radii, spacing } from '@/lib/theme';
 
@@ -34,7 +34,7 @@ export function CampaignCoverCard({
         {coverUrl ? (
           <Image source={{ uri: coverUrl }} accessibilityIgnoresInvertColors style={StyleSheet.absoluteFill} resizeMode="cover" />
         ) : (
-          <ArcaneScene seed={campaign.name} />
+          <CampaignScene seed={campaign.name} systemId={campaign.systemId} />
         )}
         {/* Escurece de baixo para cima para o título ficar legível sobre a arte. */}
         <View style={styles.shade} />

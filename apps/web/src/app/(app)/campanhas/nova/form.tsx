@@ -29,7 +29,7 @@ export function CreateCampaignForm({ systems, books }: { systems: SystemOption[]
       <Card ornate>
         <CardHeader title="A campanha" description="Nome, capa e sistema. Tudo pode ser alterado depois, menos o sistema." />
         <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8">
-          <CoverPicker name={name} />
+          <CoverPicker name={name} systemId={systemId} />
           <div className="flex flex-col gap-5">
             <TextField
               id="name"
