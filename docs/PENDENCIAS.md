@@ -6,7 +6,8 @@
 - [x] Assistente de criação, ficha web com abas, regras de campanha e aviso de consentimento.
 - [x] Fronteira (geradores da Juíza), PDJs prontos, animais, gerador 1d66 e O Trem das Onze.
 - [x] Termo “Juíza” nas telas do sistema; tema de Velho Oeste com o tambor de 6 balas.
-- [ ] Ficha e assistente no app Android.
+- [x] Ficha e assistente no app Android (2026-12-11): criação com atributos, PV, Antecedentes,
+      2 habilidades e Tormento; ficha para jogar com PV, testes, ataques e leitura do resto.
 - [ ] Conferir no navegador o assistente, a ficha, o duelo e a Fronteira.
 
 Divergências e lacunas do livro (resolvidas como regra da casa, ver

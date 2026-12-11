@@ -49,7 +49,14 @@ export function TriangleAgencyMobileWizard({
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const questions = campaign?.questions ?? [];
-  const issues = creationIssues(sheet);
+  // Linhas sem nome não entram na ficha e contam como faltando (sem isso a ficha seria gravada
+  // com nomes vazios e depois não abriria).
+  const clean: TriangleAgencySheet = {
+    ...sheet,
+    anomalousAbilities: sheet.anomalousAbilities.filter((entry) => entry.name.trim()),
+    relationships: sheet.relationships.filter((entry) => entry.name.trim()),
+  };
+  const issues = creationIssues(clean);
   const submit = async () => {
     setBusy(true);
     try {
@@ -57,8 +64,8 @@ export function TriangleAgencyMobileWizard({
         name: name.trim(),
         systemId: 'triangle-agency',
         campaignId: campaign?.id ?? null,
-        sheet,
-        resources: triangleAgencyDefaultResources(sheet),
+        sheet: clean,
+        resources: triangleAgencyDefaultResources(clean),
         ...(campaign ? { answers: answersFor(questions, answers) } : {}),
       });
       toast({ tone: 'success', title: 'Agente integrado' });
@@ -124,6 +131,7 @@ export function TriangleAgencyMobileWizard({
       ))}
       <Card>
         <AppText variant="heading">3 Habilidades Anômalas</AppText>
+        <AppText variant="muted">Obrigatório: dê nome às 3.</AppText>
         {sheet.anomalousAbilities.map((ability, index) => (
           <View key={index} style={{ gap: spacing[2] }}>
             <Field
@@ -212,6 +220,9 @@ export function TriangleAgencyMobileWizard({
       </Card>
       <Card>
         <AppText variant="heading">3 Relacionamentos</AppText>
+        <AppText variant="muted">
+          Obrigatório: dê nome aos 3. A descrição pode ficar para depois.
+        </AppText>
         {sheet.relationships.map((relationship, index) => (
           <Field
             key={index}

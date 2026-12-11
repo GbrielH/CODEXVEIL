@@ -20,6 +20,8 @@ import { parseOrdem2Sheet } from '@codexveil/rpg-systems/ordem2';
 import { AssimilacaoMobileSheet } from '@/components/assimilacao/sheet';
 import { TriangleAgencyMobileSheet } from '@/components/triangle-agency/sheet';
 import { Ordem2MobileSheet } from '@/components/ordem2/sheet';
+import { SomDasSeisMobileSheet } from '@/components/som-das-seis/sheet';
+import { parseSdsSheet } from '@codexveil/rpg-systems/som-das-seis';
 import { ScrollView } from 'react-native';
 import { colors, spacing } from '@/lib/theme';
 import { Stack, useLocalSearchParams } from 'expo-router';
@@ -162,6 +164,32 @@ export default function CharacterScreen() {
           />
         </ScrollView>
         <GhostAura active={isDown(data.resources)} />
+      </>
+    );
+  }
+  if (data.character.systemId === 'som-das-seis') {
+    let sdsSheet;
+    try {
+      sdsSheet = parseSdsSheet(data.character.sheet);
+    } catch {
+      return (
+        <ErrorState message="Os dados desta ficha não seguem o formato de O Som das Seis. Nada foi alterado." />
+      );
+    }
+    const access = characterAccessInput(data.character);
+    return (
+      <>
+        <Stack.Screen options={{ title: data.character.name }} />
+        <SomDasSeisMobileSheet
+          key={data.character.id}
+          character={{
+            id: data.character.id,
+            name: data.character.name,
+            version: data.character.version,
+          }}
+          sheet={sdsSheet}
+          canEditPlay={canEditCharacterPlayState(access)}
+        />
       </>
     );
   }

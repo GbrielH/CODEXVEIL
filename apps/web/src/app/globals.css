@@ -1468,3 +1468,15 @@ html[data-motion='reduce'] .screen-fx { display: none; }
     animation: none;
   }
 }
+
+/* O Som das Seis: poeira do deserto e pôr do sol de faroeste. */
+.campaign-theme[data-system='som-das-seis']::before {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(230 140 60 / 0.28), transparent 65%),
+    radial-gradient(circle at 85% 70%, rgb(150 90 40 / 0.18), transparent 45%);
+}
+.campaign-theme[data-system='som-das-seis'] > header {
+  border-color: rgb(214 140 70 / 0.6);
+  box-shadow: 0 24px 60px -30px rgb(200 110 40 / 0.9);
+  filter: sepia(0.35) saturate(1.1);
+}

@@ -67,6 +67,8 @@ import {
 import { parseAssimilacaoCampaignRules } from '@codexveil/rpg-systems/assimilacao';
 import { TriangleAgencyMobileWizard } from '@/components/triangle-agency/wizard';
 import { Ordem2MobileWizard } from '@/components/ordem2/wizard';
+import { SomDasSeisMobileWizard } from '@/components/som-das-seis/wizard';
+import { parseSdsCampaignRules } from '@codexveil/rpg-systems/som-das-seis';
 import { parseOrdem2CampaignRules } from '@codexveil/rpg-systems/ordem2';
 import { Button } from '@/components/ui/button';
 import { loadAssimilacaoSources, loadT20Sources } from '@/lib/books';
@@ -228,12 +230,23 @@ async function loadOrdemData(userId: string) {
   return { campaigns };
 }
 
+async function loadSdsData(userId: string) {
+  const campaigns = (await listMyCampaigns(getSupabase(), userId)).filter(
+    (campaign) =>
+      campaign.status === 'active' &&
+      campaign.role === 'player' &&
+      campaign.systemId === 'som-das-seis',
+  );
+  return { campaigns };
+}
+
 const systemDescriptions = {
   dnd5e: 'Dungeons & Dragons 5ª edição (SRD e os seus livros).',
   tormenta20: 'O RPG de fantasia brasileiro, com os livros importados.',
   assimilacao: 'Horror e sobrevivência num mundo tomado pela Assimilação.',
   'triangle-agency': 'Agentes corporativos, Anomalias e alterações retrocausais da Realidade.',
   ordem2: 'Agentes da Ordo Realitas contra o paranormal (playtests do Ordem Paranormal 2).',
+  'som-das-seis': 'Faroeste com Cartas de Sina e duelos de poker (Ramon Mineiro, CC BY-SA 4.0).',
 } as const;
 
 export default function NewCharacterScreen() {
@@ -242,14 +255,17 @@ export default function NewCharacterScreen() {
   const data = useAsyncData(() => loadCreationData(userId), userId);
   const t20 = useAsyncData(() => loadT20Data(userId), `t20:${userId}`);
   const [system, setSystem] = useState<
-    'dnd5e' | 'tormenta20' | 'assimilacao' | 'triangle-agency' | 'ordem2' | null
+    'dnd5e' | 'tormenta20' | 'assimilacao' | 'triangle-agency' | 'ordem2' | 'som-das-seis' | null
   >(null);
+  const sds = useAsyncData(() => loadSdsData(userId), `som-das-seis:${userId}`);
+  const [sdsCampaign, setSdsCampaign] = useState('');
   const assim = useAsyncData(() => loadAssimData(userId), `assim:${userId}`);
   const triangle = useAsyncData(() => loadTriangleData(userId), `triangle:${userId}`);
   const [triangleCampaign, setTriangleCampaign] = useState('');
   const ordem = useAsyncData(() => loadOrdemData(userId), `ordem2:${userId}`);
   const [ordemCampaign, setOrdemCampaign] = useState('');
   const preOrdem = ordem.data?.campaigns.find((campaign) => campaign.id === params.campanha);
+  const preSds = sds.data?.campaigns.find((campaign) => campaign.id === params.campanha);
   const [assimCampaign, setAssimCampaign] = useState('');
   const [assimSources, setAssimSources] = useState<AssimilacaoMobileSource[] | null>(null);
   const [t20Campaign, setT20Campaign] = useState<string>('');
@@ -258,7 +274,9 @@ export default function NewCharacterScreen() {
   const preAssim = assim.data?.campaigns.find((campaign) => campaign.id === params.campanha);
   const preTriangle = triangle.data?.campaigns.find((campaign) => campaign.id === params.campanha);
   // Vindo de uma campanha, o sistema é o dela; senão a pessoa escolhe antes de tudo.
-  const activeSystem = preOrdem
+  const activeSystem = preSds
+    ? 'som-das-seis'
+    : preOrdem
     ? 'ordem2'
     : preTriangle
     ? 'triangle-agency'
@@ -267,7 +285,12 @@ export default function NewCharacterScreen() {
       : preAssim
         ? 'assimilacao'
         : (system ??
-          (params.campanha && !t20.loading && !assim.loading && !triangle.loading && !ordem.loading
+          (params.campanha &&
+          !t20.loading &&
+          !assim.loading &&
+          !triangle.loading &&
+          !ordem.loading &&
+          !sds.loading
             ? 'dnd5e'
             : null));
   const systemOptions = [
@@ -276,10 +299,18 @@ export default function NewCharacterScreen() {
     { value: 'assimilacao' as const, label: 'Assimilação' },
     { value: 'triangle-agency' as const, label: 'Triangle Agency' },
     { value: 'ordem2' as const, label: 'Ordem Paranormal 2' },
+    { value: 'som-das-seis' as const, label: 'O Som das Seis' },
   ];
 
   if (activeSystem === null) {
-    if (data.loading || t20.loading || assim.loading || triangle.loading || ordem.loading)
+    if (
+      data.loading ||
+      t20.loading ||
+      assim.loading ||
+      triangle.loading ||
+      ordem.loading ||
+      sds.loading
+    )
       return <LoadingState label="Carregando suas campanhas e livros…" />;
     return (
       <ScrollView
@@ -298,6 +329,46 @@ export default function NewCharacterScreen() {
           />
         ))}
       </ScrollView>
+    );
+  }
+  if (activeSystem === 'som-das-seis' && sds.data) {
+    const chosenId = preSds?.id ?? sdsCampaign;
+    const chosen = sds.data.campaigns.find((campaign) => campaign.id === chosenId);
+    if (!chosenId) {
+      return (
+        <ScrollView
+          style={{ flex: 1, backgroundColor: colors.canvas }}
+          contentContainerStyle={styles.content}
+        >
+          <Button label="Trocar o sistema" variant="ghost" compact onPress={() => setSystem(null)} />
+          <AppText variant="title">Para qual campanha?</AppText>
+          {sds.data.campaigns.map((campaign) => (
+            <OptionCard
+              key={campaign.id}
+              selected={false}
+              title={campaign.name}
+              description="O Som das Seis"
+              onPress={() => setSdsCampaign(campaign.id)}
+            />
+          ))}
+          <OptionCard
+            selected={false}
+            title="Ficha pessoal"
+            description="Personagem sem campanha (4 + Intelecto pontos de Antecedentes)."
+            onPress={() => setSdsCampaign('pessoal')}
+          />
+        </ScrollView>
+      );
+    }
+    return (
+      <SomDasSeisMobileWizard
+        campaign={
+          chosen ? { id: chosen.id, name: chosen.name, questions: chosen.creationQuestions } : null
+        }
+        backgroundPoints={
+          chosen ? parseSdsCampaignRules(chosen.characterRules).backgroundPoints : 4
+        }
+      />
     );
   }
   if (activeSystem === 'ordem2' && ordem.data) {

@@ -1,23 +1,31 @@
 # Progresso do Codexveil
 
-## 2026-12-10 — O Som das Seis (em andamento, branch `som-das-seis`)
+## 2026-12-11 — O Som das Seis publicado (com o app)
 
 - Sexto sistema: módulo `packages/rpg-systems/src/som-das-seis` (dados do livro sob CC BY-SA 4.0,
-  ficha, regras, regras de campanha), assistente de criação, ficha web com abas (testes, combate
-  com tambor do revólver, Cartas de Sina, habilidades, montaria e bolsa, XP e reputação, duelo de
-  poker), aba Fronteira da Juíza e O Trem das Onze. Detalhes e regras da casa em
+  crédito a Ramon Mineiro), assistente de criação, ficha web com abas (testes, combate com tambor
+  do revólver, Cartas de Sina, habilidades, montaria e bolsa, XP e reputação, duelo de poker), aba
+  Fronteira da Juíza e O Trem das Onze. Detalhes e regras da casa em
   [`SOM_DAS_SEIS.md`](SOM_DAS_SEIS.md).
-- Migração `20261210130000_som_das_seis.sql` criada (renomeada de `…120000` para não colidir com
-  `20261210120000_encounter_phase.sql` do upstream). **Não aplicada**: o dry-run foi feito antes de
-  trazer o upstream e falhou porque o banco já tinha `20261209100000`; repetir depois do pull.
-- Verificações: os 44 testes novos passaram, e o pacote `rpg-systems` passou isolado (40 arquivos,
-  327 testes). O `pnpm check` completo, antes da junção com o upstream, passou em 19 das 20 tarefas
-  (banco: 256 testes aprovados e 11 ao vivo pulados) e falhou no lint web com 3 erros nos arquivos
-  novos, já corrigidos. Depois da junção, só o typecheck do web foi refeito, e passou. Ainda falta
-  rodar o `pnpm check` e o `pnpm build` completos. Nada foi conferido no navegador nem no Android.
+- App Android: criação (atributos, PV 1d6+2 por Físico, Antecedentes 4 + Intelecto ou 5 conforme a
+  campanha, máximo 2 no 1º nível, 2 habilidades com manobra, Tormento d6 × d6) e ficha para jogar
+  (PV, bêbado, testes de Antecedente com alvo e Forçar a Rolagem, testes de Atributo, ataques com
+  dano das armas e desarmado, leitura de habilidades, Cartas de Sina, equipamento e montaria).
+  Compras, armas com munição, montaria, Cartas de Sina para puxar, duelo e subida de nível
+  continuam no site. Arquivos: `apps/mobile/src/components/som-das-seis/`.
+- App Android, Triangle Agency: o assistente do app gravava Relacionamentos e Habilidades Anômalas
+  com nome vazio (a ficha depois não abriria). Agora as linhas sem nome saem e contam como
+  pendência antes do envio, com o aviso de obrigatório, como no site.
+- Site: tema de faroeste no banner das campanhas de O Som das Seis.
+- Migração `20261210130000_som_das_seis.sql`: o dry-run listou só ela; aplicada no projeto
+  CODEXVEIL em 2026-12-11.
+- Verificações: `pnpm check --force` 20/20 (rpg-systems 360 testes, banco 258 aprovados e 11 ao
+  vivo pulados, domain 112, web 51, ui 34, validation 19) e `pnpm build` 2/2 (web e
+  Android/Hermes). Nada foi conferido no navegador nem num Android.
 
-Próximo passo exato: no branch `som-das-seis`, rodar `pnpm check` e `pnpm build`, depois
-`supabase db push --dry-run`, aplicar a migração e juntar na `main`.
+Próximo passo exato: conferir no navegador e no Android o assistente e a ficha; depois, a fase 2
+do pedido de "APK liso" (criar campanha pelo app com escolha de sistema, convite levando ao
+assistente certo, dados nascendo no dado do sistema).
 
 ## 2026-11-19 — Quinze auras recentes inativadas
 

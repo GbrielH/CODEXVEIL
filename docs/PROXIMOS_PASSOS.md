@@ -6,7 +6,9 @@
 - [x] Migração do registro do sistema e teste RLS de campanhas.
 - [x] Assistente de criação, ficha web, Fronteira e integração com campanhas e biblioteca.
 - [x] Documentação (`SOM_DAS_SEIS.md`, licenças, arquitetura, banco, pendências).
-- [ ] Ficha e assistente no app Android.
+- [x] Ficha e assistente no app Android (2026-12-11).
+- [x] Migração aplicada em produção e junção na `main` (2026-12-11).
+- [x] Tema de faroeste no banner da campanha (2026-12-11).
 - [ ] Conferir as telas no navegador depois da publicação.
 
 Histórico: em 2026-12-10, O Som das Seis foi adicionado como sexto sistema, com regras da casa

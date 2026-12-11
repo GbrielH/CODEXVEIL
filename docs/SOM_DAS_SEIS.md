@@ -22,6 +22,7 @@ do papel e textos do sistema).
 | Criação (server action)     | `apps/web/src/app/(app)/personagens/actions-som-das-seis.ts`   |
 | Assistente de criação       | `apps/web/src/components/characters/som-das-seis-wizard/`      |
 | Ficha web                   | `apps/web/src/components/sheets/som-das-seis/sheet-screen.tsx` |
+| App (ficha e criação)       | `apps/mobile/src/components/som-das-seis/`                     |
 | Fronteira (Juíza)           | `apps/web/src/components/som-das-seis/fronteira.tsx`           |
 | Peças visuais               | `apps/web/src/components/som-das-seis/ui.tsx`                  |
 | Tema                        | `.sds-theme`, `.sds-sky` e `.sds-drum-spin` em `globals.css`   |
@@ -79,8 +80,9 @@ Todas aparecem na interface marcadas como “Regra da casa do Codexveil”.
 
 ## Não implementado ainda
 
-- Ficha e assistente no app Android (o app mostra “Sistema não suportado” para essas fichas e não
-  lista o sistema em “Novo personagem”).
+- No app Android (desde 2026-12-11) há criação e ficha para jogar, sem compras, armas, montaria,
+  Cartas de Sina para puxar nem duelo de poker: isso continua no site. No app, a criação deixa os
+  $150 intactos e as rolagens são locais (não vão ao mural), como nas outras fichas do app.
 - Visualização própria do PDJ no editor da biblioteca (o roteiro mostra NP, PV, Defesa, ações e
   dano; o editor de criaturas continua genérico).
 - Nada foi conferido no navegador nem no Android: as verificações foram typecheck, lint, testes

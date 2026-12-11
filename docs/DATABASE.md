@@ -49,6 +49,7 @@ A migração `20261210130000_som_das_seis.sql` adiciona só a referência
 `rpg_systems.id = 'som-das-seis'` (`on conflict do nothing`). Ficha em `characters.sheet`, regras da
 campanha em `campaigns.character_rules` e PDJs em `creatures`, todos JSON validados pelo módulo; não
 há tabela, política RLS nem segredo novos. O teste RLS de campanhas inclui o novo sistema.
+Aplicada em produção em 2026-12-11, depois de um dry-run que listou só ela.
 
 ## Triangle Agency (2026-11-03)
 
