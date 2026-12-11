@@ -1,5 +1,46 @@
 # Progresso do Codexveil
 
+## 2026-12-11 — Correções do teste ao vivo de O Som das Seis, mapa do mestre e APK antigo
+
+- **Excluir personagem:** a ficha do Som das Seis ganhou o cartão "Excluir personagem" (site e
+  app), com a mesma confirmação dos outros sistemas. No app, o cartão também passou a existir nas
+  fichas de Assimilação, Ordem 2 e Triangle (antes só D&D e Tormenta20 tinham).
+- **Personagem de teste apagado:** "TESTE SOM SEIS apagar" (Som das Seis, nível 1) foi apagado
+  direto no banco de produção em 2026-12-11, depois de conferir que era da conta do responsável,
+  sem campanha e criado às 13:55 UTC do mesmo dia. Nada mais foi mexido.
+- **Bolsa:** lista as armas (as mesmas do Combate, com dano e tambor) e os itens, lendo da ficha,
+  sem copiar (`sdsPossessions`). Site e app.
+- **Compras acima do dinheiro:** no assistente do site, uma compra que passaria dos $150 não entra
+  e aparece o aviso na hora (`sdsCartChangeAllowed`); na loja da ficha, o botão "Comprar" fica
+  desligado quando falta dinheiro (`sdsCanAfford`). No app não há loja (vem na Parte B).
+- **Rolagem de PV:** já era pendência do assistente quando Físico ≥ 1 ("Role 1d6+2 de PV…") e
+  bloqueava o botão; com Físico 0 o PV é fixo (6) e não há rolagem. Ganhou teste.
+- **Carta de Sina:** "Refazer: {último teste}" refaz o mesmo teste (antecedente, alvo e Forçar)
+  e mostra o resultado; "Reduzir 1d6 do meu dano" devolve o valor ao PV
+  (`fateReduceDamage`); "Para uma companheira" gasta a carta e mostra o valor. Site e app.
+- **Banner de faroeste:** campanhas do Som das Seis sem capa ganham uma cena própria (pôr do sol,
+  mesas do deserto, poeira, cactos e cerca de madeira), gerada pelo nome
+  (`frontierSceneSvg` em `packages/ui/src/scene.ts`), no banner, no cartão e no painel. O crédito
+  deixou de repetir o nome do sistema.
+- **Origem dos bônus:** a criação (site) e o cabeçalho da ficha (site e app) mostram a composição,
+  por exemplo "Iniciativa 3 = 1 base + Coragem 1 + Paranoid 1" (`sdsDerivedBreakdown`).
+- **Bêbada no site:** o −1 nos testes de Antecedente agora vale no site como já valia no app.
+- **Troca de mapa numa segunda aba (B2):** causa achada no código. A tela do mapa do jogador segue
+  o mapa ativo ao vivo; a do mestre fica no mapa escolhido, e a lista dela só era relida por ações
+  da própria aba. Numa segunda aba do mestre a troca nunca aparecia. Agora, quando o mapa da tela
+  deixa de ser o ativo por ação de outra aba ou aparelho, a lista é relida e a tela passa ao novo
+  mapa ativo. Não conferido no navegador.
+- **APK antigo:** o APK atual (versionCode 3, build `5101c342`, runtime `266cb7cf…`) tem o mesmo
+  runtime das atualizações publicadas hoje, conferido com `eas build:list` e `eas update:list`.
+  Para a próxima mudança nativa, o site publica `/app/versao.json` com o runtime do APK atual; o
+  app compara com o seu e, se for outro, pede para baixar o APK novo (com o link do build).
+- Sem migração e sem mudança nativa: vai por atualização automática.
+- Verificações: `pnpm check` 20/20 sem cache (rpg-systems 369, banco 258 + 11 pulados, domain 112,
+  web 51, ui 36, validation 19) e `pnpm build` 2/2 (web e Android/Hermes). Nada visto no navegador nem num Android.
+
+Próximo passo exato: Parte B1 (duelo, loja e montaria do Som das Seis no app), depois o teste num
+Android real com o roteiro de `PENDENCIAS.md`.
+
 ## 2026-12-11 — Efeitos do jogador no app (fase 4 do "APK liso")
 
 - **Momentos da mesa no app** (`components/campaign/table-moments.tsx`), montados uma vez na raiz do

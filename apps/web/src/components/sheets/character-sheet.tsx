@@ -111,7 +111,8 @@ export async function CharacterSheet({
   }
 
   const system = findSystem(character.systemId);
-  // Ordem 2 e Triangle não têm aba de ajustes própria: a exclusão fica abaixo da ficha.
+  // Ordem 2, Triangle e O Som das Seis não têm aba de ajustes própria: a exclusão fica abaixo da
+  // ficha.
   const ownerDeleteCard =
     variant === 'full' && permissions.isOwner ? (
       <DeleteCharacterCard
@@ -403,20 +404,23 @@ export async function CharacterSheet({
       console.error('[codexveil] ficha O Som das Seis inválida', character.id, error);
     }
     content = sheet ? (
-      <SomDasSeisSheetScreen
-        character={{
-          id: character.id,
-          name: character.name,
-          version: character.version,
-          campaign: character.campaign
-            ? { id: character.campaign.id, name: character.campaign.name }
-            : null,
-        }}
-        sheet={sheet}
-        rules={parseSdsCampaignRules(campaign?.characterRules)}
-        permissions={permissions}
-        variant={variant}
-      />
+      <>
+        <SomDasSeisSheetScreen
+          character={{
+            id: character.id,
+            name: character.name,
+            version: character.version,
+            campaign: character.campaign
+              ? { id: character.campaign.id, name: character.campaign.name }
+              : null,
+          }}
+          sheet={sheet}
+          rules={parseSdsCampaignRules(campaign?.characterRules)}
+          permissions={permissions}
+          variant={variant}
+        />
+        {ownerDeleteCard}
+      </>
     ) : (
       <ErrorState
         title="Não foi possível abrir a ficha"

@@ -20,9 +20,10 @@ import { parseOrdem2Sheet } from '@codexveil/rpg-systems/ordem2';
 import { AssimilacaoMobileSheet } from '@/components/assimilacao/sheet';
 import { TriangleAgencyMobileSheet } from '@/components/triangle-agency/sheet';
 import { Ordem2MobileSheet } from '@/components/ordem2/sheet';
+import { DeleteCharacterCard } from '@/components/sheet/delete-character';
 import { SomDasSeisMobileSheet } from '@/components/som-das-seis/sheet';
 import { parseSdsSheet } from '@codexveil/rpg-systems/som-das-seis';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { colors, spacing } from '@/lib/theme';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { SheetScreen } from '@/components/sheet/sheet-screen';
@@ -118,6 +119,7 @@ export default function CharacterScreen() {
           canEditPlay={canEditCharacterPlayState(access)}
           sources={data.assimBooks}
           extras={
+            <>
             <CharacterExtras
               characterId={data.character.id}
               campaignId={data.character.campaign?.id ?? null}
@@ -133,6 +135,14 @@ export default function CharacterScreen() {
                 backstory: assimSheet.identity.backstory,
               }}
             />
+            {data.character.viewer.isOwner ? (
+              <DeleteCharacterCard
+                characterId={data.character.id}
+                name={data.character.name}
+                portraitPath={data.character.portraitPath}
+              />
+            ) : null}
+            </>
           }
         />
         <GhostAura active={isDown(data.resources)} />
@@ -162,6 +172,15 @@ export default function CharacterScreen() {
             canEditSheet={canEditCharacterSheet(access)}
             canEditPlay={canEditCharacterPlayState(access)}
           />
+          {data.character.viewer.isOwner ? (
+            <View style={{ marginTop: spacing[4] }}>
+              <DeleteCharacterCard
+                characterId={data.character.id}
+                name={data.character.name}
+                portraitPath={data.character.portraitPath}
+              />
+            </View>
+          ) : null}
         </ScrollView>
         <GhostAura active={isDown(data.resources)} />
       </>
@@ -190,6 +209,15 @@ export default function CharacterScreen() {
           sheet={sdsSheet}
           campaignId={data.character.campaign?.id ?? null}
           canEditPlay={canEditCharacterPlayState(access)}
+          footer={
+            data.character.viewer.isOwner ? (
+              <DeleteCharacterCard
+                characterId={data.character.id}
+                name={data.character.name}
+                portraitPath={data.character.portraitPath}
+              />
+            ) : null
+          }
         />
       </>
     );
@@ -216,6 +244,15 @@ export default function CharacterScreen() {
           sheet={triangleSheet}
           canEditSheet={canEditCharacterSheet(access)}
           canEditPlay={canEditCharacterPlayState(access)}
+          footer={
+            data.character.viewer.isOwner ? (
+              <DeleteCharacterCard
+                characterId={data.character.id}
+                name={data.character.name}
+                portraitPath={data.character.portraitPath}
+              />
+            ) : null
+          }
         />
       </>
     );

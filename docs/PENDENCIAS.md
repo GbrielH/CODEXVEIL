@@ -1,5 +1,45 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-11 — Correções do teste ao vivo de O Som das Seis
+
+- [x] A1: excluir personagem na ficha do Som das Seis (site e app; no app também Assimilação,
+      Ordem 2 e Triangle). Personagem de teste "TESTE SOM SEIS apagar" apagado em 2026-12-11.
+- [x] A2: a bolsa lista armas e itens da mesma ficha (site e app).
+- [x] A3: compra acima do dinheiro bloqueada na hora (assistente e loja do site). O app ainda não
+      tem loja.
+- [x] A4: rolagem de PV já era pendência do assistente (Físico ≥ 1); ganhou teste.
+- [x] A5: Carta de Sina refaz o último teste e reduz o dano de verdade (site e app).
+- [x] A6: banner de faroeste próprio e crédito sem repetição.
+- [x] A7: origem dos bônus derivados na criação (site) e na ficha (site e app).
+- [ ] B1: duelo, loja e montar a montaria no app (ainda só no site).
+- [x] B2: troca de mapa numa segunda aba do mestre: causa achada e corrigida no código; falta
+      conferir no navegador.
+- [x] Aviso de APK antigo (`/app/versao.json`); o APK atual recebe as atualizações.
+- [ ] Nada desta rodada foi conferido no navegador nem num Android.
+
+### Roteiro do teste no Android (fase 5)
+
+Mestre (ou Juíza) no site, jogador no app. Repetir para D&D 5e, Tormenta20, Assimilação, Triangle
+Agency, Ordem Paranormal 2 e O Som das Seis.
+
+1. O mestre cria a campanha no site e gera o convite; o jogador entra pelo convite no app e cai na
+   criação de personagem do sistema certo.
+2. O jogador cria o personagem pelo assistente do app (pendências claras, botão bloqueado até
+   resolver).
+3. O jogador rola o teste principal com bônus; o mestre vê no mural ao vivo.
+4. O mestre começa uma sessão publicada: aparece "Capítulo N" no celular.
+5. Combate: o mestre passa o turno ao jogador ("Sua vez!" e a ampulheta), tira PV (número
+   vermelho; borda vermelha com PV baixo; aviso de caído a 0 PV).
+6. O mestre revela um item e troca o mapa ativo: o pergaminho e o nome do lugar aparecem no
+   celular; numa segunda aba do mestre o mapa novo aparece sem recarregar.
+7. Recurso de cada sistema: descanso (D&D), PM (Tormenta20), equipamento e Escassez
+   (Assimilação), Caos e Tempo (Triangle), pavor e fases (Ordem 2), Carta de Sina refazendo o
+   teste, munição e bolsa com as armas (O Som das Seis).
+8. Excluir o personagem pela ficha, em cada sistema.
+9. Sair da conta no meio do combate: sem tela de erro.
+10. Em Perfil, "Procurar atualização" diz que está na versão mais nova.
+11. Apagar campanhas e personagens de teste e conferir a limpeza.
+
 ## 2026-12-11 — App para todos os sistemas (pedido do "APK liso")
 
 - [x] Criar campanha pelo app escolhendo o sistema (6 sistemas).
@@ -11,7 +51,8 @@
       Seis. Não testado num Android.
 - [x] Efeitos do jogador no app (capítulo, troca de cena, PV crítico, "Sua vez!", ampulheta, dano
       flutuante) com o interruptor de efeitos (2026-12-11). Não testado num Android.
-- [ ] Troca de mapa ao vivo numa segunda aba: não reproduzida (precisa de duas contas).
+- [x] Troca de mapa ao vivo numa segunda aba: causa achada e corrigida em 2026-12-11 (a tela do
+      mestre não relia a lista); falta conferir no navegador.
 - [x] PV de O Som das Seis espelhado na trilha de vida (grupo, mestre e avisos viam o valor da
       criação).
 - [ ] Teste num Android real com duas contas, sistema a sistema (não pode ser feito pelo agente).

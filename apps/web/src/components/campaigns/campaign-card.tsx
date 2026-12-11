@@ -24,7 +24,7 @@ export function CampaignCard({ campaign, coverUrl }: { campaign: CampaignSummary
         archived && 'opacity-75 saturate-50',
       )}
     >
-      <CampaignCover url={coverUrl} name={campaign.name} className="absolute inset-0 -z-10 h-full w-full transition-transform duration-500 group-hover:scale-[1.05]" />
+      <CampaignCover url={coverUrl} name={campaign.name} systemId={campaign.systemId} className="absolute inset-0 -z-10 h-full w-full transition-transform duration-500 group-hover:scale-[1.05]" />
       <span className="absolute inset-0 -z-10 bg-gradient-to-t from-charcoal-950 via-charcoal-950/55 to-transparent" aria-hidden="true" />
       <div className="flex flex-wrap items-center gap-2 p-3">
         <Badge

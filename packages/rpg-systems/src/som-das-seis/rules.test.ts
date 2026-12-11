@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { SDS_LOYALTY, SDS_TORMENTS, SDS_WEAPONS, sdsWeaponByKey } from './data';
 import {
   addAbility,
+  fateReduceDamage,
+  formatBreakdown,
+  sdsCanAfford,
+  sdsCartChangeAllowed,
+  sdsCartCents,
+  sdsDerivedBreakdown,
+  sdsPossessions,
   applyDamage,
   attackBonus,
   bestHand,
@@ -398,5 +405,89 @@ describe('reputação, recompensa e PDJs', () => {
     expect(somDasSeisSystem.license.licenseName).toBe('CC BY-SA 4.0');
     expect(somDasSeisSystem.license.attribution).toMatch(/Ramon Mineiro/);
     expect(somDasSeisSystem.initiativeBonus(readySheet())).toBe(1);
+  });
+});
+
+describe('compras da criação', () => {
+  const empty = { items: {}, weapons: {}, horse: 0 };
+
+  it('soma itens, armas e montaria em centavos', () => {
+    const revolver = SDS_WEAPONS.find((weapon) => weapon.key === 'revolver')!;
+    expect(sdsCartCents({ ...empty, weapons: { revolver: 2 } })).toBe(revolver.price * 200);
+    expect(sdsCartCents({ ...empty, horse: 40 })).toBe(4000);
+  });
+
+  it('não deixa o carrinho passar dos $150, mas deixa diminuir', () => {
+    const expensive = [...SDS_WEAPONS].sort((a, b) => b.price - a.price)[0]!;
+    expect(expensive.price).toBeGreaterThan(150);
+    const over = { ...empty, weapons: { [expensive.key]: 1 } };
+    expect(sdsCartChangeAllowed(empty, over)).toBe(false);
+    expect(sdsCartChangeAllowed(empty, { ...empty, horse: 150 })).toBe(true);
+    expect(sdsCartChangeAllowed(over, empty)).toBe(true);
+  });
+
+  it('compra na ficha só com dinheiro suficiente', () => {
+    const sheet = parseSdsSheet({ moneyCents: 1000 });
+    expect(sdsCanAfford(sheet, 1000)).toBe(true);
+    expect(sdsCanAfford(sheet, 1001)).toBe(false);
+  });
+});
+
+describe('bolsa', () => {
+  it('lista as armas da ficha (as mesmas do Combate) e os itens, sem duplicar', () => {
+    const sheet = parseSdsSheet({
+      weapons: [
+        { id: 'revolver-1', key: 'revolver', name: 'Revólver', damage: '1d6', ammo: 6, loaded: 4 },
+      ],
+      equipment: [
+        { name: 'Faca', quantity: 1 },
+        { name: 'Corda', quantity: 2 },
+      ],
+    });
+    const list = sdsPossessions(sheet);
+    expect(list.map((entry) => `${entry.kind}:${entry.name}`)).toEqual([
+      'arma:Revólver',
+      'item:Faca',
+      'item:Corda',
+    ]);
+    expect(list[0]!.detail).toContain('tambor 4/6');
+  });
+});
+
+describe('Carta de Sina contra dano', () => {
+  it('gasta a carta e devolve o PV sem passar do máximo', () => {
+    const sheet = parseSdsSheet({
+      hp: 3,
+      fate: { cards: [{ rank: 5, suit: 'copas' }], drawnThisSession: 1 },
+    });
+    const result = fateReduceDamage(sheet, 0, 4, 6);
+    expect(result.sheet.hp).toBe(6);
+    expect(result.restored).toBe(3);
+    expect(result.sheet.fate.cards).toHaveLength(0);
+  });
+});
+
+describe('composição dos derivados', () => {
+  it('explica a Iniciativa com Paranoid e soma igual ao derivado', () => {
+    const sheet = parseSdsSheet({
+      attributes: { fisico: 0, agilidade: 1, intelecto: 2, coragem: 1 },
+      abilities: [{ key: 'paranoid' }],
+    });
+    const parts = sdsDerivedBreakdown(sheet).initiative;
+    expect(formatBreakdown(parts)).toBe('1 base + Coragem 1 + Paranoid 1');
+    expect(parts.reduce((sum, part) => sum + part.value, 0)).toBe(sdsDerived(sheet).initiative);
+  });
+});
+
+describe('pendência da rolagem de PV', () => {
+  it('aparece enquanto faltar rolar 1d6+2 por ponto de Físico', () => {
+    const sheet = parseSdsSheet({
+      attributes: { fisico: 2, agilidade: 1, intelecto: 1, coragem: 0 },
+    });
+    expect(creationIssues(sheet).some((issue) => issue.startsWith('Role 1d6+2 de PV'))).toBe(true);
+    const rolled = { ...sheet, hpRolls: [5, 7] };
+    expect(creationIssues(rolled).some((issue) => issue.startsWith('Role 1d6+2 de PV'))).toBe(
+      false,
+    );
   });
 });

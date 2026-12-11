@@ -2903,3 +2903,8 @@ Verificações: `pnpm check` (20 tarefas) e `pnpm build` passaram. Envio e efeit
 
 - Concluído: Relacionamentos conferidos ao vivo; Habilidades Anômalas sem nome viram pendência antes do envio.
 - Pendente: conferir no navegador; troca de mapa em duas abas e efeitos de jogador com duas contas.
+
+### 2026-12-11 — Correções do teste ao vivo de O Som das Seis
+
+- Concluído: excluir personagem (Som das Seis no site e no app; Assimilação, Ordem 2 e Triangle no app), personagem de teste apagado, bolsa com as armas, compra acima do dinheiro bloqueada na hora, Carta de Sina refazendo o teste e reduzindo o dano, banner de faroeste, crédito sem repetição, origem dos bônus, −1 de bêbada no site, troca de mapa na segunda aba do mestre e aviso de APK antigo.
+- Pendente: B1 (duelo, loja e montaria do Som das Seis no app) e o teste num Android real com o roteiro de `PENDENCIAS.md`. Continuam: Reserva de Caos do Triangle, telas do motor e Beta 1.1 do Ordem 2, fonte Sagrada do Golem, contagens PHB/MM (reimportação do dono da campanha) e causa do link da sessão.

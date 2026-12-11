@@ -85,6 +85,10 @@ Todas aparecem na interface marcadas como “Regra da casa do Codexveil”.
   Fidelidade) e bolsa. Ficam só no site o duelo de poker, o catálogo de compras e montar a
   montaria. No app, a criação deixa os $150 intactos e as rolagens são locais (não vão ao mural),
   como nas outras fichas do app.
+- Desde 2026-12-11 (site e app): excluir personagem pela ficha, bolsa com as armas, Carta de Sina
+  refazendo o último teste e reduzindo o dano, composição dos bônus derivados e banner de faroeste
+  (`frontierSceneSvg`). No site, compra acima do dinheiro bloqueada na hora e −1 de bêbada nos
+  testes de Antecedente.
 - Visualização própria do PDJ no editor da biblioteca (o roteiro mostra NP, PV, Defesa, ações e
   dano; o editor de criaturas continua genérico).
 - Nada foi conferido no navegador nem no Android: as verificações foram typecheck, lint, testes

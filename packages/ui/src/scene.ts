@@ -137,3 +137,86 @@ export function arcaneSceneSvg(seed: string, options: ArcaneSceneOptions = {}): 
 export function arcaneSceneDataUrl(seed: string, options?: ArcaneSceneOptions): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(arcaneSceneSvg(seed, options))}`;
 }
+
+/** Uma mesa (morro de topo chato do deserto), com a base em `ground`. */
+function mesa(x: number, width: number, height: number, ground: number): string {
+  const top = ground - height;
+  const cap = width * 0.18;
+  return `M${r1(x)} ${r1(ground)} L${r1(x + cap)} ${r1(top + height * 0.12)} L${r1(x + cap * 1.4)} ${r1(top)} L${r1(x + width - cap * 1.5)} ${r1(top)} L${r1(x + width - cap)} ${r1(top + height * 0.1)} L${r1(x + width)} ${r1(ground)} Z`;
+}
+
+/** Cacto saguaro (tronco e dois braços) em silhueta, com a base em `ground`. */
+function cactus(x: number, height: number, ground: number, flip: boolean): string {
+  const w = height * 0.16;
+  const top = ground - height;
+  const armY = top + height * 0.42;
+  const armH = height * 0.3;
+  const s = flip ? -1 : 1;
+  const trunk = `<rect x="${r1(x - w / 2)}" y="${r1(top)}" width="${r1(w)}" height="${r1(height)}" rx="${r1(w / 2)}"/>`;
+  const left = `<rect x="${r1(x - s * w * 1.9 - w / 2)}" y="${r1(armY - armH)}" width="${r1(w * 0.85)}" height="${r1(armH)}" rx="${r1(w * 0.42)}"/><rect x="${r1(Math.min(x, x - s * w * 1.9))}" y="${r1(armY - w * 0.8)}" width="${r1(w * 1.9)}" height="${r1(w * 0.8)}" rx="${r1(w * 0.4)}"/>`;
+  const right = `<rect x="${r1(x + s * w * 1.5 - w / 2)}" y="${r1(armY - armH * 0.6)}" width="${r1(w * 0.8)}" height="${r1(armH * 0.75)}" rx="${r1(w * 0.4)}"/><rect x="${r1(Math.min(x, x + s * w * 1.5))}" y="${r1(armY + armH * 0.1)}" width="${r1(w * 1.5)}" height="${r1(w * 0.75)}" rx="${r1(w * 0.37)}"/>`;
+  return trunk + left + right;
+}
+
+/**
+ * Cena de faroeste (O Som das Seis): pôr do sol sobre o deserto, mesas no horizonte, poeira,
+ * cactos e uma cerca de madeira. Mesma ideia da cena arcana: gerada pela semente, sem texto.
+ */
+export function frontierSceneSvg(seed: string): string {
+  const rand = random(`frontier:${seed || 'codexveil'}`);
+  const sunX = W * (0.3 + rand() * 0.4);
+  const horizon = H * 0.66;
+  const sunR = 46 + rand() * 18;
+
+  let mesas = '';
+  for (let i = 0; i < 3; i++) {
+    const width = 140 + rand() * 170;
+    const x = rand() * (W - width * 0.6) - width * 0.2;
+    mesas += `<path d="${mesa(x, width, 50 + rand() * 70, horizon + 4)}"/>`;
+  }
+  let dust = '';
+  for (let i = 0; i < 40; i++) {
+    dust += `<circle cx="${r1(rand() * W)}" cy="${r1(horizon - 30 + rand() * (H - horizon + 30))}" r="${r1(0.6 + rand() * 1.6)}" opacity="${r1(0.2 + rand() * 0.5)}"/>`;
+  }
+  const cactusLeft = rand() < 0.5;
+  const cx1 = cactusLeft ? W * (0.08 + rand() * 0.12) : W * (0.8 + rand() * 0.12);
+  const cx2 = cactusLeft ? W * (0.24 + rand() * 0.08) : W * (0.68 + rand() * 0.08);
+  const cacti = cactus(cx1, 120 + rand() * 40, H * 0.97, !cactusLeft) + cactus(cx2, 50 + rand() * 20, H * 0.86, cactusLeft);
+  // Cerca de madeira do lado oposto aos cactos
+  const fenceStart = cactusLeft ? W * 0.62 : W * 0.04;
+  let fence = '';
+  for (let i = 0; i < 6; i++) {
+    const px = fenceStart + i * 54;
+    fence += `<rect x="${r1(px)}" y="${r1(H * 0.8 - (i % 2) * 3)}" width="7" height="${r1(H * 0.2)}"/>`;
+  }
+  fence += `<rect x="${r1(fenceStart - 8)}" y="${r1(H * 0.84)}" width="${r1(5 * 54 + 22)}" height="6" transform="rotate(-1.5 ${r1(fenceStart)} ${r1(H * 0.84)})"/>`;
+  fence += `<rect x="${r1(fenceStart - 8)}" y="${r1(H * 0.9)}" width="${r1(5 * 54 + 22)}" height="6" transform="rotate(1 ${r1(fenceStart)} ${r1(H * 0.9)})"/>`;
+
+  const far = ridge(rand, horizon + 10, H * 0.05, 80);
+  const near = ridge(rand, H * 0.93, H * 0.05, 60);
+
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">`,
+    '<defs>',
+    '<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A1238"/><stop offset=".35" stop-color="#8A2E2A"/><stop offset=".62" stop-color="#E0782F"/><stop offset=".72" stop-color="#F6C46A"/><stop offset="1" stop-color="#7A3A1E"/></linearGradient>',
+    '<radialGradient id="g"><stop offset="0" stop-color="#FFE6A8" stop-opacity=".9"/><stop offset=".4" stop-color="#F59E42" stop-opacity=".35"/><stop offset="1" stop-color="#F59E42" stop-opacity="0"/></radialGradient>',
+    '<linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2B266" stop-opacity="0"/><stop offset="1" stop-color="#E8A25A" stop-opacity=".45"/></linearGradient>',
+    '</defs>',
+    `<rect width="${W}" height="${H}" fill="url(#s)"/>`,
+    `<circle cx="${r1(sunX)}" cy="${r1(horizon - sunR * 0.35)}" r="${r1(sunR * 3.4)}" fill="url(#g)"/>`,
+    `<circle cx="${r1(sunX)}" cy="${r1(horizon - sunR * 0.35)}" r="${r1(sunR)}" fill="#FFD27A"/>`,
+    `<g fill="#6B2A22" opacity=".92">${mesas}</g>`,
+    `<path d="${far}" fill="#4A1E18"/>`,
+    `<rect y="${r1(horizon - 40)}" width="${W}" height="${r1(H - horizon + 40)}" fill="url(#d)"/>`,
+    `<g fill="#F6D29A">${dust}</g>`,
+    `<path d="${near}" fill="#24110C"/>`,
+    `<g fill="#3A1E12">${fence}</g>`,
+    `<g fill="#140906">${cacti}</g>`,
+    '</svg>',
+  ].join('');
+}
+
+/** A cena de faroeste como `data:` URL. */
+export function frontierSceneDataUrl(seed: string): string {
+  return `data:image/svg+xml;utf8,${encodeURIComponent(frontierSceneSvg(seed))}`;
+}

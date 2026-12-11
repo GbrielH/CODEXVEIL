@@ -87,6 +87,7 @@ export default async function DashboardPage({ searchParams }: PageProps<'/painel
           <CampaignCover
             url={featured?.coverPath ? (media[featured.coverPath] ?? null) : null}
             name={featured?.name ?? 'codexveil'}
+            systemId={featured?.systemId}
             className="absolute inset-0 -z-10 h-full w-full"
           />
           <span

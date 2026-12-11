@@ -49,6 +49,11 @@ import {
   resolveAttack,
   resolveAttributeTest,
   resolveTest,
+  fateReduceDamage,
+  formatBreakdown,
+  sdsCanAfford,
+  sdsDerivedBreakdown,
+  sdsPossessions,
   restHealing,
   sdsAbilityByKey,
   sdsAttributeLabels,
@@ -140,7 +145,9 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
   const [version, setVersion] = useState(character.version);
   const [tab, setTab] = useState<Tab>('testes');
   const [busy, setBusy] = useState(false);
+  const [lastTest, setLastTest] = useState<LastTest | null>(null);
   const derived = sdsDerived(sheet, rules.backgroundPoints);
+  const breakdown = sdsDerivedBreakdown(sheet);
   const canPlay = permissions.canEditPlay;
   const canEdit = permissions.canEditSheet;
 
@@ -199,6 +206,30 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
     }
   };
 
+  /** Faz (ou refaz) um teste e guarda o último, para a Carta de Sina poder refazê-lo. */
+  const runTest = async (spec: TestSpec, note = ''): Promise<boolean> => {
+    const label =
+      spec.kind === 'background'
+        ? `${sdsBackgroundLabels[spec.key]}${spec.forced ? ' (Forçou a Rolagem)' : ''}`
+        : `Atributo: ${sdsAttributeLabels[spec.key]}`;
+    const values = await rollDice(
+      `Teste de ${spec.kind === 'background' ? sdsBackgroundLabels[spec.key] : sdsAttributeLabels[spec.key]}${note}`,
+    );
+    if (!values) return false;
+    const result =
+      spec.kind === 'background'
+        ? resolveTest({
+            roll: values[0]!,
+            // Bêbada: −1 nos testes de Antecedente (como no app).
+            bonus: sheet.backgrounds[spec.key] + spec.situation - (sheet.drunk ? 1 : 0),
+            target: spec.target,
+            forced: spec.forced,
+          })
+        : resolveAttributeTest(values[0]!, sheet.attributes[spec.key], spec.situation);
+    setLastTest({ spec, label: `${label}${note}`, result });
+    return true;
+  };
+
   const shared = { sheet, save, rollDice, rollExpression, busy, canPlay, canEdit, toast };
 
   return (
@@ -224,6 +255,11 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
           <Stat label="Bolsa" value={formatMoney(sheet.moneyCents)} />
           <Stat label="Cartas de Sina" value={`${sheet.fate.cards.length}/2`} />
         </div>
+        <p className="mt-2 text-xs text-fg-muted">
+          Defesa {derived.defense} = {formatBreakdown(breakdown.defense)} · Iniciativa{' '}
+          {derived.initiative} = {formatBreakdown(breakdown.initiative)} · Ações {derived.actions} ={' '}
+          {formatBreakdown(breakdown.actions)}
+        </p>
         {sheet.dying ? (
           <Alert tone="danger" title="À beira da morte" className="mt-4">
             0 PV. Na aba Combate, role 1d6: 1 ou 6 volta com 1 PV.
@@ -251,9 +287,22 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
         ))}
       </nav>
 
-      {tab === 'testes' ? <TestsTab {...shared} /> : null}
+      {tab === 'testes' ? <TestsTab {...shared} lastTest={lastTest} runTest={runTest} /> : null}
       {tab === 'combate' ? <CombatTab {...shared} hpMax={derived.hpMax} /> : null}
-      {tab === 'sina' ? <FateTab {...shared} /> : null}
+      {tab === 'sina' ? (
+        <FateTab
+          {...shared}
+          hpMax={derived.hpMax}
+          lastTest={lastTest}
+          reroll={async (index) => {
+            if (!lastTest) return;
+            if (await runTest(lastTest.spec, ' · Carta de Sina')) {
+              await save(spendFate(sheet, index));
+              setTab('testes');
+            }
+          }}
+        />
+      ) : null}
       {tab === 'habilidades' ? <AbilitiesTab {...shared} /> : null}
       {tab === 'montaria' ? <MountTab {...shared} /> : null}
       {tab === 'progresso' ? <ProgressTab {...shared} rules={rules} /> : null}
@@ -262,6 +311,22 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
       <SdsCredit />
     </div>
   );
+}
+
+type TestSpec =
+  | {
+      kind: 'background';
+      key: (typeof SDS_BACKGROUNDS)[number];
+      target: number;
+      forced: boolean;
+      situation: number;
+    }
+  | { kind: 'attribute'; key: (typeof SDS_ATTRIBUTES)[number]; situation: number };
+
+interface LastTest {
+  spec: TestSpec;
+  label: string;
+  result: SdsTestResult;
 }
 
 interface Shared {
@@ -277,35 +342,30 @@ interface Shared {
 
 // ------------------------------------------------------------------------------------ testes
 
-function TestsTab({ sheet, save, rollDice, busy, canPlay, canEdit }: Shared) {
+function TestsTab({
+  sheet,
+  save,
+  rollDice,
+  busy,
+  canPlay,
+  canEdit,
+  lastTest: last,
+  runTest,
+}: Shared & {
+  lastTest: LastTest | null;
+  runTest: (spec: TestSpec) => Promise<boolean>;
+}) {
   const [target, setTarget] = useState(SDS_DEFAULT_TARGET);
   const [forced, setForced] = useState(false);
   const [situation, setSituation] = useState(0);
-  const [last, setLast] = useState<{ label: string; result: SdsTestResult } | null>(null);
   const [luck, setLuck] = useState<{ roll: number; yes: boolean } | null>(null);
 
   const testBackground = async (key: (typeof SDS_BACKGROUNDS)[number]) => {
-    const values = await rollDice(`Teste de ${sdsBackgroundLabels[key]}`);
-    if (!values) return;
-    setLast({
-      label: `${sdsBackgroundLabels[key]}${forced ? ' (Forçou a Rolagem)' : ''}`,
-      result: resolveTest({
-        roll: values[0]!,
-        bonus: sheet.backgrounds[key] + situation,
-        target,
-        forced,
-      }),
-    });
-    setForced(false);
+    if (await runTest({ kind: 'background', key, target, forced, situation })) setForced(false);
   };
 
   const testAttribute = async (key: (typeof SDS_ATTRIBUTES)[number]) => {
-    const values = await rollDice(`Teste de ${sdsAttributeLabels[key]}`);
-    if (!values) return;
-    setLast({
-      label: `Atributo: ${sdsAttributeLabels[key]}`,
-      result: resolveAttributeTest(values[0]!, sheet.attributes[key], situation),
-    });
+    await runTest({ kind: 'attribute', key, situation });
   };
 
   return (
@@ -1036,7 +1096,21 @@ function randomCard(exclude: readonly SdsCard[]): SdsCard {
   return deck[rollN(deck.length) - 1]!;
 }
 
-function FateTab({ sheet, save, rollDice, busy, canPlay, toast }: Shared) {
+function FateTab({
+  sheet,
+  save,
+  rollDice,
+  busy,
+  canPlay,
+  toast,
+  hpMax,
+  lastTest,
+  reroll,
+}: Shared & {
+  hpMax: number;
+  lastTest: LastTest | null;
+  reroll: (index: number) => Promise<void>;
+}) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <Card>
@@ -1051,13 +1125,11 @@ function FateTab({ sheet, save, rollDice, busy, canPlay, toast }: Shared) {
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={!canPlay}
-                onClick={() => {
-                  void save(spendFate(sheet, index));
-                  toast({ tone: 'info', title: 'Carta usada', description: 'Refaça o teste.' });
-                }}
+                disabled={!canPlay || busy || !lastTest}
+                title={lastTest ? undefined : 'Faça um teste na aba Testes primeiro.'}
+                onClick={() => void reroll(index)}
               >
-                Refazer teste
+                {lastTest ? `Refazer: ${lastTest.label}` : 'Refazer teste (faça um teste antes)'}
               </Button>
               <Button
                 size="sm"
@@ -1066,15 +1138,32 @@ function FateTab({ sheet, save, rollDice, busy, canPlay, toast }: Shared) {
                 onClick={async () => {
                   const values = await rollDice('Carta de Sina: reduzir dano');
                   if (!values) return;
-                  await save(spendFate(sheet, index));
+                  const outcome = fateReduceDamage(sheet, index, values[0]!, hpMax);
+                  await save(outcome.sheet);
                   toast({
-                    tone: 'info',
-                    title: `Reduz ${values[0]} de dano`,
-                    description: 'Vale também para uma companheira.',
+                    tone: 'success',
+                    title: `Dano reduzido em ${values[0]}: +${outcome.restored} PV`,
                   });
                 }}
               >
-                Reduzir 1d6 de dano
+                Reduzir 1d6 do meu dano
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!canPlay || busy}
+                onClick={async () => {
+                  const values = await rollDice('Carta de Sina: reduzir dano de uma companheira');
+                  if (!values) return;
+                  await save(spendFate(sheet, index));
+                  toast({
+                    tone: 'info',
+                    title: `A companheira reduz ${values[0]} de dano`,
+                    description: 'Ela (ou a Juíza) ajusta o PV na ficha dela.',
+                  });
+                }}
+              >
+                Para uma companheira
               </Button>
             </div>
           ))}
@@ -1355,6 +1444,19 @@ function MountTab({ sheet, save, rollDice, busy, canPlay, canEdit, toast }: Shar
           ))}
         </div>
         <ul className="mt-4 flex flex-col divide-y divide-line text-sm">
+          {sdsPossessions(sheet)
+            .filter((entry) => entry.kind === 'arma')
+            .map((entry, index) => (
+              <li
+                key={`arma-${entry.name}-${index}`}
+                className="flex items-center justify-between gap-2 py-1.5"
+              >
+                <span>
+                  {entry.name} <span className="text-xs text-fg-muted">({entry.detail})</span>
+                </span>
+                <span className="text-xs text-fg-subtle">arma · na aba Combate</span>
+              </li>
+            ))}
           {sheet.equipment.map((entry, index) => (
             <li
               key={`${entry.name}-${index}`}
@@ -1404,6 +1506,14 @@ function MountTab({ sheet, save, rollDice, busy, canPlay, canEdit, toast }: Shar
               <Button
                 size="sm"
                 variant="secondary"
+                disabled={
+                  !sdsCanAfford(
+                    sheet,
+                    Math.round(
+                      (SDS_SHOP.find((shopItem) => shopItem.name === item)?.price ?? 0) * 100,
+                    ),
+                  )
+                }
                 onClick={() => {
                   const entry = SDS_SHOP.find((shopItem) => shopItem.name === item)!;
                   void save(
@@ -1417,6 +1527,12 @@ function MountTab({ sheet, save, rollDice, busy, canPlay, canEdit, toast }: Shar
                 Comprar
               </Button>
             </div>
+            {!sdsCanAfford(
+              sheet,
+              Math.round((SDS_SHOP.find((shopItem) => shopItem.name === item)?.price ?? 0) * 100),
+            ) ? (
+              <p className="text-xs text-danger">Dinheiro insuficiente para este item.</p>
+            ) : null}
             <div className="flex flex-wrap items-end gap-2">
               <TextField
                 id="sds-custom-item"

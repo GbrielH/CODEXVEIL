@@ -6,9 +6,11 @@ import {
   SDS_ATTRIBUTES,
   SDS_BACKGROUNDS,
   SDS_DEFENSE_MODS,
+  SDS_SHOP,
   SDS_SWEET_EMOTION,
   SDS_TORMENTS,
   SDS_WEAPON_MODS,
+  SDS_WEAPONS,
   sdsAbilityByKey,
   sdsWeaponByKey,
   type SdsSuit,
@@ -135,6 +137,49 @@ export function sdsDerived(sheet: SdsSheet, backgroundPoints = 4): SdsDerived {
     backgroundSpent: SDS_BACKGROUNDS.reduce((sum, key) => sum + sheet.backgrounds[key], 0),
     attributeSpent: SDS_ATTRIBUTES.reduce((sum, key) => sum + sheet.attributes[key], 0),
   };
+}
+
+/**
+ * De onde vêm os números derivados, para mostrar na criação e na ficha (ex.: "Iniciativa 3 = 1
+ * base + Coragem 1 + Paranoid 1"). Soma sempre igual a `sdsDerived`.
+ */
+export function sdsDerivedBreakdown(
+  sheet: SdsSheet,
+): Record<'hpMax' | 'actions' | 'initiative' | 'defense', { label: string; value: number }[]> {
+  const rolls = sheet.hpRolls.slice(0, sheet.attributes.fisico);
+  const keep = (parts: { label: string; value: number }[]) =>
+    parts.filter((part, index) => index === 0 || part.value !== 0);
+  return {
+    hpMax: keep([
+      { label: 'base', value: SDS_BASE_HP },
+      ...rolls.map((value, index) => ({ label: `Físico ${index + 1} (1d6+2)`, value })),
+    ]),
+    actions: keep([
+      { label: 'base', value: SDS_BASE_ACTIONS },
+      { label: 'Agilidade', value: sheet.attributes.agilidade },
+    ]),
+    initiative: keep([
+      { label: 'base', value: SDS_BASE_INITIATIVE },
+      { label: 'Coragem', value: sheet.attributes.coragem },
+      { label: 'Paranoid', value: has(sheet, 'paranoid') ? 1 : 0 },
+      {
+        label: 'arma com +1 em Iniciativa',
+        value: sheet.weapons.some((weapon) => weapon.mods.includes('iniciativa')) ? 1 : 0,
+      },
+    ]),
+    defense: keep([
+      { label: 'base', value: SDS_BASE_DEFENSE },
+      { label: 'item de defesa', value: sheet.defenseItem },
+      { label: 'bêbada', value: sheet.drunk ? 1 : 0 },
+    ]),
+  };
+}
+
+/** Texto curto da composição: "1 base + Coragem 1 + Paranoid 1". */
+export function formatBreakdown(parts: readonly { label: string; value: number }[]): string {
+  return parts
+    .map((part) => (part.label === 'base' ? `${part.value} base` : `${part.label} ${part.value}`))
+    .join(' + ');
 }
 
 /** Rolagem de PV de um ponto de Físico: 1d6+2. */
@@ -427,6 +472,94 @@ export function restHealing(sheet: SdsSheet, place: 'mato' | 'cama', d6: number,
   const base = place === 'mato' ? d3FromD6(d6) + 1 : d6 + 2;
   const underPressure = has(sheet, 'under-pressure') ? sheet.attributes.fisico : 0;
   return base + underPressure + Math.max(0, treatment);
+}
+
+// ---------------------------------------------------------------------- compras e bolsa
+
+/** Carrinho da criação: itens da loja e armas por quantidade, e o preço pago pela montaria. */
+export interface SdsCart {
+  items: Readonly<Record<string, number>>;
+  weapons: Readonly<Record<string, number>>;
+  /** Preço da montaria em dólares (0 sem montaria). */
+  horse: number;
+}
+
+/** Total do carrinho em centavos (itens sem preço fixo não contam: combinados com a Juíza). */
+export function sdsCartCents(cart: SdsCart): number {
+  let total = 0;
+  for (const [name, quantity] of Object.entries(cart.items)) {
+    const item = SDS_SHOP.find((entry) => entry.name === name);
+    total += Math.round((item?.price ?? 0) * 100) * Math.max(0, quantity);
+  }
+  for (const [key, quantity] of Object.entries(cart.weapons)) {
+    const weapon = SDS_WEAPONS.find((entry) => entry.key === key);
+    total += (weapon?.price ?? 0) * 100 * Math.max(0, quantity);
+  }
+  return total + Math.max(0, cart.horse) * 100;
+}
+
+/**
+ * Aceita a mudança do carrinho só se o total couber no dinheiro (por padrão os $150 iniciais).
+ * Diminuir sempre é aceito, para quem já passou do limite poder voltar.
+ */
+export function sdsCartChangeAllowed(
+  before: SdsCart,
+  after: SdsCart,
+  budgetCents = SDS_START_MONEY_CENTS,
+): boolean {
+  const total = sdsCartCents(after);
+  return total <= budgetCents || total <= sdsCartCents(before);
+}
+
+/** Compra na loja durante o jogo: recusa se o dinheiro não dá. */
+export function sdsCanAfford(sheet: SdsSheet, priceCents: number): boolean {
+  return priceCents <= sheet.moneyCents;
+}
+
+export interface SdsPossession {
+  kind: 'arma' | 'item';
+  name: string;
+  quantity: number;
+  /** Dano, munição e estado (armas) ou anotação (itens). */
+  detail: string;
+}
+
+/**
+ * Tudo o que a personagem carrega, para a bolsa: as armas (a mesma lista do Combate) e os itens.
+ * Nada é copiado: a bolsa só lê `weapons` e `equipment` da ficha.
+ */
+export function sdsPossessions(sheet: SdsSheet): SdsPossession[] {
+  const weapons: SdsPossession[] = sheet.weapons.map((weapon) => ({
+    kind: 'arma',
+    name: weapon.name,
+    quantity: 1,
+    detail: [
+      `dano ${weapon.damage}`,
+      weapon.ammo !== null ? `tambor ${weapon.loaded}/${weapon.ammo}` : '',
+      weapon.broken ? 'quebrada' : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  }));
+  const items: SdsPossession[] = sheet.equipment.map((entry) => ({
+    kind: 'item',
+    name: entry.name,
+    quantity: entry.quantity,
+    detail: entry.notes,
+  }));
+  return [...weapons, ...items];
+}
+
+// ------------------------------------------------------------------------- Cartas de Sina
+
+/**
+ * Carta de Sina para reduzir dano: gasta a carta e devolve até `d6` PV à própria personagem (sem
+ * passar do máximo). Usada logo depois de levar o dano.
+ */
+export function fateReduceDamage(sheet: SdsSheet, index: number, d6: number, hpMax: number) {
+  const spent = spendFate(sheet, index);
+  const hp = Math.min(hpMax, sheet.hp + Math.max(0, d6));
+  return { sheet: { ...spent, hp, dying: hp <= 0 }, restored: hp - sheet.hp };
 }
 
 // ----------------------------------------------------------------------------- habilidades

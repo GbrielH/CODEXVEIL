@@ -35,7 +35,7 @@ export const somDasSeisSystem: RpgSystem<SdsSheet, SdsDerived, SdsStatBlock, Sds
   id: 'som-das-seis',
   name: 'O Som das Seis',
   shortName: 'Som das Seis',
-  rulesReference: 'O Som das Seis — Ramon Mineiro (CC BY-SA 4.0)',
+  rulesReference: 'Livro de Ramon Mineiro, CC BY-SA 4.0',
   sheetSchemaVersion: SDS_SHEET_VERSION,
   license: sdsLicense,
   conditions: sdsConditions,

@@ -1,4 +1,5 @@
 import { ArcaneScene } from '@/components/brand/arcane-scene';
+import { FrontierScene } from '@/components/som-das-seis/frontier-scene';
 import { cx } from '@/lib/cx';
 
 /**
@@ -10,6 +11,7 @@ export function CampaignCover({
   name,
   className,
   natural = false,
+  systemId,
 }: {
   url: string | null;
   name: string;
@@ -19,6 +21,8 @@ export function CampaignCover({
    * tamanho e a visível cobre por cima, recortando só se passar dos limites de `className`.
    */
   natural?: boolean;
+  /** Sistema da campanha: O Som das Seis ganha o pôr do sol no deserto em vez da cena arcana. */
+  systemId?: string;
 }) {
   if (url && natural) {
     return (
@@ -41,13 +45,13 @@ export function CampaignCover({
       </span>
     );
   }
-  // Sem capa: a paisagem arcana da própria campanha (gerada pelo nome).
+  // Sem capa: a paisagem da própria campanha (gerada pelo nome); faroeste no Som das Seis.
   return (
     <span
       className={cx(position, 'block overflow-hidden bg-wine-950', className)}
       aria-hidden="true"
     >
-      <ArcaneScene seed={name} />
+      {systemId === 'som-das-seis' ? <FrontierScene seed={name} /> : <ArcaneScene seed={name} />}
     </span>
   );
 }

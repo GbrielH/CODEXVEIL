@@ -16,13 +16,17 @@ import {
   SDS_WEAPONS,
   createDefaultSdsSheet,
   creationIssues,
+  formatBreakdown,
   hpRollFromD6,
   mountLifeRollFromD6,
   sdsAttributeHints,
   sdsAttributeLabels,
   sdsBackgroundHints,
   sdsBackgroundLabels,
+  sdsCartCents,
+  sdsCartChangeAllowed,
   sdsDerived,
+  sdsDerivedBreakdown,
   sdsShopCategoryLabels,
   tormentText,
   type SdsShopCategory,
@@ -30,7 +34,7 @@ import {
 } from '@codexveil/rpg-systems/som-das-seis';
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { createSomDasSeisCharacterAction } from '@/app/(app)/personagens/actions-som-das-seis';
 import {
   CreationAnswersFields,
@@ -75,21 +79,30 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
   const questions = campaign?.questions ?? [];
   const backgroundPoints = campaign?.backgroundPoints ?? personalPoints;
 
-  const spentCents = useMemo(() => {
-    let total = 0;
-    for (const [itemName, quantity] of Object.entries(cart)) {
-      const item = SDS_SHOP.find((entry) => entry.name === itemName);
-      total += Math.round((item?.price ?? 0) * 100) * quantity;
+  const [shopError, setShopError] = useState<string | null>(null);
+  const currentCart = {
+    items: cart,
+    weapons: weaponCart,
+    horse: sheet.mount.has ? horsePrice : 0,
+  };
+  const spentCents = sdsCartCents(currentCart);
+  /** Só aceita a compra se couber nos $150; senão avisa na hora e não põe no carrinho. */
+  const changeCart = (next: Partial<typeof currentCart>) => {
+    const after = { ...currentCart, ...next };
+    if (!sdsCartChangeAllowed(currentCart, after)) {
+      setShopError(
+        `Não dá: o total ficaria ${formatMoney(sdsCartCents(after))}, acima dos $150. Tire algo antes.`,
+      );
+      return;
     }
-    for (const [key, quantity] of Object.entries(weaponCart)) {
-      const weapon = SDS_WEAPONS.find((entry) => entry.key === key);
-      total += (weapon?.price ?? 0) * 100 * quantity;
-    }
-    return total + (sheet.mount.has ? horsePrice * 100 : 0);
-  }, [cart, weaponCart, horsePrice, sheet.mount.has]);
+    setShopError(null);
+    if (next.items) setCart(next.items);
+    if (next.weapons) setWeaponCart(next.weapons);
+    if (next.horse !== undefined) setHorsePrice(next.horse);
+  };
 
   // A ficha final junta as compras (dinheiro, equipamento, armas).
-  const finalSheet: SdsSheet = useMemo(() => {
+  const finalSheet: SdsSheet = (() => {
     const derived = sdsDerived(sheet, backgroundPoints);
     const weapons = Object.entries(weaponCart).flatMap(([key, quantity]) => {
       const weapon = SDS_WEAPONS.find((entry) => entry.key === key)!;
@@ -121,7 +134,8 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
           }
         : { ...sheet.mount, potencia: 0, vigor: 0, lifeRolls: [], life: 0, loyalty: 0 },
     };
-  }, [sheet, weaponCart, cart, spentCents, backgroundPoints]);
+  })();
+  const breakdown = sdsDerivedBreakdown(finalSheet);
 
   const derived = sdsDerived(finalSheet, backgroundPoints);
   const issues = creationIssues(finalSheet, { backgroundPoints });
@@ -264,6 +278,22 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
           <Stat label="Iniciativa" value={derived.initiative} />
           <Stat label="Ações" value={derived.actions} />
         </div>
+        <ul className="text-xs text-fg-muted">
+          <li>
+            Iniciativa {derived.initiative} = {formatBreakdown(breakdown.initiative)}
+          </li>
+          <li>
+            Defesa {derived.defense} = {formatBreakdown(breakdown.defense)}
+          </li>
+          <li>
+            Ações {derived.actions} = {formatBreakdown(breakdown.actions)}
+          </li>
+          {derived.missingHpRolls ? null : (
+            <li>
+              PV {derived.hpMax} = {formatBreakdown(breakdown.hpMax)}
+            </li>
+          )}
+        </ul>
       </section>
 
       <section className="flex flex-col gap-4 border-t border-line pt-5">
@@ -437,6 +467,11 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
             Sobra {formatMoney(SDS_START_MONEY_CENTS - spentCents)} de $150
           </p>
         </div>
+        {shopError ? (
+          <p role="alert" className="text-sm text-danger">
+            {shopError}
+          </p>
+        ) : null}
         <div className="overflow-x-auto rounded-md border border-line">
           <table className="w-full min-w-[34rem] text-sm">
             <caption className="px-3 py-2 text-left font-serif text-fg-accent">
@@ -476,7 +511,9 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
                   <td className="px-3 py-1.5">
                     <Quantity
                       value={weaponCart[weapon.key] ?? 0}
-                      onChange={(value) => setWeaponCart({ ...weaponCart, [weapon.key]: value })}
+                      onChange={(value) =>
+                        changeCart({ weapons: { ...weaponCart, [weapon.key]: value } })
+                      }
                     />
                   </td>
                 </tr>
@@ -514,7 +551,7 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
               {item.price !== null ? (
                 <Quantity
                   value={cart[item.name] ?? 0}
-                  onChange={(value) => setCart({ ...cart, [item.name]: value })}
+                  onChange={(value) => changeCart({ items: { ...cart, [item.name]: value } })}
                 />
               ) : (
                 <span className="text-xs text-fg-subtle">combine com a Juíza</span>
@@ -553,7 +590,7 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
               max={500}
               value={String(horsePrice)}
               onChange={(event) =>
-                setHorsePrice(Math.max(0, Math.min(500, Number(event.target.value) || 0)))
+                changeCart({ horse: Math.max(0, Math.min(500, Number(event.target.value) || 0)) })
               }
             />
             <div className="rounded-md border border-line bg-card p-3">

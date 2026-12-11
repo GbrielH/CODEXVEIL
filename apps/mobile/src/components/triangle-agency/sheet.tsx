@@ -15,7 +15,7 @@ import {
   type TriangleQuality,
   type TriangleRoll,
 } from '@codexveil/rpg-systems/triangle-agency';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/controls';
@@ -33,11 +33,14 @@ export function TriangleAgencyMobileSheet({
   sheet: initial,
   canEditSheet,
   canEditPlay,
+  footer,
 }: {
   character: { id: string; name: string; version: number };
   sheet: TriangleAgencySheet;
   canEditSheet: boolean;
   canEditPlay: boolean;
+  /** Fim da ficha (ex.: excluir personagem, para o dono). */
+  footer?: ReactNode;
 }) {
   const toast = useToast();
   const [sheet, setSheet] = useState(initial);
@@ -288,6 +291,7 @@ export function TriangleAgencyMobileSheet({
           />
         </Card>
       ) : null}
+      {footer}
     </ScrollView>
   );
 }

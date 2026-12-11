@@ -25,6 +25,8 @@ import {
   drawFate,
   endCombat,
   endSession,
+  fateReduceDamage,
+  formatBreakdown,
   fire,
   fortunateSon,
   hpRollFromD6,
@@ -42,6 +44,8 @@ import {
   sdsAttributeLabels,
   sdsBackgroundLabels,
   sdsDerived,
+  sdsDerivedBreakdown,
+  sdsPossessions,
   spendAttributePoint,
   spendFate,
   weaponBreaks,
@@ -54,7 +58,7 @@ import {
   type SdsSheet,
   type SdsWeaponEntry,
 } from '@codexveil/rpg-systems/som-das-seis';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { CheckRow, Chip } from '@/components/ui/controls';
@@ -81,6 +85,10 @@ function randomCard(exclude: readonly SdsCard[]): SdsCard {
 }
 
 type Last = { title: string; detail: string; success: boolean | null };
+/** O último teste feito, para a Carta de Sina refazer igual (mesmo antecedente e alvo). */
+type TestSpec =
+  | { kind: 'background'; key: SdsBackground; target: number; forced: boolean }
+  | { kind: 'attribute'; key: SdsAttribute };
 type Tab = 'jogo' | 'sina' | 'evolucao' | 'montaria' | 'ficha';
 
 const row = { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 } as const;
@@ -96,11 +104,14 @@ export function SomDasSeisMobileSheet({
   sheet: initial,
   campaignId,
   canEditPlay,
+  footer,
 }: {
   character: { id: string; name: string; version: number };
   sheet: SdsSheet;
   campaignId: string | null;
   canEditPlay: boolean;
+  /** Fim da ficha (ex.: excluir personagem, para o dono). */
+  footer?: ReactNode;
 }) {
   const toast = useToast();
   const [tab, setTab] = useState<Tab>('jogo');
@@ -109,6 +120,38 @@ export function SomDasSeisMobileSheet({
   const [rulesData, setRulesData] = useState<unknown>(null);
   const rules = parseSdsCampaignRules(rulesData ?? {});
   const derived = sdsDerived(sheet, rules.backgroundPoints);
+  const breakdown = sdsDerivedBreakdown(sheet);
+  const [last, setLast] = useState<Last | null>(null);
+  const [lastTest, setLastTest] = useState<TestSpec | null>(null);
+
+  /** Rola um teste e guarda como foi feito (a Carta de Sina refaz o mesmo). */
+  const runTest = (spec: TestSpec, note = '') => {
+    if (spec.kind === 'background') {
+      const result = resolveTest({
+        roll: defaultRandom(6),
+        bonus: sheet.backgrounds[spec.key] - (sheet.drunk ? 1 : 0),
+        target: spec.target,
+        forced: spec.forced,
+      });
+      setLast({
+        title: `${sdsBackgroundLabels[spec.key]}${result.forced ? ' (forçado)' : ''}${note}`,
+        detail: `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra ${result.target}`,
+        success: result.success,
+      });
+    } else {
+      const result = resolveAttributeTest(defaultRandom(6), sheet.attributes[spec.key]);
+      setLast({
+        title: `${sdsAttributeLabels[spec.key]}${note}`,
+        detail: `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra ${result.target}`,
+        success: result.success,
+      });
+    }
+    setLastTest(spec);
+  };
+  const testLabel = (spec: TestSpec) =>
+    spec.kind === 'background'
+      ? `${sdsBackgroundLabels[spec.key]} contra ${spec.target}`
+      : sdsAttributeLabels[spec.key];
 
   useEffect(() => {
     if (!campaignId) return;
@@ -170,6 +213,12 @@ export function SomDasSeisMobileSheet({
           PV {sheet.hp}/{derived.hpMax} · Ações {derived.actions} · Iniciativa {derived.initiative}{' '}
           · Defesa {derived.defense}
         </AppText>
+        <AppText variant="small">
+          Iniciativa {derived.initiative} = {formatBreakdown(breakdown.initiative)}
+          {'\n'}Defesa {derived.defense} = {formatBreakdown(breakdown.defense)}
+          {'\n'}Ações {derived.actions} = {formatBreakdown(breakdown.actions)}
+          {'\n'}PV máximo {derived.hpMax} = {formatBreakdown(breakdown.hpMax)}
+        </AppText>
       </Card>
 
       <Segmented
@@ -185,13 +234,34 @@ export function SomDasSeisMobileSheet({
         ]}
       />
 
-      {tab === 'jogo' ? <PlayTab {...shared} hpMax={derived.hpMax} /> : null}
-      {tab === 'sina' ? <FateTab {...shared} /> : null}
+      {tab === 'jogo' ? (
+        <PlayTab
+          {...shared}
+          hpMax={derived.hpMax}
+          last={last}
+          setLast={setLast}
+          runTest={runTest}
+        />
+      ) : null}
+      {tab === 'sina' ? (
+        <FateTab
+          {...shared}
+          hpMax={derived.hpMax}
+          lastTest={lastTest ? { spec: lastTest, label: testLabel(lastTest) } : null}
+          reroll={(index) => {
+            if (!lastTest) return;
+            runTest(lastTest, ' · Carta de Sina');
+            void save(spendFate(sheet, index));
+            setTab('jogo');
+          }}
+        />
+      ) : null}
       {tab === 'evolucao' ? (
         <GrowthTab {...shared} xpPerLevel={rules.xpPerLevel} extra={rules.extraXpQuestions} />
       ) : null}
       {tab === 'montaria' ? <MountTab {...shared} /> : null}
       {tab === 'ficha' ? <InfoTab sheet={sheet} /> : null}
+      {footer}
     </ScrollView>
   );
 }
@@ -205,37 +275,34 @@ interface Shared {
 
 // ------------------------------------------------------------------------------------- Jogo
 
-function PlayTab({ sheet, save, canEditPlay, hpMax }: Shared & { hpMax: number }) {
+function PlayTab({
+  sheet,
+  save,
+  canEditPlay,
+  hpMax,
+  last,
+  setLast,
+  runTest,
+}: Shared & {
+  hpMax: number;
+  last: Last | null;
+  setLast: (next: Last | null) => void;
+  runTest: (spec: TestSpec) => void;
+}) {
   const toast = useToast();
   const [target, setTarget] = useState(SDS_DEFAULT_TARGET);
   const [forced, setForced] = useState(false);
   const [defense, setDefense] = useState(5);
-  const [last, setLast] = useState<Last | null>(null);
   const [pendingCrit, setPendingCrit] = useState<number | null>(null);
 
   const testBackground = (key: SdsBackground) => {
-    const result = resolveTest({
-      roll: defaultRandom(6),
-      bonus: sheet.backgrounds[key] - (sheet.drunk ? 1 : 0),
-      target,
-      forced,
-    });
     setPendingCrit(null);
-    setLast({
-      title: `${sdsBackgroundLabels[key]}${result.forced ? ' (forçado)' : ''}`,
-      detail: `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra ${result.target}`,
-      success: result.success,
-    });
+    runTest({ kind: 'background', key, target, forced });
     setForced(false);
   };
   const testAttribute = (key: SdsAttribute) => {
-    const result = resolveAttributeTest(defaultRandom(6), sheet.attributes[key]);
     setPendingCrit(null);
-    setLast({
-      title: sdsAttributeLabels[key],
-      detail: `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra ${result.target}`,
-      success: result.success,
-    });
+    runTest({ kind: 'attribute', key });
   };
 
   const attack = (weapon: SdsWeaponEntry | null) => {
@@ -556,7 +623,18 @@ function PlayTab({ sheet, save, canEditPlay, hpMax }: Shared & { hpMax: number }
 
 // ------------------------------------------------------------------------------------- Sina
 
-function FateTab({ sheet, save, canEditPlay }: Shared) {
+function FateTab({
+  sheet,
+  save,
+  canEditPlay,
+  hpMax,
+  lastTest,
+  reroll,
+}: Shared & {
+  hpMax: number;
+  lastTest: { spec: TestSpec; label: string } | null;
+  reroll: (index: number) => void;
+}) {
   const toast = useToast();
   return (
     <Card>
@@ -566,32 +644,49 @@ function FateTab({ sheet, save, canEditPlay }: Shared) {
         de 2 por sessão.
       </AppText>
       {sheet.fate.cards.length === 0 ? <AppText variant="muted">Nenhuma guardada.</AppText> : null}
+      {sheet.fate.cards.length > 0 && !lastTest ? (
+        <AppText variant="small">
+          Para refazer um teste, role primeiro na aba Jogo: a carta refaz o último.
+        </AppText>
+      ) : null}
       {sheet.fate.cards.map((card, index) => (
         <View key={`${card.rank}-${card.suit}`} style={{ gap: 4 }}>
           <AppText variant="number">{cardLabel(card)}</AppText>
           <View style={row}>
             <Button
-              label="Refazer teste"
+              label={lastTest ? `Refazer: ${lastTest.label}` : 'Refazer teste'}
+              compact
+              variant="secondary"
+              disabled={!canEditPlay || !lastTest}
+              onPress={() => reroll(index)}
+            />
+            <Button
+              label="Reduzir 1d6 do meu dano"
               compact
               variant="secondary"
               disabled={!canEditPlay}
               onPress={() => {
-                void save(spendFate(sheet, index));
-                toast({ tone: 'info', title: 'Carta usada', description: 'Refaça o teste.' });
+                const result = fateReduceDamage(sheet, index, defaultRandom(6), hpMax);
+                void save(result.sheet);
+                toast({
+                  tone: 'success',
+                  title: `Carta usada: ${result.restored} PV de volta`,
+                  description: `PV ${result.sheet.hp}/${hpMax}.`,
+                });
               }}
             />
             <Button
-              label="Reduzir 1d6 de dano"
+              label="Para uma companheira"
               compact
-              variant="secondary"
+              variant="ghost"
               disabled={!canEditPlay}
               onPress={() => {
                 const value = defaultRandom(6);
                 void save(spendFate(sheet, index));
                 toast({
                   tone: 'info',
-                  title: `Reduz ${value} de dano`,
-                  description: 'Vale também para uma companheira.',
+                  title: `A companheira reduz ${value} do dano`,
+                  description: 'Ela tira esse valor na ficha dela.',
                 });
               }}
             />
@@ -854,7 +949,17 @@ function MountTab({ sheet, save, canEditPlay }: Shared) {
 
       <Card>
         <AppText variant="heading">Equipamento</AppText>
-        {sheet.equipment.length === 0 ? <AppText variant="muted">Nada anotado.</AppText> : null}
+        {sdsPossessions(sheet)
+          .filter((entry) => entry.kind === 'arma')
+          .map((entry, index) => (
+            <View key={`arma-${entry.name}-${index}`} style={{ gap: 2 }}>
+              <AppText>{entry.name}</AppText>
+              <AppText variant="small">arma · {entry.detail} · na aba Jogo</AppText>
+            </View>
+          ))}
+        {sheet.equipment.length === 0 && sheet.weapons.length === 0 ? (
+          <AppText variant="muted">Nada anotado.</AppText>
+        ) : null}
         {sheet.equipment.map((entry, index) => (
           <View key={`${entry.name}-${index}`} style={row}>
             <AppText style={{ flex: 1 }}>

@@ -246,6 +246,29 @@ export function MapManager({ campaignId, sessions, sessionId, systemId, characte
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pickDefault só lê a sessão atual.
   }, [campaignId]);
 
+  // Outra aba ou aparelho trocou o mapa ativo: o mapa desta tela deixa de ser o ativo (o tempo
+  // real recarrega os dados dele). A lista desta aba estava parada e a tela ficava no mapa antigo;
+  // agora a lista é relida e a tela passa a mostrar o novo mapa ativo.
+  const lastActive = useRef<{ id: string; active: boolean } | null>(null);
+  useEffect(() => {
+    if (!map) return;
+    const previous = lastActive.current;
+    lastActive.current = { id: map.id, active: map.isActive };
+    if (!previous || previous.id !== map.id || !previous.active || map.isActive) return;
+    let active = true;
+    listCampaignMaps(getSupabaseBrowserClient(), campaignId)
+      .then((next) => {
+        if (!active) return;
+        setMaps(next);
+        const now = next.find((entry) => entry.isActive);
+        if (now) setSelectedId(now.id);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [map, campaignId]);
+
   const fail = (title: string, error: unknown) => toast({ tone: 'danger', title, description: failureMessage(error, 'Tente novamente.') });
 
   /**
