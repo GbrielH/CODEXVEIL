@@ -1,5 +1,6 @@
 'use client';
 
+import { systemDiceDefaults } from '@codexveil/rpg-systems';
 import { getSessionState, rollDice, type DiceRoll } from '@codexveil/database';
 import {
   COMMON_DICE,
@@ -295,8 +296,11 @@ export function DicePanel({
   characterName,
   skills = [],
   attributes = [],
+  systemId,
 }: {
   isGm: boolean;
+  /** Sistema da campanha: o painel nasce no dado dele (d20, 6d4, d6…). */
+  systemId?: string;
   characterName?: string | null;
   /** Perícias da ficha com o bônus somado: escolher uma monta "1d20+bônus" sozinho. */
   skills?: { label: string; bonus: number; attribute?: string }[];
@@ -305,13 +309,14 @@ export function DicePanel({
 }) {
   const dice = useDice();
   const id = useId();
-  const [expression, setExpression] = useState('1d20');
+  const defaults = systemDiceDefaults(systemId ?? '');
+  const [expression, setExpression] = useState(defaults.expression);
   const [label, setLabel] = useState('');
   const [mode, setMode] = useState<DiceRollMode>('normal');
   const [secret, setSecret] = useState(false);
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<ShownRoll | null>(null);
-  const [die, setDie] = useState(20);
+  const [die, setDie] = useState(defaults.skillDie);
   const [attribute, setAttribute] = useState('');
   const valid = parseDiceExpression(expression) !== null;
 

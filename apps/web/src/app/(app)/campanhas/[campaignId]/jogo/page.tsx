@@ -169,7 +169,7 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
         initiative={initiative}
         dice={
           isGm || (sessionState.playing && !sessionState.physicalDice) ? (
-            <DicePanel isGm={isGm} characterName={own?.name ?? null} skills={skills} attributes={attributes} />
+            <DicePanel isGm={isGm} characterName={own?.name ?? null} skills={skills} attributes={attributes} systemId={campaign.systemId} />
           ) : (
             <p className="text-sm text-fg-muted">
               {sessionState.physicalDice

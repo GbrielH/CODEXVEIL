@@ -66,9 +66,10 @@ export default function InviteScreen() {
         toast({
           tone: 'success',
           title: 'Bem-vindo à mesa!',
-          description: 'Você agora participa desta campanha.',
+          description: 'Agora crie o seu personagem para esta campanha.',
         });
-        router.replace({ pathname: '/campanha/[id]', params: { id: result.campaignId } });
+        // Direto para a criação no sistema da campanha (o assistente lê o sistema pelo convite).
+        router.replace({ pathname: '/personagem/novo', params: { campanha: result.campaignId } });
         return;
       }
       if (result.reason === 'already_member' && result.campaignId) {

@@ -1,5 +1,28 @@
 # Progresso do Codexveil
 
+## 2026-12-11 — App para a sessão presencial (fase 2 do "APK liso")
+
+- **Criar campanha pelo app com escolha de sistema:** os 6 sistemas aparecem para escolher. D&D
+  mantém o editor de regras da mesa; nos outros, a campanha nasce com as regras padrão do sistema
+  (`defaultCampaignRules()`), ajustáveis depois no site. O Som das Seis mostra o aviso de
+  consentimento e o crédito a Ramon Mineiro.
+- **Convite:** quem entra numa campanha nova pelo convite no app vai direto para a criação de
+  personagem dessa campanha, e o assistente segue o sistema dela. Quem já era membro continua indo
+  para a campanha.
+- **Dados por sistema (site e app):** o painel nasce no dado do sistema e as perícias tocadas
+  montam "1dX+bônus" com o dado certo: d20 no D&D e no Tormenta20, 6d4 no Triangle e d6 em O Som
+  das Seis. Ordem 2 e Assimilação rolam conjuntos que a ficha monta; o painel começa no d6 em vez
+  de um d20 que eles não usam. Em O Som das Seis, o painel lista os Antecedentes (e, no site, os
+  Atributos) com os pontos da ficha. Regra única em `systemDiceDefaults`
+  (`packages/rpg-systems/src/skill-bonuses.ts`); teste `skill-bonuses.test.ts`: 2 casos.
+- Sem migração e sem mudança nativa: vai por atualização automática do app.
+- Verificações: `pnpm check` 20/20 (rpg-systems 362, banco 258 + 11 pulados, domain 112, web 51,
+  ui 34, validation 19) e `pnpm build` 2/2 (web e Android/Hermes). Nada visto no navegador nem num Android.
+
+Próximo passo exato: fase 3 (paridade das fichas no app: O Som das Seis completo, equipamento
+editável no Assimilação, selos e fases do Triangle e do Ordem 2, Dado de Pavor chegando ao
+jogador).
+
 ## 2026-12-11 — O Som das Seis publicado (com o app)
 
 - Sexto sistema: módulo `packages/rpg-systems/src/som-das-seis` (dados do livro sob CC BY-SA 4.0,

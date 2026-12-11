@@ -25,4 +25,8 @@ export {
   type SystemId,
 } from './registry';
 export { characterSpeedMeters, speedTextMeters } from './speed';
-export { characterAttributeBonuses, characterSkillBonuses } from './skill-bonuses';
+export {
+  characterAttributeBonuses,
+  characterSkillBonuses,
+  systemDiceDefaults,
+} from './skill-bonuses';

@@ -110,6 +110,7 @@ export default function CampaignGameScreen() {
               isGm={false}
               characterName={own?.name ?? null}
               skills={own ? characterSkillBonuses(campaign.systemId, own.sheet) : []}
+              systemId={campaign.systemId}
             />
           </DiceProvider>
         ) : (

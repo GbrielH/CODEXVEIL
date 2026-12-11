@@ -1,4 +1,5 @@
 import { rollDice, type DiceRoll } from '@codexveil/database';
+import { systemDiceDefaults } from '@codexveil/rpg-systems';
 import {
   COMMON_DICE,
   DICE_ROLL_MODES,
@@ -209,14 +210,18 @@ export function DicePanel({
   isGm,
   characterName,
   skills = [],
+  systemId,
 }: {
   isGm: boolean;
+  /** Sistema da campanha: o painel nasce no dado dele (d20, 6d4, d6…). */
+  systemId?: string;
   characterName?: string | null;
   /** Perícias com o bônus somado: tocar numa monta `1d20+bônus` sozinho. */
   skills?: { label: string; bonus: number }[];
 }) {
   const dice = useDice();
-  const [expression, setExpression] = useState('1d20');
+  const defaults = systemDiceDefaults(systemId ?? '');
+  const [expression, setExpression] = useState(defaults.expression);
   const [label, setLabel] = useState('');
   const [mode, setMode] = useState<DiceRollMode>('normal');
   const [secret, setSecret] = useState(false);
@@ -269,7 +274,10 @@ export function DicePanel({
             accessibilityState={{ expanded: skillsOpen }}
             style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}
           >
-            <AppText style={{ flex: 1, color: colors.fg }}>Rolar perícia ({skills.length})</AppText>
+            <AppText style={{ flex: 1, color: colors.fg }}>
+              {systemId === 'som-das-seis' ? 'Rolar Antecedente' : 'Rolar perícia'} ({skills.length}
+              )
+            </AppText>
             {skillsOpen ? (
               <ChevronUp size={18} color={colors.fgMuted} />
             ) : (
@@ -292,7 +300,7 @@ export function DicePanel({
                     key={skill.label}
                     disabled={busy}
                     onPress={() => {
-                      const text = `1d20${skill.bonus >= 0 ? '+' : ''}${skill.bonus}`;
+                      const text = `1d${defaults.skillDie}${skill.bonus >= 0 ? '+' : ''}${skill.bonus}`;
                       setExpression(text);
                       void go(text, skill.label);
                     }}

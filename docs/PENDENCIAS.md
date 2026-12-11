@@ -1,5 +1,16 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-11 — App para todos os sistemas (pedido do "APK liso")
+
+- [x] Criar campanha pelo app escolhendo o sistema (6 sistemas).
+- [x] Convite no app leva à criação de personagem no sistema da campanha.
+- [x] Painel de dados nasce no dado do sistema (site e app).
+- [ ] Paridade das fichas no app (O Som das Seis completo, Assimilação com equipamento editável,
+      selos e fases do Triangle e do Ordem 2, Dado de Pavor chegando ao jogador).
+- [ ] Efeitos do jogador no app (capítulo, troca de cena, PV crítico, "Sua vez!", ampulheta, dano
+      flutuante) com o interruptor de efeitos.
+- [ ] Teste num Android real com duas contas, sistema a sistema (não pode ser feito pelo agente).
+
 ## 2026-12-10 — O Som das Seis
 
 - [x] Registro do sistema, migração, dados do livro com crédito (CC BY-SA 4.0) e regras com testes.

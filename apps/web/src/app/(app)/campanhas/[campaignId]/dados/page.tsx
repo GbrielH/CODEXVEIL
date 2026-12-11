@@ -55,7 +55,12 @@ export default async function DicePage({ params }: PageProps<'/campanhas/[campai
                 campaignId={campaign.id}
                 characterId={ownCharacter?.id ?? null}
               >
-                <DicePanel isGm={isGm} characterName={ownCharacter?.name ?? null} skills={skills} />
+                <DicePanel
+                  isGm={isGm}
+                  characterName={ownCharacter?.name ?? null}
+                  skills={skills}
+                  systemId={campaign.systemId}
+                />
               </DiceProvider>
             ) : (
               <Alert tone="warning" title="A sessão ainda não começou">

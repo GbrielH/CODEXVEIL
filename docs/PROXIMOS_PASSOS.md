@@ -1,5 +1,13 @@
 # Próximos passos
 
+## 2026-12-11 — App liso para todos os sistemas
+
+1. [x] Fase 1: O Som das Seis publicado, com ficha e criação no app.
+2. [x] Fase 2: campanha com escolha de sistema no app, convite levando à criação, dados por sistema.
+3. [ ] Fase 3: paridade das fichas no app, sistema a sistema.
+4. [ ] Fase 4: ao vivo e efeitos do jogador no app; troca de mapa ao vivo com duas contas.
+5. [ ] Fase 5: teste num Android real com duas contas (responsável).
+
 ## 2026-12-10 — Sistema O Som das Seis
 
 - [x] Módulo `som-das-seis` com dados, ficha, regras, regras de campanha e testes.

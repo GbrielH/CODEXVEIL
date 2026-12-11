@@ -9,6 +9,34 @@ import { parseDnd5eSheet } from './dnd5e/sheet';
 import { computeT20Derived } from './tormenta20/derived';
 import { parseT20Sheet } from './tormenta20/sheet';
 import { T20_ATTRIBUTES, t20AttributeLabels } from './tormenta20/attributes';
+import {
+  SDS_ATTRIBUTES,
+  SDS_BACKGROUNDS,
+  sdsAttributeLabels,
+  sdsBackgroundLabels,
+} from './som-das-seis/data';
+import { parseSdsSheet } from './som-das-seis/sheet';
+
+/**
+ * Dado com que o painel de rolagem nasce em cada sistema e o dado das perícias tocadas
+ * ("1dX+bônus"). Ordem 2 e Assimilação rolam conjuntos de dados que a própria ficha monta; o
+ * painel começa no d6, o dado mais comum deles, em vez de um d20 que esses sistemas não usam.
+ */
+export function systemDiceDefaults(systemId: string): { expression: string; skillDie: number } {
+  switch (systemId) {
+    case 'dnd5e':
+    case 'tormenta20':
+      return { expression: '1d20', skillDie: 20 };
+    case 'triangle-agency':
+      return { expression: '6d4', skillDie: 4 };
+    case 'som-das-seis':
+    case 'ordem2':
+    case 'assimilacao':
+      return { expression: '1d6', skillDie: 6 };
+    default:
+      return { expression: '1d20', skillDie: 20 };
+  }
+}
 
 export function characterSkillBonuses(
   systemId: string,
@@ -32,6 +60,14 @@ export function characterSkillBonuses(
         label: value.label,
         bonus: value.total,
         attribute: t20AttributeLabels[value.attribute].name,
+      }));
+    }
+    if (systemId === 'som-das-seis') {
+      // Antecedentes: 1d6 + pontos contra o alvo (7 por padrão).
+      const parsed = parseSdsSheet(sheet);
+      return SDS_BACKGROUNDS.map((key) => ({
+        label: sdsBackgroundLabels[key],
+        bonus: parsed.backgrounds[key],
       }));
     }
   } catch {
@@ -61,6 +97,13 @@ export function characterAttributeBonuses(
       return T20_ATTRIBUTES.map((attribute) => ({
         label: t20AttributeLabels[attribute].name,
         bonus: derived.attributes[attribute],
+      }));
+    }
+    if (systemId === 'som-das-seis') {
+      const parsed = parseSdsSheet(sheet);
+      return SDS_ATTRIBUTES.map((key) => ({
+        label: sdsAttributeLabels[key],
+        bonus: parsed.attributes[key],
       }));
     }
   } catch {

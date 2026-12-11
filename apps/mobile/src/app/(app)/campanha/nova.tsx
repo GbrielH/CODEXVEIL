@@ -4,7 +4,8 @@ import {
   createCampaign,
   setCampaignCover,
 } from '@codexveil/database';
-import { DEFAULT_SYSTEM_ID, getSystem } from '@codexveil/rpg-systems';
+import { DEFAULT_SYSTEM_ID, getSystem, listSystems, type SystemId } from '@codexveil/rpg-systems';
+import { SDS_CONSENT_NOTICE, SDS_CREDIT } from '@codexveil/rpg-systems/som-das-seis';
 import { defaultDnd5eCampaignRules, dnd5eCampaignRulesSchema } from '@codexveil/rpg-systems/dnd5e';
 import { campaignCreateSchema, fieldErrorsFrom, type FieldErrors } from '@codexveil/validation';
 import { useRouter } from 'expo-router';
@@ -13,6 +14,7 @@ import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { Dnd5eRulesEditor } from '@/components/campaign-rules-editor';
 import { Button } from '@/components/ui/button';
+import { Chip } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
 import { AppText, Card } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
@@ -33,7 +35,8 @@ export default function NewCampaignScreen() {
   const [rules, setRules] = useState(defaultDnd5eCampaignRules);
   const [cover, setCover] = useState<Extract<PickedImage, { ok: true }> | null>(null);
   const toast = useToast();
-  const system = getSystem(DEFAULT_SYSTEM_ID);
+  const [systemId, setSystemId] = useState<SystemId>(DEFAULT_SYSTEM_ID);
+  const system = getSystem(systemId);
 
   const chooseCover = async () => {
     const picked = await pickImage('scene');
@@ -75,7 +78,12 @@ export default function NewCampaignScreen() {
 
   const submit = async () => {
     setMessage(null);
-    const parsedRules = dnd5eCampaignRulesSchema.safeParse(rules);
+    // D&D tem as regras da mesa aqui; nos outros sistemas a campanha nasce com as regras padrão
+    // do sistema, ajustáveis depois no site (Configurações da campanha).
+    const parsedRules =
+      system.id === 'dnd5e'
+        ? dnd5eCampaignRulesSchema.safeParse(rules)
+        : system.campaignRulesSchema.safeParse(system.defaultCampaignRules());
     const parsed = campaignCreateSchema.safeParse({
       name,
       description,
@@ -152,10 +160,35 @@ export default function NewCampaignScreen() {
             />
           ) : null}
         </View>
+        <AppText variant="heading">Sistema</AppText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] }}>
+          {listSystems().map((entry) => (
+            <Chip
+              key={entry.id}
+              label={entry.name}
+              selected={entry.id === systemId}
+              onPress={() => setSystemId(entry.id as SystemId)}
+            />
+          ))}
+        </View>
         <AppText variant="muted">
-          Sistema: {system.name} ({system.rulesReference}). O sistema não pode ser trocado depois.
+          {system.rulesReference}. O sistema não pode ser trocado depois.
         </AppText>
-        <Dnd5eRulesEditor value={rules} onChange={setRules} error={errors.rules} />
+        {system.id === 'som-das-seis' ? (
+          <Notice
+            tone="warning"
+            title="Antes de sacar o revólver: combinem a mesa"
+            message={`${SDS_CONSENT_NOTICE.join('\n\n')}\n\n${SDS_CREDIT}`}
+          />
+        ) : null}
+        {system.id === 'dnd5e' ? (
+          <Dnd5eRulesEditor value={rules} onChange={setRules} error={errors.rules} />
+        ) : (
+          <AppText variant="small">
+            As regras da mesa começam no padrão do sistema. Ajuste-as depois no site, em
+            Configurações da campanha.
+          </AppText>
+        )}
         <Button label="Criar campanha" onPress={() => void submit()} loading={busy} />
       </Card>
     </Screen>
