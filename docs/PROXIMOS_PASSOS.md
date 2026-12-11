@@ -1,5 +1,17 @@
 # Próximos passos
 
+## 2026-12-10 — Sistema O Som das Seis
+
+- [x] Módulo `som-das-seis` com dados, ficha, regras, regras de campanha e testes.
+- [x] Migração do registro do sistema e teste RLS de campanhas.
+- [x] Assistente de criação, ficha web, Fronteira e integração com campanhas e biblioteca.
+- [x] Documentação (`SOM_DAS_SEIS.md`, licenças, arquitetura, banco, pendências).
+- [ ] Ficha e assistente no app Android.
+- [ ] Conferir as telas no navegador depois da publicação.
+
+Histórico: em 2026-12-10, O Som das Seis foi adicionado como sexto sistema, com regras da casa
+documentadas para as lacunas do livro.
+
 ## 2026-11-19 — Inativação das auras recentes
 
 - [x] Identificar a leva de quinze temas criada ou editada em 2026-11-17.

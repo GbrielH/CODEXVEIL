@@ -38,10 +38,14 @@ export default async function CampaignLayout({
     sessionAlertCampaignId: campaign.id,
   });
   if (!isGm) tabs.push({ href: `${base}/personagem` as Route, label: 'Meu personagem' });
-  if (isGm) tabs.push({ href: `${base}/mesa` as Route, label: 'Mesa do mestre' });
+  const sds = campaign.systemId === 'som-das-seis';
+  if (isGm)
+    tabs.push({ href: `${base}/mesa` as Route, label: sds ? 'Mesa da Juíza' : 'Mesa do mestre' });
   // WORLD: construção de mundo do Assimilador (Conflitos e Refúgios), só no Assimilação.
   if (isGm && campaign.systemId === 'assimilacao')
     tabs.push({ href: `${base}/master` as Route, label: 'WORLD' });
+  // Fronteira: geradores da Juíza (paisagens, cidades, gangues, procurados, viagem), só no Som das Seis.
+  if (isGm && sds) tabs.push({ href: `${base}/fronteira` as Route, label: 'Fronteira' });
   tabs.push(
     { href: `${base}/mapa` as Route, label: 'Mapa' },
     {
@@ -105,7 +109,13 @@ export default async function CampaignLayout({
                   tone={isGm ? 'brand' : 'neutral'}
                   icon={isGm ? <Crown className="h-3 w-3" aria-hidden="true" /> : undefined}
                 >
-                  {campaign.isOwner ? 'Mestre responsável' : campaignRoleLabels[campaign.role]}
+                  {campaign.isOwner
+                    ? sds
+                      ? 'Juíza responsável'
+                      : 'Mestre responsável'
+                    : sds && campaign.role === 'gm'
+                      ? 'Juíza'
+                      : campaignRoleLabels[campaign.role]}
                 </Badge>
                 <Badge tone="parchment">{system?.shortName ?? campaign.systemId}</Badge>
                 {campaign.status === 'archived' ? (
@@ -123,7 +133,9 @@ export default async function CampaignLayout({
                   <Users className="h-4 w-4" aria-hidden="true" />
                   {pluralize(campaign.memberCount, 'participante', 'participantes')}
                 </span>
-                <span>Mestre: {campaign.ownerName}</span>
+                <span>
+                  {sds ? 'Juíza' : 'Mestre'}: {campaign.ownerName}
+                </span>
               </p>
             </div>
           </div>

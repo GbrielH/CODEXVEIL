@@ -1387,3 +1387,84 @@ html[data-motion='reduce'] .screen-fx { display: none; }
   box-shadow: 0 24px 60px -30px rgb(80 140 50 / 0.9);
   filter: sepia(0.25) hue-rotate(40deg);
 }
+
+/* -------------------------------------------------------------------------- */
+/* O Som das Seis: tema de Velho Oeste (sépia, poeira, madeira, couro e pôr do sol) */
+/* Só dentro de `.sds-theme` (ficha, criação e Fronteira desse sistema).        */
+/* -------------------------------------------------------------------------- */
+.sds-theme {
+  --color-canvas: #140d08;
+  --color-sunken: #0f0a06;
+  --color-raised: #1d140c;
+  --color-card: #22170e;
+  --color-hover: #2f2114;
+  --color-line-subtle: rgba(214, 170, 110, 0.1);
+  --color-line: rgba(214, 170, 110, 0.2);
+  --color-line-strong: rgba(214, 170, 110, 0.38);
+  --color-fg: #efe2cc;
+  --color-fg-secondary: #d2bd9b;
+  --color-fg-muted: #b39d7c;
+  --color-fg-subtle: #9a8466;
+  --color-fg-accent: #f6dfb2;
+  --color-fg-brand: #e9a35a;
+  --color-primary: #a34e1f;
+  --color-primary-hover: #b75a26;
+  --color-primary-pressed: #8a4019;
+  --color-primary-fg: #fff4e2;
+  --color-focus: #e9a35a;
+  --color-parchment-400: #c99a5b;
+  --color-wine-300: #e9a35a;
+  --color-wine-600: #a34e1f;
+  --shadow-card: 0 1px 0 0 rgba(233, 163, 90, 0.07) inset, 0 10px 28px -14px rgba(0, 0, 0, 0.8);
+  color: var(--color-fg);
+}
+.sds-theme h1,
+.sds-theme h2,
+.sds-theme h3 {
+  font-family: var(--font-serif);
+  letter-spacing: 0.02em;
+}
+/* Céu de pôr do sol atrás do conteúdo. */
+.sds-sky {
+  background-image:
+    radial-gradient(120% 70% at 50% 0%, rgba(233, 120, 60, 0.22), transparent 60%),
+    linear-gradient(180deg, rgba(120, 50, 20, 0.18), transparent 40%);
+  border-radius: var(--radius-xl);
+}
+:root[data-theme='light'] .sds-theme {
+  --color-canvas: #f3e6cf;
+  --color-sunken: #ead9bb;
+  --color-raised: #f7ecd9;
+  --color-card: #fbf3e4;
+  --color-hover: #efdfc2;
+  --color-line-subtle: rgba(92, 56, 24, 0.1);
+  --color-line: rgba(92, 56, 24, 0.2);
+  --color-line-strong: rgba(92, 56, 24, 0.38);
+  --color-fg: #2e1e10;
+  --color-fg-secondary: #4f3720;
+  --color-fg-muted: #6a4c2e;
+  --color-fg-subtle: #7b5c3c;
+  --color-fg-accent: #6e2f0e;
+  --color-fg-brand: #8a3d12;
+  --color-primary: #8a3d12;
+  --color-primary-hover: #9c4716;
+  --color-primary-pressed: #73320e;
+  --color-focus: #8a3d12;
+  --color-parchment-400: #8a6a3e;
+}
+@keyframes sds-spin {
+  from {
+    transform: rotate(-60deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+.sds-drum-spin {
+  animation: sds-spin 0.35s var(--ease-codex);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sds-drum-spin {
+    animation: none;
+  }
+}

@@ -10,7 +10,8 @@
     "./tormenta20": "./src/tormenta20/index.ts",
     "./assimilacao": "./src/assimilacao/index.ts",
     "./triangle-agency": "./src/triangle-agency/index.ts",
-    "./ordem2": "./src/ordem2/index.ts"
+    "./ordem2": "./src/ordem2/index.ts",
+    "./som-das-seis": "./src/som-das-seis/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

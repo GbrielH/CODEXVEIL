@@ -43,6 +43,13 @@ caminho é `{sistema}/{livro}/{hash}-{ext}`. Envia quem tem um exemplar do livro
 liberaram o livro. Não há política de UPDATE nem DELETE: a imagem não é sobrescrita. Testes em
 `packages/database/test/rls/ordem2.test.ts`. Aplicada em produção em 2026-11-12, depois do dry-run.
 
+## O Som das Seis (2026-12-10)
+
+A migração `20261210130000_som_das_seis.sql` adiciona só a referência
+`rpg_systems.id = 'som-das-seis'` (`on conflict do nothing`). Ficha em `characters.sheet`, regras da
+campanha em `campaigns.character_rules` e PDJs em `creatures`, todos JSON validados pelo módulo; não
+há tabela, política RLS nem segredo novos. O teste RLS de campanhas inclui o novo sistema.
+
 ## Triangle Agency (2026-11-03)
 
 A migração `20261103150000_triangle_agency.sql` adiciona somente a referência

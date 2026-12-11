@@ -5,11 +5,19 @@
 import { assimilacaoSystem } from './assimilacao';
 import { dnd5eSystem } from './dnd5e';
 import { ordem2System } from './ordem2';
+import { somDasSeisSystem } from './som-das-seis';
 import { tormenta20System } from './tormenta20';
 import { triangleAgencySystem } from './triangle-agency';
 import type { CharacterSummary, RpgSystem } from './types';
 
-export const SYSTEM_IDS = ['dnd5e', 'tormenta20', 'assimilacao', 'triangle-agency', 'ordem2'] as const;
+export const SYSTEM_IDS = [
+  'dnd5e',
+  'tormenta20',
+  'assimilacao',
+  'triangle-agency',
+  'ordem2',
+  'som-das-seis',
+] as const;
 export type SystemId = (typeof SYSTEM_IDS)[number];
 
 export const DEFAULT_SYSTEM_ID: SystemId = 'dnd5e';
@@ -20,6 +28,7 @@ const systems: Record<SystemId, RpgSystem> = {
   assimilacao: assimilacaoSystem,
   'triangle-agency': triangleAgencySystem,
   ordem2: ordem2System,
+  'som-das-seis': somDasSeisSystem,
 };
 
 export function isSystemId(value: string): value is SystemId {

@@ -124,6 +124,7 @@ describe('acesso anônimo', () => {
       { id: 'assimilacao' },
       { id: 'dnd5e' },
       { id: 'ordem2' },
+      { id: 'som-das-seis' },
       { id: 'tormenta20' },
       { id: 'triangle-agency' },
     ]);

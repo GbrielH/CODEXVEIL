@@ -1,5 +1,29 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-10 — O Som das Seis
+
+- [x] Registro do sistema, migração, dados do livro com crédito (CC BY-SA 4.0) e regras com testes.
+- [x] Assistente de criação, ficha web com abas, regras de campanha e aviso de consentimento.
+- [x] Fronteira (geradores da Juíza), PDJs prontos, animais, gerador 1d66 e O Trem das Onze.
+- [x] Termo “Juíza” nas telas do sistema; tema de Velho Oeste com o tambor de 6 balas.
+- [ ] Ficha e assistente no app Android.
+- [ ] Conferir no navegador o assistente, a ficha, o duelo e a Fronteira.
+
+Divergências e lacunas do livro (resolvidas como regra da casa, ver
+[`SOM_DAS_SEIS.md`](SOM_DAS_SEIS.md)):
+
+- p. 47: o resumo da criação diz 5 pontos de Antecedentes; o capítulo diz 4. Padrão 4, campanha
+  escolhe 5.
+- Não há tabela de XP por nível e a página de bônus por nível está em branco: +1 habilidade e +1
+  ponto de atributo por nível; XP por nível configurável (padrão 10).
+- Plantas medicinais sem preço no livro: aparecem como “combine com a Juíza”.
+- Naipes só como ícones em cinco tabelas da Fronteira: associação deduzida.
+- Tipo de saloon e qual das duas tabelas de comércio usar: o livro não diz como sortear.
+- Coluna de poder dos animais reconstruída da diagramação; conferir no livro impresso.
+- Montaria: “Resistência” no texto e “Vigor” nas fichas; Fidelidade 4 dá +1 em Vigor no texto e +2
+  em Potência na ficha impressa (seguido o texto).
+- Os números do exemplo “Mathias” da ficha editável são exemplo, não regra.
+
 ## 2026-11-19 — Auras recentes pausadas
 
 - [x] Inativar Deus do Sol, Tarrasque e os treze temas novos da leva de 2026-11-17.

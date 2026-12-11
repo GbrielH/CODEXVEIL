@@ -46,6 +46,23 @@ function rawRules(systemId: string, formData: FormData): Record<string, unknown>
         sourcebooks: formData.getAll('rules.sourcebooks').map(String),
       };
     }
+    case 'som-das-seis': {
+      const tone = formData.get('rules.tone');
+      const text = (key: string) => {
+        const value = formData.get(key);
+        return typeof value === 'string' ? value : '';
+      };
+      return {
+        backgroundPoints: formData.get('rules.backgroundPoints') === '5' ? 5 : 4,
+        xpPerLevel: Number(formData.get('rules.xpPerLevel') ?? 10),
+        extraXpQuestions: text('rules.extraXpQuestions')
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean),
+        tone: typeof tone === 'string' ? tone : 'combinar',
+        lines: text('rules.lines'),
+      };
+    }
     default:
       return {};
   }

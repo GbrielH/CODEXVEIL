@@ -1,5 +1,24 @@
 # Progresso do Codexveil
 
+## 2026-12-10 — O Som das Seis (em andamento, branch `som-das-seis`)
+
+- Sexto sistema: módulo `packages/rpg-systems/src/som-das-seis` (dados do livro sob CC BY-SA 4.0,
+  ficha, regras, regras de campanha), assistente de criação, ficha web com abas (testes, combate
+  com tambor do revólver, Cartas de Sina, habilidades, montaria e bolsa, XP e reputação, duelo de
+  poker), aba Fronteira da Juíza e O Trem das Onze. Detalhes e regras da casa em
+  [`SOM_DAS_SEIS.md`](SOM_DAS_SEIS.md).
+- Migração `20261210130000_som_das_seis.sql` criada (renomeada de `…120000` para não colidir com
+  `20261210120000_encounter_phase.sql` do upstream). **Não aplicada**: o dry-run foi feito antes de
+  trazer o upstream e falhou porque o banco já tinha `20261209100000`; repetir depois do pull.
+- Verificações: os 44 testes novos passaram, e o pacote `rpg-systems` passou isolado (40 arquivos,
+  327 testes). O `pnpm check` completo, antes da junção com o upstream, passou em 19 das 20 tarefas
+  (banco: 256 testes aprovados e 11 ao vivo pulados) e falhou no lint web com 3 erros nos arquivos
+  novos, já corrigidos. Depois da junção, só o typecheck do web foi refeito, e passou. Ainda falta
+  rodar o `pnpm check` e o `pnpm build` completos. Nada foi conferido no navegador nem no Android.
+
+Próximo passo exato: no branch `som-das-seis`, rodar `pnpm check` e `pnpm build`, depois
+`supabase db push --dry-run`, aplicar a migração e juntar na `main`.
+
 ## 2026-11-19 — Quinze auras recentes inativadas
 
 - Deus do Sol, Tarrasque, Sans, Hollow Knight, Doutor Destino, Zoro, Buraco Negro, Fullmetal

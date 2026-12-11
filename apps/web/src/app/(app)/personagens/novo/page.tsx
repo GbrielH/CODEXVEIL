@@ -5,6 +5,7 @@ import { parseDnd5eCampaignRules } from '@codexveil/rpg-systems/dnd5e';
 import { parseT20CampaignRules } from '@codexveil/rpg-systems/tormenta20';
 import { parseAssimilacaoCampaignRules } from '@codexveil/rpg-systems/assimilacao';
 import { parseOrdem2CampaignRules } from '@codexveil/rpg-systems/ordem2';
+import { parseSdsCampaignRules } from '@codexveil/rpg-systems/som-das-seis';
 import { ScrollText, UserRound } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
@@ -13,6 +14,7 @@ import { T20CreationWizard } from '@/components/characters/t20-wizard/wizard';
 import { AssimilacaoCreationWizard } from '@/components/characters/assimilacao-wizard/wizard';
 import { TriangleAgencyCreationWizard } from '@/components/characters/triangle-agency-wizard/wizard';
 import { Ordem2CreationWizard } from '@/components/characters/ordem2-wizard/wizard';
+import { SomDasSeisCreationWizard } from '@/components/characters/som-das-seis-wizard/wizard';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
@@ -36,6 +38,7 @@ const SYSTEMS_WITH_WIZARD = [
   'assimilacao',
   'triangle-agency',
   'ordem2',
+  'som-das-seis',
 ] as const;
 type WizardSystem = (typeof SYSTEMS_WITH_WIZARD)[number];
 const isWizardSystem = (value: string): value is WizardSystem =>
@@ -103,9 +106,11 @@ export default async function NewCharacterPage({ searchParams }: PageProps<'/per
         description={
           npcCampaign
             ? 'Ficha completa de NPC: fica na Biblioteca da campanha, visível só para você, e não aparece em Meus personagens.'
-            : campaign
-              ? 'Um passo a passo com as regras do sistema e os livros que o mestre liberou nesta campanha.'
-              : 'Um passo a passo com as regras do sistema e os livros que você importou em Meus livros.'
+            : systemId === 'som-das-seis'
+              ? 'Um passo a passo com as regras de O Som das Seis (CC BY-SA 4.0, de Ramon Mineiro), já incluídas no Codexveil.'
+              : campaign
+                ? 'Um passo a passo com as regras do sistema e os livros que o mestre liberou nesta campanha.'
+                : 'Um passo a passo com as regras do sistema e os livros que você importou em Meus livros.'
         }
         actions={
           <Link
@@ -117,7 +122,20 @@ export default async function NewCharacterPage({ searchParams }: PageProps<'/per
         }
       />
       <Card ornate>
-        {systemId === 'ordem2' ? (
+        {systemId === 'som-das-seis' ? (
+          <SomDasSeisCreationWizard
+            campaign={
+              campaign
+                ? {
+                    id: campaign.id,
+                    name: campaign.name,
+                    backgroundPoints: parseSdsCampaignRules(campaign.characterRules).backgroundPoints,
+                    questions: campaign.creationQuestions,
+                  }
+                : null
+            }
+          />
+        ) : systemId === 'ordem2' ? (
           <Ordem2CreationWizard
             campaign={
               campaign

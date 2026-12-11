@@ -55,6 +55,15 @@ podem servir a outros sistemas:
 
 `BookText` passou a mostrar citações (`> `) como caixas de "leia em voz alta".
 
+## Adição de O Som das Seis (2026-12-10)
+
+`packages/rpg-systems/src/som-das-seis` é um módulo isolado com os dados do livro (CC BY-SA 4.0)
+embutidos, sem pacote de livro: ficha JSON, regras (testes, combate, Cartas de Sina, duelo de poker,
+montaria, XP) e regras de campanha. O web tem assistente, ficha com abas e a aba de campanha
+`fronteira` (só para a Juíza, como a WORLD do Assimilação). O tema é uma classe de escopo
+(`.sds-theme`) que sobrescreve os tokens de cor só dentro das telas do sistema. Detalhes em
+[`SOM_DAS_SEIS.md`](SOM_DAS_SEIS.md).
+
 ## Adição de Triangle Agency (2026-11-03)
 
 `packages/rpg-systems/src/triangle-agency` é um módulo isolado: ficha JSON, regras 6d4, ARC,

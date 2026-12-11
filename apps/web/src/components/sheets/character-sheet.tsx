@@ -20,11 +20,13 @@ import {
 } from '@codexveil/rpg-systems/assimilacao';
 import { parseTriangleAgencySheet } from '@codexveil/rpg-systems/triangle-agency';
 import { parseOrdem2Sheet } from '@codexveil/rpg-systems/ordem2';
+import { parseSdsCampaignRules, parseSdsSheet } from '@codexveil/rpg-systems/som-das-seis';
 import { Dnd5eSheetScreen } from '@/components/sheets/dnd5e/sheet-screen';
 import { T20SheetScreen } from '@/components/sheets/t20/sheet-screen';
 import { AssimilacaoSheetScreen } from '@/components/sheets/assimilacao/sheet-screen';
 import { TriangleAgencySheetScreen } from '@/components/sheets/triangle-agency/sheet-screen';
 import { Ordem2SheetScreen } from '@/components/sheets/ordem2/sheet-screen';
+import { SomDasSeisSheetScreen } from '@/components/sheets/som-das-seis/sheet-screen';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Alert } from '@/components/ui/alert';
@@ -391,6 +393,34 @@ export async function CharacterSheet({
       <ErrorState
         title="Não foi possível abrir a ficha"
         description="Os dados desta ficha não seguem o formato do Triangle Agency. Nada foi alterado."
+      />
+    );
+  } else if (system?.id === 'som-das-seis') {
+    let sheet;
+    try {
+      sheet = parseSdsSheet(character.sheet);
+    } catch (error) {
+      console.error('[codexveil] ficha O Som das Seis inválida', character.id, error);
+    }
+    content = sheet ? (
+      <SomDasSeisSheetScreen
+        character={{
+          id: character.id,
+          name: character.name,
+          version: character.version,
+          campaign: character.campaign
+            ? { id: character.campaign.id, name: character.campaign.name }
+            : null,
+        }}
+        sheet={sheet}
+        rules={parseSdsCampaignRules(campaign?.characterRules)}
+        permissions={permissions}
+        variant={variant}
+      />
+    ) : (
+      <ErrorState
+        title="Não foi possível abrir a ficha"
+        description="Os dados desta ficha não seguem o formato de O Som das Seis. Nada foi alterado."
       />
     );
   } else {

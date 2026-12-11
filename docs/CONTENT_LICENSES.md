@@ -9,6 +9,20 @@ estrutura da ficha, nomes curtos), resumos próprios das tabelas e o extrator
 gerados do exemplar do responsável e importados sob a conta dele. As imagens ficam num bucket
 privado, lido só por quem tem o livro e pelos mestres das campanhas dele.
 
+## O Som das Seis
+
+| Campo    | Valor                                                                   |
+| -------- | ----------------------------------------------------------------------- |
+| Obra     | _O Som das Seis — um RPG de aventuras no Velho Oeste_, de Ramon Mineiro |
+| Licença  | Creative Commons Atribuição-CompartilhaIgual 4.0 (CC BY-SA 4.0)         |
+| Texto    | <https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br>             |
+| Uso aqui | Regras e tabelas como dados estruturados, com crédito ao autor          |
+
+As regras (atributos, Antecedentes, habilidades, Tormentos, armas, loja, tabelas da Fronteira, PDJs
+e os dados de _O Trem das Onze_) estão em `packages/rpg-systems/src/som-das-seis/data.ts`, sob a
+mesma licença, com crédito na ficha, no assistente, na Fronteira e em `/licencas`. As artes do livro
+têm autores próprios e não foram usadas; o PDF e o texto extraído não estão no repositório.
+
 ## Triangle Agency
 
 _Triangle Agency: O Jogo de Interpretação_ (primeira edição) declara todos os direitos reservados

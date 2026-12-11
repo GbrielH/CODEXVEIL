@@ -15,11 +15,19 @@ import {
 import { parseAssimilacaoCampaignRules } from '@codexveil/rpg-systems/assimilacao';
 import { parseTriangleAgencyCampaignRules } from '@codexveil/rpg-systems/triangle-agency';
 import { ORDEM2_SETTINGS, ordem2SettingLabels, parseOrdem2CampaignRules } from '@codexveil/rpg-systems/ordem2';
+import {
+  SDS_HOUSE_RULES,
+  SDS_TONES,
+  SDS_XP_QUESTIONS,
+  parseSdsCampaignRules,
+  sdsToneLabels,
+} from '@codexveil/rpg-systems/som-das-seis';
 import Link from 'next/link';
+import { HouseRule, SdsConsentNotice } from '@/components/som-das-seis/ui';
 import { routes } from '@/lib/routes';
 import type { FieldErrors } from '@codexveil/validation';
 import { useId, useState } from 'react';
-import { CheckboxField, SelectField } from '@/components/ui/field';
+import { CheckboxField, SelectField, TextareaField, TextField } from '@/components/ui/field';
 import { SourcebookPicker, type CampaignBookOption } from './sourcebook-picker';
 
 export type { CampaignBookOption };
@@ -40,6 +48,7 @@ export function CampaignRulesFields({
   errors,
   books = [],
 }: CampaignRulesFieldsProps) {
+  if (systemId === 'som-das-seis') return <SdsRulesFields initial={initial} errors={errors} />;
   if (systemId === 'ordem2')
     return (
       <Ordem2RulesFields
@@ -79,6 +88,82 @@ export function CampaignRulesFields({
       errors={errors}
       books={books.filter((book) => book.systemId === 'dnd5e')}
     />
+  );
+}
+
+/** O Som das Seis: consentimento, tom e as regras da casa que o livro deixa em aberto. */
+function SdsRulesFields({ initial, errors }: { initial: unknown; errors?: FieldErrors | undefined }) {
+  const id = useId();
+  const [rules, setRules] = useState(() => parseSdsCampaignRules(initial));
+  const [extra, setExtra] = useState(() => rules.extraXpQuestions.join('\n'));
+  return (
+    <fieldset className="sds-theme flex flex-col gap-5 rounded-md border border-line p-4 sm:p-5">
+      <legend className="eyebrow px-1">Regras da mesa · O Som das Seis</legend>
+      <SdsConsentNotice />
+      <div className="grid gap-5 sm:grid-cols-2">
+        <SelectField
+          id={`${id}-tone`}
+          name="rules.tone"
+          label="Tom da campanha"
+          value={rules.tone}
+          onChange={(event) => setRules({ ...rules, tone: event.target.value as typeof rules.tone })}
+          error={errors?.['rules.tone']}
+        >
+          {SDS_TONES.map((tone) => (
+            <option key={tone} value={tone}>
+              {sdsToneLabels[tone]}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          id={`${id}-background`}
+          name="rules.backgroundPoints"
+          label="Pontos de Antecedentes na criação (+ Intelecto)"
+          value={String(rules.backgroundPoints)}
+          onChange={(event) =>
+            setRules({ ...rules, backgroundPoints: event.target.value === '5' ? 5 : 4 })
+          }
+          error={errors?.['rules.backgroundPoints']}
+        >
+          <option value="4">4 pontos (texto do capítulo, padrão)</option>
+          <option value="5">5 pontos (resumo da p. 47)</option>
+        </SelectField>
+        <TextField
+          id={`${id}-xp`}
+          name="rules.xpPerLevel"
+          type="number"
+          min={1}
+          max={100}
+          label="XP por nível (nível atual × este valor)"
+          value={String(rules.xpPerLevel)}
+          onChange={(event) => setRules({ ...rules, xpPerLevel: Number(event.target.value) || 1 })}
+          error={errors?.['rules.xpPerLevel']}
+        />
+      </div>
+      <HouseRule>
+        {SDS_HOUSE_RULES.backgroundPoints} {SDS_HOUSE_RULES.levelUp}
+      </HouseRule>
+      <TextareaField
+        id={`${id}-lines`}
+        name="rules.lines"
+        label="Linhas: temas que ficam fora da mesa"
+        rows={3}
+        maxLength={2000}
+        value={rules.lines}
+        onChange={(event) => setRules({ ...rules, lines: event.target.value })}
+        error={errors?.['rules.lines']}
+      />
+      <TextareaField
+        id={`${id}-extra-xp`}
+        name="rules.extraXpQuestions"
+        label="Perguntas extras de XP (uma por linha, até 10)"
+        hint={`Somam às 5 do livro: ${SDS_XP_QUESTIONS[0]} …`}
+        rows={3}
+        value={extra}
+        onChange={(event) => setExtra(event.target.value)}
+        error={errors?.['rules.extraXpQuestions']}
+      />
+    </fieldset>
   );
 }
 
