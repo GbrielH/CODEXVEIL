@@ -9,9 +9,10 @@ import { ORDEM2_COMBAT_PHASES, parseOrdem2Sheet } from '@codexveil/rpg-systems/o
 import { turnModeLabels } from '@codexveil/domain';
 import { dnd5eActions, dnd5eTurnGuides } from '@codexveil/rpg-systems/dnd5e';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { ColorDot, useDicePalette } from '@/components/dice/dice-color';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
+import { useEffectsLevel } from '@/lib/effects';
 import { useRealtimeRefresh } from '@/lib/hooks';
 import { getSupabase } from '@/lib/supabase';
 import { colors, fonts, radii, spacing } from '@/lib/theme';
@@ -103,6 +104,9 @@ export function TurnStatus({
           {mine ? 'É a sua vez!' : turn.activeName ? `Vez de ${turn.activeName}` : 'Vez do mestre'}{' '}
           · rodada {turn.round}
         </AppText>
+      ) : null}
+      {active ? (
+        <TurnHourglass key={`${turn.round}:${turn.activeCharacterId ?? turn.activeName ?? ''}`} />
       ) : (
         <AppText variant="muted">O mestre está preparando a ordem dos turnos.</AppText>
       )}
@@ -190,7 +194,66 @@ export function TurnStatus({
   );
 }
 
+/** Segundos para a ampulheta esvaziar (o mesmo do site). */
+const HOURGLASS_SECONDS = 60;
+
+/**
+ * Ampulheta do turno: barra que esvazia em um minuto desde que a vez mudou (contado no aparelho de
+ * quem vê) e o tempo corrido. Só um lembrete; nada acontece quando o tempo passa.
+ */
+function TurnHourglass() {
+  const level = useEffectsLevel();
+  const [started] = useState(() => Date.now());
+  const [now, setNow] = useState(started);
+  const [sand] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    if (level === 'off') return;
+    const animation = Animated.timing(sand, {
+      toValue: 0,
+      duration: HOURGLASS_SECONDS * 1000,
+      easing: Easing.linear,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [sand, level]);
+  const elapsed = Math.max(0, Math.floor((now - started) / 1000));
+  const left = Math.max(0, 1 - elapsed / HOURGLASS_SECONDS);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
+      <AppText variant="small" style={{ color: colors.fgAccent }} accessibilityElementsHidden>
+        ⧗
+      </AppText>
+      <View style={styles.sandTrack} accessibilityElementsHidden importantForAccessibility="no">
+        <Animated.View
+          style={[styles.sand, { transform: [{ scaleX: level === 'off' ? left : sand }] }]}
+        />
+      </View>
+      <AppText variant="small" accessibilityLabel="Tempo do turno">
+        {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')} neste turno
+      </AppText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  sandTrack: {
+    width: 72,
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+    backgroundColor: colors.sunken,
+  },
+  sand: {
+    width: 72,
+    height: 6,
+    backgroundColor: colors.fgAccent,
+    transformOrigin: 'left',
+  },
   order: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   pill: {

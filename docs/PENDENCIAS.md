@@ -9,8 +9,11 @@
       equipamento editável, selos de Caos e Pavor, fases do Ordem 2 e Dado de Pavor chegando ao
       jogador. Ficam no site: duelo de poker, catálogo de compras e montar a montaria do Som das
       Seis. Não testado num Android.
-- [ ] Efeitos do jogador no app (capítulo, troca de cena, PV crítico, "Sua vez!", ampulheta, dano
-      flutuante) com o interruptor de efeitos.
+- [x] Efeitos do jogador no app (capítulo, troca de cena, PV crítico, "Sua vez!", ampulheta, dano
+      flutuante) com o interruptor de efeitos (2026-12-11). Não testado num Android.
+- [ ] Troca de mapa ao vivo numa segunda aba: não reproduzida (precisa de duas contas).
+- [x] PV de O Som das Seis espelhado na trilha de vida (grupo, mestre e avisos viam o valor da
+      criação).
 - [ ] Teste num Android real com duas contas, sistema a sistema (não pode ser feito pelo agente).
 
 ## 2026-12-10 — O Som das Seis

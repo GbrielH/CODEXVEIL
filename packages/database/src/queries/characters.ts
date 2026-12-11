@@ -705,6 +705,28 @@ export async function updateCharacterResource(
   return toCharacterResource(row);
 }
 
+/**
+ * Espelha na trilha `key` o PV que um sistema guarda na própria ficha (ex.: O Som das Seis), para
+ * o grupo, o mestre e os avisos da mesa verem o valor certo. PV negativo vira 0 na trilha. Sem a
+ * trilha, não faz nada.
+ */
+export async function mirrorHealthResource(
+  client: CodexveilClient,
+  characterId: string,
+  key: string,
+  current: number,
+  max: number,
+): Promise<void> {
+  const safeMax = Math.max(0, Math.round(max));
+  const safeCurrent = Math.min(safeMax, Math.max(0, Math.round(current)));
+  const { error } = await client
+    .from('character_resources')
+    .update({ current: safeCurrent, max: safeMax })
+    .eq('character_id', characterId)
+    .eq('key', key);
+  if (error) throw toAppError(error);
+}
+
 export async function deleteCharacterResource(
   client: CodexveilClient,
   resourceId: string,

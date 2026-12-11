@@ -1,5 +1,17 @@
 # Arquitetura e decisões
 
+## Momentos da mesa no app (2026-12-11)
+
+- Os avisos do jogador no app ("Sua vez!", capítulo, troca de cena, revelação, personagem caído e PV
+  crítico) ficam em `apps/mobile/src/components/campaign/table-moments.tsx`, montados uma única vez
+  na raiz (`app/_layout.tsx`). A campanha vem da rota (`/campanha/[id]`) ou da campanha da ficha
+  aberta (`/personagem/[id]`). Montar na raiz evita que as telas empilhadas do Stack abram várias
+  vezes as mesmas assinaturas Realtime (canais `app-momentos-*`).
+- As regras puras (`isHpCritical`, `startedChapter`, `effectsLevelFor`) vivem em
+  `packages/domain/src/table-moments.ts`, usadas pelo site e pelo app.
+- O nível de efeitos do app (`lib/effects.ts`) combina a preferência `motion` do perfil, o "reduzir
+  movimento" do Android e a largura da tela.
+
 ## Catálogo de auras ativas e inativas (2026-11-19)
 
 `DICE_AURAS` continua sendo o catálogo completo, necessário para mostrar temas planejados.

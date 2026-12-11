@@ -1,6 +1,6 @@
 'use client';
 
-import { saveCharacterSheet } from '@codexveil/database';
+import { mirrorHealthResource, saveCharacterSheet } from '@codexveil/database';
 import {
   FORTUNATE_SON_USE,
   SDS_ABILITIES,
@@ -152,6 +152,16 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
         sheet: next,
       });
       setVersion(saved.version);
+      const max = sdsDerived(next).hpMax;
+      if (next.hp !== previous.hp || max !== sdsDerived(previous).hpMax)
+        // O PV mora na ficha; a trilha de vida acompanha para o grupo e os avisos da mesa.
+        await mirrorHealthResource(
+          getSupabaseBrowserClient(),
+          character.id,
+          'hp',
+          next.hp,
+          max,
+        ).catch(() => undefined);
     } catch (error) {
       setSheet(previous);
       toast({

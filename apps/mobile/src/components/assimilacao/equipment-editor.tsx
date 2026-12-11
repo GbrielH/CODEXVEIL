@@ -48,8 +48,7 @@ export function AssimilacaoEquipmentEditor({
       .eq('id', campaignId)
       .maybeSingle()
       .then(({ data }) => {
-        if (active && data)
-          setCap(parseAssimilacaoCampaignRules(data.character_rules).scarcityCap);
+        if (active && data) setCap(parseAssimilacaoCampaignRules(data.character_rules).scarcityCap);
       });
     return () => {
       active = false;
@@ -63,10 +62,7 @@ export function AssimilacaoEquipmentEditor({
 
   const choosePackage = (packageId: string) =>
     setItems(
-      [
-        ...assimilacaoPackageItems(packageId),
-        ...items.filter((item) => item.origin !== 'pacote'),
-      ],
+      [...assimilacaoPackageItems(packageId), ...items.filter((item) => item.origin !== 'pacote')],
       packageId,
     );
   const add = () => {
@@ -152,7 +148,12 @@ export function AssimilacaoEquipmentEditor({
               onPress={() => setOrigin('inicial')}
             />
           </View>
-          <Button label="Adicionar item" variant="secondary" disabled={!name.trim()} onPress={add} />
+          <Button
+            label="Adicionar item"
+            variant="secondary"
+            disabled={!name.trim()}
+            onPress={add}
+          />
         </View>
       ) : null}
       {issues.map((issue) => (

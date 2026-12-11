@@ -15,6 +15,7 @@ import { SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { TableMomentsHost } from '@/components/campaign/table-moments';
 import { PushBridge } from '@/components/push-bridge';
 import { TavernFloating } from '@/components/tavern/tavern';
 import { DialogProvider } from '@/components/ui/dialog';
@@ -81,6 +82,7 @@ function RootNavigator() {
           <Stack.Screen name="(auth)/recuperar-senha" options={{ title: 'Recuperar senha' }} />
         </Stack.Protected>
       </Stack>
+      {signedIn && userId ? <TableMomentsHost userId={userId} /> : null}
       {signedIn && userId ? <TavernFloating userId={userId} /> : null}
       {signedIn && userId && callsEnabled ? <CallInviteListener userId={userId} /> : null}
     </>

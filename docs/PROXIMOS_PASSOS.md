@@ -6,7 +6,8 @@
 2. [x] Fase 2: campanha com escolha de sistema no app, convite levando à criação, dados por sistema.
 3. [x] Fase 3: paridade das fichas no app, sistema a sistema (2026-12-11). Ficam no site: duelo
        de poker, catálogo de compras e montar a montaria de O Som das Seis.
-4. [ ] Fase 4: ao vivo e efeitos do jogador no app; troca de mapa ao vivo com duas contas.
+4. [x] Fase 4: efeitos do jogador no app com o interruptor do Perfil (2026-12-11). A troca de mapa
+       ao vivo numa segunda aba continua sem reprodução (precisa de duas contas).
 5. [ ] Fase 5: teste num Android real com duas contas (responsável).
 
 ## 2026-12-10 — Sistema O Som das Seis

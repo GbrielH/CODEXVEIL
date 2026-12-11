@@ -1,5 +1,36 @@
 # Progresso do Codexveil
 
+## 2026-12-11 — Efeitos do jogador no app (fase 4 do "APK liso")
+
+- **Momentos da mesa no app** (`components/campaign/table-moments.tsx`), montados uma vez na raiz do
+  app, para jogadores em campanha ativa: valem nas telas da campanha e na ficha de um personagem
+  dela.
+  - "Sua vez!" quando o turno chega ao personagem; troca de cena com o nome do mapa.
+  - Capítulo da sessão com "Anteriormente…" quando o mestre começa uma sessão.
+  - Revelação nova do mestre, com imagem e atalho para Revelações.
+  - Aviso de personagem caído com o lembrete de regra do sistema (agora também em O Som das Seis).
+  - Borda vermelha pulsando com PV crítico (até 25%).
+- **Ampulheta do turno** no resumo do turno do app: barra que esvazia em 1 minuto e o tempo
+  corrido.
+- **Dano e cura flutuantes** na barra de vida do app (`ui/health-bar.tsx`): ficha D&D, Tormenta20,
+  O Som das Seis e o grupo da campanha.
+- **Interruptor de efeitos no Perfil do app** (Automático, Todos, Leves, Desligados), o mesmo campo
+  do site. No celular, Automático vale como Leves. Desligados ou "reduzir movimento" do Android:
+  os avisos aparecem parados, sem dano flutuante e sem pulsar.
+- **Regras puras em um só lugar:** `isHpCritical`, `startedChapter` e `effectsLevelFor` saíram do
+  site para `packages/domain/src/table-moments.ts`; o site reexporta (os testes do site seguem
+  passando).
+- **Correção que já existia:** em O Som das Seis, o PV mora na ficha e a trilha de vida não
+  acompanhava, então o grupo, o mestre e os avisos de "caiu" e PV crítico viam o valor da criação.
+  Agora a ficha (site e app) espelha o PV na trilha `hp` ao salvar (`mirrorHealthResource`).
+- Sem migração e sem mudança nativa: vai por atualização automática do app.
+- Verificações: `pnpm check` 20/20 (rpg-systems 362, banco 258 + 11 pulados, domain 112, web 51,
+  ui 34, validation 19) e `pnpm build` 2/2 (web e Android/Hermes). Nada visto num Android nem no navegador.
+- Não reproduzido: a troca de mapa que não chegava numa segunda aba; precisa de duas contas.
+
+Próximo passo exato: fase 5, teste num Android real com duas contas, sistema a sistema (com o
+responsável).
+
 ## 2026-12-11 — Fichas do app em paridade (fase 3 do "APK liso")
 
 - **O Som das Seis no app, com abas:**

@@ -2,6 +2,9 @@ import { getProfile, updateProfile } from '@codexveil/database';
 import {
   AVATAR_ICONS,
   AVATAR_LABELS,
+  MOTION_PREFERENCES,
+  motionLabels,
+  type MotionPreference,
   fieldErrorsFrom,
   profileUpdateSchema,
   type AvatarIcon,
@@ -16,13 +19,14 @@ import { NewPasswordForm } from '@/components/change-password';
 import { FriendsCard } from '@/components/friends-card';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { CheckRow } from '@/components/ui/controls';
+import { CheckRow, Chip } from '@/components/ui/controls';
 import { useConfirm } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { AppText, Card } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
 import { ErrorState, LoadingState } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
+import { setMotionPreference } from '@/lib/effects';
 import { failureMessage } from '@/lib/errors';
 import { useAsyncData } from '@/lib/hooks';
 import { isPushEnabled, setPushEnabled, type PushSetupResult } from '@/lib/notifications';
@@ -37,6 +41,7 @@ function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: () => vo
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [bio, setBio] = useState(profile.bio);
   const [avatar, setAvatar] = useState<AvatarIcon | null>(profile.preferences.avatar);
+  const [motion, setMotion] = useState<MotionPreference>(profile.preferences.motion);
   // Foto da conta Google (quem entrou com o Google pode usar como retrato).
   const { googlePhoto } = useSession();
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -46,7 +51,7 @@ function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: () => vo
     const parsed = profileUpdateSchema.safeParse({
       displayName,
       bio,
-      preferences: { ...profile.preferences, avatar },
+      preferences: { ...profile.preferences, avatar, motion },
     });
     if (!parsed.success) {
       setErrors(fieldErrorsFrom(parsed.error));
@@ -56,6 +61,7 @@ function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: () => vo
     setBusy(true);
     try {
       await updateProfile(getSupabase(), userId, parsed.data);
+      setMotionPreference(parsed.data.preferences.motion);
       toast({ tone: 'success', title: 'Perfil atualizado.' });
       onSaved();
     } catch (error) {
@@ -107,6 +113,20 @@ function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: () => vo
           >
             <Avatar name={displayName || '?'} icon={icon} size={52} />
           </Pressable>
+        ))}
+      </View>
+      <AppText variant="small">
+        Efeitos visuais da mesa (Sua vez, capítulo, troca de cena, dano flutuante). O mesmo ajuste
+        vale no site.
+      </AppText>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {MOTION_PREFERENCES.map((option) => (
+          <Chip
+            key={option}
+            label={motionLabels[option]}
+            selected={motion === option}
+            onPress={() => setMotion(option)}
+          />
         ))}
       </View>
       <Button label="Salvar perfil" onPress={() => void save()} loading={busy} />

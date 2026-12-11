@@ -1,4 +1,4 @@
-import { saveCharacterSheet } from '@codexveil/database';
+import { mirrorHealthResource, saveCharacterSheet } from '@codexveil/database';
 import {
   FORTUNATE_SON_USE,
   SDS_ABILITIES,
@@ -59,6 +59,7 @@ import { ScrollView, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { CheckRow, Chip } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
+import { HealthBar } from '@/components/ui/health-bar';
 import { AppText, Card } from '@/components/ui/primitives';
 import { Segmented } from '@/components/ui/segmented';
 import { useToast } from '@/components/ui/toast';
@@ -131,6 +132,12 @@ export function SomDasSeisMobileSheet({
     try {
       const saved = await saveCharacterSheet(getSupabase(), character.id, version, { sheet: next });
       setVersion(saved.version);
+      const max = sdsDerived(next).hpMax;
+      if (next.hp !== previous.hp || max !== sdsDerived(previous).hpMax)
+        // O PV mora na ficha; a trilha de vida acompanha para o grupo e os avisos da mesa.
+        await mirrorHealthResource(getSupabase(), character.id, 'hp', next.hp, max).catch(
+          () => undefined,
+        );
     } catch (error) {
       setSheet(previous);
       toast({ tone: 'danger', title: 'A ficha não foi salva', description: failureMessage(error) });
@@ -337,6 +344,7 @@ function PlayTab({ sheet, save, canEditPlay, hpMax }: Shared & { hpMax: number }
         <AppText variant="heading">
           Pontos de Vida · {sheet.hp}/{hpMax}
         </AppText>
+        <HealthBar current={sheet.hp} max={hpMax} showValues={false} />
         <View style={row}>
           <Button
             label="−1"
