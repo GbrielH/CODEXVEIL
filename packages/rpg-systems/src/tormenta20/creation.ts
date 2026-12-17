@@ -348,6 +348,13 @@ export function t20RaceChoiceOptions(race: T20RaceItem, draft: T20Draft): T20Rac
   );
 }
 
+/** Escolhas no formato da ficha (grupo → nomes das opções). */
+export function t20PickedRaceChoices(options: readonly T20RaceChoiceOption[]) {
+  const picked: Record<string, string[]> = {};
+  for (const option of options) (picked[option.group] ??= []).push(option.name);
+  return picked;
+}
+
 /** A opção escolhida que pede atributos à escolha (no máximo uma por raça nos livros). */
 export function t20RaceOptionAttributeChoice(race: T20RaceItem, draft: T20Draft) {
   return t20RaceChoiceOptions(race, draft).find((option) => option.attributeChoice)
@@ -1267,6 +1274,10 @@ export function buildT20Character(
       race: race?.name ?? '',
       raceKey: race?.id ?? '',
       raceVariant,
+      raceChoices: t20PickedRaceChoices(raceOptions),
+      raceChoiceAttributes: raceOptions.some((option) => option.attributeChoice)
+        ? draft.raceOptionAttributeChoices
+        : [],
       origin: origin?.name ?? '',
       originKey: origin?.id ?? '',
       deity: deity?.name ?? '',

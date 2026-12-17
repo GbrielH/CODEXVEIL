@@ -36,14 +36,10 @@ export function outdatedBookPacks(
   );
 }
 
-/** Livro importado antes de o original ser guardado: remonta o arquivo do conteúdo da conta. */
-async function rebuildSource(
-  client: CodexveilClient,
-  pack: BookPackSummary,
-  reader: BookFileReader,
-): Promise<string> {
+/** Conteúdo atual do livro no banco. */
+async function storedEntries(client: CodexveilClient, pack: BookPackSummary) {
   const contentId = (await contentPackIds(client, [pack.id])).get(pack.id) ?? pack.id;
-  const entries = await readAll((from, to) =>
+  return readAll((from, to) =>
     client
       .from('book_entries')
       .select('kind, key, name, data')
@@ -53,6 +49,36 @@ async function rebuildSource(
       .order('key')
       .range(from, to),
   );
+}
+
+/**
+ * A leitura nova diz o mesmo que está gravado: só difere em campos novos vazios (o leitor passou a
+ * conhecer o campo) ou em espaços nas pontas. Sem isso, a pessoa receberia o aviso de centenas de
+ * registros "corrigidos" que não mudaram.
+ */
+function sameContent(stored: unknown, read: unknown): boolean {
+  if (stored === undefined)
+    return (
+      read === '' || read === null || (typeof read === 'object' && Object.keys(read).length === 0)
+    );
+  if (typeof stored === 'string' && typeof read === 'string') return stored.trim() === read.trim();
+  if (!stored || !read || typeof stored !== 'object' || typeof read !== 'object')
+    return stored === read;
+  if (Array.isArray(stored) !== Array.isArray(read)) return false;
+  if (Array.isArray(stored) && stored.length !== (read as unknown[]).length) return false;
+  const [before, after] = [stored, read] as Record<string, unknown>[];
+  return [...new Set([...Object.keys(before!), ...Object.keys(after!)])].every((key) =>
+    sameContent(before![key], after![key]),
+  );
+}
+
+/** Livro importado antes de o original ser guardado: remonta o arquivo do conteúdo da conta. */
+async function rebuildSource(
+  client: CodexveilClient,
+  pack: BookPackSummary,
+  entries: BookFile['entries'],
+  reader: BookFileReader,
+): Promise<string> {
   const { bookKey: id, name, category, edition, origin, systemId } = pack;
   const text = JSON.stringify(
     reader.writeBookPack({ systemId, book: { id, name, category, edition, origin }, entries }),
@@ -80,10 +106,21 @@ export async function reprocessBookPack(
   const token = data as string | null;
   if (!token) return false;
   try {
+    const current = await storedEntries(client, pack);
     const text =
-      (await readBookSource(client, pack.id)) ?? (await rebuildSource(client, pack, reader));
+      (await readBookSource(client, pack.id)) ??
+      (await rebuildSource(client, pack, current, reader));
     const { pack: file } = reader.readBookPack(JSON.parse(text) as unknown);
-    for (const batch of bookEntryBatches(file.entries)) {
+    const stored = new Map(current.map((entry) => [`${entry.kind}:${entry.key}`, entry]));
+    const entries = file.entries.map((entry) => {
+      const before = stored.get(`${entry.kind}:${entry.key}`);
+      // `JSON` tira os campos `undefined`, que o banco também não guarda.
+      const data = JSON.parse(JSON.stringify(entry.data ?? {})) as unknown;
+      return before && before.name === entry.name && sameContent(before.data, data)
+        ? { ...entry, data: before.data }
+        : entry;
+    });
+    for (const batch of bookEntryBatches(entries)) {
       const { error: stageError } = await client.rpc('stage_book_update', {
         p_token: token,
         p_entries: batch as unknown as Json,

@@ -74,6 +74,7 @@ import { MoneyPanel } from '@/components/sheet/money-panel';
 import { T20AbilityForm, T20SkillsEditor, T20StatsEditor, T20StoryEditor, T20TempHitPoints } from './editors';
 import { ImageUploadButtons } from '@/components/ui/image-upload';
 import { T20AutomaticBonusesCard, T20GrantsCard, T20SituationalCard } from './automation';
+import { T20RaceChoicesCard } from './race-choices-card';
 import { LevelGate, type LevelGateInfo } from '@/components/sheet/level-gate';
 import { T20NewItem } from './new-item';
 import { T20TurnCard, logT20TurnUse } from './turn-card';
@@ -371,6 +372,27 @@ function T20SheetBody(props: Props) {
           onAbilities={(created) => setAbilities((current) => [...current, ...created])}
           onAbilityUpdated={(updated) => setAbilities((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)))}
           onItems={(created) => setItems((current) => [...current, ...created])}
+        />
+      ) : null}
+      {props.canEditSheet ? (
+        <T20RaceChoicesCard
+          characterId={props.character.id}
+          content={content}
+          sheet={sheet}
+          version={version}
+          abilities={abilities}
+          hitPointsMax={hp?.max ?? sheet.hitPoints.max}
+          onSheet={(next, nextVersion) => {
+            setSheet(next);
+            setVersion(nextVersion);
+          }}
+          onHitPointsMax={(value) => adjust(T20_RESOURCE_KEYS.hitPoints, 'set_max', value)}
+          onAbilities={({ removed, created }) =>
+            setAbilities((current) => [
+              ...current.filter((entry) => entry.id !== removed),
+              ...(created ? [created] : []),
+            ])
+          }
         />
       ) : null}
       <Card ornate>

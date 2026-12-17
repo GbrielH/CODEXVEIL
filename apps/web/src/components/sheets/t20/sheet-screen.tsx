@@ -2,6 +2,7 @@
 
 import { PendingUpdatesModal } from '../pending-updates-modal';
 import { T20GrantsCard } from './grants-card';
+import { T20RaceChoicesCard } from './race-choices-card';
 import { MoneyPanel } from '../money-panel';
 import {
   adjustCharacterResource,
@@ -460,6 +461,27 @@ function T20SheetBody(props: T20SheetScreenProps) {
           }}
           onAbilities={(created) => setAbilities((current) => [...current, ...created])}
           onItems={(created) => setItems((current) => [...current, ...created])}
+        />
+      ) : null}
+      {permissions.canEditSheet ? (
+        <T20RaceChoicesCard
+          characterId={character.id}
+          content={content}
+          sheet={sheet}
+          version={version}
+          abilities={abilities}
+          hitPointsMax={hp?.max ?? sheet.hitPoints.max}
+          onSheet={(next, nextVersion) => {
+            setSheet(next);
+            setVersion(nextVersion);
+          }}
+          onHitPointsMax={(value) => adjust(T20_RESOURCE_KEYS.hitPoints, 'set_max', value)}
+          onAbilities={({ removed, created }) =>
+            setAbilities((current) => [
+              ...current.filter((entry) => entry.id !== removed),
+              ...(created ? [created] : []),
+            ])
+          }
         />
       ) : null}
       {/* Cabeçalho (redesign "Grimório Arcano"): paisagem do personagem, retrato, PV/PM e atributos. */}

@@ -1,5 +1,16 @@
 # Próximos passos
 
+## 2026-12-16 — Golem desperto: chassi, fonte e tamanho
+
+1. [x] Ler as opções do texto dos livros já importados (leitor do Tormenta20 na versão 2).
+2. [x] Cartão na ficha para ver e trocar as escolhas; fonte Sagrada com a magia.
+3. [ ] Reteste ao vivo: aviso de livro atualizado, Golem desperto de teste, combinação proibida,
+       Defesa e deslocamento, troca pela ficha; apagar o teste.
+4. [ ] Corrigir do mesmo jeito Moreau e Kallyanach.
+
+Histórico: em 2026-12-16, o seletor do Golem desperto passou a funcionar com os livros já importados,
+no primeiro uso real da atualização automática.
+
 ## 2026-12-16 — Livros atualizados sem reimportar
 
 1. [x] Corrigir a brecha de escrita em livro compartilhado, com teste de duas pessoas.

@@ -52,6 +52,12 @@ export const t20SheetSchema = z.object({
       raceKey: entityKey,
       /** Variante da raça (Suraggel: aggelus ou sulfure). */
       raceVariant: text(80),
+      /** Escolhas da raça (grupo → opções), como chassi e fonte de energia do Golem desperto. */
+      raceChoices: z
+        .record(z.string().max(80), z.array(z.string().trim().min(1).max(80)).max(6))
+        .default({}),
+      /** Atributos da opção com "+1 em dois atributos" (chassi de Bronze). */
+      raceChoiceAttributes: z.array(z.enum(T20_ATTRIBUTES)).max(6).default([]),
       origin: text(120),
       originKey: entityKey,
       deity: text(120),

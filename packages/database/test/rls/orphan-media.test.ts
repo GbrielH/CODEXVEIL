@@ -95,6 +95,43 @@ describe('arquivos órfãos', () => {
     expect(await list()).toEqual([{ path }]);
   });
 
+  it('conta excluída: só os arquivos dela viram órfãos; os da conta ativa ficam', async () => {
+    const importOriginal = async (email: string) => {
+      const user = await db.createUser(email);
+      const pack = await db.as(user, (s) =>
+        s.one<{ id: string }>(
+          `insert into public.book_packs (book_key, name, category) values ('mesmo-livro', 'Livro', 'player') returning id`,
+        ),
+      );
+      const path = `${user.id}/${pack.id}.json`;
+      await db.as(user, (s) =>
+        s.query(
+          `insert into public.book_sources (pack_id, path, file_name, byte_size) values ($1, $2, 'a.json', 1)`,
+          [pack.id, path],
+        ),
+      );
+      await db.as(admin, (s) =>
+        s.query(
+          `insert into storage.objects (bucket_id, name, created_at) values ('book-sources', $1, now() - interval '30 days')`,
+          [path],
+        ),
+      );
+      return { user, path };
+    };
+    const active = await importOriginal('ativa-livro@example.com');
+    const leaving = await importOriginal('saindo-livro@example.com');
+    const list = async () =>
+      (
+        await db.as(service, (s) =>
+          s.query<{ path: string }>(`select * from public.list_orphan_book_sources() as path`),
+        )
+      ).map((row) => row.path);
+    expect(await list()).not.toEqual(expect.arrayContaining([leaving.path]));
+    await db.as(admin, (s) => s.query(`delete from auth.users where id = $1`, [leaving.user.id]));
+    expect(await list()).toContain(leaving.path);
+    expect(await list()).not.toContain(active.path);
+  });
+
   it('só a chave secreta consegue listar', async () => {
     const { gm } = await createTable(db);
     await expectSqlError(

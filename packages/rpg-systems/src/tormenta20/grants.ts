@@ -6,6 +6,7 @@
  * Vale para fichas criadas, para a subida de nível e para fichas antigas.
  */
 import type { AbilityEntryTemplate } from '../types';
+import type { T20Attribute } from './attributes';
 import { plainT20, findT20Class, type T20Content, type T20Item } from './content';
 import { t20MaxCircle } from './creation';
 import { t20PriceValue } from './origin-items';
@@ -34,12 +35,32 @@ const POWER_SPELLS: Record<string, SpellRule> = {
 };
 
 /** Habilidades de raça que dão magias: raça → habilidade → regra. */
-const RACE_SPELLS: Record<string, { ability: string; rule: SpellRule; variant?: string }[]> = {
+const RACE_SPELLS: Record<
+  string,
+  {
+    ability: string;
+    rule: SpellRule;
+    variant?: string;
+    /** Só com esta opção escolhida na raça. */
+    choice?: { group: string; option: string };
+    /** Atributo-chave para quem ainda não lança magias. */
+    attribute?: T20Attribute;
+  }[]
+> = {
   qareen: [{ ability: 'Tatuagem Mística', rule: { count: 1, circle: 1, types: ['arcana', 'divina'] } }],
   silfide: [
     {
       ability: 'Magia das Fadas',
       rule: { count: 2, circle: 5, types: ['arcana', 'divina', 'universal'], names: ['Criar Ilusão', 'Enfeitiçar', 'Luz', 'Sono'] },
+    },
+  ],
+  'golem desperto': [
+    {
+      ability: 'Fonte de energia: Sagrada',
+      choice: { group: 'Fonte de energia', option: 'Sagrada' },
+      attribute: 'sab',
+      // As universais também são divinas.
+      rule: { count: 1, circle: 1, types: ['divina', 'universal'] },
     },
   ],
   suraggel: [
@@ -64,6 +85,8 @@ export interface T20SpellGrant {
   /** Quantas faltam escolher. */
   missing: number;
   options: T20Item<'spell'>[];
+  /** Atributo-chave da magia, gravado se a ficha ainda não tiver um. */
+  attribute?: T20Attribute;
 }
 
 export interface T20PowerGrant {
@@ -171,6 +194,11 @@ export function listT20Grants(content: T20Content, sheet: T20Sheet): T20Grant[] 
   const race = plainT20(sheet.identity.race);
   for (const entry of RACE_SPELLS[race] ?? []) {
     if (entry.variant && plainT20(sheet.identity.raceVariant) !== entry.variant) continue;
+    if (
+      entry.choice &&
+      !sheet.identity.raceChoices[entry.choice.group]?.includes(entry.choice.option)
+    )
+      continue;
     const source = `${sheet.identity.race} (${entry.ability})`;
     const missing = entry.rule.count - spellsFrom(source);
     if (missing > 0)
@@ -180,6 +208,7 @@ export function listT20Grants(content: T20Content, sheet: T20Sheet): T20Grant[] 
         title: `${entry.ability}: ${entry.rule.names?.length === 1 ? `aprenda ${entry.rule.names[0]}` : `escolha ${missing === 1 ? 'uma magia' : `${missing} magias`}`}`,
         missing,
         options: spellOptions(content, sheet, entry.rule),
+        ...(entry.attribute ? { attribute: entry.attribute } : {}),
       });
   }
 
@@ -243,6 +272,7 @@ export function applyT20Grant(
         ...sheet,
         spells: {
           ...sheet.spells,
+          attribute: sheet.spells.attribute ?? grant.attribute ?? null,
           known: [
             ...sheet.spells.known,
             ...chosen.map((spell) => ({ key: spell.id, name: spell.name, source: grant.source, circle: spell.circle, type: spell.type })),

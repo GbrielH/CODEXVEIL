@@ -8,7 +8,8 @@
  */
 export const BOOK_PARSER_VERSIONS: Readonly<Record<string, number>> = {
   dnd5e: 1,
-  tormenta20: 1,
+  // 2: escolhas do Golem desperto (chassi, fonte de energia e tamanho) lidas do texto do livro.
+  tormenta20: 2,
   assimilacao: 1,
   'triangle-agency': 1,
   ordem2: 1,

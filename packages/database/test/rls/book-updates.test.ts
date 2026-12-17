@@ -429,4 +429,42 @@ describe('atualização automática de livros', () => {
       { entry_total: 1200, rows: 1200, exact: true },
     ]);
   }, 60_000);
+
+  it('Golem desperto importado sem as opções: o leitor atual as monta e só ele aparece como corrigido', async () => {
+    const owner = await db.createUser('dona-golem');
+    const client = testClient(db, owner);
+    const options = (names: string[]) => names.map((name) => `- ${name}. Inventado.`).join('\n');
+    // Como um leitor antigo gravou: sem o campo `choices`, que ele não conhecia.
+    const species = (key: string, name: string, abilities: unknown[] = []) => ({
+      kind: 'species',
+      key,
+      name,
+      data: { summary: '', attributes: {}, variants: [], size: 'medio', speed: 6, abilities },
+    });
+    const pack = await importBookPack(client, owner.id, {
+      systemId: 'tormenta20',
+      book: { id: 'livro-golem', name: 'Livro', category: 'core', edition: 'T', origin: '' },
+      entries: [
+        species('outra', 'Outra raça'),
+        species('golem-desperto', 'Golem desperto', [
+          { name: 'Chassi', text: `Intro.\n${options(['Ferro', 'Carne'])}` },
+          { name: 'Fonte de energia', text: `Intro.\n${options(['Sagrada', 'Vapor'])}` },
+          { name: 'Tamanho', text: `Intro.\n${options(['Pequeno', 'Médio'])}` },
+        ]),
+      ],
+      parserVersion: 1,
+    });
+    const result = await updateMyBooks(client, owner.id, reader.BOOK_PARSER_VERSIONS, () =>
+      Promise.resolve(reader),
+    );
+    expect(result).toEqual({ changed: 1, failed: 0 });
+    const entry = await getBookEntry(client, pack.id, 'species', 'golem-desperto');
+    expect((entry?.data as { choices: { name: string }[] }).choices.map((c) => c.name)).toEqual([
+      'Chassi',
+      'Fonte de energia',
+      'Tamanho',
+    ]);
+    const [revision] = await listMyBookRevisions(client);
+    expect(revision).toMatchObject({ added: 0, changed: 1, items: [{ key: 'golem-desperto' }] });
+  });
 });

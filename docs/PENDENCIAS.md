@@ -1,5 +1,15 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-16 — Golem desperto
+
+- [x] Assistente pede chassi, fonte e tamanho também com os livros já importados (site e app).
+- [x] Ficha mostra e troca as escolhas, com os bônus nos números (site e app).
+- [x] Fonte Sagrada: magia divina de 1º círculo à escolha.
+- [ ] Reteste ao vivo no site e num Android.
+- [ ] Moreau (herança) e Kallyanach (bônus de atributo e bênçãos) têm o mesmo defeito: os exemplares
+      importados não trazem as opções, e a criação não as pede.
+- [ ] Automatizar imunidades, reduções e ações do chassi e da fonte (hoje só texto na ficha).
+
 ## 2026-12-16 — Livros: atualização sem reimportar
 
 - [x] Brecha de escrita em livro compartilhado corrigida e testada com duas pessoas; permissões
@@ -9,7 +19,8 @@
 - [ ] Validar ao vivo no navegador, com duas contas, e num Android.
 - [x] Função `cleanup-orphans` publicada de novo (2026-12-16): também limpa originais de livros que
       sobraram no bucket `book-sources` (conta excluída, por exemplo).
-- [ ] Golem com 1 PV: causa provável, não confirmada. Se continuar, investigar o arquivo de Gabriel.
+- [ ] Golem com 1 PV: causa provável, não confirmada. Não se reproduziu no teste ao vivo de 16/12. Se
+      continuar, investigar o arquivo de Gabriel.
 - [ ] Gerar e revisar a errata de um livro quando houver um dado errado confirmado.
 - Fora do alcance: texto corrido errado ou entrada que falta no `.json` exige importar o arquivo novo.
 

@@ -9,6 +9,7 @@ import { T20_ATTRIBUTES } from '../attributes';
 import { T20_SKILL_IDS, type T20Skill } from '../skills';
 import { T20_SIZES } from '../sheet';
 import { t20StatBlockSchema } from '../stat-block';
+import { golemChoicesFromText } from './golem';
 
 export const T20_BOOK_PACK_FORMAT = 'codexveil.tormenta20.book';
 export const T20_BOOK_PACK_VERSION = 1;
@@ -431,6 +432,15 @@ export function parseT20BookPack(input: unknown): {
     seen.add(`${kind}:${key}`);
     entries.push({ kind, key, name, data: data.data });
   });
+  // Golem desperto sem as listas de chassi, fonte e tamanho: lê da regra que está no próprio livro.
+  for (const entry of entries) {
+    if (entry.kind !== 'species' || entry.name.toLowerCase() !== 'golem desperto') continue;
+    const sections = entries.flatMap((other) =>
+      other.kind === 'section' ? [(other.data as { body: string }).body] : [],
+    );
+    const data = golemChoicesFromText(entry.data as T20BookEntryData<'species'>, sections);
+    if (data) entry.data = t20RaceSchema.parse(data);
+  }
   return {
     pack: {
       format: T20_BOOK_PACK_FORMAT,

@@ -1,5 +1,43 @@
 # Progresso do Codexveil
 
+## 2026-12-16 — Golem desperto: chassi, fonte de energia e tamanho
+
+- **Causa:** não foi regressão da rodada de 2026-12-10 (`cb07838`). O assistente sempre soube pedir as
+  escolhas, mas elas vêm do livro, e nenhum dos dois exemplares de Ameaças de Arton em produção as
+  tinha. Num, o arquivo foi gerado antes de o campo existir; no outro, o leitor da época não conhecia
+  o campo e o descartou na importação. O teste antigo passava porque usava um livro fictício já com as
+  opções.
+- **Correção no leitor** (`tormenta20/books/golem.ts`): as opções são montadas a partir da regra que já
+  está no texto do livro importado pela pessoa. O leitor do Tormenta20 passou para a versão 2, então
+  cada livro se corrige sozinho na próxima visita do dono, sem reimportar. É o primeiro uso real da
+  atualização automática.
+- **Criação (site e app):** pede chassi, fonte e tamanho (e o elemento, na fonte Elemental) e bloqueia
+  as combinações proibidas. Essa parte já existia e agora recebe as opções.
+- **Ficha (site e app):** cartão novo que mostra e troca as escolhas. Antes de confirmar, mostra o que
+  muda em atributos, Defesa, deslocamento, tamanho e PV. Trocar devolve os bônus da opção anterior.
+- **Fonte Sagrada:** a regra está no livro. A ficha pede uma magia divina de 1º círculo, com Sabedoria.
+- **Continuam só como texto na ficha:** imunidades, reduções de dano, o jato da fonte Vapor, a cópia de
+  habilidades do chassi de Espelhos e o desconto de 1 PM ao reaprender a magia da fonte Sagrada.
+- **Aviso de atualização sem ruído:** entradas que só ganhariam um campo novo vazio não contam mais
+  como corrigidas.
+- **Ensaio com os livros reais**, copiados por leitura para um banco em memória e apagados depois: nos
+  dois exemplares de Ameaças de Arton só o Golem desperto mudou (8 chassis, 4 fontes, 3 tamanhos), e
+  voltar a versão restaurou o conteúdo exato. Os três exemplares do livro básico não mudaram.
+- **`cleanup-orphans`:** versão 4 no ar. Um teste novo exclui uma conta e confirma que só os arquivos
+  dela viram órfãos; os da conta ativa ficam, mesmo antigos. Em produção ainda não há nenhum arquivo
+  original guardado, então a função não tem o que apagar.
+- **Teste ao vivo do responsável (site, 16/12):** Meus livros carregou com 11 livros na versão 1 e um
+  Golem desperto de teste nasceu com 20/20 PV. O "Golem sem vida" não se reproduziu nessa conta; a
+  causa continua não confirmada.
+- **Verificações:** `pnpm check` 20/20 (rpg-systems 391, banco 271 + 11 ao vivo pulados, domain 112,
+  web 51, ui 36, validation 19) e `pnpm build` 2/2 (web e Android/Hermes).
+- **Não verificado:** as telas no navegador e num Android, e a atualização do livro no Supabase real.
+- Sem migração e sem mudança nativa. Nenhuma ficha foi alterada; não há fichas de Golem desperto em
+  produção.
+
+Próximo passo exato: abrir o site com a conta dona de Ameaças de Arton, ver o aviso de livro
+atualizado, criar um Golem desperto de teste (tentando Carne com Vapor), conferir os números e apagar.
+
 ## 2026-12-16 — Livros atualizados sem reimportar e brecha de escrita corrigida
 
 - **O que mudou:** o livro importado guarda o arquivo original na área privada da conta, é
