@@ -221,6 +221,8 @@ importa um **pacote de livro** (JSON no formato `codexveil.dnd5e.book`, validado
 navegador valida o arquivo e grava em lotes direto no banco (`importBookPack`), com a sessão do
 usuário; o livro só fica visível para a mesa quando a importação termina (`is_ready`).
 
+- **Atualização sem reimportar (2026-12-16):** veja
+  [Atualização automática dos livros](#atualização-automática-dos-livros-2026-12-16).
 - **Tipos de entrada:** texto do livro (`section`), classes, subclasses, espécies, antecedentes,
   talentos, magias, listas de magias, monstros e itens mágicos.
 - **Na criação e na subida de nível:** `books/content.ts` converte as entradas para o formato das
@@ -398,3 +400,43 @@ aberta: o código guarda só mecânicas e números, e os textos do livro não s�
 ### Call persistente (2026-11-15)
 
 `components/call/active-call.tsx` (`ActiveCallProvider`, no layout autenticado) mantém a sala do LiveKit, a presença e a transcrição vivas enquanto a pessoa navega pelo app. A página da call só cede um elemento ("palco") onde o vídeo é desenhado por portal; fora dela aparece uma barrinha flutuante (microfone, voltar, sair). Desconexões que não foram pedidas (aba em segundo plano, rede) reconectam com token novo (até 3 tentativas); só registra a saída quando a pessoa sai, é removida ou a sala acaba.
+
+## Atualização automática dos livros (2026-12-16)
+
+Uma versão corrigida é o mesmo livro: quem já importou recebe a correção sem importar de novo, e o
+servidor não entrega conteúdo a quem não importou.
+
+| Parte                  | Onde mora                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| Arquivo original       | Storage, bucket privado `book-sources`, `{usuário}/{livro}.json`; metadados em `book_sources`    |
+| Versões                | `book_packs`: `book_key`, `parser_version`, `patch_version` e `data_version` (a que a pessoa vê) |
+| Leitor e a versão dele | `packages/rpg-systems/src/book-reader.ts` e `book-versions.ts` (`BOOK_PARSER_VERSIONS`)          |
+| Reprocessamento        | `updateMyBooks` (`packages/database/src/queries/book-updates.ts`), com a sessão do dono          |
+| Quem dispara           | `BookUpdater`, no layout do site e no app, ao abrir com a conta conectada                        |
+| Errata                 | `book_patches`, aplicada só pelo banco; `scripts/books/patch.mjs` gera, confere e publica        |
+| Histórico e volta      | `book_revisions` e a página Meus livros (o app avisa e aponta para o site)                       |
+
+**O arquivo guardado é o pacote `.json`, não o PDF.** O extrator (Python e OCR do Windows) roda fora
+do Codexveil. Daí os caminhos de correção:
+
+1. **Erro do leitor** (`books/pack.ts`): corrija, **aumente o número do sistema em
+   `BOOK_PARSER_VERSIONS`** e publique. Cada livro é reprocessado na próxima visita do dono. Os
+   jogadores da mesa veem a correção depois disso.
+2. **Dado errado dentro do `.json`:** gere o pacote novo, rode `patch.mjs diff`, revise e publique a
+   errata. Ela entra em todos os exemplares na hora.
+3. **Texto corrido errado ou entrada nova que só existe no `.json` novo:** não há atalho. A pessoa
+   importa o arquivo novo, porque a errata não carrega texto do livro.
+
+**Estabilidade.** A atualização mantém o id do livro e as chaves das entradas, que são o que a ficha
+guarda (`livro:chave`), nunca remove entradas e não altera fichas. Entradas que o leitor novo não
+traz são mantidas e contadas em `kept`. Se o leitor mudar uma chave, registre em `BOOK_KEY_ALIASES`
+(nova → original).
+
+**Campo ausente vira valor padrão.** Uma ameaça sem vida no pacote é gravada com 1 PV (Tormenta20).
+Por isso o `patch.mjs diff` compara os pacotes já lidos, não os arquivos crus.
+
+**Sistemas.** O mesmo leitor atende D&D, Tormenta20, Assimilação, Triangle Agency e Ordem 2. As
+imagens do Ordem 2 ficam em `book-assets`; se o pacote passar de 30 MB, a cópia guardada vai sem elas.
+
+**Livros importados antes disto** não têm arquivo guardado. Na primeira vez em que precisam ser
+reprocessados, o arquivo é remontado do conteúdo da própria conta (`reconstructed = true`).

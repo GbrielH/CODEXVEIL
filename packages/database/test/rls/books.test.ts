@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addMember, createCampaign } from '../support/fixtures';
-import { TestDatabase, expectSqlError, type TestUser } from '../support/pglite';
+import { TestDatabase, admin, expectSqlError, type TestUser } from '../support/pglite';
 
 let db: TestDatabase;
 
@@ -29,7 +29,7 @@ async function importBook(owner: TestUser, bookKey: string, ready = true): Promi
   );
   if (ready)
     await db.as(owner, (s) =>
-      s.query(`update public.book_packs set is_ready = true where id = $1`, [pack.id]),
+      s.query(`select public.finish_book_import($1, '{}'::jsonb)`, [pack.id]),
     );
   return pack.id;
 }
@@ -96,7 +96,7 @@ describe('livros importados', () => {
       ),
     );
     await db.as(owner, (s) =>
-      s.query(`update public.book_packs set is_ready = true where id = $1`, [pack.id]),
+      s.query(`select public.finish_book_import($1, '{}'::jsonb)`, [pack.id]),
     );
     await releaseBooks(owner, campaign.id, ['aventura-teste']);
 
@@ -122,9 +122,7 @@ describe('livros importados', () => {
     await releaseBooks(gm, campaign.id, ['livro-pela-metade']);
     expect(await db.as(player, (s) => s.query(`select 1 from public.book_entries`))).toEqual([]);
 
-    await db.as(gm, (s) =>
-      s.query(`update public.book_packs set is_ready = true where id = $1`, [packId]),
-    );
+    await db.as(gm, (s) => s.query(`select public.finish_book_import($1, '{}'::jsonb)`, [packId]));
     expect(await db.as(player, (s) => s.query(`select 1 from public.book_entries`))).toHaveLength(
       1,
     );
@@ -138,13 +136,12 @@ describe('livros importados', () => {
       ),
       '42501',
     );
-    expect(
-      await db.as(player, (s) =>
-        s.query(`update public.book_entries set name = 'Mudado' where pack_id = $1 returning id`, [
-          packId,
-        ]),
+    await expectSqlError(
+      db.as(player, (s) =>
+        s.query(`update public.book_entries set name = 'Mudado' where pack_id = $1`, [packId]),
       ),
-    ).toEqual([]);
+      '42501',
+    );
     expect(
       await db.as(player, (s) =>
         s.query(`delete from public.book_packs where id = $1 returning id`, [packId]),
@@ -197,7 +194,7 @@ describe('livros importados', () => {
       ),
       '42501',
     );
-    await db.as(owner, (s) =>
+    await db.as(admin, (s) =>
       s.query(`delete from public.book_entries where pack_id = $1 and kind = 'monster'`, [packId]),
     );
     const after = await db.as(owner, (s) =>
@@ -246,7 +243,7 @@ describe('livros importados', () => {
       ),
     );
     await db.as(owner, (s) =>
-      s.query(`update public.book_packs set is_ready = true where id = $1`, [pack.id]),
+      s.query(`select public.finish_book_import($1, '{}'::jsonb)`, [pack.id]),
     );
     await releaseBooks(owner, campaign.id, ['triangle-agency']);
 

@@ -29,7 +29,8 @@ console.log('sessão aberta para', email);
 if (files.length === 0) process.exit(0);
 
 for (const file of files) {
-  const pack = JSON.parse(readFileSync(`${folder}/${file}`, 'utf8'));
+  let source = readFileSync(`${folder}/${file}`);
+  const pack = JSON.parse(source.toString('utf8'));
   const systemId =
     pack.format === 'codexveil.tormenta20.book'
       ? 'tormenta20'
@@ -40,12 +41,17 @@ for (const file of files) {
           : pack.format === 'codexveil.ordem2.book'
             ? 'ordem2'
             : 'dnd5e';
-  const { error: removeError } = await user
+  const { data: removed, error: removeError } = await user
     .from('book_packs')
     .delete()
     .eq('owner_id', ownerId)
-    .eq('book_key', pack.book.id);
+    .eq('book_key', pack.book.id)
+    .select('id');
   if (removeError) throw removeError;
+  if (removed.length)
+    await user.storage
+      .from('book-sources')
+      .remove(removed.map((row) => `${ownerId}/${row.id}.json`));
   const { data: created, error } = await user
     .from('book_packs')
     .insert({
@@ -59,6 +65,24 @@ for (const file of files) {
     .select('id')
     .single();
   if (error) throw error;
+  // O original fica na área privada da conta, para reprocessar sem reimportar (como no site). As
+  // imagens já têm bucket próprio: ficam fora da cópia se o arquivo passar do limite de 30 MB.
+  const tooBig = source.length > 30 * 1024 * 1024;
+  if (tooBig) source = Buffer.from(JSON.stringify({ ...pack, assets: undefined }));
+  const path = `${ownerId}/${created.id}.json`;
+  const { error: uploadError } = await user.storage
+    .from('book-sources')
+    .upload(path, source, { contentType: 'application/json' });
+  if (uploadError) throw uploadError;
+  const { error: sourceError } = await user.from('book_sources').insert({
+    pack_id: created.id,
+    path,
+    file_name: file,
+    byte_size: source.length,
+    sha256: createHash('sha256').update(source).digest('hex'),
+    reconstructed: tooBig,
+  });
+  if (sourceError) throw sourceError;
   const counts = {};
   let batch = [];
   let bytes = 0;

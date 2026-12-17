@@ -61,7 +61,7 @@ async function setup() {
     ),
   );
   await db.as(owner, (s) =>
-    s.query(`update public.book_packs set is_ready = true where id = $1`, [pack.id]),
+    s.query(`select public.finish_book_import($1, '{}'::jsonb)`, [pack.id]),
   );
   await db.as(owner, (s) =>
     s.query(

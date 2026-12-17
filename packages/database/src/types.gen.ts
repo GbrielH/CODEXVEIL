@@ -119,14 +119,19 @@ export type Database = {
           content_hash: string | null;
           content_pack_id: string | null;
           created_at: string;
+          data_version: number;
           edition: string;
           entry_counts: Json;
           entry_total: number;
+          held_parser_version: number | null;
+          held_patch_version: number | null;
           id: string;
           is_ready: boolean;
           name: string;
           origin: string;
           owner_id: string;
+          parser_version: number;
+          patch_version: number;
           system_id: string;
           updated_at: string;
         };
@@ -137,14 +142,19 @@ export type Database = {
           content_hash?: string | null;
           content_pack_id?: string | null;
           created_at?: string;
+          data_version?: number;
           edition?: string;
           entry_counts?: Json;
           entry_total?: number;
+          held_parser_version?: number | null;
+          held_patch_version?: number | null;
           id?: string;
           is_ready?: boolean;
           name: string;
           origin?: string;
           owner_id?: string;
+          parser_version?: number;
+          patch_version?: number;
           system_id?: string;
           updated_at?: string;
         };
@@ -155,14 +165,19 @@ export type Database = {
           content_hash?: string | null;
           content_pack_id?: string | null;
           created_at?: string;
+          data_version?: number;
           edition?: string;
           entry_counts?: Json;
           entry_total?: number;
+          held_parser_version?: number | null;
+          held_patch_version?: number | null;
           id?: string;
           is_ready?: boolean;
           name?: string;
           origin?: string;
           owner_id?: string;
+          parser_version?: number;
+          patch_version?: number;
           system_id?: string;
           updated_at?: string;
         };
@@ -186,6 +201,138 @@ export type Database = {
             columns: ['system_id'];
             isOneToOne: false;
             referencedRelation: 'rpg_systems';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      book_patches: {
+        Row: {
+          book_key: string;
+          created_at: string;
+          note: string;
+          ops: Json;
+          system_id: string;
+          version: number;
+        };
+        Insert: {
+          book_key: string;
+          created_at?: string;
+          note: string;
+          ops: Json;
+          system_id: string;
+          version: number;
+        };
+        Update: {
+          book_key?: string;
+          created_at?: string;
+          note?: string;
+          ops?: Json;
+          system_id?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'book_patches_system_id_fkey';
+            columns: ['system_id'];
+            isOneToOne: false;
+            referencedRelation: 'rpg_systems';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      book_revisions: {
+        Row: {
+          created_at: string;
+          from_parser_version: number;
+          from_patch_version: number;
+          from_version: number;
+          id: string;
+          pack_id: string;
+          reason: string;
+          seen_at: string | null;
+          summary: Json;
+          to_parser_version: number;
+          to_patch_version: number;
+          undoable: boolean;
+          undone_at: string | null;
+          version: number;
+        };
+        Insert: {
+          created_at?: string;
+          from_parser_version: number;
+          from_patch_version: number;
+          from_version: number;
+          id?: string;
+          pack_id: string;
+          reason: string;
+          seen_at?: string | null;
+          summary: Json;
+          to_parser_version: number;
+          to_patch_version: number;
+          undoable?: boolean;
+          undone_at?: string | null;
+          version: number;
+        };
+        Update: {
+          created_at?: string;
+          from_parser_version?: number;
+          from_patch_version?: number;
+          from_version?: number;
+          id?: string;
+          pack_id?: string;
+          reason?: string;
+          seen_at?: string | null;
+          summary?: Json;
+          to_parser_version?: number;
+          to_patch_version?: number;
+          undoable?: boolean;
+          undone_at?: string | null;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'book_revisions_pack_id_fkey';
+            columns: ['pack_id'];
+            isOneToOne: false;
+            referencedRelation: 'book_packs';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      book_sources: {
+        Row: {
+          byte_size: number;
+          created_at: string;
+          file_name: string;
+          pack_id: string;
+          path: string;
+          reconstructed: boolean;
+          sha256: string | null;
+        };
+        Insert: {
+          byte_size: number;
+          created_at?: string;
+          file_name: string;
+          pack_id: string;
+          path: string;
+          reconstructed?: boolean;
+          sha256?: string | null;
+        };
+        Update: {
+          byte_size?: number;
+          created_at?: string;
+          file_name?: string;
+          pack_id?: string;
+          path?: string;
+          reconstructed?: boolean;
+          sha256?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'book_sources_pack_id_fkey';
+            columns: ['pack_id'];
+            isOneToOne: true;
+            referencedRelation: 'book_packs';
             referencedColumns: ['id'];
           },
         ];
@@ -3217,11 +3364,28 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      apply_book_patches_to: {
+        Args: {
+          p_pack_id: string;
+        };
+        Returns: string;
+      };
+      apply_my_book_patches: {
+        Args: never;
+        Returns: number;
+      };
       archive_campaign: {
         Args: {
           p_campaign_id: string;
         };
         Returns: undefined;
+      };
+      begin_book_update: {
+        Args: {
+          p_pack_id: string;
+          p_parser_version: number;
+        };
+        Returns: string;
       };
       call_usage_month: {
         Args: never;
@@ -3245,6 +3409,12 @@ export type Database = {
         };
         Returns: unknown[];
       };
+      cancel_book_update: {
+        Args: {
+          p_token: string;
+        };
+        Returns: undefined;
+      };
       clear_my_map_areas: {
         Args: {
           p_map_id: string;
@@ -3254,6 +3424,12 @@ export type Database = {
       close_idle_call_rooms: {
         Args: never;
         Returns: undefined;
+      };
+      commit_book_update: {
+        Args: {
+          p_token: string;
+        };
+        Returns: string;
       };
       confirm_schedule: {
         Args: {
@@ -3349,6 +3525,7 @@ export type Database = {
         Args: {
           p_pack_id: string;
           p_entry_counts: Json;
+          p_parser_version?: number;
         };
         Returns: undefined;
       };
@@ -3431,6 +3608,13 @@ export type Database = {
         };
         Returns: unknown[];
       };
+      list_orphan_book_sources: {
+        Args: {
+          p_min_age_hours?: number;
+          p_limit?: number;
+        };
+        Returns: string[];
+      };
       list_orphan_media: {
         Args: {
           p_min_age_hours?: number;
@@ -3447,6 +3631,10 @@ export type Database = {
       list_recent_ended_calls: {
         Args: never;
         Returns: unknown[];
+      };
+      mark_book_updates_seen: {
+        Args: never;
+        Returns: undefined;
       };
       move_my_token: {
         Args: {
@@ -3474,6 +3662,15 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      publish_book_patch: {
+        Args: {
+          p_system_id: string;
+          p_book_key: string;
+          p_note: string;
+          p_ops: Json;
+        };
+        Returns: string[];
       };
       purge_expired_call_transcripts: {
         Args: never;
@@ -3528,6 +3725,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      resume_book_updates: {
+        Args: {
+          p_pack_id: string;
+        };
+        Returns: undefined;
+      };
       revoke_campaign_invite: {
         Args: {
           p_invite_id: string;
@@ -3550,6 +3753,12 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      rollback_book_update: {
+        Args: {
+          p_pack_id: string;
+        };
+        Returns: number;
       };
       session_transcript_expired: {
         Args: {
@@ -3626,6 +3835,13 @@ export type Database = {
         Args: {
           p_token_id: string;
           p_path: string;
+        };
+        Returns: undefined;
+      };
+      stage_book_update: {
+        Args: {
+          p_token: string;
+          p_entries: Json;
         };
         Returns: undefined;
       };

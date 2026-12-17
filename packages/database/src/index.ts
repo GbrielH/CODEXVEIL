@@ -41,6 +41,8 @@ export * from './queries/items';
 export * from './queries/books';
 export * from './queries/book-assets';
 export * from './queries/book-export';
+export * from './queries/book-sources';
+export * from './queries/book-updates';
 export * from './queries/drafts';
 export * from './queries/dice';
 export * from './queries/maps';

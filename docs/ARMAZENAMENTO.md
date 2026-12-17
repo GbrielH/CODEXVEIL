@@ -34,6 +34,11 @@ Conta rápida: 1 GB de Storage comporta cerca de **3.000 a 5.000 imagens** reduz
 banco comportam dezenas de milhares de fichas. **O primeiro limite a apertar é o das imagens**
 (e o egress de exibi-las), muito antes do banco.
 
+**Livros (2026-12-16):** o arquivo original de cada livro importado fica no Storage
+(`book-sources`), uma cópia por pessoa, sem compartilhar. Os pacotes atuais têm de 0,9 a 2,5 MB: cinco
+pessoas com seis livros ocupam cerca de 50 MB do limite de 1 GB. O banco guarda só as entradas
+alteradas nas três últimas atualizações de cada livro.
+
 ## Possibilidades
 
 1. **Continuar no gratuito (recomendado agora).** O uso é pequeno e as proteções acima já

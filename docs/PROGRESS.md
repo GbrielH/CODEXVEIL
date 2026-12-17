@@ -1,5 +1,36 @@
 # Progresso do Codexveil
 
+## 2026-12-16 — Livros atualizados sem reimportar e brecha de escrita corrigida
+
+- **O que mudou:** o livro importado guarda o arquivo original na área privada da conta, é
+  reprocessado quando o leitor do sistema melhora e recebe erratas só com dados, sem texto do livro.
+  Há histórico e volta de versão em Meus livros. Vale para D&D, Tormenta20, Assimilação, Triangle
+  Agency e Ordem 2. Desenho em
+  [`ARCHITECTURE.md`](ARCHITECTURE.md#atualização-automática-dos-livros-2026-12-16).
+- **Brecha de segurança corrigida antes da publicação:** livros idênticos dividem o mesmo conteúdo no
+  banco, e o dono da cópia guardada tinha permissão de escrita direta nela. Uma pessoa podia, pela
+  API, mudar o que outra lia. Agora o cliente só envia entradas durante a importação do próprio
+  livro; não altera, não apaga e não reabre um livro pronto. As mudanças passam pelas funções do
+  banco, que separam o conteúdo antes. O teste com duas pessoas (`book-dedupe.test.ts`) falha sem a
+  correção e passa com ela. Não foi investigado se a brecha chegou a ser usada.
+- **Produção:** em 2026-12-16 o dry-run listou só `20261216100000_book_updates.sql`, aplicada no projeto
+  CODEXVEIL antes do código. Contagem e hash de 36 livros, 16.351 entradas, 17 fichas e 11 campanhas
+  ficaram iguais antes e depois. As permissões novas foram conferidas no banco real, só por leitura.
+- **Verificações:** `pnpm check` 20/20 (rpg-systems 377, banco 269 + 11 ao vivo pulados, domain 112,
+  web 51, ui 36, validation 19) e `pnpm build` 2/2 (web e Android/Hermes). Antes de juntar com o
+  `main` atual, os pacotes locais de t20-jda, phb-2014, xgte e tcoe passaram num banco em memória:
+  reprocessar não mudou nada, e a volta restaurou o conteúdo exato.
+- **Nada muda sozinho nos livros já importados por enquanto:** todos estão na versão 1 do leitor, que
+  é a atual, e nenhuma errata foi publicada.
+- **Golem com 1 PV:** a causa provável é o leitor gravar 1 PV quando a vida falta no arquivo. **Não
+  está confirmada nem resolvida.** Nos pacotes locais os Golems têm a vida certa. Se Gabriel ainda vir
+  o erro, é preciso investigar o arquivo importado por essa pessoa.
+- **Não verificado:** importar, atualizar e voltar versão no navegador, no Supabase real (Storage e
+  limites de tempo) e num Android. A função `cleanup-orphans` mudou no código, mas não foi publicada.
+
+Próximo passo exato: importar um livro de teste no site com duas contas, conferir Meus livros e
+apagar o teste.
+
 ## 2026-12-11 — Reteste do Som das Seis e duelo, loja e montaria no app (B1)
 
 - **Banner de faroeste em todas as telas:** o cabeçalho da campanha não recebia o sistema (o

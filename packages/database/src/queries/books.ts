@@ -9,6 +9,7 @@ import { fixBookOrdinals, fixBookOrdinalsDeep } from '@codexveil/domain';
 import type { CodexveilClient } from '../client';
 import { toAppError } from '../errors';
 import type { Json, Tables } from '../types.gen';
+import { removeBookSources, saveBookSource, type BookSourceFile } from './book-sources';
 
 export interface BookPackSummary {
   id: string;
@@ -24,6 +25,14 @@ export interface BookPackSummary {
   entryCounts: Record<string, number>;
   isReady: boolean;
   updatedAt: string;
+  /** Versão do leitor que gerou o conteúdo (`BOOK_PARSER_VERSIONS`). */
+  parserVersion: number;
+  /** Versão do conteúdo mostrada ao dono. */
+  dataVersion: number;
+  /** Versão do leitor desfeita pelo dono (não é reaplicada sozinha). */
+  heldParserVersion: number | null;
+  /** O dono voltou uma atualização e ainda não a aceitou de novo. */
+  updatesHeld: boolean;
 }
 
 export interface BookEntryRow {
@@ -37,7 +46,7 @@ export interface BookEntryRow {
 }
 
 const PACK_COLUMNS =
-  'id, owner_id, system_id, book_key, name, category, edition, origin, entry_counts, is_ready, updated_at' as const;
+  'id, owner_id, system_id, book_key, name, category, edition, origin, entry_counts, is_ready, updated_at, parser_version, data_version, held_parser_version, held_patch_version' as const;
 
 type PackRow = Pick<
   Tables<'book_packs'>,
@@ -52,6 +61,10 @@ type PackRow = Pick<
   | 'entry_counts'
   | 'is_ready'
   | 'updated_at'
+  | 'parser_version'
+  | 'data_version'
+  | 'held_parser_version'
+  | 'held_patch_version'
 >;
 
 function toPack(row: PackRow): BookPackSummary {
@@ -76,6 +89,10 @@ function toPack(row: PackRow): BookPackSummary {
     entryCounts: counts,
     isReady: row.is_ready,
     updatedAt: row.updated_at,
+    parserVersion: row.parser_version,
+    dataVersion: row.data_version,
+    heldParserVersion: row.held_parser_version,
+    updatesHeld: row.held_parser_version !== null || row.held_patch_version !== null,
   };
 }
 
@@ -127,8 +144,13 @@ export async function getBookPack(
 }
 
 export async function deleteBookPack(client: CodexveilClient, packId: string): Promise<void> {
-  const { error } = await client.from('book_packs').delete().eq('id', packId);
+  const { data, error } = await client
+    .from('book_packs')
+    .delete()
+    .eq('id', packId)
+    .select('id, owner_id');
   if (error) throw toAppError(error);
+  await removeBookSources(client, data);
 }
 
 const PAGE = 1000;
@@ -137,7 +159,7 @@ const PAGE = 1000;
  * Livros com conteúdo idêntico guardam as entradas uma vez só (`content_pack_id`): devolve, para
  * cada livro pedido, o livro onde estão as entradas.
  */
-async function contentPackIds(
+export async function contentPackIds(
   client: CodexveilClient,
   packIds: readonly string[],
 ): Promise<Map<string, string>> {
@@ -165,7 +187,7 @@ function spreadToPacks<T extends { packId: string }>(
 }
 
 /** Lê todas as linhas de uma consulta paginada (o PostgREST devolve no máximo 1000 por vez). */
-async function readAll<T>(
+export async function readAll<T>(
   page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
 ): Promise<T[]> {
   const rows: T[] = [];
@@ -310,11 +332,43 @@ export interface BookImportInput {
   systemId?: string;
   book: { id: string; name: string; category: string; edition: string; origin: string };
   entries: readonly { kind: string; key: string; name: string; data: unknown }[];
+  /** Versão do leitor que produziu `entries`. */
+  parserVersion?: number;
+  /** Arquivo original, guardado na área privada do usuário para reprocessar depois. */
+  source?: BookSourceFile;
 }
 
 /** Tamanho máximo aproximado de cada lote enviado (o corpo das requisições tem limite). */
 const BATCH_BYTES = 900_000;
 const BATCH_ROWS = 400;
+
+export interface BookEntryBatchRow {
+  kind: string;
+  key: string;
+  name: string;
+  data: Json;
+  sort_order: number;
+}
+
+/** Divide as entradas em lotes que cabem numa requisição. */
+export function* bookEntryBatches(
+  entries: BookImportInput['entries'],
+): Generator<BookEntryBatchRow[]> {
+  let batch: BookEntryBatchRow[] = [];
+  let bytes = 0;
+  for (const [index, entry] of entries.entries()) {
+    const data = (entry.data ?? {}) as Json;
+    const size = JSON.stringify(data).length + entry.name.length + 100;
+    if (batch.length > 0 && (bytes + size > BATCH_BYTES || batch.length >= BATCH_ROWS)) {
+      yield batch;
+      batch = [];
+      bytes = 0;
+    }
+    batch.push({ kind: entry.kind, key: entry.key, name: entry.name, data, sort_order: index });
+    bytes += size;
+  }
+  if (batch.length > 0) yield batch;
+}
 
 /**
  * Importa (ou substitui) um livro: apaga a versão anterior do mesmo livro, cria o livro, envia o
@@ -327,12 +381,14 @@ export async function importBookPack(
   input: BookImportInput,
   onProgress?: (done: number, total: number) => void,
 ): Promise<BookPackSummary> {
-  const { error: removeError } = await client
+  const { data: replaced, error: removeError } = await client
     .from('book_packs')
     .delete()
     .eq('owner_id', ownerId)
-    .eq('book_key', input.book.id);
+    .eq('book_key', input.book.id)
+    .select('id, owner_id');
   if (removeError) throw toAppError(removeError);
+  await removeBookSources(client, replaced);
 
   const { data: pack, error } = await client
     .from('book_packs')
@@ -348,51 +404,28 @@ export async function importBookPack(
     .single();
   if (error) throw toAppError(error);
 
+  if (input.source) await saveBookSource(client, ownerId, pack.id, input.source);
+
   const total = input.entries.length;
   const counts: Record<string, number> = {};
-  let batch: {
-    pack_id: string;
-    kind: string;
-    key: string;
-    name: string;
-    data: Json;
-    sort_order: number;
-  }[] = [];
-  let batchBytes = 0;
   let done = 0;
-  const flush = async () => {
-    if (batch.length === 0) return;
-    const { error: insertError } = await client.from('book_entries').insert(batch);
+  onProgress?.(0, total);
+  for (const entry of input.entries) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
+  for (const batch of bookEntryBatches(input.entries)) {
+    const { error: insertError } = await client
+      .from('book_entries')
+      .insert(batch.map((row) => ({ pack_id: pack.id, ...row })));
     if (insertError) throw toAppError(insertError);
     done += batch.length;
-    batch = [];
-    batchBytes = 0;
     onProgress?.(done, total);
-  };
-  onProgress?.(0, total);
-  for (const [index, entry] of input.entries.entries()) {
-    const data = (entry.data ?? {}) as Json;
-    const size = JSON.stringify(data).length + entry.name.length + 100;
-    if (batch.length > 0 && (batchBytes + size > BATCH_BYTES || batch.length >= BATCH_ROWS))
-      await flush();
-    batch.push({
-      pack_id: pack.id,
-      kind: entry.kind,
-      key: entry.key,
-      name: entry.name,
-      data,
-      sort_order: index,
-    });
-    batchBytes += size;
-    counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
   }
-  await flush();
 
   // O banco confere se já existe um livro com o mesmo conteúdo: se sim, apaga esta cópia e liga
   // o livro ao conteúdo existente (cada livro ocupa espaço uma vez só).
   const { error: finishError } = await client.rpc('finish_book_import', {
     p_pack_id: pack.id,
     p_entry_counts: counts as Json,
+    p_parser_version: input.parserVersion ?? 1,
   });
   if (finishError) throw toAppError(finishError);
   const ready = await getBookPack(client, pack.id);

@@ -1,5 +1,17 @@
 # Próximos passos
 
+## 2026-12-16 — Livros atualizados sem reimportar
+
+1. [x] Corrigir a brecha de escrita em livro compartilhado, com teste de duas pessoas.
+2. [x] Aplicar `20261216100000_book_updates.sql` em produção, antes do código.
+3. [ ] Conferir no site com duas contas: importar, ver Meus livros, voltar versão e apagar o teste.
+4. [ ] Conferir no app num Android real.
+5. [ ] Publicar de novo a função `cleanup-orphans` (comando na seção 8 de [`DEPLOY.md`](DEPLOY.md)).
+6. [ ] Perguntar a Gabriel se o Golem ainda aparece com 1 PV; se sim, investigar o arquivo importado.
+
+Histórico: em 2026-12-16, a atualização automática dos livros e a correção da brecha foram feitas; a
+migração foi validada em dry-run e aplicada, e a suíte e os builds passaram.
+
 ## 2026-12-11 — App liso para todos os sistemas
 
 1. [x] Fase 1: O Som das Seis publicado, com ficha e criação no app.

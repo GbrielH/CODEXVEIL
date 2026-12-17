@@ -136,3 +136,9 @@ estatísticas de monstros e animais e os 258 itens mágicos do SRD 5.2.1 (CC-BY-
 original em inglês. Alterações do Codexveil: campos técnicos traduzidos para o português e
 distâncias convertidas para metros. A atribuição exigida pela licença aparece nas telas do
 catálogo e em `/licencas`.
+
+## Livros importados e errata (2026-12-16)
+
+O arquivo de cada livro fica na área privada de quem o enviou e nunca é distribuído. As correções
+chegam pelo reprocessamento desse arquivo ou por erratas com dados mecânicos, sem trechos do livro.
+Pacotes, erratas e textos extraídos não entram no repositório.

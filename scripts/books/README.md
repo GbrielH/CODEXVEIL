@@ -78,8 +78,26 @@ export ANON_KEY=$(node -e "process.stdout.write(JSON.parse(process.argv[1]).find
 node scripts/books/import_books.mjs <email> <pasta out> phb-2014.book.json xgte.book.json …
 ```
 
+O script também guarda o arquivo original na área privada da conta.
+
+## Corrigir um livro que outras pessoas já importaram
+
+`patch.mjs` gera uma errata só com dados (números e valores curtos), sem texto do livro. Trabalhe
+numa pasta fora do repositório e guarde sempre o pacote anterior:
+
+```bash
+node scripts/books/patch.mjs diff antigo.book.json novo.book.json > errata.json
+node scripts/books/patch.mjs check errata.json antigo.book.json
+# Altera produção: corrige os livros já importados (chaves como na seção anterior).
+node scripts/books/patch.mjs publish errata.json antigo.book.json "Corrige a vida de duas ameaças."
+```
+
+Revise `errata.json` antes de publicar e apague o que parecer trecho do livro. O `diff` avisa quantas
+mudanças ficaram de fora (texto, listas grandes e entradas novas): essas exigem o pacote novo. O
+limite é de 500 correções por errata. Uma errata publicada não é editada; corrija com outra.
+
 ## Correção de OCR num pacote já gerado
 
 `ocr_fix_pack.py <pasta layout> <pacote.book.json>` aplica `ocr_fix.fix_text` nos textos do pacote
-(nomes e campos de texto), sem refazer o OCR, e guarda o original em `.bak`. Depois, reimporte o
-pacote em Meus livros.
+(nomes e campos de texto), sem refazer o OCR, e guarda o original em `.bak`. Como a mudança é de
+texto, cada pessoa precisa importar o pacote novo em Meus livros.

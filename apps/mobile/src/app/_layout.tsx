@@ -17,6 +17,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApkCheck } from '@/components/apk-check';
 import { TableMomentsHost } from '@/components/campaign/table-moments';
+import { BookUpdater } from '@/components/book-updater';
 import { PushBridge } from '@/components/push-bridge';
 import { TavernFloating } from '@/components/tavern/tavern';
 import { DialogProvider } from '@/components/ui/dialog';
@@ -85,6 +86,7 @@ function RootNavigator() {
       </Stack>
       <ApkCheck />
       {signedIn && userId ? <TableMomentsHost userId={userId} /> : null}
+      {signedIn && userId ? <BookUpdater userId={userId} /> : null}
       {signedIn && userId ? <TavernFloating userId={userId} /> : null}
       {signedIn && userId && callsEnabled ? <CallInviteListener userId={userId} /> : null}
     </>

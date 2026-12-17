@@ -94,6 +94,7 @@ expiram em três minutos. As duas migrações estão aplicadas no Supabase de pr
 | `20261025120000_note_images.sql` | `campaign_notes.image_path` e imagens das anotações no `campaign-media` (só o autor envia; leitura pela visibilidade) |
 | `20261025130000_session_covers.sql` | `sessions.cover_path`: capa da sessão (jogadores veem nas publicadas) |
 | `20261026100000_player_map_areas.sql` | `add_my_map_area` / `clear_my_map_areas`: o jogador põe e tira as próprias áreas de magia no mapa ativo (marcadas com `by`; até 10 por mapa) |
+| `20261216100000_book_updates.sql` | Atualização automática de livros: `book_sources` (bucket `book-sources`), `book_patches`, `book_revisions`, versões em `book_packs` e as RPCs de atualizar, voltar e publicar errata |
 | `20261026110000_orphan_media.sql` | `list_orphan_media`: arquivos do `campaign-media` que nenhuma linha usa (só `service_role`; usada pela Edge Function `cleanup-orphans`) |
 
 | Arquivo                                       | Conteúdo                                                                                                                                                                                                                    |
@@ -494,3 +495,27 @@ Migração `20261121100000_reactivate_dice_auras.sql`: as 15 auras "Em breve" vo
 Migração `20261122140000_dice_aura_retro.sql`: aura `retro`; `preferences.auraArt` e `preferences.auraSound` (imagem e som próprios do crítico, conta de criador); bucket `campaign-media` aceita MP3/OGG/WAV/M4A; pasta `users/{conta}/sounds/` com políticas (dono envia e apaga, colegas de campanha leem); `list_orphan_media` conta essas imagens e sons. Migração `20261122150000_move_my_token_null_fix.sql`: corrige `move_my_token`.
 
 - `20261122160000_aura_art_gif.sql`: bucket `campaign-media` aceita `image/gif`; `private.aura_art_owner` e regras para `users/<conta>/auras/` (dono envia/apaga, colegas de campanha leem).
+
+## Atualização automática de livros (`20261216100000_book_updates.sql`)
+
+- `book_entries`: o cliente só insere, e só durante a importação do próprio livro; sem `update` nem
+  `delete`. `is_ready` só é marcado por `finish_book_import`.
+- `book_packs` ganhou `parser_version`, `patch_version`, `data_version` e, para versões desfeitas,
+  `held_parser_version` e `held_patch_version`.
+- `book_sources`: arquivo original (caminho, nome, tamanho, SHA-256, `reconstructed`, data). O
+  SHA-256 fica nulo quando o arquivo é remontado pelo app, que não tem WebCrypto. `reconstructed`
+  também marca a cópia guardada sem as imagens.
+- `book_patches`: errata por (`system_id`, `book_key`, `version`). Cada item é
+  `{ kind, key, path, from, to }` e só vale se o valor atual for `from`.
+- `book_revisions`: versão, motivo (`parser` ou `patch`), resumo, `undone_at` e `seen_at`. As
+  entradas anteriores ficam em `private.book_revision_undo`, para as três últimas atualizações.
+- **Reprocessar:** `begin_book_update` → `stage_book_update` (lotes) → `commit_book_update`. A troca
+  acontece numa transação. `cancel_book_update` desiste; um processo abandonado expira em 10 min.
+- **Errata:** `publish_book_patch` e `apply_book_patches_to` (só `service_role`);
+  `apply_my_book_patches` pega o que faltou. `finish_book_import` já aplica a errata publicada, e o
+  reprocessamento a reaplica por cima do arquivo original.
+- **Voltar:** `rollback_book_update` desfaz a última atualização, que não volta sozinha. Só uma versão
+  mais nova ou `resume_book_updates` retoma.
+- **Conteúdo compartilhado** (`content_pack_id`): antes de mudar, o livro é separado da cópia
+  compartilhada; depois, volta a ser deduplicado. A mudança de uma pessoa não afeta outra.
+- `list_orphan_book_sources`: arquivos sem livro, para a função `cleanup-orphans`.

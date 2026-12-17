@@ -417,3 +417,15 @@ Contas criadas pelo Google recebem o nome do Google no perfil (migração
 `20261021120000_google_signin_profile.sql`). Uma conta de e-mail e a do Google com o mesmo
 endereço são unidas pelo Supabase quando o e-mail é confirmado.
 ````
+
+## Atualização automática de livros (2026-12-16)
+
+**Ordem obrigatória: migração antes do site e do app.** O código novo lê colunas criadas por
+`20261216100000_book_updates.sql`; publicado antes dela, as telas de livros falham.
+
+1. [x] `pnpm exec supabase db push --dry-run` (listou só essa migração) e `db push`, em 2026-12-16.
+2. Publicar o site e a OTA do app com o push em `main`. Não há mudança nativa.
+3. [ ] Publicar de novo a `cleanup-orphans` (seção 8), que agora também limpa o bucket `book-sources`.
+       A versão no ar continua funcionando; só não limpa esse bucket.
+
+Para corrigir um livro depois, veja `scripts/books/README.md`. `patch.mjs publish` altera produção.

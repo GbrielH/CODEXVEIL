@@ -1,135 +1,44 @@
 'use client';
 
-import { importBookPack, uploadBookAssets, type BookAssetInput } from '@codexveil/database';
+import { bookSourceFile, importBookPack, uploadBookAssets } from '@codexveil/database';
 import {
-  bookEntryKindLabels,
-  parseBookPack,
-  type BookPackIssue,
-} from '@codexveil/rpg-systems/dnd5e';
-import {
-  T20_BOOK_PACK_FORMAT,
-  parseT20BookPack,
-  t20BookEntryKindLabels,
-} from '@codexveil/rpg-systems/tormenta20';
-import {
-  ASSIMILACAO_BOOK_PACK_FORMAT,
-  assimilacaoBookEntryKindLabels,
-  parseAssimilacaoBookPack,
-} from '@codexveil/rpg-systems/assimilacao';
-import {
-  TRIANGLE_BOOK_PACK_FORMAT,
-  parseTriangleBookPack,
-  triangleBookEntryKindLabels,
-} from '@codexveil/rpg-systems/triangle-agency';
-import {
-  ORDEM2_BOOK_PACK_FORMAT,
-  ordem2BookEntryKindLabels,
-  parseOrdem2BookPack,
-} from '@codexveil/rpg-systems/ordem2';
+  BOOK_PARSER_VERSIONS,
+  readBookPack,
+  type ReadBook,
+  type ReadBookIssue,
+} from '@codexveil/rpg-systems/book-reader';
 import { FileUp, Upload } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { bookKindLabel } from '@/lib/books';
 import { failureMessage } from '@/lib/client-errors';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
-/** Pacote lido, de qualquer sistema: o que a tela e a importação precisam. */
-interface AnyPack {
-  systemId: string;
-  book: { id: string; name: string; category: string; edition: string; origin: string };
-  entries: readonly { kind: string; key: string; name: string; data: unknown }[];
-  /** Imagens do livro (Ordem Paranormal 2): vão para o bucket privado `book-assets`. */
-  assets?: readonly BookAssetInput[];
-}
-
 type State =
   | { step: 'idle' }
-  | { step: 'ready'; fileName: string; pack: AnyPack; issues: BookPackIssue[]; replaces: boolean }
+  | {
+      step: 'ready';
+      fileName: string;
+      bytes: ArrayBuffer;
+      pack: ReadBook;
+      issues: ReadBookIssue[];
+      replaces: boolean;
+    }
   | { step: 'importing'; fileName: string; done: number; total: number }
   | { step: 'error'; message: string };
 
-function counts(pack: AnyPack): [string, number][] {
+function counts(pack: ReadBook): [string, number][] {
   const map = new Map<string, number>();
   for (const entry of pack.entries) map.set(entry.kind, (map.get(entry.kind) ?? 0) + 1);
   return [...map];
 }
 
-function kindLabel(systemId: string, kind: string): string {
-  const labels: Record<string, { many: string }> =
-    systemId === 'tormenta20'
-      ? t20BookEntryKindLabels
-      : systemId === 'assimilacao'
-        ? assimilacaoBookEntryKindLabels
-        : systemId === 'triangle-agency'
-          ? triangleBookEntryKindLabels
-          : systemId === 'ordem2'
-            ? ordem2BookEntryKindLabels
-            : bookEntryKindLabels;
-  return labels[kind]?.many ?? kind;
-}
-
-/** Lê o pacote conforme o formato: D&D 5e (`codexveil.dnd5e.book`), Tormenta20 ou Assimilação RPG. */
-function readPack(input: unknown): { pack: AnyPack; issues: BookPackIssue[] } {
-  if (
-    input &&
-    typeof input === 'object' &&
-    (input as { format?: unknown }).format === ORDEM2_BOOK_PACK_FORMAT
-  ) {
-    const parsed = parseOrdem2BookPack(input);
-    return {
-      pack: {
-        systemId: 'ordem2',
-        book: parsed.pack.book,
-        entries: parsed.pack.entries,
-        assets: parsed.pack.assets,
-      },
-      issues: parsed.issues,
-    };
-  }
-  if (
-    input &&
-    typeof input === 'object' &&
-    (input as { format?: unknown }).format === TRIANGLE_BOOK_PACK_FORMAT
-  ) {
-    const parsed = parseTriangleBookPack(input);
-    return {
-      pack: { systemId: 'triangle-agency', book: parsed.pack.book, entries: parsed.pack.entries },
-      issues: parsed.issues,
-    };
-  }
-  if (
-    input &&
-    typeof input === 'object' &&
-    (input as { format?: unknown }).format === ASSIMILACAO_BOOK_PACK_FORMAT
-  ) {
-    const parsed = parseAssimilacaoBookPack(input);
-    return {
-      pack: { systemId: 'assimilacao', book: parsed.pack.book, entries: parsed.pack.entries },
-      issues: parsed.issues,
-    };
-  }
-  if (
-    input &&
-    typeof input === 'object' &&
-    (input as { format?: unknown }).format === T20_BOOK_PACK_FORMAT
-  ) {
-    const parsed = parseT20BookPack(input);
-    return {
-      pack: { systemId: 'tormenta20', book: parsed.pack.book, entries: parsed.pack.entries },
-      issues: parsed.issues,
-    };
-  }
-  const parsed = parseBookPack(input);
-  return {
-    pack: { systemId: 'dnd5e', book: parsed.pack.book, entries: parsed.pack.entries },
-    issues: parsed.issues,
-  };
-}
-
 /**
  * Importa um pacote de livro (JSON gerado do exemplar do próprio usuário). O arquivo é lido e
- * validado no navegador e enviado em lotes direto ao banco, com a sessão do usuário (RLS).
+ * validado no navegador e enviado em lotes direto ao banco, com a sessão do usuário (RLS). O
+ * original fica na área privada do usuário, para o livro ser atualizado sem importar de novo.
  */
 export function BookImporter({ userId, existingKeys }: { userId: string; existingKeys: string[] }) {
   const router = useRouter();
@@ -139,10 +48,12 @@ export function BookImporter({ userId, existingKeys }: { userId: string; existin
   const [dragging, setDragging] = useState(false);
   const read = async (file: File) => {
     try {
-      const parsed = readPack(JSON.parse(await file.text()) as unknown);
+      const bytes = await file.arrayBuffer();
+      const parsed = readBookPack(JSON.parse(new TextDecoder().decode(bytes)) as unknown);
       setState({
         step: 'ready',
         fileName: file.name,
+        bytes,
         pack: parsed.pack,
         issues: parsed.issues,
         replaces: existingKeys.includes(parsed.pack.book.id),
@@ -162,13 +73,19 @@ export function BookImporter({ userId, existingKeys }: { userId: string; existin
 
   const start = async () => {
     if (state.step !== 'ready') return;
-    const { pack, fileName } = state;
+    const { pack, fileName, bytes } = state;
     setState({ step: 'importing', fileName, done: 0, total: pack.entries.length });
     try {
       await importBookPack(
         getSupabaseBrowserClient(),
         userId,
-        { systemId: pack.systemId, book: pack.book, entries: pack.entries },
+        {
+          systemId: pack.systemId,
+          book: pack.book,
+          entries: pack.entries,
+          parserVersion: BOOK_PARSER_VERSIONS[pack.systemId],
+          source: bookSourceFile(fileName, bytes),
+        },
         (done, total) => setState({ step: 'importing', fileName, done, total }),
       );
       if (pack.assets?.length) {
@@ -242,7 +159,8 @@ export function BookImporter({ userId, existingKeys }: { userId: string; existin
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg-secondary">
             {counts(state.pack).map(([kind, total]) => (
               <li key={kind}>
-                {kindLabel(state.pack.systemId, kind)}: <strong className="text-fg">{total}</strong>
+                {bookKindLabel(state.pack.systemId, kind)}:{' '}
+                <strong className="text-fg">{total}</strong>
               </li>
             ))}
             {state.pack.assets?.length ? (

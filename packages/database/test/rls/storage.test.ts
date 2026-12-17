@@ -57,6 +57,12 @@ describe('buckets', () => {
         allowed_mime_types: ['image/png', 'image/jpeg', 'image/webp'],
       },
       {
+        id: 'book-sources',
+        public: false,
+        file_size_limit: '31457280',
+        allowed_mime_types: ['application/json'],
+      },
+      {
         id: 'campaign-media',
         public: false,
         file_size_limit: '2097152',

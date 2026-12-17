@@ -1,7 +1,7 @@
 // Edge Function `cleanup-orphans` (Supabase, Deno).
 //
-// Apaga do bucket `campaign-media` os arquivos que nenhuma linha do banco usa mais (lista feita
-// por `public.list_orphan_media`, com 24 h de folga para envios em andamento). O mesmo endpoint
+// Apaga dos buckets `campaign-media` e `book-sources` os arquivos que nenhuma linha do banco usa
+// mais (`public.list_orphan_media` e `public.list_orphan_book_sources`, com 24 h de folga). O mesmo endpoint
 // chama de hora em hora `purge_expired_call_transcripts`; nesse modo não percorre o Storage.
 //
 // Segurança: só quem tem o segredo CLEANUP_SECRET (cabeçalho `x-cleanup-secret`) chama. A função
@@ -12,8 +12,12 @@
 // docs/DEPLOY.md.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const BUCKET = 'campaign-media';
-/** Limite por execução (a próxima semana continua de onde parou). */
+const BUCKETS = [
+  { bucket: 'campaign-media', list: 'list_orphan_media' },
+  // Arquivos originais de livros removidos e de contas excluídas.
+  { bucket: 'book-sources', list: 'list_orphan_book_sources' },
+] as const;
+/** Limite por bucket e execução (a próxima semana continua de onde parou). */
 const MAX_PER_RUN = 5000;
 
 /** Primeira chave de um dicionário JSON (SUPABASE_SECRET_KEYS) ou a chave antiga. */
@@ -76,23 +80,28 @@ Deno.serve(async (request) => {
   let removed = 0;
   let found = 0;
   const failures: string[] = [];
-  while (found < MAX_PER_RUN) {
-    const { data, error } = await admin.rpc('list_orphan_media', {
-      p_min_age_hours: 24,
-      p_limit: 1000,
-    });
-    if (error) return reply({ error: error.message, removed }, 500);
-    const paths = (data ?? []) as string[];
-    found += paths.length;
-    if (paths.length === 0 || dry) break;
-    for (let index = 0; index < paths.length; index += 100) {
-      const chunk = paths.slice(index, index + 100);
-      const { error: removeError } = await admin.storage.from(BUCKET).remove(chunk);
-      if (removeError) failures.push(removeError.message);
-      else removed += chunk.length;
+  for (const { bucket, list } of BUCKETS) {
+    let foundHere = 0;
+    while (foundHere < MAX_PER_RUN) {
+      const { data, error } = await admin.rpc(list, { p_min_age_hours: 24, p_limit: 1000 });
+      if (error) {
+        failures.push(`${bucket}: ${error.message}`);
+        break;
+      }
+      const paths = (data ?? []) as string[];
+      foundHere += paths.length;
+      if (paths.length === 0 || dry) break;
+      const before = failures.length;
+      for (let index = 0; index < paths.length; index += 100) {
+        const chunk = paths.slice(index, index + 100);
+        const { error: removeError } = await admin.storage.from(bucket).remove(chunk);
+        if (removeError) failures.push(`${bucket}: ${removeError.message}`);
+        else removed += chunk.length;
+      }
+      // Algo não saiu nesta volta: para, senão a mesma lista voltaria para sempre.
+      if (failures.length > before) break;
     }
-    // Nada saiu nesta volta: para, senão a mesma lista voltaria para sempre.
-    if (failures.length > 0) break;
+    found += foundHere;
   }
   return reply(
     { dry, found, removed, ...(failures.length ? { failures } : {}) },

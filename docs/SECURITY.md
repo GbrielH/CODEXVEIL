@@ -119,8 +119,27 @@ Usuários anônimos (`anon`) só leem `rpg_systems`. Nenhuma outra tabela tem GR
 O conteúdo de livros comerciais nunca vai para o código. Cada usuário importa os próprios livros
 para `book_packs`/`book_entries`. O RLS (`private.can_read_book_pack`) libera a leitura só ao
 dono e aos participantes das campanhas **do dono** que liberaram o livro nas regras de criação;
-livros com importação incompleta (`is_ready = false`) ficam só para o dono. Só o dono grava ou
-apaga (`private.owns_book_pack`). Testado em `packages/database/test/rls/books.test.ts`.
+livros com importação incompleta (`is_ready = false`) ficam só para o dono. Só o dono importa
+e remove o livro (`private.owns_book_pack`). Testado em `packages/database/test/rls/books.test.ts`.
+
+**Conteúdo pronto não se edita pela API (2026-12-16):** livros idênticos dividem as mesmas entradas.
+Por isso o cliente só insere entradas no próprio livro enquanto `is_ready = false`
+(`private.can_import_book_entries`), não tem `update` nem `delete` em `book_entries` e não grava
+`is_ready`, que só `finish_book_import` marca. Nem o dono da cópia guardada altera o que outra pessoa
+lê. Testado com duas pessoas em `packages/database/test/rls/book-dedupe.test.ts`.
+
+**Atualização automática (2026-12-16):**
+
+- O arquivo original fica no bucket privado `book-sources`, em `{usuário}/{livro}.json`. Só o dono
+  lê; outros mestres e a mesa não têm acesso, nem quando o livro está liberado na campanha.
+- O reprocessamento usa a sessão do dono e o arquivo dele. O servidor não envia conteúdo de livro.
+- A errata não fica no repositório nem vai nos apps, e nenhum usuário lê `book_patches`. O banco só
+  a aplica em livros prontos, sobre entradas que já existem com o valor esperado.
+- O banco recusa texto corrido na errata: aceita números, listas pequenas e textos de até 40
+  caracteres e 6 palavras, fora dos campos de texto e das seções. É uma barreira, não uma garantia:
+  revise cada errata antes de publicar.
+- Limite da prova de posse: ela é a importação do arquivo, sem conferência com o livro físico.
+- Testes: `packages/database/test/rls/book-updates.test.ts`.
 
 ## Storage
 
@@ -129,7 +148,9 @@ apaga (`private.owns_book_pack`). Testado em `packages/database/test/rls/books.t
 | `avatars` (público, desativado)      | Leitura pública e remoção na própria pasta. **Envio e troca bloqueados** desde a migração de 2026-10-16 (o produto não tem foto de perfil) | `{user_id}/{arquivo}`                                                                                             |
 | `campaign-media` (privado, até 2 MB) | URLs assinadas de curta duração                                                                                                            | `campaigns/{id}/cover/…`, `campaigns/{id}/creatures/…`, `campaigns/{id}/sessions/{sessão}/…`, `characters/{id}/…` |
 
-- Só PNG, JPEG e WebP são aceitos, verificando o MIME no bucket e a extensão do nome. SVG é
+- `book-sources` (privado, só JSON, até 30 MB): arquivo original dos livros, lido só pelo dono por
+  URL assinada de 1 minuto.
+- Nos buckets de imagem, só PNG, JPEG e WebP são aceitos, verificando o MIME no bucket e a extensão do nome. SVG é
   recusado porque pode conter scripts. Os nomes de arquivo seguem um padrão restrito.
 - **Tamanho:** o site reduz as imagens no navegador antes do envio (lado maior de 768 px para
   retratos, 1024 px para NPCs e monstros e 1600 px para roteiros, regravadas em WebP;

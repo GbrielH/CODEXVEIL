@@ -1,5 +1,18 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-16 — Livros: atualização sem reimportar
+
+- [x] Brecha de escrita em livro compartilhado corrigida e testada com duas pessoas; permissões
+      conferidas em produção.
+- [x] Arquivo original privado, reprocessamento, errata sem texto, IDs estáveis, histórico e volta de
+      versão (no app, a volta é feita pelo site). Migração aplicada em produção.
+- [ ] Validar ao vivo no navegador, com duas contas, e num Android.
+- [ ] Publicar de novo a função `cleanup-orphans`. Até lá, originais de livros apagados por fora das
+      telas (conta excluída, por exemplo) ficam no bucket `book-sources`.
+- [ ] Golem com 1 PV: causa provável, não confirmada. Se continuar, investigar o arquivo de Gabriel.
+- [ ] Gerar e revisar a errata de um livro quando houver um dado errado confirmado.
+- Fora do alcance: texto corrido errado ou entrada que falta no `.json` exige importar o arquivo novo.
+
 ## 2026-12-11 — Correções do teste ao vivo de O Som das Seis
 
 - [x] A1: excluir personagem na ficha do Som das Seis (site e app; no app também Assimilação,

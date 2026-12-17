@@ -68,6 +68,33 @@ describe('arquivos órfãos', () => {
     expect(listed).not.toContain(fresh);
   });
 
+  it('arquivo de livro só é órfão quando o livro não existe mais', async () => {
+    const { gm } = await createTable(db);
+    const pack = await db.as(gm, (s) =>
+      s.one<{ id: string }>(
+        `insert into public.book_packs (book_key, name, category) values ('livro-orfao', 'Livro', 'player') returning id`,
+      ),
+    );
+    const path = `${gm.id}/${pack.id}.json`;
+    await db.as(gm, (s) =>
+      s.query(
+        `insert into public.book_sources (pack_id, path, file_name, byte_size) values ($1, $2, 'a.json', 1)`,
+        [pack.id, path],
+      ),
+    );
+    await db.as(admin, (s) =>
+      s.query(
+        `insert into storage.objects (bucket_id, name, created_at) values ('book-sources', $1, now() - interval '2 days')`,
+        [path],
+      ),
+    );
+    const list = () =>
+      db.as(service, (s) => s.query(`select * from public.list_orphan_book_sources() as path`));
+    expect(await list()).toEqual([]);
+    await db.as(gm, (s) => s.query(`delete from public.book_packs where id = $1`, [pack.id]));
+    expect(await list()).toEqual([{ path }]);
+  });
+
   it('só a chave secreta consegue listar', async () => {
     const { gm } = await createTable(db);
     await expectSqlError(
