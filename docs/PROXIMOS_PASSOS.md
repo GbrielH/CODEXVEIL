@@ -6,7 +6,7 @@
 2. [x] Aplicar `20261216100000_book_updates.sql` em produção, antes do código.
 3. [ ] Conferir no site com duas contas: importar, ver Meus livros, voltar versão e apagar o teste.
 4. [ ] Conferir no app num Android real.
-5. [ ] Publicar de novo a função `cleanup-orphans` (comando na seção 8 de [`DEPLOY.md`](DEPLOY.md)).
+5. [x] Publicar de novo a função `cleanup-orphans` (2026-12-16, conferida em modo "Só contar").
 6. [ ] Perguntar a Gabriel se o Golem ainda aparece com 1 PV; se sim, investigar o arquivo importado.
 
 Histórico: em 2026-12-16, a atualização automática dos livros e a correção da brecha foram feitas; a

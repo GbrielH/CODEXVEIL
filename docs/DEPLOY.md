@@ -424,8 +424,7 @@ endereço são unidas pelo Supabase quando o e-mail é confirmado.
 `20261216100000_book_updates.sql`; publicado antes dela, as telas de livros falham.
 
 1. [x] `pnpm exec supabase db push --dry-run` (listou só essa migração) e `db push`, em 2026-12-16.
-2. Publicar o site e a OTA do app com o push em `main`. Não há mudança nativa.
-3. [ ] Publicar de novo a `cleanup-orphans` (seção 8), que agora também limpa o bucket `book-sources`.
-       A versão no ar continua funcionando; só não limpa esse bucket.
+2. [x] Publicar o site e a OTA do app com o push em `main`, em 2026-12-16. Não há mudança nativa.
+3. [x] Publicar de novo a `cleanup-orphans` (seção 8), que também limpa o bucket `book-sources`, em 2026-12-16 (versão 4).
 
 Para corrigir um livro depois, veja `scripts/books/README.md`. `patch.mjs publish` altera produção.

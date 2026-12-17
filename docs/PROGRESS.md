@@ -26,7 +26,10 @@
   está confirmada nem resolvida.** Nos pacotes locais os Golems têm a vida certa. Se Gabriel ainda vir
   o erro, é preciso investigar o arquivo importado por essa pessoa.
 - **Não verificado:** importar, atualizar e voltar versão no navegador, no Supabase real (Storage e
-  limites de tempo) e num Android. A função `cleanup-orphans` mudou no código, mas não foi publicada.
+  limites de tempo) e num Android.
+- **Função `cleanup-orphans`:** publicada em 2026-12-16 (versão 4). A chamada em modo "Só contar"
+  respondeu sem erro, com 0 arquivos órfãos nos dois buckets. A remoção de um arquivo de
+  `book-sources` ainda não foi exercitada em produção.
 
 Próximo passo exato: importar um livro de teste no site com duas contas, conferir Meus livros e
 apagar o teste.
