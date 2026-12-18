@@ -23,6 +23,7 @@ export const routes = {
   books: '/livros',
   myDice: '/meus-dados',
   call: '/call',
+  party: '/festa',
   licenses: '/licencas',
   privacy: '/privacidade',
   terms: '/termos',
@@ -46,7 +47,7 @@ export function sessionPath(campaignId: string, sessionId: string, section = '')
 }
 
 /** Áreas que exigem sessão. */
-const privatePrefixes = ['/painel', '/perfil', '/comunidade', '/campanhas', '/personagens', '/convite', '/livros', '/call', '/meus-dados', '/amigos'];
+const privatePrefixes = ['/painel', '/perfil', '/comunidade', '/campanhas', '/personagens', '/convite', '/livros', '/call', '/festa', '/meus-dados', '/amigos'];
 
 /** Páginas que não fazem sentido para quem já está autenticado. */
 const guestOnlyPaths = [routes.signIn, routes.signUp, routes.forgotPassword];
@@ -70,6 +71,11 @@ export function signInPath(next?: string, reason?: 'sessao-expirada'): string {
   if (reason) params.set('motivo', reason);
   const query = params.toString();
   return query ? `${routes.signIn}?${query}` : routes.signIn;
+}
+
+/** Sala do Modo Festa. */
+export function partyPath(roomId: string): string {
+  return `/festa/${roomId}`;
 }
 
 /** Sala de call pelo link curto. */

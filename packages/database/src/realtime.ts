@@ -50,6 +50,7 @@ export type RealtimeTable =
   | 'call_invites'
   | 'call_participants'
   | 'call_rooms'
+  | 'party_rooms'
   | 'transcript_segments';
 
 export interface RealtimeBinding {

@@ -4,6 +4,7 @@ import {
   BookOpen,
   Dices,
   LayoutDashboard,
+  PartyPopper,
   Puzzle,
   ScrollText,
   Swords,
@@ -49,6 +50,11 @@ const navItems: NavItem[] = [
     href: routes.call,
     label: 'Call',
     icon: <Video className="h-5 w-5" aria-hidden="true" />,
+  },
+  {
+    href: routes.party,
+    label: 'Modo Festa',
+    icon: <PartyPopper className="h-5 w-5" aria-hidden="true" />,
   },
   {
     href: routes.friends,

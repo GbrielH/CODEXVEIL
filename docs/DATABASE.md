@@ -43,6 +43,17 @@ caminho é `{sistema}/{livro}/{hash}-{ext}`. Envia quem tem um exemplar do livro
 liberaram o livro. Não há política de UPDATE nem DELETE: a imagem não é sobrescrita. Testes em
 `packages/database/test/rls/ordem2.test.ts`. Aplicada em produção em 2026-11-12, depois do dry-run.
 
+## Modo Festa (2026-12-18)
+
+A migração `20261218100000_party_mode.sql` cria `party_rooms`, `party_players`, `party_rounds`,
+`party_submissions` e `party_votes`. A RLS só permite leitura a quem está na sala; a ação e o voto de
+outra pessoa só aparecem depois da revelação, e ação ocultada só para o mestre. Toda escrita passa por
+funções `party_*` (`security definer`, só `authenticated`) que travam a sala, conferem papel, fase e
+prazo (2 s de tolerância) e aumentam `party_rooms.version`, que está na publicação do Realtime. Não toca
+em tabela existente. Testes em `packages/database/test/rls/party.test.ts` e
+`packages/database/test/live/party.live.test.ts`. Detalhes em [`MODO_FESTA.md`](MODO_FESTA.md). Aplicada em produção
+em 2026-12-18, depois de um dry-run que listou só ela.
+
 ## Cyberpunk RED (2026-12-17)
 
 A migração `20261217100000_cyberpunk_red.sql` adiciona `rpg_systems.id = 'cyberpunk-red'`, amplia

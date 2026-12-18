@@ -1,5 +1,14 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-18 — Modo Festa
+
+- [x] Sala com código, lobby, heróis, loop completo, combate e fim, no site (mestre) e no app (jogador).
+- [x] Ação e voto ocultos no banco, funções transacionais e testes com dois usuários e com 8 jogadores.
+- [ ] Teste com duas contas de verdade: mestre no navegador e jogador num Android (rodada, empate,
+      combate, reconexão e tela final). Apagar os dados depois.
+- [ ] Fora do MVP: mestre IA, narração, voz, imagens, convidado sem conta, espectadores votando,
+      modo stream, bots, loja, progressão entre partidas e mais aventuras prontas.
+
 ## 2026-12-17 — Cyberpunk RED
 
 - [x] Sistema, criação, ficha, campanha, inimigos e tema no site e no app, com o livro importado.

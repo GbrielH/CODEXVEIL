@@ -1,11 +1,18 @@
 # Próximos passos
 
+## 2026-12-18 — Modo Festa
+
+1. [x] Regras, migração, funções, telas no site e no app, testes e documentação.
+2. [ ] Jogar uma partida de teste: mestre no PC, duas contas no celular. Apagar a sala depois.
+3. [ ] Depois do MVP, se fizer sentido: mais aventuras prontas, convidado sem conta e mestre IA (ver
+       o ponto de extensão em [`MODO_FESTA.md`](MODO_FESTA.md)).
+
 ## 2026-12-17 — Cyberpunk RED (sistema novo)
 
 1. [x] Módulo, extrator, migração, criação e ficha no site e no app, tema e documentação.
 2. [ ] Importar o livro em Meus livros (`livros-trabalho/out/cyberpunk-red.book.json`) e liberar na campanha.
 3. [ ] Teste ao vivo com duas contas no site e num Android; apagar os dados de teste.
-4. [ ] Modo Festa: RPG de grupo com sala por código, mestre no site e jogadores no app.
+4. [x] Modo Festa: RPG de grupo com sala por código, mestre no site e jogadores no app.
 
 Histórico: em 2026-12-17, o Cyberpunk RED entrou como sétimo sistema, com o conteúdo vindo só do livro
 importado por cada pessoa.

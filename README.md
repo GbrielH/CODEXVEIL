@@ -4,6 +4,8 @@ Plataforma de gerenciamento de RPG de mesa: campanhas, convites, fichas digitais
 
 O projeto suporta D&D 5e (SRD 5.2.1), Tormenta20, Assimilação RPG, Triangle Agency, Ordem Paranormal 2 (playtests), Cyberpunk RED (com o livro importado por cada pessoa) e O Som das Seis (CC BY-SA 4.0, de Ramon Mineiro), com módulos próprios e sem exigir uma reescrita da aplicação.
 
+Tem também o **Modo Festa**, um RPG rápido de grupo: o mestre narra pelo site na tela grande e os jogadores escrevem e votam as ações pelo app ([docs/MODO_FESTA.md](docs/MODO_FESTA.md)).
+
 ## Aplicações
 
 - **Web:** Next.js, responsiva e instalável como PWA, com todas as funcionalidades.

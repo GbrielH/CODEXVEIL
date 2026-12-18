@@ -67,6 +67,13 @@ podem servir a outros sistemas:
 
 `BookText` passou a mostrar citações (`> `) como caixas de "leia em voz alta".
 
+## Modo Festa (2026-12-18)
+
+Não é um sistema de RPG: é um modo de jogo à parte, sem ficha. As regras ficam em
+`packages/domain/src/party`, o acesso em `packages/database/src/queries/party.ts` e todo o estado mora
+no banco (`party_state`). Site (`/festa`, tela do mestre) e app (`/festa`, tela do jogador) só desenham
+e chamam as funções; o Realtime avisa pela versão da sala. Detalhes em [`MODO_FESTA.md`](MODO_FESTA.md).
+
 ## Adição de Cyberpunk RED (2026-12-17)
 
 `packages/rpg-systems/src/cyberpunk-red` é um módulo isolado: ficha JSON, regras, criação, pacote de

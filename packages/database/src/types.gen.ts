@@ -2193,6 +2193,320 @@ export type Database = {
           },
         ];
       };
+      party_players: {
+        Row: {
+          hero: string | null;
+          hp: number;
+          joined_at: string;
+          max_hp: number;
+          points: number;
+          room_id: string;
+          status: string;
+          user_id: string;
+        };
+        Insert: {
+          hero?: string | null;
+          hp?: number;
+          joined_at?: string;
+          max_hp?: number;
+          points?: number;
+          room_id: string;
+          status?: string;
+          user_id: string;
+        };
+        Update: {
+          hero?: string | null;
+          hp?: number;
+          joined_at?: string;
+          max_hp?: number;
+          points?: number;
+          room_id?: string;
+          status?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'party_players_room_id_fkey';
+            columns: ['room_id'];
+            isOneToOne: false;
+            referencedRelation: 'party_rooms';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'party_players_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      party_rooms: {
+        Row: {
+          closed_at: string | null;
+          code: string;
+          created_at: string;
+          enemy_damage: number | null;
+          enemy_hp: number | null;
+          enemy_max_hp: number | null;
+          enemy_name: string | null;
+          expires_at: string;
+          gm_id: string;
+          id: string;
+          mode: string;
+          phase_ends_at: string | null;
+          status: string;
+          timer_seconds: number;
+          title: string;
+          updated_at: string;
+          version: number;
+        };
+        Insert: {
+          closed_at?: string | null;
+          code: string;
+          created_at?: string;
+          enemy_damage?: number | null;
+          enemy_hp?: number | null;
+          enemy_max_hp?: number | null;
+          enemy_name?: string | null;
+          expires_at?: string;
+          gm_id: string;
+          id?: string;
+          mode?: string;
+          phase_ends_at?: string | null;
+          status?: string;
+          timer_seconds?: number;
+          title?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          closed_at?: string | null;
+          code?: string;
+          created_at?: string;
+          enemy_damage?: number | null;
+          enemy_hp?: number | null;
+          enemy_max_hp?: number | null;
+          enemy_name?: string | null;
+          expires_at?: string;
+          gm_id?: string;
+          id?: string;
+          mode?: string;
+          phase_ends_at?: string | null;
+          status?: string;
+          timer_seconds?: number;
+          title?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'party_rooms_gm_id_fkey';
+            columns: ['gm_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      party_rounds: {
+        Row: {
+          attack_total: number | null;
+          created_at: string;
+          enemy_damage: number | null;
+          heal: number | null;
+          hero_damage: number | null;
+          id: string;
+          kind: string;
+          number: number;
+          outcome: string | null;
+          result_text: string;
+          revealed: boolean;
+          roll: number | null;
+          room_id: string;
+          scene: string;
+          tied: string[];
+          winner_card: string | null;
+          winner_submission_id: string | null;
+        };
+        Insert: {
+          attack_total?: number | null;
+          created_at?: string;
+          enemy_damage?: number | null;
+          heal?: number | null;
+          hero_damage?: number | null;
+          id?: string;
+          kind: string;
+          number: number;
+          outcome?: string | null;
+          result_text?: string;
+          revealed?: boolean;
+          roll?: number | null;
+          room_id: string;
+          scene?: string;
+          tied?: string[];
+          winner_card?: string | null;
+          winner_submission_id?: string | null;
+        };
+        Update: {
+          attack_total?: number | null;
+          created_at?: string;
+          enemy_damage?: number | null;
+          heal?: number | null;
+          hero_damage?: number | null;
+          id?: string;
+          kind?: string;
+          number?: number;
+          outcome?: string | null;
+          result_text?: string;
+          revealed?: boolean;
+          roll?: number | null;
+          room_id?: string;
+          scene?: string;
+          tied?: string[];
+          winner_card?: string | null;
+          winner_submission_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'party_rounds_room_id_fkey';
+            columns: ['room_id'];
+            isOneToOne: false;
+            referencedRelation: 'party_rooms';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'party_rounds_winner_fkey';
+            columns: ['winner_submission_id'];
+            isOneToOne: false;
+            referencedRelation: 'party_submissions';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      party_submissions: {
+        Row: {
+          created_at: string;
+          hidden: boolean;
+          hidden_at: string | null;
+          hidden_reason: string | null;
+          id: string;
+          room_id: string;
+          round_id: string;
+          sort_key: number | null;
+          text: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          hidden?: boolean;
+          hidden_at?: string | null;
+          hidden_reason?: string | null;
+          id?: string;
+          room_id: string;
+          round_id: string;
+          sort_key?: number | null;
+          text: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          hidden?: boolean;
+          hidden_at?: string | null;
+          hidden_reason?: string | null;
+          id?: string;
+          room_id?: string;
+          round_id?: string;
+          sort_key?: number | null;
+          text?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'party_submissions_room_id_fkey';
+            columns: ['room_id'];
+            isOneToOne: false;
+            referencedRelation: 'party_rooms';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'party_submissions_round_id_fkey';
+            columns: ['round_id'];
+            isOneToOne: false;
+            referencedRelation: 'party_rounds';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'party_submissions_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      party_votes: {
+        Row: {
+          card: string | null;
+          created_at: string;
+          room_id: string;
+          round_id: string;
+          submission_id: string | null;
+          updated_at: string;
+          voter_id: string;
+        };
+        Insert: {
+          card?: string | null;
+          created_at?: string;
+          room_id: string;
+          round_id: string;
+          submission_id?: string | null;
+          updated_at?: string;
+          voter_id: string;
+        };
+        Update: {
+          card?: string | null;
+          created_at?: string;
+          room_id?: string;
+          round_id?: string;
+          submission_id?: string | null;
+          updated_at?: string;
+          voter_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'party_votes_room_id_fkey';
+            columns: ['room_id'];
+            isOneToOne: false;
+            referencedRelation: 'party_rooms';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'party_votes_round_id_fkey';
+            columns: ['round_id'];
+            isOneToOne: false;
+            referencedRelation: 'party_rounds';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'party_votes_submission_id_fkey';
+            columns: ['submission_id'];
+            isOneToOne: false;
+            referencedRelation: 'party_submissions';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'party_votes_voter_id_fkey';
+            columns: ['voter_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       plans: {
         Row: {
           created_at: string;
@@ -3641,6 +3955,140 @@ export type Database = {
           p_token_id: string;
           p_x: number;
           p_y: number;
+        };
+        Returns: undefined;
+      };
+      party_choose_winner: {
+        Args: {
+          p_room_id: string;
+          p_option: string;
+        };
+        Returns: undefined;
+      };
+      party_close_room: {
+        Args: {
+          p_room_id: string;
+        };
+        Returns: undefined;
+      };
+      party_combat_turn: {
+        Args: {
+          p_room_id: string;
+          p_seconds: number;
+        };
+        Returns: undefined;
+      };
+      party_create_room: {
+        Args: {
+          p_title?: string;
+          p_timer?: number;
+        };
+        Returns: string;
+      };
+      party_end_combat: {
+        Args: {
+          p_room_id: string;
+        };
+        Returns: undefined;
+      };
+      party_hide_submission: {
+        Args: {
+          p_submission_id: string;
+          p_hidden: boolean;
+          p_reason?: string;
+        };
+        Returns: undefined;
+      };
+      party_join: {
+        Args: {
+          p_code: string;
+        };
+        Returns: string;
+      };
+      party_my_rooms: {
+        Args: never;
+        Returns: unknown[];
+      };
+      party_open_voting: {
+        Args: {
+          p_room_id: string;
+          p_seconds: number;
+        };
+        Returns: undefined;
+      };
+      party_open_writing: {
+        Args: {
+          p_room_id: string;
+          p_seconds: number;
+        };
+        Returns: undefined;
+      };
+      party_pick_hero: {
+        Args: {
+          p_room_id: string;
+          p_hero: string;
+        };
+        Returns: undefined;
+      };
+      party_remove_player: {
+        Args: {
+          p_room_id: string;
+          p_user_id: string;
+        };
+        Returns: undefined;
+      };
+      party_reveal: {
+        Args: {
+          p_room_id: string;
+        };
+        Returns: undefined;
+      };
+      party_roll: {
+        Args: {
+          p_room_id: string;
+        };
+        Returns: number;
+      };
+      party_set_result: {
+        Args: {
+          p_room_id: string;
+          p_text: string;
+        };
+        Returns: undefined;
+      };
+      party_start_combat: {
+        Args: {
+          p_room_id: string;
+          p_enemy: string;
+          p_hp: number;
+          p_damage: number;
+        };
+        Returns: undefined;
+      };
+      party_start_scene: {
+        Args: {
+          p_room_id: string;
+          p_scene: string;
+        };
+        Returns: undefined;
+      };
+      party_state: {
+        Args: {
+          p_room_id: string;
+        };
+        Returns: Json;
+      };
+      party_submit: {
+        Args: {
+          p_room_id: string;
+          p_text: string;
+        };
+        Returns: undefined;
+      };
+      party_vote: {
+        Args: {
+          p_room_id: string;
+          p_option: string;
         };
         Returns: undefined;
       };

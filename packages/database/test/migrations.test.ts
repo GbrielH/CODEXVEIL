@@ -92,6 +92,7 @@ describe('migrações', () => {
       'encounter_combatants',
       'encounters',
       'map_tokens',
+      'party_rooms',
       'session_blocks',
       'session_entities',
       'session_maps',

@@ -8,8 +8,8 @@ import {
 } from '@codexveil/database';
 import { formatInviteCode } from '@codexveil/domain';
 import { summarizeSheet } from '@codexveil/rpg-systems';
-import { useRouter } from 'expo-router';
-import { CalendarClock, Mail, ScrollText, Swords } from 'lucide-react-native';
+import { useRouter, type Href } from 'expo-router';
+import { CalendarClock, Mail, PartyPopper, ScrollText, Swords } from 'lucide-react-native';
 import { View } from 'react-native';
 import { CampaignCoverCard } from '@/components/campaign-cover-card';
 import { CharacterAvatar } from '@/components/character-avatar';
@@ -22,7 +22,6 @@ import { useAsyncData } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
-
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'medium',
@@ -79,16 +78,20 @@ export default function DashboardScreen() {
     false;
 
   return (
-    <Screen
-      title={`Olá, ${firstName}`}
-      refreshing={refreshing}
-      onRefresh={reload}
-    >
+    <Screen title={`Olá, ${firstName}`} refreshing={refreshing} onRefresh={reload}>
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
       {data ? (
         <>
-
-
+          <ListRow
+            leading={
+              <IconBubble tone="brand">
+                <PartyPopper size={18} color={colors.fgAccent} />
+              </IconBubble>
+            }
+            title="Modo Festa"
+            subtitle="Entre com o código da sala e jogue pelo celular."
+            onPress={() => router.push('/festa' as Href)}
+          />
           {nextSession ? (
             <ListRow
               leading={

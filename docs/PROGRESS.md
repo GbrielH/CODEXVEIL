@@ -1,5 +1,26 @@
 # Progresso do Codexveil
 
+## 2026-12-18 — Modo Festa
+
+- **RPG de grupo rápido:** o mestre cria a sala no site e conduz pela tela grande; os jogadores entram
+  pelo app com um código de 5 caracteres, escolhem um de 8 heróis originais, escrevem a ação, votam
+  na melhor e veem o d20, os PV e os pontos ao vivo. Site também serve de reserva para o jogador.
+- **Loop no servidor:** lobby → cena → escrevendo → votando → revelando → resultado, com empate
+  decidido pelo mestre, ação ofensiva ocultável e combate com 8 cartas (4 de apoio, 4 de defesa).
+- **Banco:** `20261218100000_party_mode.sql`, com 5 tabelas só de leitura pela RLS e 20 funções que
+  conferem papel, fase e prazo. Ação e voto alheios só aparecem na revelação.
+- **Testes:** 10 no PGlite (dois usuários pela API, prazo, empate, ocultação, combate, sala encerrada
+  e 8 jogadores em 4 rodadas), 4 das regras e 7 ao vivo contra o Supabase real (`party.live.test.ts`):
+  8 jogadores, dois usuários pela API direta, Realtime, empate, combate e sala encerrada. Passaram
+  todos; as 10 contas temporárias foram apagadas e a consulta depois mostrou 0 contas de teste e 0 salas.
+- **Migração aplicada** em produção em 2026-12-18, depois do dry-run que listou só ela: 5 tabelas, 20
+  funções e `party_rooms` no Realtime.
+- **Não verificado:** a partida com contas reais no navegador e num Android.
+- **Verificações:** `pnpm check` 20/20 (domain 116, banco 283 + 18 ao vivo pulados, rpg-systems 428,
+  web 51, ui 37, validation 19) e `pnpm build` 2/2 (web e Android/Hermes). O dry-run listou só a
+  migração desta rodada, no projeto CODEXVEIL.
+- Regras, cartas e números em [`MODO_FESTA.md`](MODO_FESTA.md).
+
 ## 2026-12-17 — Cyberpunk RED
 
 - **Sétimo sistema**, no site e no app: criação nos três métodos do livro, ficha (Jogo, Perícias, Chrome, NET,

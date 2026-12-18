@@ -77,6 +77,8 @@ function RootNavigator() {
             options={{ title: 'Novo personagem', presentation: 'modal' }}
           />
           <Stack.Screen name="(app)/sessao/[id]/index" options={{ title: 'Sessão' }} />
+          <Stack.Screen name="(app)/festa/index" options={{ title: 'Modo Festa' }} />
+          <Stack.Screen name="(app)/festa/[id]" options={{ title: 'Modo Festa' }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="(auth)/entrar" options={{ headerShown: false }} />
