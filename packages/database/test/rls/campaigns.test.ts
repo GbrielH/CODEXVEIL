@@ -122,6 +122,7 @@ describe('acesso anônimo', () => {
     );
     expect(systems).toEqual([
       { id: 'assimilacao' },
+      { id: 'cyberpunk-red' },
       { id: 'dnd5e' },
       { id: 'ordem2' },
       { id: 'som-das-seis' },

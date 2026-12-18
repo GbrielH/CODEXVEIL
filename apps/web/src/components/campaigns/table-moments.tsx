@@ -22,6 +22,7 @@ const DOWN_HINT: Record<string, string> = {
   tormenta20: 'Você está sangrando: no início do seu turno, faça um teste de Constituição.',
   ordem2: 'Faça o teste de lesão (Físico + Vigor) na ficha.',
   assimilacao: 'A Saúde chegou ao fim. Fale com o mestre sobre o destino do personagem.',
+  'cyberpunk-red': 'Mortalmente ferido: faça o Teste de Morte na ficha no início de cada turno.',
 };
 
 type Moment =

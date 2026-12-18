@@ -1,5 +1,40 @@
 # Progresso do Codexveil
 
+## 2026-12-17 — Cyberpunk RED
+
+- **Sétimo sistema**, no site e no app: criação nos três métodos do livro, ficha (Jogo, Perícias, Chrome, NET,
+  Equipamento e Evolução), regras de campanha, inimigos, leitor do livro e tema neon próprio.
+- **Nada do livro no repositório:** o extrator `scripts/books/cyberpunk_red.py` gera o pacote a partir do
+  PDF e cada pessoa importa o seu. Sem o livro, a criação não abre.
+- **Pacote gerado e conferido:** 945 entradas aceitas pelo leitor. Com ele, os 10 papéis montam ficha válida
+  nos três métodos e os 377 itens da loja são comprados sem erro (ensaio local, fora do repositório).
+- **Mesmo código de mesa nas duas telas** (`play.ts`): teste, ataque, munição, lesão, loja e terapia.
+- **Banco:** `20261217100000_cyberpunk_red.sql` registra o sistema e os tipos de entrada; o capítulo do
+  mestre só é lido por mestres, com teste. O dry-run listou só ela.
+- **Verificações:** `pnpm check` 20/20 (rpg-systems 428, banco 273 + 11 ao vivo pulados, domain 112,
+  web 51, ui 37, validation 19) e `pnpm build` 2/2 (web e Android/Hermes).
+- **Não verificado:** telas no navegador e num Android, e o livro importado no Supabase real.
+- Regras da casa e limites em [`CYBERPUNK_RED.md`](CYBERPUNK_RED.md).
+
+## 2026-12-17 — Moreau e Kallyanach: escolhas da raça
+
+- **Mesma causa do Golem desperto:** os exemplares importados de Ameaças de Arton não traziam as opções
+  de forma estruturada. O leitor do Tormenta20 (versão 3) as monta a partir do texto do próprio livro;
+  cada exemplar se corrige sozinho na próxima visita do dono.
+- **Moreau:** 12 heranças, cada uma com atributo, deslocamento e tamanho próprios, mais +1 em dois
+  atributos. As habilidades de herança que estavam soltas na raça saíram da lista geral.
+- **Kallyanach:** +2 em um atributo ou +1 em dois, e duas das seis bênçãos.
+- **Ficha (site e app):** o cartão que troca as escolhas do Golem agora serve a qualquer raça com opções
+  no livro, inclusive as que pedem mais de uma.
+- **Bônus automáticos:** Escamas Elementais (+2 na Defesa), Crocodilo (+1 na Defesa, +2 em
+  Furtividade) e as perícias fixas das heranças da Coruja, Serpente, Coelho, Gato, Leão e Morcego.
+- **Continuam só como texto:** armas naturais, magias concedidas, voo e escalada, reduções de dano e as
+  duas perícias à escolha da Raposa.
+- **Ensaio** com cópias de leitura dos dois exemplares reais: 12 heranças, 2 bônus e 6 bênçãos nos dois.
+- **Verificações:** `pnpm check` 20/20 (rpg-systems 396) e `pnpm build` 2/2 (web e Android/Hermes).
+- **Não verificado:** as telas no navegador e num Android, e a atualização do livro no Supabase real.
+- Sem migração. Nenhuma ficha em produção usa essas raças.
+
 ## 2026-12-16 — Golem desperto: chassi, fonte de energia e tamanho
 
 - **Causa:** não foi regressão da rodada de 2026-12-10 (`cb07838`). O assistente sempre soube pedir as

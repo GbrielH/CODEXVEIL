@@ -1,12 +1,23 @@
 # Próximos passos
 
+## 2026-12-17 — Cyberpunk RED (sistema novo)
+
+1. [x] Módulo, extrator, migração, criação e ficha no site e no app, tema e documentação.
+2. [ ] Importar o livro em Meus livros (`livros-trabalho/out/cyberpunk-red.book.json`) e liberar na campanha.
+3. [ ] Teste ao vivo com duas contas no site e num Android; apagar os dados de teste.
+4. [ ] Modo Festa: RPG de grupo com sala por código, mestre no site e jogadores no app.
+
+Histórico: em 2026-12-17, o Cyberpunk RED entrou como sétimo sistema, com o conteúdo vindo só do livro
+importado por cada pessoa.
+
 ## 2026-12-16 — Golem desperto: chassi, fonte e tamanho
 
 1. [x] Ler as opções do texto dos livros já importados (leitor do Tormenta20 na versão 2).
 2. [x] Cartão na ficha para ver e trocar as escolhas; fonte Sagrada com a magia.
 3. [ ] Reteste ao vivo: aviso de livro atualizado, Golem desperto de teste, combinação proibida,
        Defesa e deslocamento, troca pela ficha; apagar o teste.
-4. [ ] Corrigir do mesmo jeito Moreau e Kallyanach.
+4. [x] Corrigir do mesmo jeito Moreau e Kallyanach (2026-12-17).
+5. [ ] Reteste ao vivo: criar um Moreau e um Kallyanach de teste, trocar as escolhas e apagar.
 
 Histórico: em 2026-12-16, o seletor do Golem desperto passou a funcionar com os livros já importados,
 no primeiro uso real da atualização automática.
@@ -191,7 +202,7 @@ de raça. Automatizar depois, no mesmo molde dos bônus que a ficha já calcula
 (`packages/rpg-systems/src/tormenta20/bonuses.ts` e `grants.ts`):
 
 - **Defesa e penalidade de armadura:** chassi de ferro (+2 na Defesa, penalidade de armadura –2);
-  Escamas Elementais do Kallyanach (+2 na Defesa).
+  Escamas Elementais do Kallyanach (+2 na Defesa). **Feito.**
 - **Armas naturais como ataque na ficha:** garras, mordida, chifres, cascos e cauda (dano, crítico,
   tipo e o ataque extra por 1 PM): heranças do Moreau, Armamento Kallyanach.
 - **Magias concedidas:** fonte de energia sagrada do golem (magia divina de 1º círculo à escolha,

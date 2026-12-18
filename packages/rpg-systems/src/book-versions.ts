@@ -9,8 +9,10 @@
 export const BOOK_PARSER_VERSIONS: Readonly<Record<string, number>> = {
   dnd5e: 1,
   // 2: escolhas do Golem desperto (chassi, fonte de energia e tamanho) lidas do texto do livro.
-  tormenta20: 2,
+  // 3: o mesmo para Moreau (herança) e Kallyanach (bônus de atributo e bênçãos).
+  tormenta20: 3,
   assimilacao: 1,
   'triangle-agency': 1,
   ordem2: 1,
+  'cyberpunk-red': 1,
 };

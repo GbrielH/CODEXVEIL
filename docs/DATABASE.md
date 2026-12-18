@@ -43,6 +43,14 @@ caminho é `{sistema}/{livro}/{hash}-{ext}`. Envia quem tem um exemplar do livro
 liberaram o livro. Não há política de UPDATE nem DELETE: a imagem não é sobrescrita. Testes em
 `packages/database/test/rls/ordem2.test.ts`. Aplicada em produção em 2026-11-12, depois do dry-run.
 
+## Cyberpunk RED (2026-12-17)
+
+A migração `20261217100000_cyberpunk_red.sql` adiciona `rpg_systems.id = 'cyberpunk-red'`, amplia
+`book_entries_kind_check` com `cp_role`, `cp_gear`, `cp_cyberware`, `cp_program`, `cp_injury`,
+`cp_lifepath`, `cp_table` e `cp_gm`, e atualiza `private.can_read_book_entry`: jogadores da campanha com
+o livro liberado leem todos, menos `cp_gm` (capítulo do mestre). Só acrescenta; não altera dados. Teste em
+`packages/database/test/rls/cyberpunk-red.test.ts`. O dry-run listou só ela.
+
 ## O Som das Seis (2026-12-10)
 
 A migração `20261210130000_som_das_seis.sql` adiciona só a referência

@@ -30,6 +30,7 @@ import { BookCopy } from './book-copy';
 import { BookEntryView } from './book-entry-view';
 import { AssimilacaoEntryView } from './assimilacao-entry-view';
 import { T20BookEntryView } from './t20-entry-view';
+import { CyberpunkEntryView } from './cyberpunk-entry-view';
 import { TriangleEntryView } from './triangle-entry-view';
 import { Ordem2EntryView } from './ordem2-entry-view';
 import { Ordem2MissionStart } from './ordem2-mission-start';
@@ -316,6 +317,8 @@ export async function BookEntryScreen({
               pack={{ id: reader.pack.id, bookKey: reader.pack.bookKey }}
               campaignId={reader.campaignId}
             />
+          ) : reader.pack.systemId === 'cyberpunk-red' ? (
+            <CyberpunkEntryView kind={kind} data={entry.data} />
           ) : reader.pack.systemId === 'triangle-agency' ? (
             <TriangleEntryView kind={kind} data={entry.data} />
           ) : reader.pack.systemId === 'assimilacao' ? (

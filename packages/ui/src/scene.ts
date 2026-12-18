@@ -216,6 +216,68 @@ export function frontierSceneSvg(seed: string): string {
   ].join('');
 }
 
+/**
+ * Cidade de neon à noite (Cyberpunk RED): arranha-céus, letreiros abstratos, trânsito aéreo e
+ * chuva fina. Desenho próprio, sem arte do livro nem de outras obras.
+ */
+export function neonCitySceneSvg(seed: string): string {
+  const rand = random(`neon:${seed || 'codexveil'}`);
+  const neon = ['#FF3B5C', '#21E6E6', '#FFD23F', '#B14CFF'];
+  const pick = () => neon[Math.floor(rand() * neon.length)]!;
+  const horizon = H * 0.82;
+  const row = (count: number, low: number, high: number, lit: number) => {
+    let bodies = '';
+    let lights = '';
+    for (let i = 0; i < count; i++) {
+      const width = (W / count) * (0.75 + rand() * 0.6);
+      const x = (W / count) * i - width * 0.1;
+      const height = low + rand() * (high - low);
+      const top = horizon - height;
+      bodies += `<rect x="${r1(x)}" y="${r1(top)}" width="${r1(width)}" height="${r1(H - top)}"/>`;
+      if (rand() < 0.4)
+        bodies += `<rect x="${r1(x + width * 0.45)}" y="${r1(top - 26)}" width="2" height="26"/>`;
+      for (let n = 0; n < lit; n++)
+        lights += `<rect x="${r1(x + 5 + rand() * (width - 14))}" y="${r1(top + 10 + rand() * (height - 20))}" width="${r1(3 + rand() * 6)}" height="2.4" fill="${rand() < 0.7 ? '#FFE3B0' : pick()}" opacity="${r1(0.4 + rand() * 0.5)}"/>`;
+      if (lit && rand() < 0.45)
+        lights += `<rect x="${r1(x + width * 0.2)}" y="${r1(top + 16)}" width="${r1(6 + rand() * 6)}" height="${r1(30 + rand() * 46)}" rx="2" fill="${pick()}" opacity=".85"/>`;
+    }
+    return { bodies, lights };
+  };
+  const far = row(16, 90, 210, 0);
+  const near = row(9, 110, 290, 11);
+  let rain = '';
+  for (let i = 0; i < 46; i++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    rain += `<path d="M${r1(x)} ${r1(y)} l-4 18"/>`;
+  }
+  let traffic = '';
+  for (let i = 0; i < 9; i++)
+    traffic += `<rect x="${r1(rand() * W)}" y="${r1(60 + rand() * 150)}" width="${r1(10 + rand() * 26)}" height="1.6" fill="${pick()}" opacity=".7"/>`;
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">`,
+    '<defs>',
+    '<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07060F"/><stop offset=".5" stop-color="#2A0D33"/><stop offset=".8" stop-color="#8E1538"/><stop offset="1" stop-color="#1A0B18"/></linearGradient>',
+    '<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#21E6E6" stop-opacity=".28"/><stop offset="1" stop-color="#21E6E6" stop-opacity="0"/></linearGradient>',
+    '</defs>',
+    `<rect width="${W}" height="${H}" fill="url(#s)"/>`,
+    `<g fill="#3A1030" opacity=".85">${far.bodies}</g>`,
+    traffic,
+    `<g fill="#0B0912">${near.bodies}</g>`,
+    near.lights,
+    `<rect y="${r1(horizon)}" width="${W}" height="${r1(H - horizon)}" fill="#0A0810"/>`,
+    `<rect y="${r1(horizon)}" width="${W}" height="${r1(H - horizon)}" fill="url(#w)"/>`,
+    `<rect y="${r1(horizon)}" width="${W}" height="1.6" fill="#21E6E6" opacity=".7"/>`,
+    `<g stroke="#BFEFFF" stroke-width="1" opacity=".18">${rain}</g>`,
+    '</svg>',
+  ].join('');
+}
+
+/** A cidade de neon como `data:` URL. */
+export function neonCitySceneDataUrl(seed: string): string {
+  return `data:image/svg+xml;utf8,${encodeURIComponent(neonCitySceneSvg(seed))}`;
+}
+
 /** A cena de faroeste como `data:` URL. */
 export function frontierSceneDataUrl(seed: string): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(frontierSceneSvg(seed))}`;

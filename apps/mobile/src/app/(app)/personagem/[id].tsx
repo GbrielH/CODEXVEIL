@@ -17,9 +17,11 @@ import { parseT20Sheet } from '@codexveil/rpg-systems/tormenta20';
 import { parseAssimilacaoSheet } from '@codexveil/rpg-systems/assimilacao';
 import { parseTriangleAgencySheet } from '@codexveil/rpg-systems/triangle-agency';
 import { parseOrdem2Sheet } from '@codexveil/rpg-systems/ordem2';
+import { parseCyberpunkSheet, roleSummary } from '@codexveil/rpg-systems/cyberpunk-red';
 import { AssimilacaoMobileSheet } from '@/components/assimilacao/sheet';
 import { TriangleAgencyMobileSheet } from '@/components/triangle-agency/sheet';
 import { Ordem2MobileSheet } from '@/components/ordem2/sheet';
+import { CyberpunkMobileSheet } from '@/components/cyberpunk-red/sheet';
 import { DeleteCharacterCard } from '@/components/sheet/delete-character';
 import { SomDasSeisMobileSheet } from '@/components/som-das-seis/sheet';
 import { parseSdsSheet } from '@codexveil/rpg-systems/som-das-seis';
@@ -30,7 +32,12 @@ import { SheetScreen } from '@/components/sheet/sheet-screen';
 import { Screen } from '@/components/ui/screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { T20MobileSheet } from '@/components/t20/sheet';
-import { sheetAssimilacaoSources, sheetBookSources, sheetT20Sources } from '@/lib/books';
+import {
+  sheetAssimilacaoSources,
+  sheetBookSources,
+  sheetCyberpunkBook,
+  sheetT20Sources,
+} from '@/lib/books';
 import { useAsyncData } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
@@ -67,8 +74,13 @@ export default function CharacterScreen() {
       character.systemId === 'assimilacao'
         ? await sheetAssimilacaoSources(supabase, userId, character)
         : [];
+    const cyberpunkBook =
+      character.systemId === 'cyberpunk-red'
+        ? await sheetCyberpunkBook(supabase, userId, character)
+        : null;
     return {
       assimBooks,
+      cyberpunkBook,
       character,
       resources,
       conditions,
@@ -142,6 +154,63 @@ export default function CharacterScreen() {
                 portraitPath={data.character.portraitPath}
               />
             ) : null}
+            </>
+          }
+        />
+        <GhostAura active={isDown(data.resources)} />
+      </>
+    );
+  }
+  if (data.character.systemId === 'cyberpunk-red' && data.cyberpunkBook) {
+    let cyberpunkSheet;
+    try {
+      cyberpunkSheet = parseCyberpunkSheet(data.character.sheet);
+    } catch {
+      return (
+        <ErrorState message="Os dados desta ficha não seguem o formato do Cyberpunk RED. Nada foi alterado." />
+      );
+    }
+    const access = characterAccessInput(data.character);
+    return (
+      <>
+        <Stack.Screen options={{ title: data.character.name }} />
+        <CyberpunkMobileSheet
+          key={data.character.id}
+          character={{
+            id: data.character.id,
+            name: data.character.name,
+            version: data.character.version,
+          }}
+          campaignId={data.character.campaign?.id ?? null}
+          sheet={cyberpunkSheet}
+          resources={data.resources}
+          book={data.cyberpunkBook}
+          canEditSheet={canEditCharacterSheet(access)}
+          canEditPlay={canEditCharacterPlayState(access)}
+          extras={
+            <>
+              <CharacterExtras
+                characterId={data.character.id}
+                campaignId={data.character.campaign?.id ?? null}
+                isOwner={data.character.viewer.isOwner}
+                imageInput={{
+                  system: 'Cyberpunk RED (futuro sombrio, Night City)',
+                  name: data.character.name,
+                  species: 'Humano com implantes cibernéticos',
+                  className: roleSummary(cyberpunkSheet),
+                  age: cyberpunkSheet.identity.age,
+                  appearance: cyberpunkSheet.identity.appearance,
+                  personality: cyberpunkSheet.identity.personality,
+                  backstory: cyberpunkSheet.identity.backstory,
+                }}
+              />
+              {data.character.viewer.isOwner ? (
+                <DeleteCharacterCard
+                  characterId={data.character.id}
+                  name={data.character.name}
+                  portraitPath={data.character.portraitPath}
+                />
+              ) : null}
             </>
           }
         />

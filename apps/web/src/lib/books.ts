@@ -36,6 +36,12 @@ import {
   ORDEM2_PLAYER_BOOK_KINDS,
   ordem2BookEntryKindLabels,
 } from '@codexveil/rpg-systems/ordem2';
+import {
+  CYBERPUNK_BOOK_ENTRY_KINDS,
+  CYBERPUNK_PLAYER_BOOK_KINDS,
+  buildCpBook,
+  cyberpunkBookEntryKindLabels,
+} from '@codexveil/rpg-systems/cyberpunk-red';
 import { uuidSchema } from '@codexveil/validation';
 
 /** Livros liberados na campanha (os do dono que ele marcou nas regras de criação). */
@@ -119,6 +125,14 @@ export const BOOK_KIND_SLUGS: Record<string, string> = {
   creature: 'criaturas',
   map: 'mapas',
   handout: 'imagens',
+  cp_role: 'papeis',
+  cp_gear: 'equipamentos',
+  cp_cyberware: 'cyberware',
+  cp_program: 'programas',
+  cp_injury: 'lesoes',
+  cp_lifepath: 'lifepath',
+  cp_table: 'alcances',
+  cp_gm: 'mestre',
 };
 
 export function bookKindFromSlug(slug: string): string | undefined {
@@ -140,7 +154,9 @@ export function bookKindLabel(
           ? triangleBookEntryKindLabels
           : systemId === 'ordem2'
             ? ordem2BookEntryKindLabels
-            : bookEntryKindLabels;
+            : systemId === 'cyberpunk-red'
+              ? cyberpunkBookEntryKindLabels
+              : bookEntryKindLabels;
   return labels[kind]?.[form] ?? kind;
 }
 
@@ -190,7 +206,9 @@ export async function loadBookReader(
                   ? [...TRIANGLE_BOOK_ENTRY_KINDS]
                   : pack.systemId === 'ordem2'
                     ? [...ORDEM2_BOOK_ENTRY_KINDS]
-                    : [...BOOK_ENTRY_KINDS],
+                    : pack.systemId === 'cyberpunk-red'
+                      ? [...CYBERPUNK_BOOK_ENTRY_KINDS]
+                      : [...BOOK_ENTRY_KINDS],
           canCopy: false,
         }
       : null;
@@ -222,6 +240,10 @@ export async function loadBookReader(
   const ordemKinds = readAll
     ? [...ORDEM2_BOOK_ENTRY_KINDS]
     : ['section', ...ORDEM2_PLAYER_BOOK_KINDS];
+  // Cyberpunk RED: o capítulo de condução do jogo (`cp_gm`) é do mestre.
+  const cyberpunkKinds = readAll
+    ? [...CYBERPUNK_BOOK_ENTRY_KINDS]
+    : ['section', ...CYBERPUNK_PLAYER_BOOK_KINDS];
   return {
     pack,
     kinds:
@@ -233,7 +255,9 @@ export async function loadBookReader(
             ? triangleKinds
             : pack.systemId === 'ordem2'
               ? ordemKinds
-              : visibleBookKinds(pack.category, readAll),
+              : pack.systemId === 'cyberpunk-red'
+                ? cyberpunkKinds
+                : visibleBookKinds(pack.category, readAll),
     campaignId: campaign.id,
     canCopy: isGm && campaign.status === 'active',
   };
@@ -268,4 +292,21 @@ export async function loadAssimilacaoSources(
     ASSIMILACAO_PLAYER_BOOK_KINDS,
   );
   return sources.map(({ book, entries }) => ({ book, entries }));
+}
+
+/**
+ * Conteúdo do Cyberpunk RED para a criação e a ficha, já indexado. O texto longo das habilidades
+ * de papel fica de fora (está no leitor do livro), para a página não carregar o que não mostra.
+ */
+export async function loadCyberpunkBook(
+  client: CodexveilClient,
+  packs: readonly BookPackSummary[],
+  kinds: readonly string[] = CYBERPUNK_PLAYER_BOOK_KINDS,
+) {
+  const sources = await loadBookSources(client, packsOfSystem(packs, 'cyberpunk-red'), kinds);
+  const book = buildCpBook(sources.flatMap((source) => source.entries));
+  return {
+    ...book,
+    roles: book.roles.map((role) => ({ ...role, data: { ...role.data, ability: '' } })),
+  };
 }

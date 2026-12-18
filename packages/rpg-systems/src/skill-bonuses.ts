@@ -2,6 +2,9 @@
  * Perícias da ficha com o bônus já somado, para o painel de rolagem (site e app): escolher uma
  * perícia monta "1d20+bônus" sozinho.
  */
+import { CP_STATS, cpStatLabels } from './cyberpunk-red/data';
+import { computeCyberpunkDerived, listSkills } from './cyberpunk-red/rules';
+import { parseCyberpunkSheet } from './cyberpunk-red/sheet';
 import { ABILITIES, abilityLabels, abilityModifier } from './dnd5e/abilities';
 import { SKILLS, skillDefinitions } from './dnd5e/skills';
 import { computeDnd5eDerived } from './dnd5e/derived';
@@ -27,6 +30,8 @@ export function systemDiceDefaults(systemId: string): { expression: string; skil
     case 'dnd5e':
     case 'tormenta20':
       return { expression: '1d20', skillDie: 20 };
+    case 'cyberpunk-red':
+      return { expression: '1d10', skillDie: 10 };
     case 'triangle-agency':
       return { expression: '6d4', skillDie: 4 };
     case 'som-das-seis':
@@ -62,6 +67,12 @@ export function characterSkillBonuses(
         attribute: t20AttributeLabels[value.attribute].name,
       }));
     }
+    if (systemId === 'cyberpunk-red')
+      return listSkills(parseCyberpunkSheet(sheet)).map((value) => ({
+        label: value.label,
+        bonus: value.total,
+        attribute: cpStatLabels[value.stat].name,
+      }));
     if (systemId === 'som-das-seis') {
       // Antecedentes: 1d6 + pontos contra o alvo (7 por padrão).
       const parsed = parseSdsSheet(sheet);
@@ -98,6 +109,10 @@ export function characterAttributeBonuses(
         label: t20AttributeLabels[attribute].name,
         bonus: derived.attributes[attribute],
       }));
+    }
+    if (systemId === 'cyberpunk-red') {
+      const { stats } = computeCyberpunkDerived(parseCyberpunkSheet(sheet));
+      return CP_STATS.map((key) => ({ label: cpStatLabels[key].name, bonus: stats[key] }));
     }
     if (systemId === 'som-das-seis') {
       const parsed = parseSdsSheet(sheet);

@@ -1,0 +1,716 @@
+'use client';
+
+import {
+  CP_DIFFICULTIES,
+  actionPenaltyFor,
+  addInjury,
+  afterAttack,
+  applyDamage,
+  applyHealing,
+  attackModes,
+  attackOptions,
+  cpAttackModeLabels,
+  cpWoundLabels,
+  deathSave,
+  planAttack,
+  reloadWeapon,
+  restDay,
+  rollAttackDamage,
+  rollCheck,
+  rollInjury,
+  signed,
+  soloEffect,
+  woundState,
+  type CpAttackMode,
+  type CpAttackOption,
+  type CpCheck,
+  type CpDamageRoll,
+} from '@codexveil/rpg-systems/cyberpunk-red';
+import { Crosshair, HeartPulse, Minus, Plus, Shield, Skull } from 'lucide-react';
+import { useId, useState } from 'react';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader } from '@/components/ui/card';
+import { CheckboxField, SelectField, TextField } from '@/components/ui/field';
+import { SavedNumber, Stat, type CpSheetApi } from './api';
+
+/** Ajustes do próximo teste, divididos entre Jogo, Perícias e NET. */
+export interface CpSituation {
+  dv: number;
+  modifier: number;
+  luck: number;
+  /** Desconta a penalidade atual de ferimento e lesões. */
+  penalty: boolean;
+}
+interface TabProps {
+  api: CpSheetApi;
+  situation: CpSituation;
+  onSituation: (value: CpSituation) => void;
+}
+export const penaltyOf = (api: CpSheetApi, situation: CpSituation): number =>
+  situation.penalty ? actionPenaltyFor(api.sheet, api.hp, api.derived.maxHp) : 0;
+const whole = (value: string, min: number, max: number) =>
+  Math.min(max, Math.max(min, Math.trunc(Number(value) || 0)));
+
+export function SituationCard({
+  api,
+  situation,
+  onSituation,
+  withDv = true,
+}: TabProps & { withDv?: boolean }) {
+  const id = useId();
+  const luck = api.luck?.current ?? 0;
+  const wound = actionPenaltyFor(api.sheet, api.hp, api.derived.maxHp);
+  return (
+    <Card>
+      <CardHeader
+        title="Próximo teste"
+        description="STAT + perícia + 1d10 precisa passar da DV; empate falha. A Sorte é gasta ao rolar."
+      />
+      <div className="grid items-end gap-3 sm:grid-cols-4">
+        {withDv ? (
+          <SelectField
+            id={`${id}-dv`}
+            label="DV"
+            value={String(situation.dv)}
+            onChange={(event) => onSituation({ ...situation, dv: Number(event.target.value) })}
+          >
+            <option value={0}>Sem DV</option>
+            {CP_DIFFICULTIES.map((item) => (
+              <option key={item.dv} value={item.dv}>
+                {item.dv} · {item.label}
+              </option>
+            ))}
+          </SelectField>
+        ) : null}
+        <TextField
+          id={`${id}-modifier`}
+          label="Modificador"
+          type="number"
+          min={-20}
+          max={20}
+          value={situation.modifier}
+          onChange={(event) =>
+            onSituation({ ...situation, modifier: whole(event.target.value, -20, 20) })
+          }
+        />
+        <TextField
+          id={`${id}-luck`}
+          label={`Sorte (${luck} restantes)`}
+          type="number"
+          min={0}
+          max={luck}
+          value={Math.min(situation.luck, luck)}
+          onChange={(event) =>
+            onSituation({ ...situation, luck: whole(event.target.value, 0, luck) })
+          }
+        />
+        <CheckboxField
+          id={`${id}-penalty`}
+          label={wound ? `Penalidade de −${wound}` : 'Sem penalidade agora'}
+          checked={situation.penalty && wound > 0}
+          disabled={!wound}
+          onChange={(event) => onSituation({ ...situation, penalty: event.target.checked })}
+        />
+      </div>
+    </Card>
+  );
+}
+
+/** Resultado de um teste com o crítico e o alvo. */
+export function CheckResult({ check }: { check: CpCheck }) {
+  return (
+    <div aria-live="polite" className="flex flex-wrap items-center gap-3">
+      <span className="tabular text-3xl font-semibold text-fg-accent">{check.total}</span>
+      <div className="text-sm">
+        <p className="font-medium text-fg">{check.label}</p>
+        <p className="text-fg-muted">
+          d10: {check.dice.join(check.critical === 'falha' ? ' − ' : ' + ')} · bônus{' '}
+          {signed(check.bonus)}
+          {check.target !== null ? ` · alvo ${check.target}` : ''}
+        </p>
+      </div>
+      {check.critical ? (
+        <Badge tone={check.critical === 'sucesso' ? 'success' : 'danger'}>
+          {check.critical === 'sucesso' ? 'Sucesso crítico' : 'Falha crítica'}
+        </Badge>
+      ) : null}
+      {check.success !== null ? (
+        <Badge tone={check.success ? 'success' : 'danger'}>
+          {check.success ? 'Passou' : 'Falhou'}
+        </Badge>
+      ) : null}
+    </div>
+  );
+}
+
+export function PlayTab(props: TabProps) {
+  return (
+    <div className="flex flex-col gap-6">
+      <VitalsCard api={props.api} />
+      <SituationCard {...props} withDv={false} />
+      <AttackCard {...props} />
+      <InjuriesCard api={props.api} />
+    </div>
+  );
+}
+
+function VitalsCard({ api }: { api: CpSheetApi }) {
+  const id = useId();
+  const { sheet, derived, hp, canPlay, busy } = api;
+  const [amount, setAmount] = useState(0);
+  const [location, setLocation] = useState<'body' | 'head'>('body');
+  const [armor, setArmor] = useState<'cheia' | 'metade' | 'nenhuma'>('cheia');
+  const [piercing, setPiercing] = useState(false);
+  const [critical, setCritical] = useState(false);
+  const [first, setFirst] = useState(true);
+  const [report, setReport] = useState<string | null>(null);
+  const state = woundState(hp, derived.maxHp);
+  const wound = cpWoundLabels[state];
+  const deflection = soloEffect(sheet, 'deflection');
+  const luck = api.luck?.current ?? 0;
+
+  const damage = () =>
+    api.run(async () => {
+      const result = applyDamage(sheet, {
+        hp,
+        damage: amount,
+        location,
+        halfArmor: armor === 'metade',
+        ignoreArmor: armor === 'nenhuma',
+        ablation: piercing ? 2 : 1,
+        critical,
+        deflected: !first,
+      });
+      if (!(await api.update(() => result.sheet))) return;
+      if (result.taken > 0) await api.adjust('pv', 'damage', result.taken);
+      setReport(
+        `Armadura ${result.armor}: ${result.taken} de dano nos PV${
+          result.ablated ? `, SP reduzida em ${piercing ? 2 : 1}` : ''
+        }.`,
+      );
+      setCritical(false);
+      setFirst(false);
+    });
+  const heal = () =>
+    api.run(async () => {
+      const healed = applyHealing(sheet, hp, amount, derived.maxHp);
+      if (healed.sheet !== sheet && !(await api.update(() => healed.sheet))) return;
+      await api.adjust('pv', 'heal', amount);
+      setReport(null);
+    });
+  const rest = () =>
+    api.run(async () => {
+      const rested = restDay(sheet, hp);
+      if (!(await api.update(() => rested.sheet))) return;
+      await api.adjust('pv', 'heal', rested.hp - hp);
+      setReport(`Um dia de descanso: ${rested.hp - hp} PV recuperados.`);
+    });
+  const save = () =>
+    api.run(async () => {
+      const die = (await api.roll('1d10', 'Teste de Morte'))?.[0];
+      if (!die) return;
+      const result = deathSave(sheet, die);
+      await api.update(() => result.sheet);
+      setReport(
+        `Teste de Morte: ${result.total} contra CORPO ${result.target}. ${
+          result.success ? 'Continua vivo.' : 'O personagem morre.'
+        }`,
+      );
+    });
+  const stabilize = () =>
+    api.run(async () => {
+      const done = await api.update((current) => ({
+        ...current,
+        stabilized: true,
+        deathPenalty: 0,
+      }));
+      if (!done) return;
+      if (hp < 1) await api.adjust('pv', 'heal', 1);
+      setReport(
+        hp < 1
+          ? 'Estabilizado: fica inconsciente com 1 PV e pode começar a se recuperar.'
+          : 'Estabilizado: o descanso volta a recuperar PV.',
+      );
+    });
+  const initiative = () =>
+    api.run(async () => {
+      const bonus = derived.initiative ? `+${derived.initiative}` : '';
+      await api.roll(`1d10${bonus}`, 'Iniciativa');
+    });
+
+  return (
+    <Card ornate>
+      <CardHeader
+        icon={<HeartPulse className="h-5 w-5" aria-hidden="true" />}
+        title={`${hp} de ${derived.maxHp} PV`}
+        description={wound.effect ? `${wound.name}: ${wound.effect}` : wound.name}
+        action={
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!canPlay || busy}
+            onClick={() => void initiative()}
+          >
+            Iniciativa {signed(derived.initiative)}
+          </Button>
+        }
+      />
+      <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        <Stat label="SP corpo" value={derived.sp.body} />
+        <Stat label="SP cabeça" value={derived.sp.head} />
+        <Stat label="Grave abaixo de" value={derived.seriousThreshold} />
+        <Stat label="Teste de Morte" value={derived.deathSave} />
+        <Stat label="Movimento" value={`${derived.moveMeters} m`} />
+        <Stat label="Sorte" value={`${luck}/${derived.stats.luck}`} />
+      </dl>
+
+      <div className="mt-4 grid items-end gap-3 sm:grid-cols-4">
+        <TextField
+          id={`${id}-amount`}
+          label="Dano ou cura"
+          type="number"
+          min={0}
+          max={999}
+          value={amount}
+          onChange={(event) => setAmount(whole(event.target.value, 0, 999))}
+        />
+        <SelectField
+          id={`${id}-location`}
+          label="Local"
+          value={location}
+          onChange={(event) => setLocation(event.target.value as typeof location)}
+        >
+          <option value="body">Corpo</option>
+          <option value="head">Cabeça (dobra o que passar)</option>
+        </SelectField>
+        <SelectField
+          id={`${id}-armor`}
+          label="Armadura"
+          value={armor}
+          onChange={(event) => setArmor(event.target.value as typeof armor)}
+        >
+          <option value="cheia">Inteira</option>
+          <option value="metade">Metade (branca, marcial)</option>
+          <option value="nenhuma">Ignora a armadura</option>
+        </SelectField>
+        <div className="flex flex-col gap-1">
+          <CheckboxField
+            id={`${id}-critical`}
+            label="Lesão crítica (+5)"
+            checked={critical}
+            onChange={(event) => setCritical(event.target.checked)}
+          />
+          <CheckboxField
+            id={`${id}-piercing`}
+            label="Antiblindagem"
+            checked={piercing}
+            onChange={(event) => setPiercing(event.target.checked)}
+          />
+          {deflection ? (
+            <CheckboxField
+              id={`${id}-first`}
+              label={`Primeiro dano da rodada (−${deflection})`}
+              checked={first}
+              onChange={(event) => setFirst(event.target.checked)}
+            />
+          ) : null}
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button disabled={!canPlay || busy || (!amount && !critical)} onClick={() => void damage()}>
+          Sofrer dano
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={!canPlay || busy || !amount}
+          onClick={() => void heal()}
+        >
+          Curar
+        </Button>
+        <Button
+          variant="ghost"
+          disabled={!canPlay || busy || !sheet.stabilized || hp >= derived.maxHp}
+          onClick={() => void rest()}
+        >
+          Descansar um dia
+        </Button>
+        <Button
+          variant="ghost"
+          disabled={!canPlay || busy || luck >= derived.stats.luck}
+          onClick={() => void api.run(() => api.adjust('sorte', 'heal', derived.stats.luck))}
+        >
+          Nova sessão: recuperar Sorte
+        </Button>
+      </div>
+      {state === 'mortal' ? (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-ember-400/45 bg-danger-bg p-3">
+          <Skull className="h-5 w-5 text-fg-brand" aria-hidden="true" />
+          <p className="min-w-0 flex-1 basis-60 text-sm text-fg">
+            1d10 + {sheet.deathPenalty + derived.deathPenaltyBase} precisa ficar abaixo de{' '}
+            {derived.deathSave}; 10 natural sempre falha. Estabilizar: DV {wound.dv}.
+          </p>
+          <Button
+            size="sm"
+            variant="danger"
+            disabled={!canPlay || busy}
+            onClick={() => void save()}
+          >
+            Teste de Morte
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!canPlay || busy}
+            onClick={() => void stabilize()}
+          >
+            Foi estabilizado
+          </Button>
+        </div>
+      ) : state !== 'ileso' && !sheet.stabilized ? (
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-fg-muted">
+          <p>Para recuperar PV descansando, alguém precisa estabilizar (DV {wound.dv}).</p>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!canPlay || busy}
+            onClick={() => void stabilize()}
+          >
+            Foi estabilizado
+          </Button>
+        </div>
+      ) : null}
+      {report ? (
+        <Alert tone="info" className="mt-3">
+          {report}
+        </Alert>
+      ) : null}
+      {sheet.armor.shield ? (
+        <div className="mt-3 flex items-end gap-3">
+          <Shield className="mb-3 h-5 w-5 text-fg-muted" aria-hidden="true" />
+          <SavedNumber
+            id={`${id}-shield`}
+            label={`${sheet.armor.shield.name} (máximo ${sheet.armor.shield.maxHp} PV)`}
+            value={sheet.armor.shield.hp}
+            max={sheet.armor.shield.maxHp}
+            disabled={!canPlay}
+            onSave={(value) =>
+              void api.update((current) => ({
+                ...current,
+                armor: {
+                  ...current.armor,
+                  shield: current.armor.shield && { ...current.armor.shield, hp: value },
+                },
+              }))
+            }
+          />
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+interface LastAttack {
+  option: CpAttackOption;
+  mode: CpAttackMode;
+  check: CpCheck;
+  damage: CpDamageRoll | null;
+}
+
+function AttackCard({ api, situation, onSituation }: TabProps) {
+  const id = useId();
+  const { sheet, book, canPlay, busy } = api;
+  const options = attackOptions(sheet);
+  const [chosen, setChosen] = useState(options[0]!.id);
+  const [mode, setMode] = useState<CpAttackMode>('normal');
+  const [meters, setMeters] = useState(6);
+  const [defense, setDefense] = useState('');
+  const [last, setLast] = useState<LastAttack | null>(null);
+  const [firstHit, setFirstHit] = useState(true);
+  const option = options.find((item) => item.id === chosen) ?? options[0]!;
+  const modes = attackModes(option.weapon);
+  const activeMode = modes.includes(mode) ? mode : 'normal';
+  const luck = Math.min(situation.luck, api.luck?.current ?? 0);
+  const plan = planAttack(sheet, book, option, {
+    mode: activeMode,
+    meters,
+    defense: defense.trim() ? Number(defense) : null,
+    modifier: situation.modifier + luck,
+    penalty: penaltyOf(api, situation),
+  });
+  const weakness = soloEffect(sheet, 'weakness');
+  const index = option.index;
+
+  const attack = () =>
+    api.run(async () => {
+      const check = await rollCheck(api.roll, {
+        label: plan.label,
+        bonus: plan.bonus,
+        target: plan.target,
+        ignoreFumble: soloEffect(sheet, 'fumble') > 0,
+      });
+      if (!check) return;
+      setLast({ option, mode: activeMode, check, damage: null });
+      if (plan.shots && index !== null)
+        await api.update((current) => afterAttack(current, option, plan.shots));
+      if (luck) await api.adjust('sorte', 'spend', luck);
+      onSituation({ ...situation, luck: 0 });
+    });
+  const damage = () =>
+    api.run(async () => {
+      if (!last) return;
+      const rolled = await rollAttackDamage(
+        api.roll,
+        last.option,
+        { mode: last.mode, total: last.check.total, target: last.check.target },
+        firstHit ? weakness : 0,
+      );
+      if (!rolled) return;
+      setLast({ ...last, damage: rolled });
+      setFirstHit(false);
+    });
+  const reload = () =>
+    api.run(async () => {
+      if (index === null) return;
+      const result = reloadWeapon(sheet, index);
+      if (result.message) {
+        api.notify('warning', 'Não recarregou', result.message);
+        return;
+      }
+      await api.update(() => result.sheet);
+    });
+
+  return (
+    <Card>
+      <CardHeader
+        icon={<Crosshair className="h-5 w-5" aria-hidden="true" />}
+        title="Ataques"
+        description="A DV à distância vem da tabela de alcance do livro; corpo a corpo, do total de Evasão do alvo."
+      />
+      <div className="grid items-end gap-3 sm:grid-cols-4">
+        <SelectField
+          id={`${id}-weapon`}
+          label="Arma"
+          value={option.id}
+          onChange={(event) => setChosen(event.target.value)}
+        >
+          {options.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.weapon.name} ({item.weapon.damage})
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          id={`${id}-mode`}
+          label="Tipo de ataque"
+          value={activeMode}
+          onChange={(event) => setMode(event.target.value as CpAttackMode)}
+        >
+          {modes.map((item) => (
+            <option key={item} value={item}>
+              {cpAttackModeLabels[item].name}
+            </option>
+          ))}
+        </SelectField>
+        {option.weapon.mode === 'ranged' ? (
+          <TextField
+            id={`${id}-meters`}
+            label="Distância (m)"
+            type="number"
+            min={0}
+            max={800}
+            value={meters}
+            onChange={(event) => setMeters(whole(event.target.value, 0, 800))}
+          />
+        ) : null}
+        <TextField
+          id={`${id}-defense`}
+          label={option.weapon.mode === 'melee' ? 'Defesa do alvo' : 'Evasão do alvo (opcional)'}
+          type="number"
+          min={0}
+          max={60}
+          value={defense}
+          onChange={(event) => setDefense(event.target.value)}
+        />
+      </div>
+      <p className="mt-2 text-xs text-fg-muted">
+        {cpAttackModeLabels[activeMode].hint} CDT {option.weapon.rof}
+        {option.weapon.hands === 2 ? ' · duas mãos' : ''}
+        {option.halfArmor ? ' · ignora metade da armadura' : ''}
+        {index !== null && option.weapon.magazine
+          ? ` · ${option.weapon.loaded}/${option.weapon.magazine} balas`
+          : ''}
+      </p>
+      {weakness ? (
+        <CheckboxField
+          id={`${id}-weakness`}
+          className="mt-2"
+          label={`Primeiro dano da rodada: Ponto fraco soma ${weakness}`}
+          checked={firstHit}
+          onChange={(event) => setFirstHit(event.target.checked)}
+        />
+      ) : null}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button disabled={!canPlay || busy || Boolean(plan.blocked)} onClick={() => void attack()}>
+          Atacar {signed(plan.bonus)}
+          {plan.target !== null ? ` contra ${plan.target}` : ''}
+        </Button>
+        {index !== null && option.weapon.magazine ? (
+          <Button
+            variant="ghost"
+            disabled={!canPlay || busy || option.weapon.loaded >= option.weapon.magazine}
+            onClick={() => void reload()}
+          >
+            Recarregar
+          </Button>
+        ) : null}
+        {plan.blocked ? <span className="text-sm text-fg-brand">{plan.blocked}</span> : null}
+      </div>
+      {last ? (
+        <div className="mt-4 flex flex-col gap-3 rounded-md border border-line bg-sunken p-3">
+          <CheckResult check={last.check} />
+          {last.mode !== 'supressivo' && last.check.success !== false ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={!canPlay || busy}
+                onClick={() => void damage()}
+              >
+                Rolar dano (
+                {last.mode === 'automatico' ? '2d6 × margem' : last.option.weapon.damage})
+              </Button>
+              {last.damage ? (
+                <span className="text-sm text-fg" aria-live="polite">
+                  <strong className="tabular text-xl text-fg-accent">{last.damage.total}</strong> de
+                  dano ({last.damage.dice.join(' + ')})
+                  {last.damage.halfArmor ? ', metade da armadura' : ''}
+                  {last.damage.critical ? '. Lesão crítica: +5 direto e 2d6 na tabela!' : ''}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+function InjuriesCard({ api }: { api: CpSheetApi }) {
+  const id = useId();
+  const { sheet, book, canPlay, busy } = api;
+  const [key, setKey] = useState('');
+  const injury = (location: 'body' | 'head') =>
+    void api.run(async () => {
+      const found = await rollInjury(api.roll, book, location);
+      if (found === undefined)
+        api.notify(
+          'warning',
+          'Sem a tabela de lesões',
+          'O livro do Cyberpunk RED não está disponível nesta ficha: anote a lesão à mão.',
+        );
+      else if (found) await api.update((current) => addInjury(current, found));
+    });
+  return (
+    <Card>
+      <CardHeader
+        title="Lesões críticas"
+        description="Dois ou mais 6 no dano causam uma lesão. Role a tabela do livro ou escolha."
+      />
+      <div className="flex flex-wrap items-end gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={!canPlay || busy}
+          onClick={() => injury('body')}
+        >
+          Rolar no corpo
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={!canPlay || busy}
+          onClick={() => injury('head')}
+        >
+          Rolar na cabeça
+        </Button>
+        {book.injuries.length ? (
+          <>
+            <SelectField
+              id={`${id}-pick`}
+              label="Escolher"
+              value={key}
+              onChange={(event) => setKey(event.target.value)}
+              fieldClassName="min-w-60"
+            >
+              <option value="">Lesão…</option>
+              {book.injuries.map((item) => (
+                <option key={item.key} value={item.key}>
+                  {item.data.location === 'head' ? 'Cabeça' : 'Corpo'} {item.data.roll}: {item.name}
+                </option>
+              ))}
+            </SelectField>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!canPlay || busy || !key}
+              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => {
+                const found = book.injuries.find((item) => item.key === key);
+                if (found) void api.update((current) => addInjury(current, found));
+                setKey('');
+              }}
+            >
+              Anotar
+            </Button>
+          </>
+        ) : null}
+      </div>
+      <ul className="mt-3 flex flex-col gap-2">
+        {sheet.injuries.map((item, index) => (
+          <li key={index} className="rounded-md border border-line p-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-fg">
+                {item.name} ({item.location === 'head' ? 'cabeça' : 'corpo'})
+              </span>
+              <span className="flex items-center gap-2">
+                <CheckboxField
+                  id={`${id}-fix-${index}`}
+                  label="Reparo rápido"
+                  checked={item.quickFixed}
+                  disabled={!canPlay || busy}
+                  onChange={(event) => {
+                    const quickFixed = event.target.checked;
+                    void api.update((current) => ({
+                      ...current,
+                      injuries: current.injuries.map((entry, position) =>
+                        position === index ? { ...entry, quickFixed } : entry,
+                      ),
+                    }));
+                  }}
+                />
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={!canPlay || busy}
+                  icon={<Minus className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() =>
+                    void api.update((current) => ({
+                      ...current,
+                      injuries: current.injuries.filter((_, position) => position !== index),
+                    }))
+                  }
+                >
+                  Curada
+                </Button>
+              </span>
+            </div>
+            <p className="mt-1 text-fg-secondary">{item.text}</p>
+            {item.treatment ? <p className="mt-1 text-fg-muted">{item.treatment}</p> : null}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}

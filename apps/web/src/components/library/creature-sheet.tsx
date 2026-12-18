@@ -1,10 +1,12 @@
 import { getCreature, type CodexveilClient } from '@codexveil/database';
 import { parseAssimilacaoStatBlock } from '@codexveil/rpg-systems/assimilacao';
+import { parseCyberpunkStatBlock } from '@codexveil/rpg-systems/cyberpunk-red';
 import { parseDnd5eStatBlock } from '@codexveil/rpg-systems/dnd5e';
 import { parseOrdem2CampaignRules, parseOrdem2StatBlock } from '@codexveil/rpg-systems/ordem2';
 import { parseSdsStatBlock, type SdsStatBlock } from '@codexveil/rpg-systems/som-das-seis';
 import { parseT20StatBlock } from '@codexveil/rpg-systems/tormenta20';
 import { AssimilacaoThreatView } from '@/components/library/assimilacao-threat';
+import { CyberpunkEnemyView } from '@/components/library/cyberpunk-enemy';
 import { Ordem2CreatureView } from '@/components/library/ordem2-creature';
 import { StatBlockView } from '@/components/library/stat-block-view';
 import { T20ThreatView } from '@/components/library/t20-threat';
@@ -40,6 +42,10 @@ export async function CreatureSheet({
       return parsed ? (
         <Ordem2CreatureView name={creature.name} stats={parsed} setting={parseOrdem2CampaignRules(campaign.characterRules).setting} />
       ) : null;
+    }
+    case 'cyberpunk-red': {
+      const parsed = parse(parseCyberpunkStatBlock);
+      return parsed ? <CyberpunkEnemyView name={creature.name} stats={parsed} /> : null;
     }
     case 'assimilacao': {
       const parsed = parse(parseAssimilacaoStatBlock);

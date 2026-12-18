@@ -1,13 +1,24 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-17 — Cyberpunk RED
+
+- [x] Sistema, criação, ficha, campanha, inimigos e tema no site e no app, com o livro importado.
+- [x] Extrator do PDF e leitor com atualização automática; nada do livro no repositório.
+- [ ] Importar `cyberpunk-red.book.json` em Meus livros (responsável) e liberar numa campanha.
+- [ ] Testar ao vivo no navegador e num Android: criação nos três métodos, ataque, dano, compra de
+      cyberware, NET e convite. Apagar os testes.
+- [ ] Veículos e equipes com ficha própria, mapa de arquitetura da NET e inimigos prontos do livro.
+- Regras da casa em [`CYBERPUNK_RED.md`](CYBERPUNK_RED.md).
+
 ## 2026-12-16 — Golem desperto
 
 - [x] Assistente pede chassi, fonte e tamanho também com os livros já importados (site e app).
 - [x] Ficha mostra e troca as escolhas, com os bônus nos números (site e app).
 - [x] Fonte Sagrada: magia divina de 1º círculo à escolha.
 - [ ] Reteste ao vivo no site e num Android.
-- [ ] Moreau (herança) e Kallyanach (bônus de atributo e bênçãos) têm o mesmo defeito: os exemplares
-      importados não trazem as opções, e a criação não as pede.
+- [x] Moreau (herança) e Kallyanach (bônus de atributo e bênçãos): opções lidas do livro importado, na
+      criação e na ficha (2026-12-17). Falta o reteste ao vivo.
+- [ ] Automatizar armas naturais, magias, voo e reduções das heranças e bênçãos (hoje só texto).
 - [ ] Automatizar imunidades, reduções e ações do chassi e da fonte (hoje só texto na ficha).
 
 ## 2026-12-16 — Livros: atualização sem reimportar
@@ -48,7 +59,7 @@
 ### Roteiro do teste no Android (fase 5)
 
 Mestre (ou Juíza) no site, jogador no app. Repetir para D&D 5e, Tormenta20, Assimilação, Triangle
-Agency, Ordem Paranormal 2 e O Som das Seis.
+Agency, Ordem Paranormal 2, Cyberpunk RED e O Som das Seis.
 
 1. O mestre cria a campanha no site e gera o convite; o jogador entra pelo convite no app e cai na
    criação de personagem do sistema certo.
@@ -62,7 +73,8 @@ Agency, Ordem Paranormal 2 e O Som das Seis.
    celular; numa segunda aba do mestre o mapa novo aparece sem recarregar.
 7. Recurso de cada sistema: descanso (D&D), PM (Tormenta20), equipamento e Escassez
    (Assimilação), Caos e Tempo (Triangle), pavor e fases (Ordem 2), Carta de Sina refazendo o
-   teste, munição e bolsa com as armas (O Som das Seis).
+   teste, munição e bolsa com as armas (O Som das Seis), ataque, dano na armadura e cyberware
+   (Cyberpunk RED).
 8. Excluir o personagem pela ficha, em cada sistema.
 9. Sair da conta no meio do combate: sem tela de erro.
 10. Em Perfil, "Procurar atualização" diz que está na versão mais nova.

@@ -3,6 +3,7 @@
  * Escolhe o módulo do sistema pelo `format` do arquivo.
  */
 import { ASSIMILACAO_BOOK_PACK_FORMAT, parseAssimilacaoBookPack } from './assimilacao/books/pack';
+import { CYBERPUNK_BOOK_PACK_FORMAT, parseCyberpunkBookPack } from './cyberpunk-red/books/pack';
 import { BOOK_PACK_FORMAT, parseBookPack } from './dnd5e/books/pack';
 import {
   ORDEM2_BOOK_PACK_FORMAT,
@@ -69,6 +70,7 @@ const READERS = {
   assimilacao: { format: ASSIMILACAO_BOOK_PACK_FORMAT, parse: parseAssimilacaoBookPack },
   'triangle-agency': { format: TRIANGLE_BOOK_PACK_FORMAT, parse: parseTriangleBookPack },
   ordem2: { format: ORDEM2_BOOK_PACK_FORMAT, parse: parseOrdem2BookPack },
+  'cyberpunk-red': { format: CYBERPUNK_BOOK_PACK_FORMAT, parse: parseCyberpunkBookPack },
 } as const;
 
 export const BOOK_READER_SYSTEMS = Object.keys(READERS) as (keyof typeof READERS)[];

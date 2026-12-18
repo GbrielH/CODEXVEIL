@@ -3,6 +3,7 @@
  * tabela `rpg_systems` do banco (a chave estrangeira impede sistemas desconhecidos).
  */
 import { assimilacaoSystem } from './assimilacao';
+import { cyberpunkRedSystem } from './cyberpunk-red';
 import { dnd5eSystem } from './dnd5e';
 import { ordem2System } from './ordem2';
 import { somDasSeisSystem } from './som-das-seis';
@@ -16,6 +17,7 @@ export const SYSTEM_IDS = [
   'assimilacao',
   'triangle-agency',
   'ordem2',
+  'cyberpunk-red',
   'som-das-seis',
 ] as const;
 export type SystemId = (typeof SYSTEM_IDS)[number];
@@ -28,6 +30,7 @@ const systems: Record<SystemId, RpgSystem> = {
   assimilacao: assimilacaoSystem,
   'triangle-agency': triangleAgencySystem,
   ordem2: ordem2System,
+  'cyberpunk-red': cyberpunkRedSystem,
   'som-das-seis': somDasSeisSystem,
 };
 

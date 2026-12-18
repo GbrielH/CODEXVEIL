@@ -19,12 +19,14 @@ import {
   parseAssimilacaoSheet,
 } from '@codexveil/rpg-systems/assimilacao';
 import { parseTriangleAgencySheet } from '@codexveil/rpg-systems/triangle-agency';
+import { parseCyberpunkSheet } from '@codexveil/rpg-systems/cyberpunk-red';
 import { parseOrdem2Sheet } from '@codexveil/rpg-systems/ordem2';
 import { parseSdsCampaignRules, parseSdsSheet } from '@codexveil/rpg-systems/som-das-seis';
 import { Dnd5eSheetScreen } from '@/components/sheets/dnd5e/sheet-screen';
 import { T20SheetScreen } from '@/components/sheets/t20/sheet-screen';
 import { AssimilacaoSheetScreen } from '@/components/sheets/assimilacao/sheet-screen';
 import { TriangleAgencySheetScreen } from '@/components/sheets/triangle-agency/sheet-screen';
+import { CyberpunkSheetScreen } from '@/components/sheets/cyberpunk-red/sheet-screen';
 import { Ordem2SheetScreen } from '@/components/sheets/ordem2/sheet-screen';
 import { SomDasSeisSheetScreen } from '@/components/sheets/som-das-seis/sheet-screen';
 import type { Route } from 'next';
@@ -40,6 +42,7 @@ import { ItemCatalogProvider } from '@/components/sheets/item-catalog';
 import {
   campaignBookPacks,
   loadAssimilacaoSources,
+  loadCyberpunkBook,
   loadBookSources,
   loadT20Sources,
   ownReadyBookPacks,
@@ -47,6 +50,9 @@ import {
 } from '@/lib/books';
 import { loadCharacterOrNotFound } from '@/lib/characters';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+/** O que a ficha do Cyberpunk RED usa do livro (a criação lê também papéis e lifepath). */
+const CP_SHEET_BOOK_KINDS = ['cp_gear', 'cp_cyberware', 'cp_program', 'cp_injury', 'cp_table'];
 
 /**
  * Ficha completa (aba "Personagens") ou de mesa (aba "Meu personagem" da campanha), carregada
@@ -333,6 +339,45 @@ export async function CharacterSheet({
       <ErrorState
         title="Não foi possível abrir a ficha"
         description="Os dados desta ficha não seguem o formato do Assimilação RPG. Nada foi alterado."
+      />
+    );
+  } else if (system?.id === 'cyberpunk-red') {
+    // Na campanha, o livro que o mestre liberou; na ficha pessoal, o do próprio dono.
+    const cyberpunkPacks = campaign
+      ? activePacks
+      : character.viewer.isOwner
+        ? await ownReadyBookPacks(supabase, user.id)
+        : [];
+    const cyberpunkBook = await loadCyberpunkBook(supabase, cyberpunkPacks, CP_SHEET_BOOK_KINDS);
+    let sheet;
+    try {
+      sheet = parseCyberpunkSheet(character.sheet);
+    } catch (error) {
+      console.error('[codexveil] ficha Cyberpunk RED inválida', character.id, error);
+    }
+    content = sheet ? (
+      <>
+        <CyberpunkSheetScreen
+          character={{
+            id: character.id,
+            name: character.name,
+            version: character.version,
+            campaign: character.campaign
+              ? { id: character.campaign.id, name: character.campaign.name }
+              : null,
+          }}
+          sheet={sheet}
+          resources={resources}
+          book={cyberpunkBook}
+          permissions={permissions}
+          variant={variant}
+        />
+        {ownerDeleteCard}
+      </>
+    ) : (
+      <ErrorState
+        title="Não foi possível abrir a ficha"
+        description="Os dados desta ficha não seguem o formato do Cyberpunk RED. Nada foi alterado."
       />
     );
   } else if (system?.id === 'ordem2') {

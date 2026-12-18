@@ -13,6 +13,7 @@ import {
 } from '@codexveil/rpg-systems/dnd5e';
 import { T20_CHARACTER_BOOK_KINDS, type T20ContentSource } from '@codexveil/rpg-systems/tormenta20';
 import { ASSIMILACAO_PLAYER_BOOK_KINDS } from '@codexveil/rpg-systems/assimilacao';
+import { CYBERPUNK_PLAYER_BOOK_KINDS, buildCpBook } from '@codexveil/rpg-systems/cyberpunk-red';
 import { TRIANGLE_PLAYER_BOOK_KINDS } from '@codexveil/rpg-systems/triangle-agency';
 
 /** Livros de um sistema (um usuário pode ter livros de D&D e de Tormenta20). */
@@ -145,4 +146,38 @@ export async function sheetAssimilacaoSources(
     );
   }
   return loadAssimilacaoSources(client, await packsFor(client, userId, character));
+}
+
+/**
+ * Conteúdo do Cyberpunk RED para a criação e a ficha, já indexado. O texto longo das habilidades de
+ * papel fica de fora (está no leitor do livro), como no site.
+ */
+export async function loadCyberpunkBook(
+  client: CodexveilClient,
+  packs: readonly BookPackSummary[],
+) {
+  const sources = await sourcesFor(
+    client,
+    packsOfSystem(packs, 'cyberpunk-red'),
+    CYBERPUNK_PLAYER_BOOK_KINDS,
+  );
+  const book = buildCpBook(sources.flatMap((source) => source.entries));
+  return {
+    ...book,
+    roles: book.roles.map((role) => ({ ...role, data: { ...role.data, ability: '' } })),
+  };
+}
+
+/** Livro de uma ficha do Cyberpunk RED: o da campanha ou, na ficha pessoal, o do dono. */
+export async function sheetCyberpunkBook(
+  client: CodexveilClient,
+  userId: string,
+  character: SheetCharacter,
+) {
+  return loadCyberpunkBook(
+    client,
+    !character.campaign && character.viewer.isOwner
+      ? (await listMyBookPacks(client, userId)).filter((pack) => pack.isReady)
+      : await packsFor(client, userId, character),
+  );
 }

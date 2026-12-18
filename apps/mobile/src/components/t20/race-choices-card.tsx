@@ -8,7 +8,7 @@ import {
   T20_ATTRIBUTES,
   planT20RaceChoices,
   t20AttributeLabels,
-  t20ChassisRace,
+  t20RaceWithChoices,
   t20RaceChoiceForm,
   t20SheetRaceChoices,
   type T20Attribute,
@@ -38,19 +38,46 @@ interface Props {
   onAbilities: (change: { removed?: string; created?: CharacterAbility }) => void;
 }
 
-/** Chassi, fonte de energia e tamanho do Golem desperto (igual ao site). */
+/** Escolhas da raça: Golem desperto, Moreau, Kallyanach (igual ao site). */
 export function T20RaceChoicesCard(props: Props) {
   const { content, sheet, version, abilities, hitPointsMax, characterId } = props;
   const toast = useToast();
   const [draft, setDraft] = useState<T20RaceChoices | null>(null);
   const [busy, setBusy] = useState(false);
-  const race = t20ChassisRace(content, sheet);
+  const race = t20RaceWithChoices(content, sheet);
   if (!race) return null;
 
   const current = t20SheetRaceChoices(sheet);
-  const missing = race.choices.some((group) => !current.choices[group.name]?.length);
+  const missing = race.choices.some(
+    (group) => (current.choices[group.name]?.length ?? 0) < group.pick,
+  );
   const { groups, attributeChoice } = t20RaceChoiceForm(race, draft ?? current);
   const plan = draft ? planT20RaceChoices(content, sheet, abilities, hitPointsMax, draft) : null;
+
+  // Grupo com mais de uma escolha (bênçãos do Kallyanach: 2) vira um campo para cada.
+  type Group = (typeof groups)[number];
+  const slots = groups.flatMap((group) =>
+    Array.from({ length: group.pick }, (_, index) => ({
+      group,
+      index,
+      label: group.pick > 1 ? `${group.name} (${index + 1} de ${group.pick})` : group.name,
+    })),
+  );
+  const pickedIn = (group: Group) => draft?.choices[group.name] ?? [];
+  const available = (group: Group, index: number) =>
+    group.options.filter(
+      (option) => option.name === pickedIn(group)[index] || !pickedIn(group).includes(option.name),
+    );
+  const choose = (group: Group, index: number, name: string) => {
+    if (!draft) return;
+    const names = [...pickedIn(group)];
+    names[index] = name;
+    setDraft({
+      choices: { ...draft.choices, [group.name]: names.filter(Boolean) },
+      // Outra opção pode pedir outros atributos.
+      attributes: group.options.some((option) => option.attributeChoice) ? [] : draft.attributes,
+    });
+  };
 
   const save = async () => {
     if (!plan || 'error' in plan) return;
@@ -87,32 +114,27 @@ export function T20RaceChoicesCard(props: Props) {
   return (
     <Card>
       <CardTitle
-        title={`${race.name}: corpo e energia`}
+        title={`${race.name}: escolhas da raça`}
         description={
           missing && !draft
             ? 'Esta ficha ainda não tem todas as escolhas. Escolha para os bônus entrarem nos números.'
             : groups
-                .map((group) => `${group.name}: ${current.choices[group.name]?.[0] ?? '—'}`)
+                .map((group) => `${group.name}: ${current.choices[group.name]?.join(' e ') ?? '—'}`)
                 .join(' · ')
         }
       />
       {draft ? (
         <View style={{ gap: spacing[3] }}>
-          {groups.map((group) => {
-            const chosen = draft.choices[group.name]?.[0] ?? '';
+          {slots.map(({ group, index, label }) => {
+            const chosen = draft.choices[group.name]?.[index] ?? '';
             const text = group.options.find((option) => option.name === chosen)?.text;
             return (
-              <View key={group.name} style={{ gap: spacing[1] }}>
+              <View key={label} style={{ gap: spacing[1] }}>
                 <PickerField
-                  label={group.name}
+                  label={label}
                   value={chosen}
-                  onChange={(name) =>
-                    setDraft({
-                      choices: { ...draft.choices, [group.name]: name ? [name] : [] },
-                      attributes: group.name === 'Chassi' ? [] : draft.attributes,
-                    })
-                  }
-                  options={group.options.map((option) => ({
+                  onChange={(name) => choose(group, index, name)}
+                  options={available(group, index).map((option) => ({
                     value: option.name,
                     label: option.name,
                   }))}

@@ -60,6 +60,12 @@ repositório. Gere tudo numa pasta fora do projeto (por exemplo, `Documents/Code
     `python -X utf8 -I scripts/books/triangle_agency.py "<pdf>" <saída>/triangle-agency.book.json`.
     O pacote (`codexveil.triangle-agency.book`) fica fora do Git e é importado em **Meus livros**.
 
+12. **Cyberpunk RED** (`Cyberpunk-red.pdf`, texto selecionável): também com o Python da venv com PyMuPDF:
+    `python -X utf8 -I scripts/books/cyberpunk_red.py "<pdf>" <saída>/cyberpunk-red.book.json`.
+    O script lê as tabelas pela página e pela posição das colunas, então só serve para esse PDF (458
+    páginas). Resultado esperado: 945 entradas. O pacote (`codexveil.cyberpunk-red.book`) fica fora do Git
+    e é importado em **Meus livros**. Regras e limites em [`docs/CYBERPUNK_RED.md`](../../docs/CYBERPUNK_RED.md).
+
 Veja o andamento e o que falta em `docs/PROXIMOS_PASSOS.md` ("Continuidade").
 
 ## Importar na conta do responsável (sem passar pelo site)

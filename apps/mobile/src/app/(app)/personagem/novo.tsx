@@ -67,11 +67,13 @@ import {
 import { parseAssimilacaoCampaignRules } from '@codexveil/rpg-systems/assimilacao';
 import { TriangleAgencyMobileWizard } from '@/components/triangle-agency/wizard';
 import { Ordem2MobileWizard } from '@/components/ordem2/wizard';
+import { CyberpunkMobileWizard } from '@/components/cyberpunk-red/wizard';
 import { SomDasSeisMobileWizard } from '@/components/som-das-seis/wizard';
 import { parseSdsCampaignRules } from '@codexveil/rpg-systems/som-das-seis';
 import { parseOrdem2CampaignRules } from '@codexveil/rpg-systems/ordem2';
+import { parseCyberpunkCampaignRules } from '@codexveil/rpg-systems/cyberpunk-red';
 import { Button } from '@/components/ui/button';
-import { loadAssimilacaoSources, loadT20Sources } from '@/lib/books';
+import { loadAssimilacaoSources, loadCyberpunkBook, loadT20Sources } from '@/lib/books';
 import { parseT20CampaignRules, type T20ContentSource } from '@codexveil/rpg-systems/tormenta20';
 import {
   CreationAnswersCard,
@@ -80,7 +82,7 @@ import {
 } from '@/components/characters/creation-answers';
 import { Field } from '@/components/ui/field';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
-import { LoadingState, Notice } from '@/components/ui/states';
+import { ErrorState, LoadingState, Notice } from '@/components/ui/states';
 import { failureMessage } from '@/lib/errors';
 import { useAsyncData } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
@@ -230,6 +232,16 @@ async function loadOrdemData(userId: string) {
   return { campaigns };
 }
 
+async function loadCyberpunkData(userId: string) {
+  const campaigns = (await listMyCampaigns(getSupabase(), userId)).filter(
+    (campaign) =>
+      campaign.status === 'active' &&
+      campaign.role === 'player' &&
+      campaign.systemId === 'cyberpunk-red',
+  );
+  return { campaigns };
+}
+
 async function loadSdsData(userId: string) {
   const campaigns = (await listMyCampaigns(getSupabase(), userId)).filter(
     (campaign) =>
@@ -246,6 +258,7 @@ const systemDescriptions = {
   assimilacao: 'Horror e sobrevivência num mundo tomado pela Assimilação.',
   'triangle-agency': 'Agentes corporativos, Anomalias e alterações retrocausais da Realidade.',
   ordem2: 'Agentes da Ordo Realitas contra o paranormal (playtests do Ordem Paranormal 2).',
+  'cyberpunk-red': 'Edgerunners, cyberware e netrunning em Night City, com o livro importado.',
   'som-das-seis': 'Faroeste com Cartas de Sina e duelos de poker (Ramon Mineiro, CC BY-SA 4.0).',
 } as const;
 
@@ -255,7 +268,14 @@ export default function NewCharacterScreen() {
   const data = useAsyncData(() => loadCreationData(userId), userId);
   const t20 = useAsyncData(() => loadT20Data(userId), `t20:${userId}`);
   const [system, setSystem] = useState<
-    'dnd5e' | 'tormenta20' | 'assimilacao' | 'triangle-agency' | 'ordem2' | 'som-das-seis' | null
+    | 'dnd5e'
+    | 'tormenta20'
+    | 'assimilacao'
+    | 'triangle-agency'
+    | 'ordem2'
+    | 'cyberpunk-red'
+    | 'som-das-seis'
+    | null
   >(null);
   const sds = useAsyncData(() => loadSdsData(userId), `som-das-seis:${userId}`);
   const [sdsCampaign, setSdsCampaign] = useState('');
@@ -264,6 +284,11 @@ export default function NewCharacterScreen() {
   const [triangleCampaign, setTriangleCampaign] = useState('');
   const ordem = useAsyncData(() => loadOrdemData(userId), `ordem2:${userId}`);
   const [ordemCampaign, setOrdemCampaign] = useState('');
+  const cyberpunk = useAsyncData(() => loadCyberpunkData(userId), `cyberpunk-red:${userId}`);
+  const [cyberpunkCampaign, setCyberpunkCampaign] = useState('');
+  const preCyberpunk = cyberpunk.data?.campaigns.find(
+    (campaign) => campaign.id === params.campanha,
+  );
   const preOrdem = ordem.data?.campaigns.find((campaign) => campaign.id === params.campanha);
   const preSds = sds.data?.campaigns.find((campaign) => campaign.id === params.campanha);
   const [assimCampaign, setAssimCampaign] = useState('');
@@ -274,7 +299,9 @@ export default function NewCharacterScreen() {
   const preAssim = assim.data?.campaigns.find((campaign) => campaign.id === params.campanha);
   const preTriangle = triangle.data?.campaigns.find((campaign) => campaign.id === params.campanha);
   // Vindo de uma campanha, o sistema é o dela; senão a pessoa escolhe antes de tudo.
-  const activeSystem = preSds
+  const activeSystem = preCyberpunk
+    ? 'cyberpunk-red'
+    : preSds
     ? 'som-das-seis'
     : preOrdem
     ? 'ordem2'
@@ -290,6 +317,7 @@ export default function NewCharacterScreen() {
           !assim.loading &&
           !triangle.loading &&
           !ordem.loading &&
+          !cyberpunk.loading &&
           !sds.loading
             ? 'dnd5e'
             : null));
@@ -299,6 +327,7 @@ export default function NewCharacterScreen() {
     { value: 'assimilacao' as const, label: 'Assimilação' },
     { value: 'triangle-agency' as const, label: 'Triangle Agency' },
     { value: 'ordem2' as const, label: 'Ordem Paranormal 2' },
+    { value: 'cyberpunk-red' as const, label: 'Cyberpunk RED' },
     { value: 'som-das-seis' as const, label: 'O Som das Seis' },
   ];
 
@@ -309,6 +338,7 @@ export default function NewCharacterScreen() {
       assim.loading ||
       triangle.loading ||
       ordem.loading ||
+      cyberpunk.loading ||
       sds.loading
     )
       return <LoadingState label="Carregando suas campanhas e livros…" />;
@@ -329,6 +359,51 @@ export default function NewCharacterScreen() {
           />
         ))}
       </ScrollView>
+    );
+  }
+  if (activeSystem === 'cyberpunk-red' && !cyberpunk.data)
+    return cyberpunk.loading ? (
+      <LoadingState label="Carregando suas campanhas…" />
+    ) : (
+      <ErrorState
+        message={cyberpunk.error ?? 'Não foi possível carregar as campanhas.'}
+        onRetry={cyberpunk.reload}
+      />
+    );
+  if (activeSystem === 'cyberpunk-red' && cyberpunk.data) {
+    const chosenId = preCyberpunk?.id ?? cyberpunkCampaign;
+    if (!chosenId) {
+      return (
+        <ScrollView
+          style={{ flex: 1, backgroundColor: colors.canvas }}
+          contentContainerStyle={styles.content}
+        >
+          <Button label="Trocar o sistema" variant="ghost" compact onPress={() => setSystem(null)} />
+          <AppText variant="title">Onde o edgerunner vai jogar?</AppText>
+          {cyberpunk.data.campaigns.map((campaign) => (
+            <OptionCard
+              key={campaign.id}
+              selected={false}
+              title={campaign.name}
+              description="Campanha de Cyberpunk RED"
+              onPress={() => setCyberpunkCampaign(campaign.id)}
+            />
+          ))}
+          <OptionCard
+            selected={false}
+            title="Ficha pessoal"
+            description="Com o seu livro do Cyberpunk RED."
+            onPress={() => setCyberpunkCampaign('pessoal')}
+          />
+        </ScrollView>
+      );
+    }
+    return (
+      <CyberpunkCreation
+        key={chosenId}
+        userId={userId}
+        campaign={cyberpunk.data.campaigns.find((campaign) => campaign.id === chosenId) ?? null}
+      />
     );
   }
   if (activeSystem === 'som-das-seis' && sds.data) {
@@ -625,6 +700,45 @@ export default function NewCharacterScreen() {
         loadError={data.error ? failureMessage(data.error) : null}
       />
     </View>
+  );
+}
+
+/** Carrega o livro (da campanha ou o próprio) e abre a criação do Cyberpunk RED. */
+function CyberpunkCreation({
+  userId,
+  campaign,
+}: {
+  userId: string;
+  campaign: Awaited<ReturnType<typeof listMyCampaigns>>[number] | null;
+}) {
+  const { data, error, loading, reload } = useAsyncData(async () => {
+    const client = getSupabase();
+    const packs = campaign
+      ? await listCampaignBookPacks(
+          client,
+          campaign.ownerId,
+          campaignSourcebooks(campaign.characterRules),
+        )
+      : (await listMyBookPacks(client, userId)).filter((pack) => pack.isReady);
+    return loadCyberpunkBook(client, packs);
+  }, `cyberpunk-red-book:${campaign?.id ?? userId}`);
+  if (loading) return <LoadingState label="Carregando o livro…" />;
+  if (!data)
+    return <ErrorState message={error ?? 'Não foi possível abrir o livro.'} onRetry={reload} />;
+  return (
+    <CyberpunkMobileWizard
+      campaign={
+        campaign
+          ? {
+              id: campaign.id,
+              name: campaign.name,
+              rules: parseCyberpunkCampaignRules(campaign.characterRules),
+              questions: campaign.creationQuestions,
+            }
+          : null
+      }
+      book={data}
+    />
   );
 }
 

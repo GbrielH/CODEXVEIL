@@ -10,7 +10,7 @@ import { computeT20Derived } from './derived';
 import { applyT20Grant, listT20Grants } from './grants';
 import {
   planT20RaceChoices,
-  t20ChassisRace,
+  t20RaceWithChoices,
   t20RaceChoiceForm,
   t20SheetRaceChoices,
 } from './race-choices';
@@ -287,7 +287,7 @@ describe('Golem desperto na ficha', () => {
   });
 
   it('a fonte Elemental mostra o elemento', () => {
-    const race = t20ChassisRace(content, plain)!;
+    const race = t20RaceWithChoices(content, plain)!;
     const groups = (source: string) =>
       t20RaceChoiceForm(race, {
         choices: { 'Fonte de energia': [source] },
@@ -318,5 +318,175 @@ describe('Golem desperto na ficha', () => {
   it('a ficha que só guardou o chassi continua reconhecida', () => {
     const old = parseT20Sheet({ identity: { raceVariant: 'Chassi: Ferro' } });
     expect(t20SheetRaceChoices(old).choices).toEqual({ Chassi: ['Ferro'] });
+  });
+});
+
+describe('Moreau e Kallyanach em livros sem as opções estruturadas', () => {
+  const raw = (body: string, species: [string, object][]) =>
+    readBookPack({
+      format: 'codexveil.tormenta20.book',
+      version: 1,
+      book: { id: 'livro', name: 'Livro', category: 'core', edition: 'Teste', origin: '' },
+      entries: [
+        { kind: 'section', key: 'racas', name: 'Raças', data: { body } },
+        ...species.map(([name, data]) => ({
+          kind: 'species',
+          key: name.toLowerCase(),
+          name,
+          data,
+        })),
+      ],
+    }).pack;
+  const body = `Moreau: Habilidades de Raça
+
+### Herança da Coruja
+
+Sabedoria +1, +1 em dois atributos.
+
+Olhar Inventado. Frase inventada.
+
+Garra Inventada. Frase inventada. e
+
+### Herança do Urso
+
+Moreau: Habilidades de Raça
+
+Constituição +1, +1 em dois atributos.
+
+Abraço Inventado. Você é Grande.
+
+Outro Assunto do Livro
+
+Texto que não é da herança.
+
+### Herança do Coelho
+
+Destreza +1, +1 em dois atributos.
+
+Pata Inventada. Seu deslocamento é 12m.
+
+### Outra seção
+
+Nada.
+
+Herança Dracônica. Frase inventada. Bênção de Kallyadranoch. Introdução.
+
+- Asas Dracônicas. Frase inventada. Kallyanach
+
+- Escamas Elementais. Frase inventada. e
+
+- Sopro de Dragão. Frase inventada. Longevidade. x2.`;
+  const pack = raw(body, [
+    [
+      'Moreau',
+      {
+        speed: 12,
+        abilities: [
+          { name: 'Herança', text: 'Introdução.' },
+          { name: 'Garra Inventada', text: 'Solta na lista geral.' },
+        ],
+      },
+    ],
+    [
+      'Kallyanach',
+      {
+        attributeChoice: { count: 1, value: 2 },
+        abilities: [
+          {
+            name: 'Bênção de Kallyadranoch',
+            text: 'Introdução. - Asas Dracônicas. Frase inventada. e - Sopro de Dragão. Frase.',
+          },
+        ],
+      },
+    ],
+  ]);
+  const content = buildT20Content([{ book: pack.book, entries: pack.entries }]);
+  const raceOf = (name: string) => content.races.find((race) => race.name === name)!;
+
+  it('Moreau: uma herança, com atributo, tamanho e deslocamento próprios', () => {
+    const race = raceOf('Moreau');
+    expect(race.choices).toHaveLength(1);
+    expect(race.choices[0]!.options).toMatchObject([
+      { name: 'Herança da Coruja', attributes: { sab: 1 } },
+      { name: 'Herança do Urso', attributes: { con: 1 }, size: 'grande' },
+      { name: 'Herança do Coelho', attributes: { des: 1 }, speed: 12 },
+    ]);
+    expect(race.choices[0]!.options.map((option) => option.text)).toEqual([
+      'Olhar Inventado. Frase inventada.\nGarra Inventada. Frase inventada.',
+      'Abraço Inventado. Você é Grande.',
+      'Pata Inventada. Seu deslocamento é 12m.',
+    ]);
+    expect(race.speed).toBe(9);
+    expect(race.attributeChoice).toMatchObject({ count: 2, value: 1 });
+    expect(race.abilities.map((ability) => ability.name)).toEqual(['Herança']);
+  });
+
+  it('Kallyanach: bônus de atributo e duas bênçãos', () => {
+    const race = raceOf('Kallyanach');
+    expect(race.attributeChoice).toBeUndefined();
+    expect(race.choices.map((group) => [group.name, group.pick])).toEqual([
+      ['Bônus de atributo', 1],
+      ['Bênção de Kallyadranoch', 2],
+    ]);
+    expect(race.choices[1]!.options.map((option) => option.text)).toEqual([
+      'Asas Dracônicas. Frase inventada.',
+      'Escamas Elementais. Frase inventada.',
+      'Sopro de Dragão. Frase inventada.',
+    ]);
+    expect(race.abilities[0]!.text).toBe('Introdução.');
+  });
+
+  it('reler o livro já corrigido não muda nada', () => {
+    expect(readBookPack(writeBookPack(pack)).pack.entries).toEqual(pack.entries);
+  });
+
+  const sheetOf = (name: string) =>
+    parseT20Sheet({
+      identity: {
+        race: name,
+        raceKey: raceOf(name).id,
+        classes: [{ key: 'x', name: 'Guerreiro', level: 1 }],
+      },
+      hitPoints: { max: 20 },
+    });
+  const plan = (
+    name: string,
+    choices: Record<string, string[]>,
+    attributes: ('for' | 'des')[] = [],
+    sheet = sheetOf(name),
+  ) => {
+    const result = planT20RaceChoices(content, sheet, [], 20, { choices, attributes });
+    if ('error' in result) throw new Error(result.error);
+    return result;
+  };
+
+  it('a ficha troca a herança com atributo, tamanho, deslocamento e perícias', () => {
+    const owl = plan('Moreau', { Herança: ['Herança da Coruja'] });
+    expect(owl.sheet.attributes.sab).toBe(1);
+    // Sabedoria 1 e +2 da herança.
+    expect(computeT20Derived(owl.sheet).skills.percepcao.total).toBe(3);
+    const bear = plan('Moreau', { Herança: ['Herança do Urso'] }, [], owl.sheet);
+    expect(bear.sheet).toMatchObject({
+      attributes: { sab: 0, con: 1 },
+      identity: { size: 'grande', speed: 9, raceVariant: '' },
+    });
+    const rabbit = plan('Moreau', { Herança: ['Herança do Coelho'] }, [], bear.sheet);
+    expect(rabbit.sheet.identity).toMatchObject({ size: 'medio', speed: 12 });
+  });
+
+  it('Kallyanach pede duas bênçãos e os atributos do bônus; Escamas dá +2 na Defesa', () => {
+    const blessings = ['Asas Dracônicas', 'Escamas Elementais'];
+    expect(() => plan('Kallyanach', { 'Bônus de atributo': ['+2 em um atributo'] })).toThrow(
+      /Bênção/,
+    );
+    const choices = {
+      'Bônus de atributo': ['+1 em dois atributos'],
+      'Bênção de Kallyadranoch': blessings,
+    };
+    expect(() => plan('Kallyanach', choices)).toThrow(/atributos/);
+    const { sheet, added } = plan('Kallyanach', choices, ['for', 'des']);
+    expect(sheet.attributes).toMatchObject({ for: 1, des: 1 });
+    expect(computeT20Derived(sheet).defense).toBe(13);
+    expect(added).toHaveLength(3);
   });
 });

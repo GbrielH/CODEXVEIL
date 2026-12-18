@@ -11,6 +11,7 @@
     "./assimilacao": "./src/assimilacao/index.ts",
     "./triangle-agency": "./src/triangle-agency/index.ts",
     "./ordem2": "./src/ordem2/index.ts",
+    "./cyberpunk-red": "./src/cyberpunk-red/index.ts",
     "./som-das-seis": "./src/som-das-seis/index.ts",
     "./book-reader": "./src/book-reader.ts",
     "./book-versions": "./src/book-versions.ts"

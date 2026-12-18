@@ -1,4 +1,5 @@
 import { ArcaneScene } from '@/components/brand/arcane-scene';
+import { NeonCityScene } from '@/components/cyberpunk-red/neon-city-scene';
 import { FrontierScene } from '@/components/som-das-seis/frontier-scene';
 import { cx } from '@/lib/cx';
 
@@ -51,7 +52,13 @@ export function CampaignCover({
       className={cx(position, 'block overflow-hidden bg-wine-950', className)}
       aria-hidden="true"
     >
-      {systemId === 'som-das-seis' ? <FrontierScene seed={name} /> : <ArcaneScene seed={name} />}
+      {systemId === 'som-das-seis' ? (
+        <FrontierScene seed={name} />
+      ) : systemId === 'cyberpunk-red' ? (
+        <NeonCityScene seed={name} />
+      ) : (
+        <ArcaneScene seed={name} />
+      )}
     </span>
   );
 }

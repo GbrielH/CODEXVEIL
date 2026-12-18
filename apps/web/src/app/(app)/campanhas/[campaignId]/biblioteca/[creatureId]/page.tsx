@@ -1,3 +1,5 @@
+import { parseCyberpunkStatBlock } from '@codexveil/rpg-systems/cyberpunk-red';
+import { CyberpunkEnemyEditor, CyberpunkEnemyView } from '@/components/library/cyberpunk-enemy';
 import { parseOrdem2CampaignRules, parseOrdem2StatBlock } from '@codexveil/rpg-systems/ordem2';
 import { Ordem2CreatureView } from '@/components/library/ordem2-creature';
 import {
@@ -172,6 +174,12 @@ export default async function CreaturePage({ params }: Props) {
             setting={parseOrdem2CampaignRules(campaign.characterRules).setting}
             only={revealedKeys}
           />
+        ) : campaign.systemId === 'cyberpunk-red' ? (
+          <CyberpunkEnemyView
+            name={creature.name}
+            stats={parseCyberpunkStatBlock(revealed)}
+            only={revealedKeys}
+          />
         ) : campaign.systemId === 'assimilacao' ? (
           <AssimilacaoThreatView name={creature.name} stats={parseAssimilacaoStatBlock(revealed)} />
         ) : campaign.systemId === 'tormenta20' ? (
@@ -221,6 +229,22 @@ export default async function CreaturePage({ params }: Props) {
           stats={parseOrdem2StatBlock(creature.gm.stats)}
           setting={parseOrdem2CampaignRules(campaign.characterRules).setting}
         />
+      ) : null}
+
+      {isGm && creature.gm && campaign.systemId === 'cyberpunk-red' ? (
+        <>
+          <CyberpunkEnemyView
+            name={creature.name}
+            stats={parseCyberpunkStatBlock(creature.gm.stats)}
+          />
+          {canManage ? (
+            <CyberpunkEnemyEditor
+              creatureId={creature.id}
+              stats={parseCyberpunkStatBlock(creature.gm.stats)}
+              gm={{ notes: creature.gm.notes, secrets: creature.gm.secrets }}
+            />
+          ) : null}
+        </>
       ) : null}
 
       {isGm && creature.gm && campaign.systemId === 'assimilacao' ? (

@@ -69,6 +69,18 @@ const RACE_ABILITIES: Record<string, (variant: string) => string[]> = {
   kliren: () => ['Vanguardista'],
 };
 
+/** Opções da raça (ficha: `identity.raceChoices`) que dão um número que vale sempre. */
+const RACE_CHOICE_RULES: Record<string, Rule> = {
+  'heranca da coruja': () => ({ skills: all(['percepcao', 'vontade'], 2) }),
+  'heranca da serpente': () => ({ skills: all(['furtividade', 'diplomacia'], 2) }),
+  'heranca do coelho': () => ({ skills: all(['percepcao', 'reflexos'], 2) }),
+  'heranca do crocodilo': () => ({ defense: 1, skills: { furtividade: 2 } }),
+  'heranca do gato': () => ({ skills: all(['furtividade', 'percepcao'], 2) }),
+  'heranca do leao': () => ({ skills: all(['intimidacao', 'percepcao'], 2) }),
+  'heranca do morcego': () => ({ skills: all(['furtividade', 'percepcao'], 2) }),
+  'escamas elementais': () => ({ defense: 2 }),
+};
+
 /** Habilidades de classe: `classe|habilidade` com o nível de classe em que começa. */
 const CLASS_RULES: Record<string, { label: string; from: number; rule: (classLevel: number, context: T20BonusContext) => T20BonusEffect | null }> = {
   'barbaro|instinto selvagem': { label: 'Bárbaro: Instinto Selvagem', from: 3, rule: (level) => ({ skills: all(['percepcao', 'reflexos'], 1 + Math.floor((level - 3) / 6)) }) },
@@ -170,6 +182,10 @@ export function t20AutomaticBonuses(sheet: T20Sheet, attributes: Record<T20Attri
   for (const ability of RACE_ABILITIES[race]?.(plainT20(sheet.identity.raceVariant)) ?? []) {
     const rule = RACE_RULES[`${race}|${plainT20(ability)}`];
     if (rule) push(`${sheet.identity.race}: ${ability}`, rule(context));
+  }
+  for (const option of Object.values(sheet.identity.raceChoices).flat()) {
+    const rule = RACE_CHOICE_RULES[plainT20(option)];
+    if (rule) push(`${sheet.identity.race}: ${option}`, rule(context));
   }
   for (const [key, entry] of Object.entries(CLASS_RULES)) {
     const classLevel = classLevels[key.split('|')[0]!] ?? 0;

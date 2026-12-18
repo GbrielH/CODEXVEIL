@@ -9,6 +9,14 @@ estrutura da ficha, nomes curtos), resumos próprios das tabelas e o extrator
 gerados do exemplar do responsável e importados sob a conta dele. As imagens ficam num bucket
 privado, lido só por quem tem o livro e pelos mestres das campanhas dele.
 
+## Cyberpunk RED
+
+_Cyberpunk RED_ (R. Talsorian Games) declara todos os direitos reservados. O repositório guarda só a
+mecânica (fórmulas, limites e nomes curtos de atributos, perícias e papéis) e o extrator
+(`scripts/books/cyberpunk_red.py`). Textos, preços, tabelas e listas ficam em pacotes privados, gerados do
+exemplar de cada pessoa e importados na conta dela. O cenário neon da interface é desenho próprio. O
+Codexveil não tem vínculo com a editora.
+
 ## O Som das Seis
 
 | Campo    | Valor                                                                   |

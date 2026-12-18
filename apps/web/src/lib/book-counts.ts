@@ -50,6 +50,17 @@ const ORDEM2_COUNT_LABELS: [string, string, string][] = [
   ['section', 'página', 'páginas'],
 ];
 
+const CYBERPUNK_COUNT_LABELS: [string, string, string][] = [
+  ['cp_role', 'papel', 'papéis'],
+  ['cp_gear', 'equipamento', 'equipamentos'],
+  ['cp_cyberware', 'cyberware', 'cyberwares'],
+  ['cp_program', 'programa', 'programas'],
+  ['cp_injury', 'lesão crítica', 'lesões críticas'],
+  ['cp_lifepath', 'tabela de lifepath', 'tabelas de lifepath'],
+  ['section', 'página', 'páginas'],
+  ['cp_gm', 'página do mestre', 'páginas do mestre'],
+];
+
 function labelsFor(systemId: string): [string, string, string][] {
   return systemId === 'tormenta20'
     ? T20_COUNT_LABELS
@@ -59,7 +70,9 @@ function labelsFor(systemId: string): [string, string, string][] {
         ? TRIANGLE_COUNT_LABELS
         : systemId === 'ordem2'
           ? ORDEM2_COUNT_LABELS
-          : COUNT_LABELS;
+          : systemId === 'cyberpunk-red'
+            ? CYBERPUNK_COUNT_LABELS
+            : COUNT_LABELS;
 }
 
 /**

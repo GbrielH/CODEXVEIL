@@ -82,7 +82,20 @@ const ORDEM2_REVEAL_GROUPS: RevealGroup[] = [
   { id: 'strategy', label: 'Estratégia', keys: ['strategy'] },
 ];
 
+/** Cyberpunk RED: o que o grupo descobre do inimigo. */
+const CYBERPUNK_REVEAL_GROUPS: RevealGroup[] = [
+  { id: 'kind', label: 'Tipo', keys: ['kind'] },
+  { id: 'hp', label: 'Pontos de Vida', keys: ['hp'] },
+  { id: 'armor', label: 'Blindagem (SP)', keys: ['spBody', 'spHead'] },
+  { id: 'stats', label: 'REF, MOVE, CORPO e Evasão', keys: ['ref', 'move', 'body', 'evasion'] },
+  { id: 'attacks', label: 'Ataques', keys: ['attacks'] },
+  { id: 'skills', label: 'Perícias', keys: ['skills'] },
+  { id: 'gear', label: 'Equipamento e cyberware', keys: ['gear'] },
+  { id: 'notes', label: 'Anotações', keys: ['notes'] },
+];
+
 export function revealGroupsFor(systemId: string): RevealGroup[] {
+  if (systemId === 'cyberpunk-red') return CYBERPUNK_REVEAL_GROUPS;
   if (systemId === 'ordem2') return ORDEM2_REVEAL_GROUPS;
   if (systemId === 'assimilacao') return ASSIMILACAO_REVEAL_GROUPS;
   return systemId === 'tormenta20' ? T20_REVEAL_GROUPS : DND5E_REVEAL_GROUPS;

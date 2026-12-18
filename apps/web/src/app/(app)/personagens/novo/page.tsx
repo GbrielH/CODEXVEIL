@@ -5,6 +5,7 @@ import { parseDnd5eCampaignRules } from '@codexveil/rpg-systems/dnd5e';
 import { parseT20CampaignRules } from '@codexveil/rpg-systems/tormenta20';
 import { parseAssimilacaoCampaignRules } from '@codexveil/rpg-systems/assimilacao';
 import { parseOrdem2CampaignRules } from '@codexveil/rpg-systems/ordem2';
+import { parseCyberpunkCampaignRules } from '@codexveil/rpg-systems/cyberpunk-red';
 import { parseSdsCampaignRules } from '@codexveil/rpg-systems/som-das-seis';
 import { ScrollText, UserRound } from 'lucide-react';
 import type { Metadata, Route } from 'next';
@@ -14,6 +15,7 @@ import { T20CreationWizard } from '@/components/characters/t20-wizard/wizard';
 import { AssimilacaoCreationWizard } from '@/components/characters/assimilacao-wizard/wizard';
 import { TriangleAgencyCreationWizard } from '@/components/characters/triangle-agency-wizard/wizard';
 import { Ordem2CreationWizard } from '@/components/characters/ordem2-wizard/wizard';
+import { CyberpunkCreationWizard } from '@/components/characters/cyberpunk-red-wizard/wizard';
 import { SomDasSeisCreationWizard } from '@/components/characters/som-das-seis-wizard/wizard';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -23,6 +25,7 @@ import {
   campaignBookPacks,
   loadAssimilacaoSources,
   loadBookSources,
+  loadCyberpunkBook,
   loadT20Sources,
   ownReadyBookPacks,
   packsOfSystem,
@@ -39,6 +42,7 @@ const SYSTEMS_WITH_WIZARD = [
   'triangle-agency',
   'ordem2',
   'som-das-seis',
+  'cyberpunk-red',
 ] as const;
 type WizardSystem = (typeof SYSTEMS_WITH_WIZARD)[number];
 const isWizardSystem = (value: string): value is WizardSystem =>
@@ -134,6 +138,20 @@ export default async function NewCharacterPage({ searchParams }: PageProps<'/per
                   }
                 : null
             }
+          />
+        ) : systemId === 'cyberpunk-red' ? (
+          <CyberpunkCreationWizard
+            campaign={
+              campaign
+                ? {
+                    id: campaign.id,
+                    name: campaign.name,
+                    rules: parseCyberpunkCampaignRules(campaign.characterRules),
+                    questions: campaign.creationQuestions,
+                  }
+                : null
+            }
+            book={await loadCyberpunkBook(supabase, packs)}
           />
         ) : systemId === 'ordem2' ? (
           <Ordem2CreationWizard

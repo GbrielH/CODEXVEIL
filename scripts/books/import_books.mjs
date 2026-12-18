@@ -40,7 +40,9 @@ for (const file of files) {
           ? 'triangle-agency'
           : pack.format === 'codexveil.ordem2.book'
             ? 'ordem2'
-            : 'dnd5e';
+            : pack.format === 'codexveil.cyberpunk-red.book'
+              ? 'cyberpunk-red'
+              : 'dnd5e';
   const { data: removed, error: removeError } = await user
     .from('book_packs')
     .delete()

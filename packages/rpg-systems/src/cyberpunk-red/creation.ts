@@ -1,0 +1,676 @@
+/**
+ * Criação de personagem do Cyberpunk RED (p. 73-118 do livro impresso): os três métodos, o pacote
+ * inicial e as compras. O site e o app usam as mesmas funções; modelos, itens e preços vêm do
+ * pacote importado.
+ */
+import type { CpBook, CpPackageOption } from './books/pack';
+import {
+  CP_SKILLS,
+  CP_STATS,
+  cpCyberwareGroupLabels,
+  cpGearTypeLabels,
+  cpMethodLabels,
+  cpStatLabels,
+  findCpSkill,
+  type CpMethod,
+  type CpRole,
+  type CpStat,
+} from './data';
+import {
+  cyberwareIssues,
+  installCyberware,
+  roleAbilityIssues,
+  roleRank,
+  weaponFromBook,
+} from './rules';
+import { createDefaultCyberpunkSheet, type CyberpunkSheet } from './sheet';
+
+export const CP_CREATION = {
+  skillPoints: 86,
+  skillMin: 2,
+  skillMax: 6,
+  statMin: 2,
+  statMax: 8,
+  roleRank: 4,
+  culturalLanguageLevel: 4,
+  /** Dinheiro: 500 no pacote pronto; 2.550 e mais 800 só para moda no Pacote Completo. */
+  packageMoney: 500,
+  completeMoney: 2550,
+  fashionMoney: 800,
+} as const;
+
+/** Pontos de STAT por categoria de personagem (p. 78). */
+export const CP_STAT_POINT_OPTIONS = [
+  { points: 50, label: 'Personagem coadjuvante' },
+  { points: 62, label: 'Personagem iniciante' },
+  { points: 70, label: 'Coadjuvante maior' },
+  { points: 75, label: 'Herói menor' },
+  { points: 80, label: 'Herói maior' },
+] as const;
+
+export const CP_STREET_LANGUAGE = 'Linguagem de Rua';
+export const CP_HOME = 'Sua Casa';
+
+/** Calibres vendidos: a munição comum vem em lotes de 10; granadas e mísseis, por unidade. */
+export const CP_CALIBERS = [
+  { name: 'Pistola Média', lot: 10 },
+  { name: 'Pistola Pesada', lot: 10 },
+  { name: 'Pistola Muito Pesada', lot: 10 },
+  { name: 'Rifle', lot: 10 },
+  { name: 'Balote', lot: 10 },
+  { name: 'Cartucho de Espingarda', lot: 10 },
+  { name: 'Flecha', lot: 10 },
+  { name: 'Granada', lot: 1 },
+  { name: 'Míssil', lot: 1 },
+] as const;
+
+export interface CpCartLine {
+  kind: 'cp_gear' | 'cp_cyberware' | 'cp_program';
+  key: string;
+  quantity: number;
+  /** Local da armadura (`body`/`head`), calibre da munição ou perícia do Chip de Habilidade. */
+  detail?: string;
+}
+
+type SkillEntry = CyberpunkSheet['skills'][number];
+
+export interface CpCreation {
+  method: CpMethod;
+  role: CpRole | null;
+  /** Linha do modelo (0 a 9) de cada STAT; o Rato de Rua usa a mesma em todos. `-1`: falta. */
+  rows: number[];
+  /** STATs comprados no Pacote Completo. */
+  stats: Record<CpStat, number>;
+  skills: SkillEntry[];
+  /** Idioma da origem cultural: 4 níveis de graça. */
+  language: string;
+  origin: string;
+  picks: { weapons: number[]; gear: number[]; cyberware: number[] };
+  cart: CpCartLine[];
+  abilities: Pick<CyberpunkSheet['abilities'], 'solo' | 'tech' | 'medtech'>;
+  /** Opção escolhida ou sorteada em cada tabela do lifepath (chave da tabela → índice). */
+  lifepath: Record<string, number>;
+  identity: { age: string; appearance: string; personality: string; backstory: string };
+}
+
+export function basicSkills(): SkillEntry[] {
+  return CP_SKILLS.filter((item) => item.basic).map((item) => ({
+    skill: item.key,
+    level: CP_CREATION.skillMin,
+    specialty: defaultSpecialty(item.key),
+  }));
+}
+const defaultSpecialty = (key: string) =>
+  key === 'language' ? CP_STREET_LANGUAGE : key === 'local-expert' ? CP_HOME : '';
+
+export function createCpCreation(method: CpMethod = 'rato'): CpCreation {
+  const empty = createDefaultCyberpunkSheet();
+  return {
+    method,
+    role: null,
+    rows: CP_STATS.map(() => -1),
+    stats: Object.fromEntries(CP_STATS.map((key) => [key, 6])) as Record<CpStat, number>,
+    skills: basicSkills(),
+    language: '',
+    origin: '',
+    picks: { weapons: [], gear: [], cyberware: [] },
+    cart: [],
+    abilities: {
+      solo: empty.abilities.solo,
+      tech: empty.abilities.tech,
+      medtech: empty.abilities.medtech,
+    },
+    lifepath: {},
+    identity: { age: '', appearance: '', personality: '', backstory: '' },
+  };
+}
+
+export const findRole = (book: CpBook, role: CpRole | null) =>
+  book.roles.find((item) => item.key === role);
+
+/** Troca método ou papel recomeçando o que depende deles (modelo, perícias, pacote e compras). */
+export function chooseBasis(
+  creation: CpCreation,
+  book: CpBook,
+  basis: { method?: CpMethod; role?: CpRole },
+): CpCreation {
+  const method = basis.method ?? creation.method;
+  const role = basis.role ?? creation.role;
+  const fresh = createCpCreation(method);
+  const template = findRole(book, role);
+  const skills =
+    method === 'completo' || !template
+      ? basicSkills()
+      : template.data.skills.map((item) => ({
+          skill: item.skill,
+          specialty: item.specialty,
+          level: method === 'rato' ? item.level : CP_CREATION.skillMin,
+        }));
+  return {
+    ...fresh,
+    role,
+    skills,
+    language: creation.language,
+    origin: creation.origin,
+    identity: creation.identity,
+    lifepath: Object.fromEntries(
+      Object.entries(creation.lifepath).filter(([key]) => {
+        const scope = book.lifepath.find((item) => item.key === key)?.data.scope;
+        return scope === 'geral' || scope === role;
+      }),
+    ),
+  };
+}
+
+export function creationStats(creation: CpCreation, book: CpBook): Record<CpStat, number> {
+  if (creation.method === 'completo') return creation.stats;
+  const table = findRole(book, creation.role)?.data.stats;
+  return Object.fromEntries(
+    CP_STATS.map((key, column) => {
+      const row = creation.method === 'rato' ? creation.rows[0]! : creation.rows[column]!;
+      return [key, table?.[row]?.[column] ?? 0];
+    }),
+  ) as Record<CpStat, number>;
+}
+
+export const statPointsSpent = (stats: Record<CpStat, number>): number =>
+  CP_STATS.reduce((total, key) => total + stats[key], 0);
+
+/** Pontos de perícia: cada nível custa 1, ou 2 nas perícias (x2). */
+export const skillPointsSpent = (skills: readonly SkillEntry[]): number =>
+  skills.reduce((total, item) => total + item.level * (findCpSkill(item.skill)?.double ? 2 : 1), 0);
+
+// --- Compras --------------------------------------------------------------------------------------
+
+export interface CpOffer {
+  kind: CpCartLine['kind'];
+  key: string;
+  name: string;
+  cost: number;
+  fashion: boolean;
+}
+
+/** Preço de uma unidade de compra (peças em par custam duas). */
+export function findOffer(book: CpBook, line: Pick<CpCartLine, 'kind' | 'key'>): CpOffer | null {
+  if (line.kind === 'cp_gear') {
+    const item = book.gear.find((entry) => entry.key === line.key);
+    return (
+      (item && {
+        kind: line.kind,
+        key: item.key,
+        name: item.name,
+        cost: item.data.cost,
+        fashion: item.data.type === 'fashion',
+      }) ??
+      null
+    );
+  }
+  if (line.kind === 'cp_cyberware') {
+    const item = book.cyberware.find((entry) => entry.key === line.key);
+    return (
+      (item && {
+        kind: line.kind,
+        key: item.key,
+        name: item.name,
+        cost: item.data.cost * (item.data.paired ? 2 : 1),
+        fashion: item.data.group === 'fashionware',
+      }) ??
+      null
+    );
+  }
+  const item = book.programs.find((entry) => entry.key === line.key);
+  return (
+    (item && {
+      kind: line.kind,
+      key: item.key,
+      name: item.name,
+      cost: item.data.cost,
+      fashion: false,
+    }) ??
+    null
+  );
+}
+
+/** O Chip de Habilidade custa mais quando a perícia é (x2). */
+export function lineCost(book: CpBook, line: CpCartLine): number {
+  const offer = findOffer(book, line);
+  if (!offer) return 0;
+  const chip = line.kind === 'cp_cyberware' && findCpSkill(line.detail ?? '')?.double;
+  const max = chip ? book.cyberware.find((item) => item.key === line.key)?.data.costMax : 0;
+  return Math.max(offer.cost, max ?? 0) * line.quantity;
+}
+
+export interface CpBudget {
+  total: number;
+  fashion: number;
+  spent: number;
+  fashionSpent: number;
+  /** Sobra que fica com o personagem (a verba de moda não usada se perde). */
+  left: number;
+}
+export function creationBudget(creation: CpCreation, book: CpBook): CpBudget {
+  const complete = creation.method === 'completo';
+  const total = complete ? CP_CREATION.completeMoney : CP_CREATION.packageMoney;
+  const fashion = complete ? CP_CREATION.fashionMoney : 0;
+  let spent = 0;
+  let style = 0;
+  for (const line of creation.cart) {
+    const cost = lineCost(book, line);
+    if (findOffer(book, line)?.fashion) style += cost;
+    else spent += cost;
+  }
+  const fashionSpent = Math.min(style, fashion);
+  spent += style - fashionSpent;
+  return { total, fashion, spent, fashionSpent, left: total - spent };
+}
+
+/** Bases primeiro (Link Neural, Cyberolho…), depois o soquete e por fim as opções. */
+const installOrder = (book: CpBook, key: string) => {
+  const data = book.cyberware.find((item) => item.key === key)?.data;
+  return !data?.base ? 0 : key === 'soquete-para-chipware' ? 1 : 2;
+};
+
+/**
+ * Coloca um item do livro na ficha: arma, armadura, deck, programa, cyberware ou inventário.
+ * Não mexe no dinheiro. `humanity` troca a perda fixa da criação pela rolada em jogo.
+ */
+export function acquireItem(
+  sheet: CyberpunkSheet,
+  book: CpBook,
+  line: CpCartLine & { name?: string },
+  options: { humanity?: number } = {},
+): CyberpunkSheet {
+  if (line.kind === 'cp_cyberware') {
+    const item = book.cyberware.find((entry) => entry.key === line.key);
+    if (!item) return sheet;
+    let next = sheet;
+    const pieces = line.quantity * (item.data.paired ? 2 : 1);
+    for (let index = 0; index < pieces; index += 1)
+      next = installCyberware(next, item, options.humanity ?? item.data.humanity, {
+        skill: item.key === 'chip-de-habilidade' ? line.detail : '',
+      });
+    const deck = /^cyberdeck/.test(item.key) && !next.netrunning.deckSlots;
+    return deck ? withDeck(next, book, item.name) : next;
+  }
+  if (line.kind === 'cp_program') {
+    const item = book.programs.find((entry) => entry.key === line.key);
+    if (!item) return sheet;
+    const program = {
+      key: item.key,
+      name: item.name,
+      class: item.data.class,
+      slots: item.data.slots,
+      atk: item.data.atk,
+      def: item.data.def,
+      rez: item.data.rez,
+      maxRez: item.data.rez,
+      active: false,
+      text: item.data.text.slice(0, 2000),
+    };
+    return {
+      ...sheet,
+      netrunning: {
+        ...sheet.netrunning,
+        programs: [
+          ...sheet.netrunning.programs,
+          ...Array.from({ length: line.quantity }, () => program),
+        ],
+      },
+    };
+  }
+  const item = book.gear.find((entry) => entry.key === line.key);
+  if (!item) return sheet;
+  const { data } = item;
+  let next = sheet;
+  let left = line.quantity;
+  const weapon = data.type === 'weapon' ? weaponFromBook(item) : null;
+  if (weapon)
+    return {
+      ...next,
+      weapons: [...next.weapons, ...Array.from({ length: line.quantity }, () => weapon)],
+    };
+  if (data.type === 'armor' && data.armor) {
+    const { sp, penalty, hp } = data.armor;
+    if (hp > 0) {
+      if (!next.armor.shield) {
+        next = { ...next, armor: { ...next.armor, shield: { name: item.name, hp, maxHp: hp } } };
+        left -= 1;
+      }
+    } else {
+      const slot =
+        line.detail === 'head' || line.detail === 'body'
+          ? line.detail
+          : next.armor.body
+            ? 'head'
+            : 'body';
+      if (!next.armor[slot]) {
+        next = {
+          ...next,
+          armor: { ...next.armor, [slot]: { name: item.name, sp, maxSp: sp, penalty } },
+        };
+        left -= 1;
+      }
+    }
+  }
+  if (item.key === 'gear-cyberdeck' && !next.netrunning.deckSlots) {
+    next = withDeck(next, book, item.name);
+    left -= 1;
+  }
+  if (left <= 0) return next;
+  const caliber = CP_CALIBERS.find((entry) => entry.name === line.detail);
+  const name =
+    line.name ?? (caliber && data.type === 'ammo' ? `${item.name} (${caliber.name})` : item.name);
+  const quantity = left * (data.type === 'ammo' && !line.name ? (caliber?.lot ?? 1) : 1);
+  const index = next.inventory.findIndex((entry) => entry.name === name);
+  return {
+    ...next,
+    inventory:
+      index >= 0
+        ? next.inventory.map((entry, position) =>
+            position === index ? { ...entry, quantity: entry.quantity + quantity } : entry,
+          )
+        : [
+            ...next.inventory,
+            {
+              name,
+              key: item.key,
+              type: data.type,
+              quantity,
+              cost: data.cost,
+              notes: data.type === 'fashion' ? '' : data.text.slice(0, 1000),
+            },
+          ],
+  };
+}
+
+/** O deck básico tem 7 slots; o número vem do texto do item ("Dec básico de 7 slots"). */
+function withDeck(sheet: CyberpunkSheet, book: CpBook, name: string): CyberpunkSheet {
+  const text = book.gear.find((item) => item.key === 'gear-cyberdeck')?.data.text ?? '';
+  return {
+    ...sheet,
+    netrunning: {
+      ...sheet.netrunning,
+      deckName: name,
+      deckSlots: Number(/(\d+) slots/i.exec(text)?.[1] ?? 7),
+    },
+  };
+}
+
+const pickOf = (options: readonly CpPackageOption[], index: number | undefined) =>
+  options[index ?? 0] ?? options[0]!;
+
+/** Monta a ficha pronta a partir das escolhas. */
+export function buildCyberpunkSheet(creation: CpCreation, book: CpBook): CyberpunkSheet {
+  const stats = creationStats(creation, book);
+  const role = findRole(book, creation.role);
+  const language = creation.language.trim();
+  const skills = [...creation.skills];
+  if (language) {
+    const index = skills.findIndex(
+      (item) => item.skill === 'language' && item.specialty === language,
+    );
+    const free = CP_CREATION.culturalLanguageLevel;
+    if (index < 0) skills.push({ skill: 'language', specialty: language, level: free });
+    else skills[index] = { ...skills[index]!, level: Math.max(free, skills[index]!.level) };
+  }
+  let sheet: CyberpunkSheet = {
+    ...createDefaultCyberpunkSheet(),
+    identity: {
+      method: creation.method,
+      origin: creation.origin.trim().slice(0, 200),
+      ...creation.identity,
+    },
+    roles: [{ role: creation.role ?? 'solo', rank: CP_CREATION.roleRank }],
+    stats,
+    skills,
+    humanity: { current: stats.emp * 10, permanentLoss: 0 },
+    money: creationBudget(creation, book).left,
+  };
+  sheet = { ...sheet, abilities: { ...sheet.abilities, ...creation.abilities } };
+  const lines: (CpCartLine & { name?: string })[] = [];
+  if (creation.method !== 'completo' && role) {
+    for (const field of ['weapons', 'gear', 'cyberware'] as const)
+      role.data[field].forEach((options, index) => {
+        const option = pickOf(options, creation.picks[field][index]);
+        const gear = book.gear.find((item) => item.key === option.key);
+        lines.push({
+          kind: option.kind,
+          key: option.key,
+          quantity: option.quantity,
+          detail: option.slot,
+          ...(gear?.data.type === 'ammo' ? { name: option.name } : {}),
+        });
+      });
+  }
+  lines.push(...creation.cart);
+  lines.sort((a, b) =>
+    a.kind === 'cp_cyberware' && b.kind === 'cp_cyberware'
+      ? installOrder(book, a.key) - installOrder(book, b.key)
+      : 0,
+  );
+  const chrome = lines
+    .filter((line) => line.kind === 'cp_cyberware')
+    .sort((a, b) => installOrder(book, a.key) - installOrder(book, b.key));
+  for (const line of [...lines.filter((item) => item.kind !== 'cp_cyberware'), ...chrome])
+    sheet = acquireItem(sheet, book, line);
+  const exec = creation.role === 'exec';
+  return {
+    ...sheet,
+    lifestyle: exec ? 'Good Prepak (primeiro mês pago)' : 'Kibble (primeiro mês grátis)',
+    housing: exec
+      ? 'Conapt corporativo (cedido pela corporação)'
+      : 'Contêiner alugado (primeiro mês grátis)',
+    lifepath: book.lifepath.flatMap((table) => {
+      const option = table.data.options[creation.lifepath[table.key] ?? -1];
+      return option ? [{ title: table.name, text: option.text }] : [];
+    }),
+  };
+}
+
+// --- Conferência ----------------------------------------------------------------------------------
+
+export interface CpCreationIssue {
+  step: 'metodo' | 'stats' | 'pericias' | 'papel' | 'pacote' | 'compras' | 'lifepath';
+  message: string;
+}
+
+export function creationIssues(
+  creation: CpCreation,
+  book: CpBook,
+  rules: { statPoints: number; methods: readonly CpMethod[] },
+): CpCreationIssue[] {
+  const issues: CpCreationIssue[] = [];
+  const add = (step: CpCreationIssue['step'], message: string) => issues.push({ step, message });
+  if (!rules.methods.includes(creation.method))
+    add('metodo', `A campanha não usa o método ${cpMethodLabels[creation.method].name}.`);
+  if (!creation.role) {
+    add('metodo', 'Escolha o papel do personagem.');
+    return issues;
+  }
+  if (creation.method === 'completo') {
+    const spent = statPointsSpent(creation.stats);
+    if (spent !== rules.statPoints)
+      add('stats', `Distribua os ${rules.statPoints} pontos de STAT (${spent} usados).`);
+    for (const key of CP_STATS)
+      if (creation.stats[key] < CP_CREATION.statMin || creation.stats[key] > CP_CREATION.statMax)
+        add('stats', `${cpStatLabels[key].short} precisa ficar entre 2 e 8.`);
+  } else if (creation.method === 'rato' ? creation.rows[0]! < 0 : creation.rows.some((r) => r < 0))
+    add('stats', 'Role ou escolha a linha do modelo de STATs.');
+  if (creation.method !== 'rato') {
+    const spent = skillPointsSpent(creation.skills);
+    if (spent !== CP_CREATION.skillPoints)
+      add(
+        'pericias',
+        `Distribua os ${CP_CREATION.skillPoints} pontos de perícia (${spent} usados).`,
+      );
+    for (const item of creation.skills) {
+      const label = findCpSkill(item.skill)?.label ?? item.skill;
+      if (item.level > CP_CREATION.skillMax)
+        add('pericias', `${label} não pode passar do nível ${CP_CREATION.skillMax}.`);
+      const required = creation.method === 'edgerunner' || findCpSkill(item.skill)?.basic;
+      const main = !item.specialty || item.specialty === defaultSpecialty(item.skill);
+      if (required && main && item.level < CP_CREATION.skillMin)
+        add('pericias', `${label} precisa ter pelo menos nível ${CP_CREATION.skillMin}.`);
+    }
+  }
+  for (const item of creation.skills)
+    if (findCpSkill(item.skill)?.specialty && item.level > 0 && !item.specialty.trim())
+      add('pericias', `Diga qual é a especialidade de ${findCpSkill(item.skill)!.label}.`);
+  if (!creation.language.trim())
+    add('pericias', 'Escolha o idioma da sua origem cultural (4 níveis de graça).');
+  const sheet = buildCyberpunkSheet(creation, book);
+  for (const message of roleAbilityIssues(sheet)) add('papel', message);
+  const sum = (values: Record<string, number>) =>
+    Object.values(values).reduce((total, value) => total + value, 0);
+  if (creation.role === 'solo' && sum(sheet.abilities.solo) < roleRank(sheet, 'solo'))
+    add('papel', 'Distribua os pontos da Consciência de Combate.');
+  if (creation.role === 'tech' && sum(sheet.abilities.tech) < roleRank(sheet, 'tech') * 2)
+    add('papel', 'Distribua os pontos de Artífice.');
+  if (creation.role === 'medtech' && sum(sheet.abilities.medtech) < roleRank(sheet, 'medtech'))
+    add('papel', 'Distribua os pontos de Medicina.');
+  const budget = creationBudget(creation, book);
+  if (budget.left < 0) add('compras', `Você passou ${-budget.left}eb do dinheiro inicial.`);
+  for (const line of creation.cart)
+    if (line.key === 'chip-de-habilidade' && !line.detail)
+      add('compras', 'Escolha a perícia do Chip de Habilidade.');
+  for (const message of cyberwareIssues(sheet)) add('compras', message);
+  if (sheet.humanity.current < 0)
+    add('compras', 'A Humanidade ficaria abaixo de zero: o personagem começaria em cyberpsicose.');
+  return issues;
+}
+
+/** Conferência da ficha recebida pelo servidor, sem depender do livro. */
+export function cyberpunkNewSheetIssues(
+  sheet: CyberpunkSheet,
+  rules: { statPoints: number; methods: readonly CpMethod[] },
+): string[] {
+  const issues: string[] = [];
+  const { method } = sheet.identity;
+  if (!rules.methods.includes(method))
+    issues.push(`A campanha não usa o método ${cpMethodLabels[method].name}.`);
+  if (
+    method === 'completo' &&
+    (statPointsSpent(sheet.stats) !== rules.statPoints ||
+      CP_STATS.some((key) => sheet.stats[key] < 2 || sheet.stats[key] > 8))
+  )
+    issues.push(`Os STATs precisam somar ${rules.statPoints}, cada um entre 2 e 8.`);
+  // Os 86 pontos mais os 4 níveis de graça do idioma da origem.
+  if (skillPointsSpent(sheet.skills) > CP_CREATION.skillPoints + CP_CREATION.culturalLanguageLevel)
+    issues.push('As perícias passam dos pontos de criação.');
+  if (sheet.roles.length !== 1 || sheet.roles[0]!.rank !== CP_CREATION.roleRank)
+    issues.push('O personagem começa com um papel no posto 4.');
+  issues.push(...roleAbilityIssues(sheet));
+  if (sheet.money > CP_CREATION.completeMoney) issues.push('O dinheiro passa do valor inicial.');
+  return issues;
+}
+
+/** Sorteia todas as tabelas do lifepath geral e do papel que ainda estão vazias. */
+export function rollLifepath(
+  creation: CpCreation,
+  book: CpBook,
+  roll: (sides: number) => number,
+): CpCreation {
+  const lifepath = { ...creation.lifepath };
+  for (const table of lifepathTables(creation, book))
+    if (lifepath[table.key] === undefined) {
+      const value = roll(table.data.die);
+      const index = table.data.options.findIndex(
+        (option) => value >= option.min && value <= option.max,
+      );
+      if (index >= 0) lifepath[table.key] = index;
+    }
+  return { ...creation, lifepath };
+}
+export const lifepathTables = (creation: Pick<CpCreation, 'role'>, book: CpBook) =>
+  book.lifepath.filter(
+    (table) => table.data.scope === 'geral' || table.data.scope === creation.role,
+  );
+
+// --- Catálogo (compras na criação e em jogo) --------------------------------------------------------
+
+export interface CpCatalogItem extends CpOffer {
+  group: string;
+  groupLabel: string;
+  text: string;
+  /** Resumo em uma linha: dano, SP, Humanidade… */
+  facts: string;
+}
+/** Todo item à venda no livro, com o grupo em que aparece na loja. */
+export function buildCpCatalog(book: CpBook): CpCatalogItem[] {
+  const offer = (kind: CpCartLine['kind'], key: string) => findOffer(book, { kind, key })!;
+  return [
+    ...book.gear.map((item) => {
+      const { weapon, armor } = item.data;
+      return {
+        ...offer('cp_gear', item.key),
+        group: item.data.type,
+        groupLabel: cpGearTypeLabels[item.data.type],
+        text: item.data.text,
+        facts: [
+          weapon && `dano ${weapon.damage}`,
+          weapon?.magazine ? `${weapon.magazine} balas` : '',
+          armor && (armor.hp ? `${armor.hp} PV` : `SP ${armor.sp}`),
+          armor?.penalty ? `−${armor.penalty} REF/DEX/MOVE` : '',
+          item.data.exotic ? 'exótica' : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }),
+    ...book.cyberware.map((item) => ({
+      ...offer('cp_cyberware', item.key),
+      group: `cyber-${item.data.group}`,
+      groupLabel: `Cyberware: ${cpCyberwareGroupLabels[item.data.group]}`,
+      text: item.data.text,
+      facts: [
+        item.data.humanity ? `Humanidade −${item.data.humanity} (${item.data.dice} em jogo)` : '',
+        item.data.paired ? 'par' : '',
+        item.data.base ? 'exige base' : '',
+        item.data.weapon ? `dano ${item.data.weapon.damage}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    })),
+    ...book.programs
+      .filter((item) => !item.data.ice)
+      .map((item) => ({
+        ...offer('cp_program', item.key),
+        group: 'program',
+        groupLabel: 'Programas',
+        text: item.data.text,
+        facts: [item.data.class, `${item.data.slots} slot${item.data.slots === 1 ? '' : 's'}`]
+          .filter(Boolean)
+          .join(' · '),
+      })),
+  ];
+}
+
+/** Escolha que a compra exige: local da armadura, calibre ou a perícia do chip. */
+export function purchaseDetail(
+  book: CpBook,
+  line: Pick<CpCartLine, 'kind' | 'key'>,
+): { label: string; options: { value: string; label: string }[] } | null {
+  if (line.key === 'chip-de-habilidade')
+    return {
+      label: 'Perícia do chip',
+      options: CP_SKILLS.map((item) => ({ value: item.key, label: item.label })),
+    };
+  const gear = line.kind === 'cp_gear' ? book.gear.find((item) => item.key === line.key) : null;
+  if (gear?.data.type === 'ammo')
+    return {
+      label: 'Calibre',
+      options: CP_CALIBERS.map((item) => ({
+        value: item.name,
+        label: item.lot > 1 ? `${item.name} (lote de ${item.lot})` : item.name,
+      })),
+    };
+  if (gear?.data.armor && !gear.data.armor.hp)
+    return {
+      label: 'Local',
+      options: [
+        { value: 'body', label: 'Corpo' },
+        { value: 'head', label: 'Cabeça' },
+      ],
+    };
+  return null;
+}

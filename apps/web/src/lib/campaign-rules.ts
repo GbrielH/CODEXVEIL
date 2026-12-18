@@ -37,6 +37,12 @@ function rawRules(systemId: string, formData: FormData): Record<string, unknown>
         defaultDc: Number(formData.get('rules.defaultDc') ?? 7),
         sourcebooks: formData.getAll('rules.sourcebooks').map(String),
       };
+    case 'cyberpunk-red':
+      return {
+        methods: formData.getAll('rules.methods').map(String),
+        statPoints: Number(formData.get('rules.statPoints') ?? 62),
+        sourcebooks: formData.getAll('rules.sourcebooks').map(String),
+      };
     case 'triangle-agency': {
       const conflictResolution = formData.get('rules.conflictResolution');
       return {

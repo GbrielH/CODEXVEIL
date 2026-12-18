@@ -1480,3 +1480,85 @@ html[data-motion='reduce'] .screen-fx { display: none; }
   box-shadow: 0 24px 60px -30px rgb(200 110 40 / 0.9);
   filter: sepia(0.35) saturate(1.1);
 }
+
+/* -------------------------------------------------------------------------- */
+/* Cyberpunk RED: noite de neon (preto, vermelho e ciano), desenho próprio.    */
+/* Só dentro de `.cp-theme` (ficha, criação e regras desse sistema).           */
+/* -------------------------------------------------------------------------- */
+.cp-theme {
+  --color-canvas: #08070c;
+  --color-sunken: #0b0a12;
+  --color-raised: #15121d;
+  --color-card: #110f18;
+  --color-hover: #221a2a;
+  --color-line-subtle: rgba(33, 230, 230, 0.1);
+  --color-line: rgba(33, 230, 230, 0.2);
+  --color-line-strong: rgba(33, 230, 230, 0.42);
+  --color-fg: #eef6f8;
+  --color-fg-secondary: #c3d3da;
+  --color-fg-muted: #93a8b3;
+  --color-fg-subtle: #7b909b;
+  --color-fg-accent: #7df3f0;
+  --color-fg-brand: #ff5c78;
+  --color-primary: #c81e3f;
+  --color-primary-hover: #dd2b4d;
+  --color-primary-pressed: #a51633;
+  --color-primary-fg: #fff5f6;
+  --color-focus: #21e6e6;
+  --color-parchment-300: #7df3f0;
+  --color-parchment-400: #21b8c4;
+  --color-wine-300: #ff8ca0;
+  --color-wine-400: #ff5c78;
+  --color-wine-500: #e02d50;
+  --color-wine-600: #c81e3f;
+  --color-wine-700: #a51633;
+  --color-wine-800: #7a1028;
+  --shadow-card: 0 1px 0 0 rgba(33, 230, 230, 0.14) inset, 0 12px 30px -16px rgba(200, 30, 63, 0.55);
+  color: var(--color-fg);
+}
+.cp-theme h2,
+.cp-theme h3 {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* Faixa do topo: linhas de varredura e os dois neons se encontrando. */
+.cp-grid {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 4px),
+    linear-gradient(100deg, rgba(200, 30, 63, 0.34), transparent 55%),
+    linear-gradient(260deg, rgba(33, 230, 230, 0.2), transparent 55%);
+}
+:root[data-theme='light'] .cp-theme {
+  --color-canvas: #eef2f4;
+  --color-sunken: #e2e9ec;
+  --color-raised: #f5f8f9;
+  --color-card: #fbfdfd;
+  --color-hover: #dde8eb;
+  --color-line-subtle: rgba(8, 78, 92, 0.12);
+  --color-line: rgba(8, 78, 92, 0.24);
+  --color-line-strong: rgba(8, 78, 92, 0.46);
+  --color-fg: #101820;
+  --color-fg-secondary: #2f414d;
+  --color-fg-muted: #4a5f6c;
+  --color-fg-subtle: #5a6f7c;
+  --color-fg-accent: #07606b;
+  --color-fg-brand: #a51633;
+  --color-primary: #b01a38;
+  --color-primary-hover: #c22443;
+  --color-primary-pressed: #8e122b;
+  --color-focus: #07606b;
+  --color-parchment-300: #07606b;
+  --color-parchment-400: #0d7784;
+}
+.campaign-theme[data-system='cyberpunk-red']::before {
+  background:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.04) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 15% 0%, rgb(224 45 80 / 0.34), transparent 55%),
+    radial-gradient(ellipse at 90% 10%, rgb(33 230 230 / 0.2), transparent 50%);
+}
+.campaign-theme[data-system='cyberpunk-red'] > header {
+  border-color: rgb(33 230 230 / 0.55);
+  box-shadow: 0 24px 60px -30px rgb(224 45 80 / 0.95);
+}

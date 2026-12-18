@@ -1,0 +1,222 @@
+/**
+ * Ficha de personagem do Cyberpunk RED, gravada como JSON em `characters.sheet`.
+ *
+ * Os Pontos de Vida e a Sorte são trilhas (`defaultResources`), para aparecerem no combate e na
+ * sessão. A Humanidade fica aqui porque muda a EMP, e a EMP muda os testes.
+ */
+import { z } from 'zod';
+import { cpWeaponSchema } from './books/pack';
+import {
+  CP_CYBERWARE_GROUPS,
+  CP_GEAR_TYPES,
+  CP_MEDTECH_OPTIONS,
+  CP_METHODS,
+  CP_ROLES,
+  CP_SKILL_KEYS,
+  CP_SOLO_OPTIONS,
+  CP_STATS,
+  CP_TECH_OPTIONS,
+  type CpStat,
+} from './data';
+
+export const CYBERPUNK_SHEET_VERSION = 1;
+
+const text = (max: number) => z.string().trim().max(max).default('');
+const count = (max: number, start = 0) => z.number().int().min(0).max(max).default(start);
+const points = <T extends string>(keys: readonly T[], max: number) =>
+  z
+    .object(
+      Object.fromEntries(keys.map((key) => [key, count(max)])) as Record<
+        T,
+        z.ZodDefault<z.ZodNumber>
+      >,
+    )
+    .prefault({} as never);
+
+export const CP_QUALITIES = ['ruim', 'padrao', 'excelente'] as const;
+export type CpQuality = (typeof CP_QUALITIES)[number];
+export const cpQualityLabels: Record<CpQuality, string> = {
+  ruim: 'Má qualidade',
+  padrao: 'Padrão',
+  excelente: 'Excelente',
+};
+
+const weapon = cpWeaponSchema.extend({
+  name: z.string().trim().min(1).max(160),
+  key: text(80),
+  quality: z.enum(CP_QUALITIES).default('padrao'),
+  loaded: count(999),
+  notes: text(1000),
+});
+
+const armorPiece = z
+  .object({
+    name: z.string().trim().min(1).max(160),
+    sp: count(40),
+    maxSp: count(40),
+    penalty: count(10),
+  })
+  .nullable()
+  .default(null);
+
+const cyberware = z.object({
+  /** Identifica a peça dentro da ficha (para ligar as opções à base em que estão). */
+  id: z.string().trim().min(1).max(40),
+  key: text(80),
+  name: z.string().trim().min(1).max(160),
+  group: z.enum(CP_CYBERWARE_GROUPS).default('fashionware'),
+  humanityLost: count(200),
+  gives: count(20),
+  uses: count(20),
+  base: text(80),
+  paired: z.boolean().default(false),
+  flesh: z.boolean().default(false),
+  /** `id` da peça em que está instalada ('' = direto no corpo). */
+  host: text(40),
+  /** Perícia do Chip de Habilidade. */
+  skill: text(40),
+  /** Blindagem implantada. */
+  sp: count(40),
+  maxSp: count(40),
+  /** Efeito ligado agora (Sandevistan). */
+  active: z.boolean().default(false),
+  weapon: cpWeaponSchema.optional(),
+  text: text(2000),
+});
+export type CpCyberware = z.output<typeof cyberware>;
+
+export const cyberpunkSheetSchema = z.object({
+  schemaVersion: z.literal(CYBERPUNK_SHEET_VERSION).default(CYBERPUNK_SHEET_VERSION),
+  identity: z
+    .object({
+      method: z.enum(CP_METHODS).default('completo'),
+      age: text(40),
+      origin: text(200),
+      appearance: text(8000),
+      personality: text(8000),
+      backstory: text(20000),
+    })
+    .prefault({}),
+  /** O primeiro é o papel principal; os outros vêm da multiclasse. */
+  roles: z
+    .array(z.object({ role: z.enum(CP_ROLES), rank: z.number().int().min(1).max(10).default(4) }))
+    .min(1)
+    .max(10)
+    .default([{ role: 'solo', rank: 4 }]),
+  abilities: z
+    .object({
+      solo: points(CP_SOLO_OPTIONS, 10),
+      tech: points(CP_TECH_OPTIONS, 10),
+      medtech: points(CP_MEDTECH_OPTIONS, 10),
+      /** Equipe do Exec, Reforços, contatos do Fixer, veículos da família do Nômade etc. */
+      notes: text(8000),
+    })
+    .prefault({}),
+  stats: z
+    .object(
+      Object.fromEntries(
+        CP_STATS.map((key) => [key, z.number().int().min(0).max(14).default(5)]),
+      ) as Record<CpStat, z.ZodDefault<z.ZodNumber>>,
+    )
+    .prefault({} as never),
+  skills: z
+    .array(
+      z.object({
+        skill: z.enum(CP_SKILL_KEYS),
+        level: count(10),
+        specialty: text(80),
+      }),
+    )
+    .max(120)
+    .default([]),
+  /** Humanidade atual e perda permanente do máximo fora do cyberware instalado. */
+  humanity: z
+    .object({
+      current: z.number().int().min(-200).max(100).default(50),
+      permanentLoss: count(100),
+    })
+    .prefault({}),
+  cyberware: z.array(cyberware).max(80).default([]),
+  armor: z
+    .object({
+      body: armorPiece,
+      head: armorPiece,
+      shield: z
+        .object({ name: z.string().trim().min(1).max(160), hp: count(200), maxHp: count(200) })
+        .nullable()
+        .default(null),
+    })
+    .prefault({}),
+  weapons: z.array(weapon).max(40).default([]),
+  injuries: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(160),
+        location: z.enum(['body', 'head']).default('body'),
+        text: text(2000),
+        treatment: text(400),
+        /** Reparo rápido: o efeito some até o fim do dia. */
+        quickFixed: z.boolean().default(false),
+      }),
+    )
+    .max(40)
+    .default([]),
+  /** Penalidade acumulada do Teste de Morte. */
+  deathPenalty: count(20),
+  stabilized: z.boolean().default(false),
+  netrunning: z
+    .object({
+      deckName: text(120),
+      deckSlots: count(20),
+      programs: z
+        .array(
+          z.object({
+            key: text(80),
+            name: z.string().trim().min(1).max(160),
+            class: text(80),
+            slots: z.number().int().min(0).max(9).default(1),
+            atk: count(40),
+            def: count(40),
+            rez: count(200),
+            maxRez: count(200),
+            active: z.boolean().default(false),
+            text: text(2000),
+          }),
+        )
+        .max(40)
+        .default([]),
+    })
+    .prefault({}),
+  inventory: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(160),
+        key: text(80),
+        type: z.enum(CP_GEAR_TYPES).default('gear'),
+        quantity: z.number().int().min(0).max(100000).default(1),
+        cost: count(10_000_000),
+        notes: text(1000),
+      }),
+    )
+    .max(200)
+    .default([]),
+  money: z.number().int().min(-10_000_000).max(1_000_000_000).default(0),
+  improvementPoints: count(1_000_000),
+  reputation: count(10),
+  lifestyle: text(200),
+  housing: text(200),
+  lifepath: z
+    .array(z.object({ title: z.string().trim().min(1).max(200), text: text(1000) }))
+    .max(80)
+    .default([]),
+  notes: text(20000),
+});
+export type CyberpunkSheet = z.output<typeof cyberpunkSheetSchema>;
+export type CpWeapon = CyberpunkSheet['weapons'][number];
+
+export function createDefaultCyberpunkSheet(): CyberpunkSheet {
+  return cyberpunkSheetSchema.parse({});
+}
+export function parseCyberpunkSheet(data: unknown): CyberpunkSheet {
+  return cyberpunkSheetSchema.parse(data ?? {});
+}

@@ -1,12 +1,17 @@
 /**
  * Deslocamento em metros, para a grade da sessão (régua vermelha ao passar do limite).
  */
+import { computeCyberpunkDerived } from './cyberpunk-red/rules';
+import { parseCyberpunkSheet } from './cyberpunk-red/sheet';
 import { parseDnd5eSheet } from './dnd5e/sheet';
 import { parseT20Sheet } from './tormenta20/sheet';
 
-/** Deslocamento do personagem em metros (D&D: converte pés; T20: já em metros). */
+/** Deslocamento do personagem em metros (D&D: converte pés; T20 e Cyberpunk: já em metros). */
 export function characterSpeedMeters(systemId: string, sheet: unknown): number | null {
   try {
+    // Uma Ação de Movimento: MOVE × 2 metros, já com a penalidade da armadura.
+    if (systemId === 'cyberpunk-red')
+      return computeCyberpunkDerived(parseCyberpunkSheet(sheet)).moveMeters || null;
     if (systemId === 'tormenta20') return parseT20Sheet(sheet).identity.speed || null;
     const combat = parseDnd5eSheet(sheet).combat;
     return combat.speedUnit === 'ft' ? Math.round(combat.speed * 0.3 * 10) / 10 : combat.speed;

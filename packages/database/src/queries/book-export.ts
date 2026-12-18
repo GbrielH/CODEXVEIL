@@ -12,6 +12,7 @@ const FORMATS: Record<string, string> = {
   assimilacao: 'codexveil.assimilacao.book',
   'triangle-agency': 'codexveil.triangle-agency.book',
   ordem2: 'codexveil.ordem2.book',
+  'cyberpunk-red': 'codexveil.cyberpunk-red.book',
 };
 
 async function blobToBase64(blob: Blob): Promise<string> {

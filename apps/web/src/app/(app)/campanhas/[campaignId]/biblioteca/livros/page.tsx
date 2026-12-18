@@ -1,5 +1,5 @@
 import { listBookEntryIndex } from '@codexveil/database';
-import { BookOpen, Gem, ScrollText, Search, Skull, Sparkles, Swords } from 'lucide-react';
+import { BookOpen, Cpu, Gem, ScrollText, Search, Skull, Sparkles, Swords } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -29,6 +29,12 @@ const KINDS: Record<string, { kind: string; label: string; icon: ReactNode }[]> 
       icon: <Sparkles className="h-4 w-4" />,
     },
     { kind: 'characteristic', label: 'Características', icon: <ScrollText className="h-4 w-4" /> },
+  ],
+  'cyberpunk-red': [
+    { kind: 'cp_gear', label: 'Equipamento', icon: <Swords className="h-4 w-4" /> },
+    { kind: 'cp_cyberware', label: 'Cyberware', icon: <Cpu className="h-4 w-4" /> },
+    { kind: 'cp_program', label: 'Programas', icon: <ScrollText className="h-4 w-4" /> },
+    { kind: 'cp_injury', label: 'Lesões críticas', icon: <Skull className="h-4 w-4" /> },
   ],
   'triangle-agency': [
     { kind: 'arc_anomaly', label: 'Anomalias', icon: <Sparkles className="h-4 w-4" /> },

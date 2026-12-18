@@ -1,5 +1,5 @@
 /**
- * Chassi, fonte de energia e tamanho do Golem desperto na ficha: o que está escolhido e o que muda
+ * Escolhas da raça na ficha (Golem desperto, Moreau, Kallyanach): o que está escolhido e o que muda
  * ao trocar. As opções vêm do livro importado; as regras são as mesmas da criação.
  */
 import type { AbilityEntryTemplate } from '../types';
@@ -45,17 +45,17 @@ export interface T20RaceChoicesPlan {
 
 const SACRED_SPELL = (race: string) => `${race} (Fonte de energia: Sagrada)`;
 
-/** Raça da ficha com chassi à escolha, se o livro traz as opções. */
-export function t20ChassisRace(content: T20Content, sheet: T20Sheet) {
+/** Raça da ficha com opções à escolha, se o livro as traz. */
+export function t20RaceWithChoices(content: T20Content, sheet: T20Sheet) {
   const race =
     content.races.find((entry) => entry.id === sheet.identity.raceKey) ??
     content.races.find((entry) => plainT20(entry.name) === plainT20(sheet.identity.race));
-  return race?.choices.some((group) => group.name === 'Chassi') ? race : undefined;
+  return race?.choices.length ? race : undefined;
 }
 
-type ChassisRace = NonNullable<ReturnType<typeof t20ChassisRace>>;
+type RaceWithChoices = NonNullable<ReturnType<typeof t20RaceWithChoices>>;
 
-const draftOf = (race: ChassisRace, value: T20RaceChoices): T20Draft => ({
+const draftOf = (race: RaceWithChoices, value: T20RaceChoices): T20Draft => ({
   ...createT20Draft(),
   raceId: race.id,
   raceChoices: value.choices,
@@ -63,7 +63,7 @@ const draftOf = (race: ChassisRace, value: T20RaceChoices): T20Draft => ({
 });
 
 /** Grupos a mostrar (o elemento só aparece com a fonte Elemental) e se a opção pede atributos. */
-export function t20RaceChoiceForm(race: ChassisRace, value: T20RaceChoices) {
+export function t20RaceChoiceForm(race: RaceWithChoices, value: T20RaceChoices) {
   const draft = draftOf(race, value);
   return {
     groups: t20RaceChoiceGroups(race, draft),
@@ -88,8 +88,8 @@ export function planT20RaceChoices(
   hitPointsMax: number,
   next: T20RaceChoices,
 ): T20RaceChoicesPlan | { error: string } {
-  const race = t20ChassisRace(content, sheet);
-  if (!race) return { error: 'O livro desta ficha não traz as opções de chassi.' };
+  const race = t20RaceWithChoices(content, sheet);
+  if (!race) return { error: 'O livro desta ficha não traz as opções da raça.' };
   const issue = t20DraftIssues(content, draftOf(race, next)).find((entry) =>
     ['raceChoices', 'raceOptionAttributeChoices'].includes(entry.path),
   );
@@ -100,8 +100,6 @@ export function planT20RaceChoices(
   const oldOptions = t20RaceChoiceOptions(race, before);
   const options = t20RaceChoiceOptions(race, after);
   const picked = t20PickedRaceChoices(options);
-  const changed = (group: string) =>
-    (t20PickedRaceChoices(oldOptions)[group]?.[0] ?? '') !== (picked[group]?.[0] ?? '');
 
   const oldMods = t20RaceModifiers(content, before);
   const newMods = t20RaceModifiers(content, after);
@@ -109,14 +107,21 @@ export function planT20RaceChoices(
     T20_ATTRIBUTES.map((key) => [key, sheet.attributes[key] + newMods[key] - oldMods[key]]),
   ) as Record<T20Attribute, number>;
 
-  const slowed =
-    !sheet.defense.useDexterity && !t20RaceIgnoresArmorSlow([...race.abilities, ...options]);
-  const speed = Math.max(
-    0,
-    (options.find((option) => option.speed)?.speed ?? race.speed) - (slowed ? 3 : 0),
-  );
+  // O valor do livro para cada conjunto de opções. Só o que a troca muda vai para a ficha: ajustes
+  // feitos à mão no resto continuam.
+  const speedOf = (list: typeof options) => {
+    const slowed =
+      !sheet.defense.useDexterity && !t20RaceIgnoresArmorSlow([...race.abilities, ...list]);
+    return Math.max(
+      0,
+      (list.find((option) => option.speed)?.speed ?? race.speed) - (slowed ? 3 : 0),
+    );
+  };
+  const sizeOf = (list: typeof options) => list.find((option) => option.size)?.size ?? race.size;
   const source = sheet.identity.race;
-  const losesSacred = changed('Fonte de energia') && picked['Fonte de energia']?.[0] !== 'Sagrada';
+  const losesSacred =
+    oldOptions.some((option) => option.name === 'Sagrada') &&
+    !options.some((option) => option.name === 'Sagrada');
   const nextHitPoints = t20HitPointsAfterConstitution(
     hitPointsMax,
     sheet.attributes.con,
@@ -132,14 +137,11 @@ export function planT20RaceChoices(
     ...sheet,
     identity: {
       ...sheet.identity,
-      raceVariant: `Chassi: ${picked.Chassi![0]}`,
+      raceVariant: picked.Chassi ? `Chassi: ${picked.Chassi[0]}` : sheet.identity.raceVariant,
       raceChoices: picked,
       raceChoiceAttributes: options.some((option) => option.attributeChoice) ? next.attributes : [],
-      // Só o grupo trocado mexe no número: ajustes feitos à mão no outro continuam.
-      speed: changed('Chassi') ? speed : sheet.identity.speed,
-      size: changed('Tamanho')
-        ? (options.find((option) => option.size)?.size ?? race.size)
-        : sheet.identity.size,
+      speed: speedOf(options) === speedOf(oldOptions) ? sheet.identity.speed : speedOf(options),
+      size: sizeOf(options) === sizeOf(oldOptions) ? sheet.identity.size : sizeOf(options),
     },
     attributes,
     hitPoints: {

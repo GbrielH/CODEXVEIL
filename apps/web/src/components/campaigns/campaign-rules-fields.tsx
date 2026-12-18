@@ -28,6 +28,7 @@ import { routes } from '@/lib/routes';
 import type { FieldErrors } from '@codexveil/validation';
 import { useId, useState } from 'react';
 import { CheckboxField, SelectField, TextareaField, TextField } from '@/components/ui/field';
+import { CyberpunkRulesFields } from './cyberpunk-rules-fields';
 import { SourcebookPicker, type CampaignBookOption } from './sourcebook-picker';
 
 export type { CampaignBookOption };
@@ -49,6 +50,14 @@ export function CampaignRulesFields({
   books = [],
 }: CampaignRulesFieldsProps) {
   if (systemId === 'som-das-seis') return <SdsRulesFields initial={initial} errors={errors} />;
+  if (systemId === 'cyberpunk-red')
+    return (
+      <CyberpunkRulesFields
+        initial={initial}
+        errors={errors}
+        books={books.filter((book) => book.systemId === 'cyberpunk-red')}
+      />
+    );
   if (systemId === 'ordem2')
     return (
       <Ordem2RulesFields

@@ -67,6 +67,15 @@ podem servir a outros sistemas:
 
 `BookText` passou a mostrar citações (`> `) como caixas de "leia em voz alta".
 
+## Adição de Cyberpunk RED (2026-12-17)
+
+`packages/rpg-systems/src/cyberpunk-red` é um módulo isolado: ficha JSON, regras, criação, pacote de
+livro e `play.ts`, com o que acontece na mesa (testes, ataque, recarga, loja, terapia). Esse último
+recebe a função de rolar dados como parâmetro, então site e app usam o mesmo código e só desenham a
+tela. Nenhum dado do livro está no módulo. Nas fichas, toques seguidos gravam em fila, sempre sobre a
+última versão salva. O tema é a classe de escopo `.cp-theme`. Detalhes em
+[`CYBERPUNK_RED.md`](CYBERPUNK_RED.md).
+
 ## Adição de O Som das Seis (2026-12-10)
 
 `packages/rpg-systems/src/som-das-seis` é um módulo isolado com os dados do livro (CC BY-SA 4.0)

@@ -1,0 +1,156 @@
+'use client';
+
+import {
+  buildCpCatalog,
+  purchaseDetail,
+  type CpBook,
+  type CpCartLine,
+  type CpCatalogItem,
+} from '@codexveil/rpg-systems/cyberpunk-red';
+import { Plus } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { SelectField, TextField } from '@/components/ui/field';
+
+const PAGE = 24;
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+
+/** Loja do livro: busca, grupo e a escolha que a compra exige (local, calibre ou perícia). */
+export function CyberpunkCatalog({
+  book,
+  skip = [],
+  onAdd,
+  disabled = false,
+  addLabel = 'Adicionar',
+  limit,
+}: {
+  book: CpBook;
+  /** Grupos que não aparecem (na criação: serviços, moradia e estilo de vida). */
+  skip?: readonly string[];
+  onAdd: (line: CpCartLine, item: CpCatalogItem) => void;
+  disabled?: boolean;
+  addLabel?: string;
+  /** Dinheiro disponível: itens mais caros ficam desligados. */
+  limit?: number;
+}) {
+  const id = useId();
+  const catalog = useMemo(
+    () => buildCpCatalog(book).filter((item) => !skip.includes(item.group)),
+    [book, skip],
+  );
+  const groups = useMemo(
+    () => [...new Map(catalog.map((item) => [item.group, item.groupLabel]))],
+    [catalog],
+  );
+  const [group, setGroup] = useState('weapon');
+  const [query, setQuery] = useState('');
+  const [shown, setShown] = useState(PAGE);
+  const [details, setDetails] = useState<Record<string, string>>({});
+  const search = plain(query.trim());
+  const found = catalog.filter((item) =>
+    search ? plain(item.name).includes(search) : item.group === group,
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField
+          id={`${id}-group`}
+          label="Grupo"
+          value={group}
+          onChange={(event) => {
+            setGroup(event.target.value);
+            setQuery('');
+            setShown(PAGE);
+          }}
+        >
+          {groups.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </SelectField>
+        <TextField
+          id={`${id}-search`}
+          label="Buscar em tudo"
+          type="search"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setShown(PAGE);
+          }}
+        />
+      </div>
+      {found.length === 0 ? <p className="text-sm text-fg-muted">Nada encontrado.</p> : null}
+      <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
+        {found.slice(0, shown).map((item) => {
+          const itemId = `${item.kind}:${item.key}`;
+          const need = purchaseDetail(book, item);
+          const detail = details[itemId] ?? need?.options[0]?.value;
+          return (
+            <li key={itemId} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3">
+              <div className="min-w-0 flex-1 basis-56">
+                <p className="text-sm font-medium text-fg">
+                  {item.name}{' '}
+                  <span className="tabular font-normal text-fg-accent">
+                    {item.cost.toLocaleString('pt-BR')}eb
+                  </span>
+                </p>
+                {item.facts ? <p className="text-xs text-fg-muted">{item.facts}</p> : null}
+                {item.text ? (
+                  <details className="mt-1 text-xs text-fg-secondary">
+                    <summary className="cursor-pointer text-fg-muted">Descrição</summary>
+                    <p className="mt-1 whitespace-pre-wrap">{item.text}</p>
+                  </details>
+                ) : null}
+              </div>
+              {need ? (
+                <SelectField
+                  id={`${id}-${item.kind}-${item.key}`}
+                  label={need.label}
+                  value={detail ?? ''}
+                  onChange={(event) => setDetails({ ...details, [itemId]: event.target.value })}
+                  fieldClassName="w-52"
+                >
+                  {need.options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </SelectField>
+              ) : null}
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                aria-label={`${addLabel} ${item.name}`}
+                disabled={disabled || (limit !== undefined && item.cost > limit)}
+                onClick={() =>
+                  onAdd(
+                    { kind: item.kind, key: item.key, quantity: 1, ...(detail ? { detail } : {}) },
+                    item,
+                  )
+                }
+              >
+                {addLabel}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      {found.length > shown ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="self-center"
+          onClick={() => setShown(shown + PAGE)}
+        >
+          Mostrar mais ({found.length - shown})
+        </Button>
+      ) : null}
+    </div>
+  );
+}
