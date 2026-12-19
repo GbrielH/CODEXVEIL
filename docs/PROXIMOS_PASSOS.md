@@ -1,5 +1,13 @@
 # Próximos passos
 
+## 2026-12-19 — Rodada única (CI, Festa, Cyberpunk para iniciantes, fotos)
+
+1. [x] Fase A: CI da main, ajustes do Modo Festa, abertura, excluir campanha, tema Cyberpunk e Golem.
+2. [ ] Fase B: Cyberpunk RED explicado para iniciantes, aba de cibernéticas com o corpo e Humanidade
+       oculta do jogador.
+3. [ ] Fase C: foto do personagem e da montaria no Som das Seis.
+4. [ ] Testes ao vivo no navegador e num Android com contas de teste; apagar depois.
+
 ## 2026-12-18 — Modo Festa
 
 1. [x] Regras, migração, funções, telas no site e no app, testes e documentação.

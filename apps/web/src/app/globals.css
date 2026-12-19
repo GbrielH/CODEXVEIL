@@ -1514,7 +1514,30 @@ html[data-motion='reduce'] .screen-fx { display: none; }
   --color-wine-700: #a51633;
   --color-wine-800: #7a1028;
   --shadow-card: 0 1px 0 0 rgba(33, 230, 230, 0.14) inset, 0 12px 30px -16px rgba(200, 30, 63, 0.55);
+  /* Letras de terminal no lugar das serifadas de fantasia (Cinzel e Alegreya). */
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   color: var(--color-fg);
+}
+.cp-theme h1 {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cp-theme .font-display,
+.cp-theme .eyebrow {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* Cantoneiras de interface (mira de HUD) no lugar das ornamentais. */
+.cp-theme .ornate::before,
+.cp-theme .ornate::after {
+  width: 18px;
+  height: 18px;
+  opacity: 0.9;
+  border-width: 2px;
+  filter: drop-shadow(0 0 4px rgba(33, 230, 230, 0.6));
 }
 .cp-theme h2,
 .cp-theme h3 {

@@ -23,6 +23,9 @@ import { useUserId } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
 
+// Rota nova: os tipos do expo-router só se atualizam ao rodar o app; o caminho é este.
+const partyHref = '/festa' as Href;
+
 const dateFormat = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -90,7 +93,7 @@ export default function DashboardScreen() {
             }
             title="Modo Festa"
             subtitle="Entre com o código da sala e jogue pelo celular."
-            onPress={() => router.push('/festa' as Href)}
+            onPress={() => router.push(partyHref)}
           />
           {nextSession ? (
             <ListRow

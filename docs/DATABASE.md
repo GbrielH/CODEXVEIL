@@ -54,6 +54,10 @@ em tabela existente. Testes em `packages/database/test/rls/party.test.ts` e
 `packages/database/test/live/party.live.test.ts`. Detalhes em [`MODO_FESTA.md`](MODO_FESTA.md). Aplicada em produção
 em 2026-12-18, depois de um dry-run que listou só ela.
 
+`20261219100000_party_delete_room.sql` acrescenta `party_delete_room(p_room_id)`: só o mestre, só com a
+sala em `fim`; apaga a linha e o resto vai em cascata. Aplicada em produção em 2026-12-19, depois de um
+dry-run que listou só ela.
+
 ## Cyberpunk RED (2026-12-17)
 
 A migração `20261217100000_cyberpunk_red.sql` adiciona `rpg_systems.id = 'cyberpunk-red'`, amplia

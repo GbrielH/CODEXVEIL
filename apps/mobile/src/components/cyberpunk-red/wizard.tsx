@@ -212,30 +212,32 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       value: String(index),
       label:
         creation.method === 'rato'
-          ? `${index + 1}: ${row.join(' · ')}`
-          : `${index + 1}: ${row[column]}`,
+          ? `Linha ${index + 1} → ${row.join(' · ')}`
+          : `Linha ${index + 1} → ${row[column]}`,
     }));
   const statsStep =
     creation.method === 'completo' ? (
       <NeonCard
         title={`${statPointsSpent(creation.stats)} de ${rules.statPoints} pontos usados`}
-        description={`Distribua ${rules.statPoints} pontos, cada STAT de ${CP_CREATION.statMin} a ${CP_CREATION.statMax}.`}
+        description={`STATs são os atributos do personagem. Distribua ${rules.statPoints} pontos, cada STAT de ${CP_CREATION.statMin} (fraco) a ${CP_CREATION.statMax} (excelente).`}
       >
         {CP_STATS.map((stat) => (
-          <Stepper
-            key={stat}
-            label={`${cpStatLabels[stat].short} · ${cpStatLabels[stat].name}`}
-            value={creation.stats[stat]}
-            min={CP_CREATION.statMin}
-            max={CP_CREATION.statMax}
-            onChange={(value) => patch({ stats: { ...creation.stats, [stat]: value } })}
-          />
+          <View key={stat} style={{ gap: 2 }}>
+            <Stepper
+              label={`${cpStatLabels[stat].short} · ${cpStatLabels[stat].name}`}
+              value={creation.stats[stat]}
+              min={CP_CREATION.statMin}
+              max={CP_CREATION.statMax}
+              onChange={(value) => patch({ stats: { ...creation.stats, [stat]: value } })}
+            />
+            <AppText variant="small">{cpStatLabels[stat].hint}</AppText>
+          </View>
         ))}
       </NeonCard>
     ) : creation.method === 'rato' ? (
       <NeonCard
         title="Modelo do papel"
-        description="Role 1d10 no modelo do papel: a linha sorteada dá todos os STATs."
+        description="STATs são os atributos do personagem, de 2 (fraco) a 8 (excelente). Role 1d10 no modelo do papel: a linha sorteada dá todos os STATs de uma vez."
       >
         <Button label="Rolar 1d10" variant="secondary" onPress={() => setRow(0, roll(10) - 1)} />
         <PickerField
@@ -251,20 +253,25 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         </Row>
       </NeonCard>
     ) : (
-      <NeonCard title="STATs" description="Role 1d10 para cada STAT no modelo do papel.">
+      <NeonCard
+        title="STATs"
+        description="STATs são os atributos do personagem, de 2 (fraco) a 8 (excelente). O papel traz um modelo com 10 linhas: para cada STAT, role 1d10 (ou escolha a linha) e o valor dela é o seu."
+      >
         <Button
           label="Rolar todos"
           variant="secondary"
           onPress={() => patch({ rows: CP_STATS.map(() => roll(10) - 1) })}
         />
         {CP_STATS.map((stat, column) => (
-          <PickerField
-            key={stat}
-            label={`${cpStatLabels[stat].name}: ${stats[stat] || '—'}`}
-            options={rowOptions(column)}
-            value={String(creation.rows[column])}
-            onChange={(value) => setRow(column, Number(value))}
-          />
+          <View key={stat} style={{ gap: 2 }}>
+            <PickerField
+              label={`${cpStatLabels[stat].short} · ${cpStatLabels[stat].name}: ${stats[stat] || '—'}`}
+              options={rowOptions(column)}
+              value={String(creation.rows[column])}
+              onChange={(value) => setRow(column, Number(value))}
+            />
+            <AppText variant="small">{cpStatLabels[stat].hint}</AppText>
+          </View>
         ))}
       </NeonCard>
     );
@@ -415,9 +422,20 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             ? `Distribua ${rank * 2} pontos entre as especialidades, até ${rank} em cada uma.`
             : creation.role === 'medtech'
               ? `Distribua ${rank} pontos entre as especialidades.`
-              : 'Esta habilidade não tem pontos para distribuir. O texto completo está no livro, em Papéis; anote equipe, contatos ou veículos na ficha depois de criar.'
+              : 'Esta habilidade não tem pontos para distribuir: ela cresce com o posto. Anote equipe, contatos ou veículos na ficha depois de criar.'
       }
     >
+      {/* O texto da habilidade vem do livro que a pessoa importou (nada dele fica no código). */}
+      {role?.data.ability ? (
+        <Box>
+          <AppText variant="heading">O que {cpRoleLabels[creation.role].ability} faz</AppText>
+          {plainBookText(role.data.ability).map((paragraph, index) => (
+            <AppText key={index} variant="muted">
+              {paragraph}
+            </AppText>
+          ))}
+        </Box>
+      ) : null}
       {creation.role === 'solo'
         ? points('solo', CP_SOLO_OPTIONS, (key) => {
             const item = cpSoloLabels[key as keyof typeof cpSoloLabels];
@@ -739,4 +757,18 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       </Row>
     </ScrollView>
   );
+}
+
+/** Parágrafos do texto do livro, sem as marcas de título e de negrito. */
+function plainBookText(body: string): string[] {
+  return body
+    .split(/\n{2,}/)
+    .map((paragraph) =>
+      paragraph
+        .replace(/^#+\s*/gm, '')
+        .replace(/\*\*/g, '')
+        .replace(/\s*\n\s*/g, ' ')
+        .trim(),
+    )
+    .filter(Boolean);
 }

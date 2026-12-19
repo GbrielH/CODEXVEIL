@@ -10,6 +10,10 @@ import type { CodexveilClient } from '../../src/client';
 import {
   choosePartyWinner,
   closePartyRoom,
+  createCampaign,
+  deleteCampaign,
+  deletePartyRoom,
+  listMyPartyRooms,
   createPartyRoom,
   getPartyState,
   joinPartyRoom,
@@ -290,5 +294,59 @@ describe.skipIf(!live)('Modo Festa no Supabase real', () => {
     const final = await state(b());
     expect(final.room.status).toBe('fim');
     expect(final.history.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('o mestre apaga a sala encerrada; some da lista de todos', async () => {
+    await rejects(deletePartyRoom(b().client, roomId));
+    await deletePartyRoom(gm.client, roomId);
+    expect((await listMyPartyRooms(gm.client)).map((room) => room.id)).not.toContain(roomId);
+    expect((await listMyPartyRooms(b().client)).map((room) => room.id)).not.toContain(roomId);
+    await rejects(state(b()));
+  });
+
+  it('mestre sozinho não começa; com 1 jogador pelo código, começa', async () => {
+    const solo = await createPartyRoom(gm.client, '[TESTE] Festa solo', 60);
+    await expect(startPartyScene(gm.client, solo, 'Cena')).rejects.toThrow(/jogador/i);
+    await joinPartyRoom(a().client, (await getPartyState(gm.client, solo)).room.code);
+    await pickPartyHero(a().client, solo, PARTY_HEROES[0]!.key);
+    await startPartyScene(gm.client, solo, '[TESTE] Cena solo');
+    expect((await getPartyState(gm.client, solo)).room.status).toBe('cena');
+    await closePartyRoom(gm.client, solo);
+    await deletePartyRoom(gm.client, solo);
+  });
+});
+
+describe.skipIf(!live)('Excluir campanha no Supabase real', () => {
+  it('o dono exclui sem aviso falso; repetir não acusa falta de permissão; outro não exclui', async () => {
+    const admin = newClient(secretKey ?? '');
+    const owner = await createLiveUser(admin, 'dono');
+    const other = await createLiveUser(admin, 'outro');
+    try {
+      const create = () =>
+        createCampaign(owner.client, {
+          name: `[TESTE] Campanha ${runId}`,
+          description: '',
+          creationQuestions: [],
+          systemId: 'dnd5e',
+          characterRules: {
+            startingLevel: 1,
+            abilityScoreMethods: ['point_buy'],
+            allowEvilAlignments: false,
+          },
+        });
+      const first = await create();
+      await expect(deleteCampaign(other.client, first)).rejects.toMatchObject({
+        code: 'not_found',
+      });
+      await deleteCampaign(owner.client, first);
+      await expect(deleteCampaign(owner.client, first)).rejects.toMatchObject({
+        code: 'not_found',
+      });
+      const { data } = await admin.from('campaigns').select('id').eq('id', first);
+      expect(data ?? []).toHaveLength(0);
+    } finally {
+      await admin.auth.admin.deleteUser(owner.id);
+      await admin.auth.admin.deleteUser(other.id);
+    }
   });
 });

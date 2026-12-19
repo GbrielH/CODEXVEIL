@@ -331,6 +331,26 @@ describe('Modo Festa: combate e fim', () => {
     await expectSqlError(call(gm, 'party_start_scene', room, 'De novo'), '22023');
     await expectSqlError(call(users[0]!, 'party_submit', room, 'Mais uma'), '22023');
   });
+
+  it('só o mestre apaga a sala, e só depois de encerrada; tudo sai junto', async () => {
+    const { gm, users, room } = await setupRoom(2);
+    await storyRound(gm, room, users);
+    await expectSqlError(call(gm, 'party_delete_room', room), '22023');
+    await call(gm, 'party_close_room', room);
+    await expectSqlError(call(users[0]!, 'party_delete_room', room), '42501');
+    await call(gm, 'party_delete_room', room);
+    const left = await db.as(admin, (s) =>
+      s.query(
+        `select (select count(*) from public.party_rooms where id = $1)::int as rooms,
+                (select count(*) from public.party_players where room_id = $1)::int as players,
+                (select count(*) from public.party_rounds where room_id = $1)::int as rounds,
+                (select count(*) from public.party_submissions where room_id = $1)::int as actions`,
+        [room],
+      ),
+    );
+    expect(left).toEqual([{ rooms: 0, players: 0, rounds: 0, actions: 0 }]);
+    await expectSqlError(call(gm, 'party_delete_room', room), '42501');
+  });
 });
 
 describe('Modo Festa: 8 jogadores', () => {

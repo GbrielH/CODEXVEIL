@@ -265,10 +265,25 @@ export function unarchiveCampaign(client: CodexveilClient, campaignId: string): 
   return rpcVoid(client.rpc('unarchive_campaign', { p_campaign_id: campaignId }));
 }
 
+/**
+ * Exclui a campanha (só o dono). O resultado vale pelo estado do banco, não pela linha devolvida
+ * pelo DELETE: se a campanha sumiu, deu certo; se continua lá, faltou permissão; se a pessoa nem
+ * a via, ela não existe para ela.
+ */
 export async function deleteCampaign(client: CodexveilClient, campaignId: string): Promise<void> {
-  const { data, error } = await client.from('campaigns').delete().eq('id', campaignId).select('id');
+  const visible = async () => {
+    const { data, error } = await client
+      .from('campaigns')
+      .select('id')
+      .eq('id', campaignId)
+      .maybeSingle();
+    if (error) throw toAppError(error);
+    return data !== null;
+  };
+  if (!(await visible())) throw new AppError('not_found');
+  const { error } = await client.from('campaigns').delete().eq('id', campaignId);
   if (error) throw toAppError(error);
-  if (data.length === 0) throw new AppError('forbidden');
+  if (await visible()) throw new AppError('forbidden');
 }
 
 export function removeCampaignMember(

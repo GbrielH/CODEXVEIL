@@ -1,5 +1,18 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-19 — CI, Modo Festa, tema Cyberpunk e Golem
+
+- [x] CI da main: lint do app que só quebrava sem os tipos de rota gerados.
+- [x] Modo Festa: motivo do botão travado, apagar sala encerrada (site e app), cena guardada.
+- [x] Abertura só na primeira visita; aviso falso ao excluir campanha.
+- [x] Cyberpunk: tema nas telas da campanha no site e termos da Biblioteca.
+- [ ] Cyberpunk: tema próprio nas telas da campanha no app (hoje só as cores e a capa).
+- [x] Golem desperto: sem etapa de Origem.
+- [ ] Furtividade por tamanho (Tormenta20): os números da tabela de tamanho não vieram na extração
+      do livro; não entra até o livro trazer o valor. Vale para todas as raças, não só o golem.
+- [ ] Cyberpunk para iniciantes (Parte 1), fotos no Som das Seis (Parte 3) e mapa do corpo com
+      Humanidade oculta (Parte 4): próximas fases desta rodada.
+
 ## 2026-12-18 — Modo Festa
 
 - [x] Sala com código, lobby, heróis, loop completo, combate e fim, no site (mestre) e no app (jogador).

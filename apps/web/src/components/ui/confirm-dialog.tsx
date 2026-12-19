@@ -60,6 +60,8 @@ export function ConfirmDialog({
   const canConfirm = !requireText || typed.trim() === requireText.trim();
 
   const confirm = async () => {
+    // Um segundo clique (ou Enter) durante a operação não a repete.
+    if (pending) return;
     setPending(true);
     setError(null);
     try {

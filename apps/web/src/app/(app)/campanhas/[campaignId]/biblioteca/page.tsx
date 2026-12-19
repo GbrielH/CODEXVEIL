@@ -19,6 +19,7 @@ import { loadCampaignOrNotFound } from '@/lib/campaigns';
 import { requireSessionUser } from '@/lib/auth';
 import { campaignPath, characterPath } from '@/lib/routes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { libraryTerms } from '@/lib/library-terms';
 import { NewCreatureForm } from './new-creature-form';
 import { QuickMonster } from './quick-monster';
 import { QuickNpc } from './quick-npc';
@@ -90,6 +91,7 @@ export default async function LibraryPage({
 }: PageProps<'/campanhas/[campaignId]/biblioteca'>) {
   const [{ campaignId }, query] = await Promise.all([params, searchParams]);
   const { campaign } = await loadCampaignOrNotFound(campaignId);
+  const terms = libraryTerms(campaign.systemId);
   const kind = query.tipo === 'monstros' ? 'monster' : query.tipo === 'npcs' ? 'npc' : undefined;
   const supabase = await createSupabaseServerClient();
   // Busca por nome (a biblioteca do mestre acumula muitos registros).
@@ -141,8 +143,8 @@ export default async function LibraryPage({
               type="search"
               name="busca"
               defaultValue={search}
-              placeholder="Buscar NPCs e monstros pelo nome"
-              aria-label="Buscar NPCs e monstros"
+              placeholder={`Buscar NPCs e ${terms.monstersLower} pelo nome`}
+              aria-label={`Buscar NPCs e ${terms.monstersLower}`}
               className="h-10 w-full rounded-md border border-line bg-sunken pr-3 pl-9 text-sm text-fg placeholder:text-fg-muted focus:border-fg-brand focus:outline-none"
             />
           </form>
@@ -159,7 +161,7 @@ export default async function LibraryPage({
                 search
                   ? `Nenhum registro com “${search}”.`
                   : isGm
-                    ? 'Cadastre NPCs e monstros uma vez e reutilize-os em qualquer sessão, sem precisar recriá-los.'
+                    ? `Cadastre NPCs e ${terms.monstersLower} uma vez e reutilize-os em qualquer sessão, sem precisar recriá-los.`
                     : 'Quando o mestre revelar NPCs ou criaturas, eles aparecerão aqui.'
               }
             />
@@ -219,6 +221,8 @@ export default async function LibraryPage({
                 defaultKind={kind ?? 'npc'}
               />
             </Card>
+            {/* Geradores de fantasia: fora das mesas em que não combinam (Cyberpunk RED). */}
+            {terms.quickGenerators ? (
             <Card>
               <CardHeader
                 title="NPC rápido"
@@ -226,6 +230,8 @@ export default async function LibraryPage({
               />
               <QuickNpc campaignId={campaign.id} />
             </Card>
+            ) : null}
+            {terms.quickGenerators ? (
             <Card>
               <CardHeader
                 title="Monstro rápido"
@@ -233,6 +239,7 @@ export default async function LibraryPage({
               />
               <QuickMonster campaignId={campaign.id} />
             </Card>
+            ) : null}
           </aside>
         ) : null}
       </div>

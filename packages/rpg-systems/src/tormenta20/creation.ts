@@ -300,6 +300,19 @@ export function t20RaceHasPurpose(race: T20RaceItem | undefined): boolean {
 }
 
 /**
+ * Raça sem origem: "Você não tem direito a escolher uma origem, mas recebe um poder geral a sua
+ * escolha" (Golem e Golem desperto). A etapa some e uma origem deixada no rascunho é ignorada.
+ */
+export function t20SkipsOrigin(content: T20Content, draft: T20Draft): boolean {
+  return t20RaceHasPurpose(findT20Race(content, draft.raceId));
+}
+
+/** Benefícios da origem que valem (nenhum para quem não tem origem). */
+function originBenefitsOf(content: T20Content, draft: T20Draft): string[] {
+  return t20SkipsOrigin(content, draft) ? [] : draft.originBenefits;
+}
+
+/**
  * Golem desperto (Ameaças de Arton, p. 134): chassis que não aceitam certas fontes de energia.
  * Carne: nem elemental (água ou fogo) nem vapor. Gelo Eterno: nem elemental (fogo) nem vapor.
  */
@@ -535,8 +548,8 @@ export function t20Lineages(klass: T20Item<'class'> | undefined): string[] {
 // Perícias
 // ---------------------------------------------------------------------------
 
-function originSkills(draft: T20Draft): T20Skill[] {
-  return draft.originBenefits
+function originSkills(content: T20Content, draft: T20Draft): T20Skill[] {
+  return originBenefitsOf(content, draft)
     .filter((entry) => entry.startsWith('skill:'))
     .map((entry) => entry.slice(6) as T20Skill);
 }
@@ -545,7 +558,7 @@ function originSkills(draft: T20Draft): T20Skill[] {
 export function t20GrantedSkills(content: T20Content, draft: T20Draft): T20Skill[] {
   const klass = t20ClassOf(content, draft);
   return [
-    ...new Set([...(klass?.skillsFixed ?? []), ...draft.classFixedChoices, ...originSkills(draft)]),
+    ...new Set([...(klass?.skillsFixed ?? []), ...draft.classFixedChoices, ...originSkills(content, draft)]),
   ];
 }
 
@@ -731,7 +744,7 @@ function originBenefitPower(
 /** Nomes dos poderes que o personagem tem no rascunho (origem, concedido, níveis, humano). */
 export function t20DraftPowerNames(content: T20Content, draft: T20Draft): string[] {
   const names: string[] = [];
-  for (const benefit of draft.originBenefits) {
+  for (const benefit of originBenefitsOf(content, draft)) {
     if (!benefit.startsWith('power:')) continue;
     const name = benefit.slice(6);
     const chosen = t20GenericPowerGroups(name)
@@ -979,10 +992,12 @@ export function t20DraftIssues(
       );
   }
 
-  // Origem
-  const origin = findT20Origin(content, draft.originId);
-  if (!origin) add('origem', 'originId', 'Escolha uma origem.');
+  // Origem (golem não tem: ganha o poder do Propósito de Criação no lugar)
+  const skipsOrigin = t20SkipsOrigin(content, draft);
+  const origin = skipsOrigin ? undefined : findT20Origin(content, draft.originId);
+  if (!origin && !skipsOrigin) add('origem', 'originId', 'Escolha uma origem.');
   else if (
+    origin &&
     origin.benefitSkills.length + origin.benefitPowers.length > 0 &&
     draft.originBenefits.length !== 2
   )
@@ -992,7 +1007,7 @@ export function t20DraftIssues(
     if (missing.length)
       add('origem', 'originItems', `Escolha os itens da origem: ${missing.join('; ')}.`);
   }
-  for (const benefit of draft.originBenefits) {
+  for (const benefit of originBenefitsOf(content, draft)) {
     const name = benefit.startsWith('power:') ? benefit.slice(6) : '';
     if (name && t20GenericPowerGroups(name) && !originBenefitPower(content, draft, name))
       add('origem', 'originPowerChoices', `Escolha o poder de "${name}".`);
@@ -1147,7 +1162,7 @@ export function buildT20Character(
 ): T20BuiltCharacter {
   const race = findT20Race(content, draft.raceId);
   const klass = t20ClassOf(content, draft);
-  const origin = findT20Origin(content, draft.originId);
+  const origin = t20SkipsOrigin(content, draft) ? undefined : findT20Origin(content, draft.originId);
   const deity = findT20Deity(content, draft.deityId);
   const attributes = t20FinalAttributes(content, draft);
   const spellAttribute = t20SpellAttribute(content, draft);
@@ -1184,7 +1199,7 @@ export function buildT20Character(
   const pushPower = (power: T20Item<'feat'> | undefined, source: string, level: number) => {
     if (power) powerRefs.push({ key: power.id, name: power.name, source, level });
   };
-  for (const benefit of draft.originBenefits) {
+  for (const benefit of originBenefitsOf(content, draft)) {
     if (benefit.startsWith('power:'))
       pushPower(
         originBenefitPower(content, draft, benefit.slice(6), origin?.name),
@@ -1501,7 +1516,7 @@ export function buildT20Character(
   }
   for (const power of origin?.uniquePowers ?? []) {
     if (powerRefs.some((ref) => plainT20(ref.name) === plainT20(power.name))) continue;
-    if (draft.originBenefits.some((benefit) => benefit === `power:${power.name}`))
+    if (originBenefitsOf(content, draft).some((benefit) => benefit === `power:${power.name}`))
       addAbility({
         kind: 'background_feature',
         name: power.name,

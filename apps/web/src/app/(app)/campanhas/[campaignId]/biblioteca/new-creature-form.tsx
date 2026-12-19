@@ -10,6 +10,7 @@ import { CheckboxField } from '@/components/ui/field';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { idleFormState } from '@/lib/actions';
 import { cx } from '@/lib/cx';
+import { libraryTerms } from '@/lib/library-terms';
 import { routes } from '@/lib/routes';
 import { createCreatureAction } from './actions';
 
@@ -56,7 +57,7 @@ export function NewCreatureForm({
         {(
           [
             ['npc', 'NPC', UserRound],
-            ['monster', 'Monstro', Skull],
+            ['monster', libraryTerms(systemId).monster, Skull],
           ] as const
         ).map(([key, label, Icon]) => (
           <button

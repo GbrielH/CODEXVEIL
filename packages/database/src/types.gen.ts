@@ -3985,6 +3985,12 @@ export type Database = {
         };
         Returns: string;
       };
+      party_delete_room: {
+        Args: {
+          p_room_id: string;
+        };
+        Returns: undefined;
+      };
       party_end_combat: {
         Args: {
           p_room_id: string;

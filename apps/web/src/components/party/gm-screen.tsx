@@ -9,6 +9,7 @@ import {
 import {
   choosePartyWinner,
   closePartyRoom,
+  deletePartyRoom,
   endPartyCombat,
   hidePartyAction,
   nextPartyCombatTurn,
@@ -22,7 +23,8 @@ import {
   startPartyScene,
   type PartyOption,
 } from '@codexveil/database';
-import { Dices, EyeOff, Flag, Swords } from 'lucide-react';
+import { Dices, EyeOff, Flag, Swords, Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +33,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { CheckboxField, TextareaField, TextField } from '@/components/ui/field';
 import { useConfirm } from '@/components/ui/use-confirm';
 import { cx } from '@/lib/cx';
+import { routes } from '@/lib/routes';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import {
   CardFace,
@@ -56,6 +59,7 @@ export function GmScreen({ api }: { api: PartyApi }) {
   const [seconds, setSeconds] = useState(room.timerSeconds || PARTY_LIMITS.timerDefault);
   const [autoClose, setAutoClose] = useState(true);
   const id = room.id;
+  const router = useRouter();
 
   // Timer zerado: o mestre (esta tela) fecha a fase; o servidor já recusa envio atrasado.
   const closedKey = useRef('');
@@ -72,7 +76,38 @@ export function GmScreen({ api }: { api: PartyApi }) {
     }
   }, [autoClose, secondsLeft, busy, room.status, round?.id, id, seconds, run]);
 
-  if (room.status === 'fim') return <FinalScreen state={state} />;
+  if (room.status === 'fim') {
+    const remove = async () => {
+      if (
+        await confirm({
+          title: 'Apagar esta sala?',
+          description: 'A sala, o ranking e o histórico somem para todos os participantes.',
+          confirmLabel: 'Apagar',
+          tone: 'danger',
+        })
+      ) {
+        if (await run(() => deletePartyRoom(client(), id), 'Sala apagada')) {
+          router.push(routes.party);
+        }
+      }
+    };
+    return (
+      <div className="flex flex-col gap-4">
+        {confirmDialog}
+        <FinalScreen state={state} />
+        <Button
+          className="self-start"
+          variant="danger"
+          size="sm"
+          loading={busy}
+          icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => void remove()}
+        >
+          Apagar sala
+        </Button>
+      </div>
+    );
+  }
 
   const removePlayer = async (player: { userId: string; name: string }) => {
     if (
@@ -159,9 +194,11 @@ export function GmScreen({ api }: { api: PartyApi }) {
             action="Começar a partida"
             disabled={!state.players.length || state.players.some((player) => !player.hero)}
             hint={
-              state.players.some((player) => !player.hero)
-                ? 'Espere todo mundo escolher um herói.'
-                : undefined
+              !state.players.length
+                ? 'Esperando pelo menos 1 jogador entrar pelo código, no app.'
+                : state.players.some((player) => !player.hero)
+                  ? 'Espere todo mundo escolher um herói.'
+                  : undefined
             }
           />
         </>
@@ -403,9 +440,15 @@ function SceneEditor({
   const { state, run, busy } = api;
   const played = state.history.filter((item) => item.kind === 'cena').length;
   const sample = PARTY_SAMPLE_ADVENTURE.scenes;
-  const [text, setText] = useState(
-    initial ?? sample[Math.min(played, sample.length - 1)]?.text ?? '',
+  // O rascunho fica neste navegador até a cena ser usada: recarregar não volta para a cena 1.
+  const draftKey = `codexveil:festa:${state.room.id}:${state.round?.id ?? 'lobby'}:${title}`;
+  const [text, setTextState] = useState(
+    () => readDraft(draftKey) ?? initial ?? sample[Math.min(played, sample.length - 1)]?.text ?? '',
   );
+  const setText = (value: string) => {
+    setTextState(value);
+    writeDraft(draftKey, value);
+  };
   return (
     <Card>
       <CardHeader
@@ -437,12 +480,33 @@ function SceneEditor({
         className="mt-3"
         loading={busy}
         disabled={disabled || !text.trim()}
-        onClick={() => void run(() => startPartyScene(client(), state.room.id, text))}
+        onClick={() =>
+          void run(() => startPartyScene(client(), state.room.id, text)).then((ok) => {
+            if (ok) writeDraft(draftKey, null);
+          })
+        }
       >
         {action}
       </Button>
     </Card>
   );
+}
+
+function readDraft(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(key: string, value: string | null) {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+  } catch {
+    // Sem armazenamento: o rascunho vale só até recarregar.
+  }
 }
 
 function CombatStarter({ api }: { api: PartyApi }) {

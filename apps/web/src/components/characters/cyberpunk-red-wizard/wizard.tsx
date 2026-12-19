@@ -53,6 +53,7 @@ import { CyberpunkCatalog } from '@/components/cyberpunk-red/catalog';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { BookText } from '@/components/books/book-text';
 import { SelectField, TextareaField, TextField } from '@/components/ui/field';
 import { cx } from '@/lib/cx';
 import { characterPath } from '@/lib/routes';
@@ -257,14 +258,16 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
       {CP_STATS.map((stat, column) => (
         <div key={stat} className="flex flex-col gap-2 rounded-md border border-line bg-sunken p-3">
-          <div className="flex items-baseline justify-between">
-            <span className="font-semibold text-fg" title={cpStatLabels[stat].name}>
-              {cpStatLabels[stat].short}
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="min-w-0">
+              <span className="font-semibold text-fg">{cpStatLabels[stat].short}</span>
+              <span className="block text-xs text-fg-secondary">{cpStatLabels[stat].name}</span>
             </span>
             {creation.method !== 'completo' ? (
               <span className="tabular text-xl text-fg-accent">{stats[stat] || '—'}</span>
             ) : null}
           </div>
+          <p className="text-xs leading-snug text-fg-muted">{cpStatLabels[stat].hint}</p>
           {render(stat, column)}
         </div>
       ))}
@@ -276,8 +279,8 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       {(role?.data.stats ?? []).map((row, index) => (
         <option key={index} value={index}>
           {creation.method === 'rato'
-            ? `${index + 1}: ${row.join(' · ')}`
-            : `${index + 1}: ${row[column]}`}
+            ? `Linha ${index + 1} → ${row.join(' · ')}`
+            : `Linha ${index + 1} → ${row[column]}`}
         </option>
       ))}
     </>
@@ -286,7 +289,8 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     creation.method === 'completo' ? (
       <div className="flex flex-col gap-4">
         <p className="text-sm text-fg-secondary">
-          Distribua {rules.statPoints} pontos, cada STAT de 2 a 8.{' '}
+          STATs são os atributos do personagem. Distribua {rules.statPoints} pontos, cada STAT de 2
+          (fraco) a 8 (excelente).{' '}
           <strong>
             {statPointsSpent(creation.stats)} de {rules.statPoints} usados.
           </strong>
@@ -304,7 +308,8 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     ) : creation.method === 'rato' ? (
       <div className="flex flex-col gap-4">
         <p className="text-sm text-fg-secondary">
-          Role 1d10 no modelo do papel: a linha sorteada dá todos os STATs.
+          STATs são os atributos do personagem, de 2 (fraco) a 8 (excelente). Role 1d10 no modelo do
+          papel: a linha sorteada dá todos os STATs de uma vez.
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <SelectField
@@ -329,7 +334,11 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     ) : (
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-fg-secondary">Role 1d10 para cada STAT no modelo do papel.</p>
+          <p className="max-w-3xl text-sm text-fg-secondary">
+            STATs são os atributos do personagem, de 2 (fraco) a 8 (excelente). O papel escolhido
+            traz um modelo com 10 linhas de valores: para cada STAT, role 1d10 (ou escolha a linha)
+            e o valor dessa linha é o seu.
+          </p>
           <Button
             size="sm"
             variant="secondary"
@@ -342,7 +351,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         {statGrid((stat, column) => (
           <SelectField
             id={`${id}-row-${stat}`}
-            label="1d10"
+            label="Linha (1d10)"
             value={String(creation.rows[column])}
             onChange={(event) => setRow(column, Number(event.target.value))}
           >
@@ -535,6 +544,18 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         {cpRoleLabels[creation.role].name} começa com {cpRoleLabels[creation.role].ability} no posto{' '}
         {rank}.
       </p>
+      {/* O texto da habilidade vem do livro que a pessoa importou (nada dele fica no código). */}
+      {role?.data.ability ? (
+        <details open className="rounded-md border border-line bg-sunken p-4">
+          <summary className="cursor-pointer text-sm font-semibold text-fg">
+            O que {cpRoleLabels[creation.role].ability} faz
+          </summary>
+          <BookText
+            body={role.data.ability}
+            className="mt-3 flex flex-col gap-3 text-sm leading-relaxed text-fg-secondary"
+          />
+        </details>
+      ) : null}
       {creation.role === 'solo' ? (
         <>
           <p className="text-sm text-fg-muted">
@@ -567,8 +588,8 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         </>
       ) : (
         <p className="text-sm text-fg-muted">
-          Esta habilidade não tem pontos para distribuir. O texto completo está no livro, em Papéis;
-          anote equipe, contatos ou veículos na ficha depois de criar.
+          Esta habilidade não tem pontos para distribuir: ela cresce com o posto. Anote equipe,
+          contatos ou veículos na ficha depois de criar.
         </p>
       )}
     </div>

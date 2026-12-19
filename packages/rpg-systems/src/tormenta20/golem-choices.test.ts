@@ -7,6 +7,7 @@ import {
   t20DraftIssues,
   t20GolemComboError,
   t20RaceChoiceGroups,
+  t20SkipsOrigin,
   type T20Draft,
 } from './creation';
 
@@ -133,5 +134,30 @@ describe('Golem do livro básico: Fonte Elemental e Propósito de Criação no a
       racePurposePower: power.id,
     });
     expect(raceMessages(d)).toEqual([]);
+  });
+});
+
+describe('Propósito de Criação: golem não escolhe origem', () => {
+  it('a etapa de origem some e não fica pendente', () => {
+    for (const race of [basic, awakened]) {
+      const d = draft(race.id, { racePurposePower: power.id });
+      expect(t20SkipsOrigin(content, d)).toBe(true);
+      expect(t20DraftIssues(content, d).filter((issue) => issue.step === 'origem')).toEqual([]);
+    }
+  });
+
+  it('uma origem deixada no rascunho (de antes de trocar a raça) é ignorada', () => {
+    const d = draft(awakened.id, {
+      racePurposePower: power.id,
+      originId: 'origem-inexistente',
+      originBenefits: ['skill:atletismo', 'power:Esquiva'],
+    });
+    expect(t20DraftIssues(content, d).filter((issue) => issue.step === 'origem')).toEqual([]);
+  });
+
+  it('as outras raças continuam escolhendo origem', () => {
+    const other = draft('raca-qualquer', {});
+    expect(t20SkipsOrigin(content, other)).toBe(false);
+    expect(t20DraftIssues(content, other).some((issue) => issue.step === 'origem')).toBe(true);
   });
 });

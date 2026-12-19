@@ -17,17 +17,58 @@ export const CP_STATS = [
 ] as const;
 export type CpStat = (typeof CP_STATS)[number];
 
-export const cpStatLabels: Record<CpStat, { short: string; name: string }> = {
-  int: { short: 'INT', name: 'Inteligência' },
-  ref: { short: 'REF', name: 'Reflexos' },
-  dex: { short: 'DEX', name: 'Destreza' },
-  tech: { short: 'TECH', name: 'Técnica' },
-  cool: { short: 'COOL', name: 'Frieza' },
-  will: { short: 'WILL', name: 'Vontade' },
-  luck: { short: 'LUCK', name: 'Sorte' },
-  move: { short: 'MOVE', name: 'Movimento' },
-  body: { short: 'BODY', name: 'Corpo' },
-  emp: { short: 'EMP', name: 'Empatia' },
+/** Nome, sigla e uma frase (nossa) do que cada STAT faz na mesa, para quem está começando. */
+export const cpStatLabels: Record<CpStat, { short: string; name: string; hint: string }> = {
+  int: {
+    short: 'INT',
+    name: 'Inteligência',
+    hint: 'Raciocínio, memória e atenção. Base de percepção, investigação e conhecimento.',
+  },
+  ref: {
+    short: 'REF',
+    name: 'Reflexos',
+    hint: 'Tempo de reação e pontaria. Base das armas de fogo e da iniciativa.',
+  },
+  dex: {
+    short: 'DEX',
+    name: 'Destreza',
+    hint: 'Agilidade e coordenação. Base de esquiva, briga e armas brancas.',
+  },
+  tech: {
+    short: 'TECH',
+    name: 'Técnica',
+    hint: 'Jeito com máquinas. Base de consertar, fabricar e mexer em cyberware.',
+  },
+  cool: {
+    short: 'COOL',
+    name: 'Frieza',
+    hint: 'Sangue-frio e presença. Base de convencer, intimidar e manter a pose.',
+  },
+  will: {
+    short: 'WILL',
+    name: 'Vontade',
+    hint: 'Determinação. Ajuda a aguentar a pressão e entra na conta dos PV.',
+  },
+  luck: {
+    short: 'LUCK',
+    name: 'Sorte',
+    hint: 'Pontos para gastar e somar em testes; voltam a cada sessão.',
+  },
+  move: {
+    short: 'MOVE',
+    name: 'Movimento',
+    hint: 'Velocidade: quanto você anda ou corre num turno.',
+  },
+  body: {
+    short: 'BODY',
+    name: 'Corpo',
+    hint: 'Força e resistência. Entra nos PV e no dano dos golpes desarmados.',
+  },
+  emp: {
+    short: 'EMP',
+    name: 'Empatia',
+    hint: 'Ligação com as pessoas. Base das perícias sociais; cai com o cyberware (Humanidade).',
+  },
 };
 
 export const CP_SKILL_GROUPS = [

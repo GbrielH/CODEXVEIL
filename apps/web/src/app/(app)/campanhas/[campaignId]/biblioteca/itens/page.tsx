@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/states';
 import { loadCampaignOrNotFound } from '@/lib/campaigns';
 import { campaignPath } from '@/lib/routes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { libraryTerms } from '@/lib/library-terms';
 import { NewItemForm } from './new-item-form';
 
 export const metadata: Metadata = { title: 'Itens' };
@@ -64,7 +65,7 @@ export default async function ItemsPage({ params, searchParams }: PageProps<'/ca
           <LibraryNav campaignId={campaign.id} active="items" isGm={isGm} systemId={campaign.systemId} />
           <p className="text-sm text-fg-muted">
             {isGm
-              ? 'Itens criados por você (fora do livro) e itens mágicos copiados do SRD. Entregue-os aos personagens pela página do item.'
+              ? `${campaign.systemId === 'dnd5e' ? 'Itens criados por você (fora do livro) e itens mágicos copiados do SRD.' : libraryTerms(campaign.systemId).itemsIntro} Entregue-os aos personagens pela página do item.`
               : 'Itens que o mestre revelou ao grupo.'}
           </p>
           {items.length === 0 ? (
@@ -92,7 +93,7 @@ export default async function ItemsPage({ params, searchParams }: PageProps<'/ca
         {canManage ? (
           <aside>
             <Card ornate>
-              <CardHeader title="Novo item" description="Um item que não está no livro: arma, relíquia, chave, poção da casa…" />
+              <CardHeader title="Novo item" description={libraryTerms(campaign.systemId).itemHint} />
               <NewItemForm campaignId={campaign.id} />
             </Card>
           </aside>

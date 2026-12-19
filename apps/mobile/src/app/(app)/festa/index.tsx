@@ -1,9 +1,15 @@
 import { PARTY_CODE_LENGTH, normalizePartyCode, partyStatusLabels } from '@codexveil/domain';
-import { joinPartyRoom, listMyPartyRooms } from '@codexveil/database';
+import {
+  deletePartyRoom,
+  joinPartyRoom,
+  listMyPartyRooms,
+  type PartyRoomSummary,
+} from '@codexveil/database';
 import { useRouter, type Href } from 'expo-router';
-import { DoorOpen, PartyPopper } from 'lucide-react-native';
+import { DoorOpen, PartyPopper, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button, IconButton } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { SectionHeader } from '@/components/ui/layout';
 import { ListRow } from '@/components/ui/list-row';
@@ -23,6 +29,7 @@ export default function PartyEntry() {
   const toast = useToast();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const confirm = useConfirm();
   const { data, refreshing, reload } = useAsyncData(
     () => listMyPartyRooms(getSupabase()),
     `festa:${userId}`,
@@ -41,8 +48,27 @@ export default function PartyEntry() {
       setBusy(false);
     }
   };
+  const remove = async (room: PartyRoomSummary) => {
+    const ok = await confirm({
+      title: 'Apagar esta sala?',
+      message: `“${room.title || 'Modo Festa'}”: a sala, o ranking e o histórico somem para todos.`,
+      confirmLabel: 'Apagar',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await deletePartyRoom(getSupabase(), room.id);
+      toast({ tone: 'success', title: 'Sala apagada' });
+      reload();
+    } catch (error) {
+      toast({ tone: 'danger', title: 'Não deu para apagar', description: failureMessage(error) });
+    } finally {
+      setBusy(false);
+    }
+  };
   const live = data?.filter((room) => room.status !== 'fim') ?? [];
-  const ended = data?.filter((room) => room.status === 'fim').slice(0, 5) ?? [];
+  const ended = data?.filter((room) => room.status === 'fim').slice(0, 10) ?? [];
 
   return (
     <Screen
@@ -99,9 +125,21 @@ export default function PartyEntry() {
             <ListRow
               key={room.id}
               title={room.title || 'Modo Festa'}
-              subtitle="Ranking e histórico"
+              subtitle={
+                room.isGm ? 'Você foi o mestre · ranking e histórico' : 'Ranking e histórico'
+              }
               meta={room.code}
               onPress={() => open(room.id)}
+              trailing={
+                room.isGm ? (
+                  <IconButton
+                    icon={<Trash2 size={18} color={colors.danger} />}
+                    accessibilityLabel={`Apagar a sala ${room.title || room.code}`}
+                    disabled={busy}
+                    onPress={() => void remove(room)}
+                  />
+                ) : undefined
+              }
             />
           ))}
         </>

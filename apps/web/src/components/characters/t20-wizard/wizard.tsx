@@ -13,6 +13,7 @@ import {
   T20_SKILLS,
   T20_SPELL_SCHOOLS,
   T20_STEPS,
+  t20SkipsOrigin,
   parseT20Draft,
   T20_RESOURCE_KEYS,
   buildT20Character,
@@ -197,6 +198,8 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
 
   const steps = T20_STEPS.filter((entry) => {
     if (entry === 'magias') return Boolean(klass?.spellcasting);
+    // Golem: "não tem direito a escolher uma origem" (ganha o poder do Propósito de Criação).
+    if (entry === 'origem') return !t20SkipsOrigin(content, draft);
     if (entry === 'poderes')
       return (
         powerLevels.length > 0 || t20CreationFeatureChoices(content, draft).length > 0 || !klass

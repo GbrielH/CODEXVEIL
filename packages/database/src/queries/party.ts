@@ -165,6 +165,10 @@ export const removePartyPlayer = (client: CodexveilClient, roomId: string, userI
 export const closePartyRoom = (client: CodexveilClient, roomId: string) =>
   rpc<null>(client, 'party_close_room', { p_room_id: roomId });
 
+/** Apaga uma sala encerrada (só o mestre); some da lista de todos. */
+export const deletePartyRoom = (client: CodexveilClient, roomId: string) =>
+  rpc<null>(client, 'party_delete_room', { p_room_id: roomId });
+
 export const startPartyScene = (client: CodexveilClient, roomId: string, scene: string) =>
   rpc<null>(client, 'party_start_scene', { p_room_id: roomId, p_scene: scene });
 

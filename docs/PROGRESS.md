@@ -1,5 +1,34 @@
 # Progresso do Codexveil
 
+## 2026-12-19 — CI da main, ajustes do Modo Festa, tema Cyberpunk e Golem
+
+- **CI da main:** a run 50354310545 (`d8a2767`) falhou no lint do app: `as Href` em
+  `apps/mobile/src/app/(app)/(tabs)/index.tsx` é desnecessário no CI, que não tem os tipos de rota
+  gerados em `.expo/types` (ficam fora do git). A rota foi para uma constante `partyHref`; o lint
+  passou também com `.expo/types` fora do lugar, como no CI.
+- **Modo Festa:**
+  - o botão "Começar" diz por que está travado (falta 1 jogador pelo código ou herói);
+  - a sala encerrada pode ser apagada pelo mestre no site e no app (`party_delete_room`);
+  - a cena escrita antes de começar volta depois de recarregar;
+  - a sala "TESTE Modo Festa — apagar", da conta do responsável e encerrada, foi apagada.
+- **Abertura do site:** aparece só na primeira visita do navegador e respeita o efeito "leve" ou
+  "reduzido" do perfil.
+- **Excluir campanha:** o aviso agora reflete o resultado real (antes, um duplo clique ou o retorno da
+  exclusão podia mostrar "sem permissão" com a campanha já apagada).
+- **Cyberpunk RED:** tipografia e cartões próprios nas telas da campanha no site; a Biblioteca fala
+  "Inimigo" e "item, implante ou chip". STATs com nome e explicação, linhas do modelo do papel e o
+  texto da habilidade do papel vindo do livro importado (site e app).
+- **Golem desperto:** a etapa de Origem some para a raça (o livro importado diz "Você não tem direito
+  a escolher uma origem, mas recebe um poder geral a sua escolha"). O −1 na Defesa **não é regra**: o
+  livro importado diz só "Grande. Destreza –1.", e o tamanho no Tormenta20 mexe em Furtividade e
+  manobras, não na Defesa.
+- **Banco:** `20261219100000_party_delete_room.sql`, aplicada depois do dry-run que listou só ela.
+- **Testes:** 11 no PGlite do Modo Festa e 10 ao vivo (`party.live.test.ts`), incluindo apagar sala,
+  mestre sozinho e excluir campanha. Limpeza conferida: 0 contas, perfis, salas e campanhas de teste.
+- **Verificações:** `pnpm check` 20/20 (rpg-systems 431, banco 284 + 21 ao vivo pulados, domain 116,
+  web 51, ui 37, validation 19) e `pnpm build` 2/2 (web e Android/Hermes).
+- **Não verificado:** as telas no navegador e num Android.
+
 ## 2026-12-18 — Modo Festa
 
 - **RPG de grupo rápido:** o mestre cria a sala no site e conduz pela tela grande; os jogadores entram

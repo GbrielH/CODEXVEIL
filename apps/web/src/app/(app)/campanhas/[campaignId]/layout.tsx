@@ -72,7 +72,11 @@ export default async function CampaignLayout({
   return (
     <CampaignColorsProvider campaignId={campaign.id}>
       <CampaignRollEffects campaignId={campaign.id} />
-      <div className="campaign-theme flex flex-col gap-6" data-system={campaign.systemId}>
+      {/* Cyberpunk RED: o tema neon vale em todas as telas da campanha (cores, cartões e letras). */}
+      <div
+        className={`campaign-theme flex flex-col gap-6${campaign.systemId === 'cyberpunk-red' ? ' cp-theme' : ''}`}
+        data-system={campaign.systemId}
+      >
         {/* Banner da campanha: capa (ou a paisagem arcana dela) com o título por cima. */}
         {/* Com capa enviada, a altura segue a proporção da imagem (até 28rem); capa e texto
             dividem a mesma célula da grade, então vale o maior dos dois. */}

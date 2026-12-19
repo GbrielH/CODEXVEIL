@@ -1,6 +1,7 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { cx } from '@/lib/cx';
+import { libraryTerms } from '@/lib/library-terms';
 import { campaignPath } from '@/lib/routes';
 
 export type LibraryTab =
@@ -25,7 +26,7 @@ export function LibraryNav({
   const tabs: { key: LibraryTab; href: string; label: string }[] = [
     { key: 'all', href: base, label: 'Todos' },
     { key: 'npc', href: `${base}?tipo=npcs`, label: 'NPCs' },
-    { key: 'monster', href: `${base}?tipo=monstros`, label: 'Monstros' },
+    { key: 'monster', href: `${base}?tipo=monstros`, label: libraryTerms(systemId).monsters },
     { key: 'items', href: `${base}/itens`, label: 'Itens' },
   ];
   // O SRD é de D&D 5e; nas outras mesas, ameaças e itens vêm dos livros liberados na campanha.

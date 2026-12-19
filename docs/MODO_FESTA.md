@@ -93,7 +93,13 @@ livre.
 
 ## Regras da casa e limites
 
-- Sala de 3 a 8 jogadores além do mestre. Dá para começar com menos (o site avisa), para testar.
+- Sala de 3 a 8 jogadores além do mestre. Dá para começar com menos (o site avisa), para testar, mas
+  é preciso **pelo menos 1 jogador** que entrou pelo código: sozinho, o mestre vê "Esperando pelo
+  menos 1 jogador entrar pelo código, no app." embaixo do botão.
+- A cena escrita antes de começar fica guardada neste navegador e volta depois de recarregar a página.
+- Sala encerrada pode ser apagada pelo mestre (site: na tela final ou em "Suas salas"; app: em
+  "Partidas encerradas"), com confirmação. Apagar leva junto jogadores, rodadas, ações e votos, e
+  some da lista de todos. Partida em andamento não se apaga: encerre antes.
 - Todos os jogadores precisam ter herói para começar. Herói só pode ser trocado no lobby.
 - O código vale 12 horas para novas entradas. Quem já está na sala continua entrando por ele.
 - Depois que a partida começa, ninguém novo entra; quem já estava volta normalmente.

@@ -4,16 +4,16 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { MOTION_STORAGE_KEY } from '@/lib/motion';
 import { Emblem } from './emblem';
 
-/** Marca na sessão do navegador: a abertura roda uma vez por sessão. */
+/** Marca no navegador: a abertura roda só na primeira visita (e nunca com efeitos leves ou desligados). */
 export const INTRO_STORAGE_KEY = 'codexveil:abertura';
 const DURATION_MS = 5600;
 const EXIT_MS = 700;
 
 /**
- * Roda antes da página aparecer (no <head>): quem já viu a abertura nesta sessão, ou pede menos
- * movimento no sistema, nem chega a vê-la (sem piscar).
+ * Roda antes da página aparecer (no <head>): quem já viu a abertura neste navegador, ou pede menos
+ * movimento (no sistema ou nos efeitos do perfil), nem chega a vê-la (sem piscar).
  */
-export const INTRO_HEAD_SCRIPT = `try{var m=localStorage.getItem('${MOTION_STORAGE_KEY}');if(m)document.documentElement.dataset.motion=m;if(m==='reduce'||sessionStorage.getItem('${INTRO_STORAGE_KEY}')||matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.intro='off'}catch(e){document.documentElement.dataset.intro='off'}`;
+export const INTRO_HEAD_SCRIPT = `try{var m=localStorage.getItem('${MOTION_STORAGE_KEY}');if(m)document.documentElement.dataset.motion=m;if(m==='reduce'||m==='light'||localStorage.getItem('${INTRO_STORAGE_KEY}')||sessionStorage.getItem('${INTRO_STORAGE_KEY}')||matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.intro='off'}catch(e){document.documentElement.dataset.intro='off'}`;
 
 const TITLE = 'CODEXVEIL';
 
@@ -39,16 +39,16 @@ const RUNES = [
 /**
  * Abertura de cinema do site: faixas de cinema, brasas, um círculo de invocação que se desenha,
  * um d20 que gira, cai e crava no 20 com um clarão, o nome forjado letra a letra e o véu que se
- * abre. Uma vez por sessão; dá para pular (botão, Esc ou clique).
+ * abre. Só na primeira visita; dá para pular (botão, Esc ou clique).
  */
 export function CinematicIntro() {
   const [phase, setPhase] = useState<'playing' | 'leaving' | 'done'>('playing');
 
   useEffect(() => {
-    // Já vista nesta sessão (ou movimento reduzido): o CSS a esconde (`data-intro="off"`).
+    // Já vista neste navegador (ou movimento reduzido): o CSS a esconde (`data-intro="off"`).
     if (document.documentElement.dataset.intro === 'off') return;
     try {
-      sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+      localStorage.setItem(INTRO_STORAGE_KEY, '1');
     } catch {
       // Sem armazenamento: a abertura pode repetir ao recarregar.
     }
