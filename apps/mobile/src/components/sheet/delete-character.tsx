@@ -1,4 +1,4 @@
-import { CAMPAIGN_MEDIA_BUCKET, deleteCharacter } from '@codexveil/database';
+import { deleteCharacter, removeCharacterMedia } from '@codexveil/database';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -43,8 +43,8 @@ export function DeleteCharacterCard({
           try {
             const client = getSupabase();
             await deleteCharacter(client, characterId);
-            if (portraitPath)
-              await client.storage.from(CAMPAIGN_MEDIA_BUCKET).remove([portraitPath]);
+            // Retrato, token e foto da montaria: toda a pasta do personagem.
+            await removeCharacterMedia(client, characterId, [portraitPath]);
             toast({ tone: 'success', title: `${name} foi excluído.` });
             router.replace('/personagens');
           } catch (error) {

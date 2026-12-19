@@ -187,6 +187,7 @@ export default function CharacterScreen() {
           book={data.cyberpunkBook}
           canEditSheet={canEditCharacterSheet(access)}
           canEditPlay={canEditCharacterPlayState(access)}
+          isGm={data.character.viewer.membership?.role === 'gm'}
           extras={
             <>
               <CharacterExtras
@@ -278,6 +279,10 @@ export default function CharacterScreen() {
           sheet={sdsSheet}
           campaignId={data.character.campaign?.id ?? null}
           canEditPlay={canEditCharacterPlayState(access)}
+          canEditSheet={canEditCharacterSheet(access)}
+          portraitPath={data.character.portraitPath}
+          portraitUrl={data.portraitUrl}
+          onReload={reload}
           footer={
             data.character.viewer.isOwner ? (
               <DeleteCharacterCard

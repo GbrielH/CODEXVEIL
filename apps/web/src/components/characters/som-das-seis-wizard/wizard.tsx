@@ -34,6 +34,12 @@ import {
 } from '@codexveil/rpg-systems/som-das-seis';
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  CAMPAIGN_MEDIA_BUCKET,
+  setCharacterPortrait,
+  uploadCharacterImage,
+} from '@codexveil/database';
+import { IMAGE_EXTENSIONS } from '@codexveil/validation';
 import { useState } from 'react';
 import { createSomDasSeisCharacterAction } from '@/app/(app)/personagens/actions-som-das-seis';
 import {
@@ -52,7 +58,9 @@ import {
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { SelectField, TextareaField, TextField } from '@/components/ui/field';
+import { prepareImage } from '@/lib/images';
 import { characterPath } from '@/lib/routes';
+import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 interface CampaignInfo {
   id: string;
@@ -74,6 +82,16 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
   const [horsePrice, setHorsePrice] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
+  const [photo, setPhotoState] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const setPhoto = (file: File | null) => {
+    setPhotoState(file);
+    setPhotoPreview((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return file ? URL.createObjectURL(file) : null;
+    });
+  };
   const [error, setError] = useState<string | null>(null);
   const [shopTab, setShopTab] = useState<SdsShopCategory>('roupas');
   const questions = campaign?.questions ?? [];
@@ -188,8 +206,34 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
       backgroundPoints,
       answers: answersFor(questions, answers),
     });
+    if (!result.ok) {
+      setBusy(false);
+      return setError(result.message);
+    }
+    if (photo && !npcCampaignId) {
+      // Mesmo caminho do retrato da ficha: pasta do personagem no armazenamento privado.
+      try {
+        const client = getSupabaseBrowserClient();
+        const prepared = await prepareImage(photo, 'portrait');
+        if (prepared.ok) {
+          const path = await uploadCharacterImage(
+            client,
+            result.characterId,
+            prepared.file,
+            prepared.mimeType,
+            IMAGE_EXTENSIONS[prepared.mimeType],
+            'retrato',
+          );
+          await setCharacterPortrait(client, result.characterId, path).catch(async (cause) => {
+            await client.storage.from(CAMPAIGN_MEDIA_BUCKET).remove([path]);
+            throw cause;
+          });
+        }
+      } catch {
+        // A personagem já existe; a foto pode ser enviada de novo na aba Retrato da ficha.
+      }
+    }
     setBusy(false);
-    if (!result.ok) return setError(result.message);
     router.push(
       (npcCampaignId
         ? `/campanhas/${npcCampaignId}/biblioteca`
@@ -218,6 +262,44 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
           maxLength={80}
           required
         />
+        <div className="flex items-center gap-3 sm:col-span-2">
+          {photoPreview ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={photoPreview}
+              alt="Prévia da foto da personagem"
+              className="h-20 w-16 rounded-t-full rounded-b-md border border-line object-cover"
+            />
+          ) : null}
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="font-medium">Foto da personagem (opcional)</span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="text-xs"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                setPhotoError(null);
+                if (!file) return;
+                // Os mesmos limites e a mesma redução do retrato da ficha.
+                void prepareImage(file, 'portrait').then((prepared) => {
+                  if (prepared.ok) setPhoto(prepared.file);
+                  else setPhotoError(prepared.message);
+                });
+              }}
+            />
+            <span className="text-xs text-fg-muted">
+              PNG, JPEG ou WebP. Aparece na ficha, na lista e na mesa; dá para trocar ou tirar depois,
+              na aba Retrato da ficha.
+            </span>
+            {photoError ? <span className="text-xs text-danger">{photoError}</span> : null}
+          </label>
+          {photo ? (
+            <Button size="sm" variant="ghost" onClick={() => setPhoto(null)}>
+              Tirar foto
+            </Button>
+          ) : null}
+        </div>
         <TextareaField
           id="sds-appearance"
           label="Aparência e passado"
@@ -572,6 +654,11 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
           />
           <span className="font-serif text-xl text-fg-accent">6. Montaria (opcional)</span>
         </label>
+        {sheet.mount.has ? (
+          <p className="text-xs text-fg-muted">
+            A foto do cavalo você envia depois de criar, na ficha, aba Montaria e bolsa.
+          </p>
+        ) : null}
         {sheet.mount.has ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField

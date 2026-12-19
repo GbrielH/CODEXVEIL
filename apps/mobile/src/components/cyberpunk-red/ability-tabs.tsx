@@ -1,15 +1,19 @@
 import {
-  CP_BODY_SLOTS,
-  CP_BODY_SLOT_GROUPS,
-  CP_CYBERWARE_GROUPS,
+  CP_BODY_REGIONS,
+  CP_CHROME_TERMS,
   CP_NET_ACTIONS,
+  CP_THERAPY_HELP,
   CP_SKILL_GROUPS,
-  cpCyberwareGroupLabels,
+  chromeRegion,
+  chromeState,
+  cpCyberwareGroupHelp,
   cpSkillGroupLabels,
   cpStatLabels,
   cyberwareIssues,
   deckSlotsUsed,
   findCpSkill,
+  humanityGmLine,
+  humanitySign,
   interfaceBonus,
   listSkills,
   removeCyberware,
@@ -17,6 +21,7 @@ import {
   rollCheck,
   rollTherapy,
   signed,
+  type CpBodyRegion,
   type CpCheck,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState } from 'react';
@@ -27,6 +32,7 @@ import { useConfirm } from '@/components/ui/dialog';
 import { AppText, Badge } from '@/components/ui/primitives';
 import { Notice } from '@/components/ui/states';
 import { fonts, minTouchTarget, spacing } from '@/lib/theme';
+import { BodyMap } from './body-map';
 import { CheckResult, SituationCard, penaltyOf, type SituationProps } from './play-tab';
 import {
   Box,
@@ -74,7 +80,10 @@ export function SkillsTab(props: SituationProps) {
           <CheckResult check={last} />
         </NeonCard>
       ) : null}
-      <NeonCard title="Perícias" description="Toque para rolar. Sem treino, o teste usa só o STAT.">
+      <NeonCard
+        title="Perícias"
+        description="Tocar numa perícia rola o dado na hora, com a DV e o modificador acima. Sem treino, o teste usa só o STAT."
+      >
         <CheckRow label="Só as treinadas" checked={learnedOnly} onChange={setLearnedOnly} />
         {CP_SKILL_GROUPS.map((group) => {
           const items = skills.filter((item) => findCpSkill(item.key)?.group === group);
@@ -106,7 +115,7 @@ export function SkillsTab(props: SituationProps) {
                     <AppText style={{ fontSize: 15 }}>{item.label}</AppText>
                     <AppText variant="small">
                       {[
-                        `${cpStatLabels[item.stat].short} + ${item.level}`,
+                        `${cpStatLabels[item.stat].name} ${api.derived.stats[item.stat]} + nível ${item.level}`,
                         ...item.bonuses.map((bonus) => `${bonus.source} ${signed(bonus.value)}`),
                       ].join(' · ')}
                     </AppText>
@@ -126,69 +135,112 @@ export function SkillsTab(props: SituationProps) {
 
 export function ChromeTab({ api }: { api: CpMobileApi }) {
   const confirm = useConfirm();
-  const { sheet, derived, canPlay, busy } = api;
+  const { sheet, derived, canPlay, busy, showHumanity } = api;
   const [amount, setAmount] = useState(1);
+  const [region, setRegion] = useState<CpBodyRegion | null>(null);
+  const [therapyNote, setTherapyNote] = useState<string | null>(null);
   const locked = !canPlay || busy;
   const full = derived.humanity >= derived.humanityMax;
   const issues = cyberwareIssues(sheet);
+  const sign = humanitySign(sheet);
+  const counts = Object.fromEntries(
+    CP_BODY_REGIONS.map((item) => [
+      item.id,
+      sheet.cyberware.filter((piece) => chromeRegion(sheet, piece) === item.id).length,
+    ]),
+  ) as Record<CpBodyRegion, number>;
+  const shown = region ?? CP_BODY_REGIONS.find((item) => counts[item.id])?.id ?? null;
+  const regionInfo = CP_BODY_REGIONS.find((item) => item.id === shown);
+  const pieces = shown
+    ? sheet.cyberware.filter((piece) => chromeRegion(sheet, piece) === shown)
+    : [];
   const setHumanity = (value: number) =>
     void api.update((current) => ({
       ...current,
       humanity: { ...current.humanity, current: value },
     }));
+  const therapy = (kind: 'padrao' | 'extrema') =>
+    void api.run(async () => {
+      const before = sheet.humanity.current;
+      const next = await rollTherapy(showHumanity ? api.roll : api.hiddenRoll, sheet, kind);
+      if (!next || !(await api.update(() => next))) return;
+      setTherapyNote(
+        showHumanity
+          ? `Terapia ${kind === 'extrema' ? 'extrema' : 'padrão'}: Humanidade ${before} → ${next.humanity.current}.`
+          : next.humanity.current > before
+            ? 'Uma semana de terapia depois, o mundo parece um pouco mais perto. Você se reconhece melhor no espelho.'
+            : 'A semana de terapia passou, mas você não sente diferença. O que o metal levou não volta sem tirar implantes.',
+      );
+    });
   return (
     <>
       <NeonCard
-        title={`Humanidade ${derived.humanity} de ${derived.humanityMax}`}
-        description="Cada 10 pontos valem 1 de EMP. Peças com perda reduzem o máximo em 2 (Borgware, 4)."
+        title={showHumanity ? humanityGmLine(sheet) : 'Como você se sente'}
+        description={
+          showHumanity
+            ? 'Vista do mestre: o jogador vê só a frase abaixo, nunca os números.'
+            : CP_CHROME_TERMS
+        }
       >
-        <Row>
-          <Badge
-            label={`EMP ${derived.stats.emp} de ${sheet.stats.emp}`}
-            tone={derived.cyberpsycho ? 'danger' : 'parchment'}
-          />
-        </Row>
-        <Stepper
-          label="Quantidade"
-          value={amount}
-          min={1}
-          max={100}
-          disabled={!canPlay}
-          onChange={setAmount}
-        />
-        <Row>
-          <Button
-            compact
-            variant="secondary"
-            label="Perder"
-            disabled={locked}
-            onPress={() => setHumanity(Math.max(-200, derived.humanity - amount))}
-          />
-          <Button
-            compact
-            variant="ghost"
-            label="Recuperar"
-            disabled={locked || full}
-            onPress={() => setHumanity(Math.min(derived.humanityMax, derived.humanity + amount))}
-          />
-        </Row>
+        <AppText style={{ color: sign.tone === 'calm' ? undefined : neon.red }}>
+          {sign.text}
+        </AppText>
+        {showHumanity ? (
+          <>
+            <Stepper
+              label="Quantidade"
+              value={amount}
+              min={1}
+              max={100}
+              disabled={!canPlay}
+              onChange={setAmount}
+            />
+            <Row>
+              <Button
+                compact
+                variant="secondary"
+                label="Perder"
+                disabled={locked}
+                onPress={() => setHumanity(Math.max(-200, derived.humanity - amount))}
+              />
+              <Button
+                compact
+                variant="ghost"
+                label="Recuperar"
+                disabled={locked || full}
+                onPress={() =>
+                  setHumanity(Math.min(derived.humanityMax, derived.humanity + amount))
+                }
+              />
+            </Row>
+            <AppText variant="small">
+              Perder: quando a cena pedir (trauma, ver algo horrível, drogas, implante novo fora da
+              loja). Recuperar: correções do mestre. EMP atual {derived.stats.emp} de{' '}
+              {sheet.stats.emp}.
+            </AppText>
+          </>
+        ) : null}
+        <AppText variant="small">{CP_THERAPY_HELP}</AppText>
         <Row>
           {(['padrao', 'extrema'] as const).map((kind) => (
             <Button
               key={kind}
               compact
               variant="ghost"
-              label={`Terapia ${kind === 'extrema' ? 'extrema (4d6)' : 'padrão (2d6)'}`}
+              label={`Terapia ${kind === 'extrema' ? 'extrema (1.000eb, 1 semana)' : 'padrão (500eb, 1 semana)'}`}
               disabled={locked || full}
-              onPress={() =>
-                void api.run(async () => {
-                  const next = await rollTherapy(api.roll, sheet, kind);
-                  if (next) await api.update(() => next);
-                })
-              }
+              onPress={() => therapy(kind)}
             />
           ))}
         </Row>
+        {!canPlay ? (
+          <AppText variant="small">
+            Só o dono da ficha ou o mestre da campanha marcam a terapia.
+          </AppText>
+        ) : full ? (
+          <AppText variant="small">A terapia não tem mais o que devolver agora.</AppText>
+        ) : null}
+        {therapyNote ? <Notice message={therapyNote} /> : null}
       </NeonCard>
       {issues.length ? (
         <Notice
@@ -198,89 +250,75 @@ export function ChromeTab({ api }: { api: CpMobileApi }) {
         />
       ) : null}
       <NeonCard
-        title="Cyberware instalado"
-        description="Compre e instale na aba Equipamento: a perda de Humanidade é rolada na hora."
+        title="Seu cromo"
+        description="Toque numa região do corpo para ver o que está instalado ali. Compre e instale na aba Equipamento."
       >
-        {sheet.cyberware.length === 0 ? (
-          <AppText variant="muted">Nenhuma peça instalada.</AppText>
+        <BodyMap counts={counts} selected={shown} onSelect={setRegion} />
+        {regionInfo ? (
+          <View style={{ gap: 2 }}>
+            <AppText style={{ fontFamily: fonts.sansSemiBold }}>{regionInfo.label}</AppText>
+            <AppText variant="small">{regionInfo.hint}</AppText>
+          </View>
+        ) : (
+          <AppText variant="muted">Nenhum implante ainda. Seu corpo ainda é todo seu.</AppText>
+        )}
+        {regionInfo && !pieces.length ? (
+          <AppText variant="muted">Nada instalado aqui.</AppText>
         ) : null}
-        {CP_CYBERWARE_GROUPS.map((group) => {
-          const pieces = sheet.cyberware.filter((piece) => piece.group === group);
-          if (!pieces.length) return null;
-          return (
-            <View key={group} style={{ gap: spacing[2] }}>
-              <AppText variant="eyebrow">
-                {cpCyberwareGroupLabels[group]}
-                {CP_BODY_SLOT_GROUPS.includes(group)
-                  ? ` · ${pieces.length}/${CP_BODY_SLOTS} slots`
-                  : ''}
-              </AppText>
-              {pieces.map((piece) => {
-                const host = sheet.cyberware.find((item) => item.id === piece.host);
-                const used = sheet.cyberware
-                  .filter((item) => item.host === piece.id)
-                  .reduce((total, item) => total + item.uses, 0);
-                return (
-                  <Box key={piece.id}>
-                    <AppText style={{ fontFamily: fonts.sansSemiBold }}>{piece.name}</AppText>
-                    <Row>
-                      {piece.gives ? <Badge label={`${used}/${piece.gives} slots`} /> : null}
-                      {piece.humanityLost ? (
-                        <Badge label={`Humanidade −${piece.humanityLost}`} tone="danger" />
-                      ) : null}
-                      {host ? <Badge label={`em ${host.name}`} /> : null}
-                      {piece.skill ? (
-                        <Badge label={findCpSkill(piece.skill)?.label ?? piece.skill} />
-                      ) : null}
-                      {piece.maxSp ? (
-                        <Badge label={`SP ${piece.sp}/${piece.maxSp}`} tone="parchment" />
-                      ) : null}
-                    </Row>
-                    {piece.text ? <AppText variant="muted">{piece.text}</AppText> : null}
-                    <Row>
-                      {piece.key === 'sandevistan' ? (
-                        <Button
-                          compact
-                          variant="secondary"
-                          label={piece.active ? 'Desligar' : 'Ativar (+3 Iniciativa)'}
-                          disabled={locked}
-                          onPress={() =>
-                            void api.update((current) => ({
-                              ...current,
-                              cyberware: current.cyberware.map((item) =>
-                                item.id === piece.id ? { ...item, active: !item.active } : item,
-                              ),
-                            }))
-                          }
-                        />
-                      ) : null}
-                      <Button
-                        compact
-                        variant="ghost"
-                        label="Remover"
-                        accessibilityLabel={`Remover ${piece.name}`}
-                        disabled={locked}
-                        onPress={() =>
-                          void (async () => {
-                            const yes = await confirm({
-                              title: `Remover ${piece.name}?`,
-                              message:
-                                'O que estiver instalado nele sai junto. A Humanidade perdida só volta com terapia.',
-                              confirmLabel: 'Remover',
-                              tone: 'danger',
-                            });
-                            if (yes)
-                              await api.update((current) => removeCyberware(current, piece.id));
-                          })()
-                        }
-                      />
-                    </Row>
-                  </Box>
-                );
-              })}
-            </View>
-          );
-        })}
+        {pieces.map((piece) => (
+          <Box key={piece.id}>
+            <AppText style={{ fontFamily: fonts.sansSemiBold }}>{piece.name}</AppText>
+            <Row>
+              {piece.skill ? (
+                <Badge label={findCpSkill(piece.skill)?.label ?? piece.skill} />
+              ) : null}
+              {showHumanity && piece.humanityLost ? (
+                <Badge label={`Humanidade −${piece.humanityLost}`} tone="danger" />
+              ) : null}
+            </Row>
+            {chromeState(sheet, piece) ? (
+              <AppText variant="small">{chromeState(sheet, piece)}</AppText>
+            ) : null}
+            <AppText variant="muted">{piece.text || cpCyberwareGroupHelp[piece.group]}</AppText>
+            <Row>
+              {piece.key === 'sandevistan' ? (
+                <Button
+                  compact
+                  variant="secondary"
+                  label={piece.active ? 'Desligar' : 'Ativar (+3 Iniciativa)'}
+                  disabled={locked}
+                  onPress={() =>
+                    void api.update((current) => ({
+                      ...current,
+                      cyberware: current.cyberware.map((item) =>
+                        item.id === piece.id ? { ...item, active: !item.active } : item,
+                      ),
+                    }))
+                  }
+                />
+              ) : null}
+              <Button
+                compact
+                variant="ghost"
+                label="Remover"
+                accessibilityLabel={`Remover ${piece.name}`}
+                disabled={locked}
+                onPress={() =>
+                  void (async () => {
+                    const yes = await confirm({
+                      title: `Remover ${piece.name}?`,
+                      message:
+                        'O que estiver instalado nele sai junto. O que o cromo levou da sua mente não volta sozinho: só com terapia.',
+                      confirmLabel: 'Remover',
+                      tone: 'danger',
+                    });
+                    if (yes) await api.update((current) => removeCyberware(current, piece.id));
+                  })()
+                }
+              />
+            </Row>
+          </Box>
+        ))}
       </NeonCard>
     </>
   );

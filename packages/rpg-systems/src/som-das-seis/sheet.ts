@@ -129,6 +129,12 @@ export const sdsSheetSchema = z.object({
       loyalty: z.number().int().min(0).max(4).default(0),
       items: text(2000),
       abilities: text(2000),
+      /** Foto da montaria no armazenamento privado, na pasta do personagem (mesma regra do retrato). */
+      imagePath: z
+        .string()
+        .regex(/^characters\/[0-9a-f-]{36}\/[A-Za-z0-9_-]{1,80}\.(png|jpe?g|webp)$/)
+        .nullable()
+        .default(null),
     })
     .prefault({}),
   fate: z

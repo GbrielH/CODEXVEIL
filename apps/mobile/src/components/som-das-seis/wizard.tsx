@@ -1,4 +1,9 @@
-import { createCharacter } from '@codexveil/database';
+import {
+  CAMPAIGN_MEDIA_BUCKET,
+  createCharacter,
+  setCharacterPortrait,
+  uploadCharacterImage,
+} from '@codexveil/database';
 import {
   SDS_ABILITIES,
   SDS_ATTRIBUTES,
@@ -22,7 +27,7 @@ import {
 } from '@codexveil/rpg-systems/som-das-seis';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Image, ScrollView, View } from 'react-native';
 import {
   CreationAnswersCard,
   answersComplete,
@@ -34,6 +39,7 @@ import { Field } from '@/components/ui/field';
 import { AppText, Card } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
+import { pickImage, type PickedImage } from '@/lib/images';
 import { getSupabase } from '@/lib/supabase';
 import { colors, spacing } from '@/lib/theme';
 
@@ -55,6 +61,8 @@ export function SomDasSeisMobileWizard({
   const [sheet, setSheet] = useState<SdsSheet>(() => createDefaultSdsSheet());
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<Extract<PickedImage, { ok: true }> | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const questions = campaign?.questions ?? [];
   const derived = sdsDerived(sheet, backgroundPoints);
   const issues = creationIssues(sheet, { backgroundPoints });
@@ -100,6 +108,30 @@ export function SomDasSeisMobileWizard({
         resources: sdsDefaultResources(sheet),
         ...(campaign ? { answers: answersFor(questions, answers) } : {}),
       });
+      if (photo) {
+        // Mesmo caminho do retrato da ficha: pasta do personagem no armazenamento privado.
+        const client = getSupabase();
+        try {
+          const path = await uploadCharacterImage(
+            client,
+            id,
+            photo.bytes,
+            photo.mimeType,
+            photo.extension,
+            'retrato',
+          );
+          await setCharacterPortrait(client, id, path).catch(async (cause) => {
+            await client.storage.from(CAMPAIGN_MEDIA_BUCKET).remove([path]);
+            throw cause;
+          });
+        } catch {
+          toast({
+            tone: 'warning',
+            title: 'A foto não foi enviada',
+            description: 'A personagem foi criada; envie a foto de novo na ficha.',
+          });
+        }
+      }
       toast({ tone: 'success', title: 'Personagem criada' });
       router.replace(`/personagem/${id}`);
     } catch (error) {
@@ -144,6 +176,38 @@ export function SomDasSeisMobileWizard({
       <AppText variant="title">Nova personagem</AppText>
       <Card>
         <Field label="Nome" value={name} onChangeText={setName} maxLength={80} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[3] }}>
+          {photo ? (
+            <Image
+              source={{ uri: photo.uri }}
+              accessibilityLabel="Prévia da foto da personagem"
+              style={{ width: 64, height: 64, borderRadius: 32 }}
+            />
+          ) : null}
+          <View style={{ flex: 1, gap: spacing[1] }}>
+            <Button
+              compact
+              variant="secondary"
+              label={photo ? 'Trocar foto' : 'Escolher foto (opcional)'}
+              onPress={() =>
+                void pickImage('portrait').then((picked) => {
+                  if (!picked) return;
+                  if (picked.ok) {
+                    setPhoto(picked);
+                    setPhotoError(null);
+                  } else setPhotoError(picked.message);
+                })
+              }
+            />
+            {photo ? (
+              <Button compact variant="ghost" label="Tirar foto" onPress={() => setPhoto(null)} />
+            ) : null}
+            <AppText variant="small">
+              {photoError ??
+                'Aparece na ficha, na lista e na mesa. Dá para trocar depois, na ficha. A foto do cavalo vai na aba Montaria e bolsa.'}
+            </AppText>
+          </View>
+        </View>
       </Card>
 
       <Card>

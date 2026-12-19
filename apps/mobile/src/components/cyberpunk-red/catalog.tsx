@@ -1,5 +1,7 @@
 import {
+  CP_ITEM_TERMS,
   buildCpCatalog,
+  catalogGroupHelp,
   purchaseDetail,
   type CpBook,
   type CpCartLine,
@@ -12,7 +14,7 @@ import { Field } from '@/components/ui/field';
 import { PickerField } from '@/components/ui/picker';
 import { AppText } from '@/components/ui/primitives';
 import { spacing } from '@/lib/theme';
-import { Box, eb } from './ui';
+import { Box, eb, neon } from './ui';
 
 const PAGE = 12;
 const plain = (text: string) =>
@@ -28,12 +30,21 @@ export function CyberpunkCatalog({
   addLabel = 'Adicionar',
   disabled = false,
   onAdd,
+  limit,
+  fashionLimit = 0,
+  showHumanity = false,
 }: {
   book: CpBook;
   skip?: readonly string[];
   addLabel?: string;
   disabled?: boolean;
   onAdd: (line: CpCartLine, item: CpCatalogItem) => void;
+  /** Dinheiro disponível: itens mais caros ficam desligados. */
+  limit?: number;
+  /** Verba de moda ainda livre (roupas e Fashionware). */
+  fashionLimit?: number;
+  /** Perda de Humanidade dos implantes: só a vista do mestre mostra. */
+  showHumanity?: boolean;
 }) {
   const catalog = useMemo(
     () => buildCpCatalog(book).filter((item) => !skip.includes(item.group)),
@@ -52,6 +63,7 @@ export function CyberpunkCatalog({
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, string>>({});
+  const [terms, setTerms] = useState(false);
   const search = plain(query.trim());
   const found = catalog.filter((item) =>
     search ? plain(item.name).includes(search) : item.group === group,
@@ -68,6 +80,18 @@ export function CyberpunkCatalog({
           setShown(PAGE);
         }}
       />
+      {!search && catalogGroupHelp(group) ? (
+        <AppText variant="small">{catalogGroupHelp(group)}</AppText>
+      ) : null}
+      <Button
+        compact
+        variant="ghost"
+        label={terms ? 'Fechar os termos' : 'Termos dos itens (SMG, CH, slots…)'}
+        onPress={() => setTerms(!terms)}
+      />
+      {terms ? (
+        <AppText variant="small">{CP_ITEM_TERMS.map((term) => `• ${term}`).join('\n')}</AppText>
+      ) : null}
       <Field
         label="Buscar em tudo"
         value={query}
@@ -81,13 +105,27 @@ export function CyberpunkCatalog({
         const itemId = `${item.kind}:${item.key}`;
         const need = purchaseDetail(book, item);
         const detail = details[itemId] ?? need?.options[0]?.value;
+        const money = limit === undefined ? Infinity : limit + (item.fashion ? fashionLimit : 0);
+        const tooExpensive = item.cost > money;
+        const facts = [item.facts, item.skill && `usa ${item.skill}`, showHumanity && item.humanity]
+          .filter(Boolean)
+          .join(' · ');
         return (
           <Box key={itemId}>
             <AppText>
               {item.name} · {eb(item.cost)}
             </AppText>
-            {item.facts ? <AppText variant="small">{item.facts}</AppText> : null}
-            {open === itemId && item.text ? <AppText variant="muted">{item.text}</AppText> : null}
+            {facts ? <AppText variant="small">{facts}</AppText> : null}
+            {tooExpensive ? (
+              <AppText variant="small" style={{ color: neon.red }}>
+                Acima do dinheiro que sobra.
+              </AppText>
+            ) : null}
+            {open === itemId ? (
+              <AppText variant="muted">
+                {item.text || catalogGroupHelp(item.group) || 'O livro não traz descrição.'}
+              </AppText>
+            ) : null}
             {need ? (
               <PickerField
                 label={need.label}
@@ -102,7 +140,7 @@ export function CyberpunkCatalog({
                 variant="secondary"
                 label={addLabel}
                 accessibilityLabel={`${addLabel} ${item.name}`}
-                disabled={disabled}
+                disabled={disabled || tooExpensive}
                 onPress={() =>
                   onAdd(
                     { kind: item.kind, key: item.key, quantity: 1, ...(detail ? { detail } : {}) },
@@ -110,14 +148,12 @@ export function CyberpunkCatalog({
                   )
                 }
               />
-              {item.text ? (
-                <Button
-                  compact
-                  variant="ghost"
-                  label={open === itemId ? 'Fechar' : 'Descrição'}
-                  onPress={() => setOpen(open === itemId ? null : itemId)}
-                />
-              ) : null}
+              <Button
+                compact
+                variant="ghost"
+                label={open === itemId ? 'Fechar' : 'O que é'}
+                onPress={() => setOpen(open === itemId ? null : itemId)}
+              />
             </View>
           </Box>
         );

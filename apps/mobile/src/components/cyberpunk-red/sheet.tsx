@@ -8,11 +8,14 @@ import {
   CYBERPUNK_RESOURCE_KEYS,
   computeCyberpunkDerived,
   cpStatLabels,
-  roleSummary,
+  cpRoleHelp,
+  cpRoleLabels,
+  humanitySign,
   usesNet,
   type CpBook,
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
+import { rollDiceLocally } from '@codexveil/domain';
 import { useRef, useState, type ReactNode } from 'react';
 import { ScrollView } from 'react-native';
 import { DiceProvider, useDice } from '@/components/dice/dice';
@@ -40,6 +43,8 @@ interface Props {
   book: CpBook;
   canEditSheet: boolean;
   canEditPlay: boolean;
+  /** Mestre da campanha: vê a Humanidade em números. */
+  isGm?: boolean;
   extras?: ReactNode;
 }
 
@@ -63,6 +68,7 @@ function Body({
   book,
   canEditSheet,
   canEditPlay,
+  isGm = false,
   extras,
 }: Props) {
   const toast = useToast();
@@ -149,6 +155,15 @@ function Body({
       const shown = await dice?.roll({ expression, label });
       return shown ? shown.dice.flatMap((group) => [...group.values]) : null;
     },
+    showHumanity: isGm,
+    // O mestre vê a rolagem na mesa; o jogador só sente o efeito.
+    hiddenRoll: async (expression, label) => {
+      if (isGm) {
+        const shown = await dice?.roll({ expression, label, secret: true });
+        return shown ? shown.dice.flatMap((group) => [...group.values]) : null;
+      }
+      return rollDiceLocally(expression)?.dice.flatMap((group) => [...group.values]) ?? null;
+    },
     update,
     adjust,
     run: async (action) => {
@@ -181,7 +196,12 @@ function Body({
     >
       <NeonCard>
         <AppText variant="eyebrow" style={{ color: neon.cyan }}>
-          {roleSummary(sheet)}
+          {sheet.roles
+            .map(
+              (item) =>
+                `${cpRoleLabels[item.role].name} (${cpRoleHelp[item.role].term.split(': ')[1]}) · posto ${item.rank}`,
+            )
+            .join(' · ')}
         </AppText>
         <AppText variant="title">{character.name}</AppText>
         <Row>
@@ -190,17 +210,24 @@ function Body({
             return (
               <Stat
                 key={stat}
-                label={cpStatLabels[stat].short}
+                label={`${cpStatLabels[stat].short} · ${cpStatLabels[stat].name}`}
                 value={value === sheet.stats[stat] ? value : `${value} (${sheet.stats[stat]})`}
               />
             );
           })}
         </Row>
         <Row>
-          <Badge
-            label={`Humanidade ${derived.humanity}/${derived.humanityMax}`}
-            tone={derived.humanity < 10 ? 'danger' : 'neutral'}
-          />
+          {isGm ? (
+            <Badge
+              label={`Mestre: Humanidade ${derived.humanity}/${derived.humanityMax}`}
+              tone={derived.humanity < 10 ? 'danger' : 'neutral'}
+            />
+          ) : (
+            <Badge
+              label={humanitySign(sheet).text}
+              tone={humanitySign(sheet).tone === 'calm' ? 'neutral' : 'warning'}
+            />
+          )}
           {derived.armorPenalty ? (
             <Badge tone="warning" label={`Armadura: −${derived.armorPenalty} em REF, DEX e MOVE`} />
           ) : null}
@@ -210,7 +237,7 @@ function Body({
         <Notice
           tone="danger"
           title="Cyberpsicose"
-          message="A Humanidade está abaixo de zero: o mestre conduz o personagem até ele se recuperar."
+          message="O personagem perdeu o controle: o mestre conduz até ele se recuperar."
         />
       ) : null}
       {!book.gear.length ? (

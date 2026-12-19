@@ -7,11 +7,13 @@ import {
   afterAttack,
   applyDamage,
   applyHealing,
+  attackBreakdown,
   attackModes,
   attackOptions,
   cpAttackModeLabels,
   cpWoundLabels,
   deathSave,
+  initiativeBreakdown,
   planAttack,
   reloadWeapon,
   restDay,
@@ -32,6 +34,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
+import { CpGlossary } from '@/components/cyberpunk-red/glossary';
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field';
 import { SavedNumber, Stat, type CpSheetApi } from './api';
 
@@ -66,7 +69,7 @@ export function SituationCard({
     <Card>
       <CardHeader
         title="Próximo teste"
-        description="STAT + perícia + 1d10 precisa passar da DV; empate falha. A Sorte é gasta ao rolar."
+        description="STAT + perícia + 1d10 precisa passar da DV; empate falha. A DV (dificuldade) quem diz é o mestre. A Sorte escolhida é gasta ao rolar."
       />
       <div className="grid items-end gap-3 sm:grid-cols-4">
         {withDv ? (
@@ -87,6 +90,7 @@ export function SituationCard({
         <TextField
           id={`${id}-modifier`}
           label="Modificador"
+          hint="Bônus ou penalidade que o mestre der (cobertura, pressa, ajuda)."
           type="number"
           min={-20}
           max={20}
@@ -108,7 +112,11 @@ export function SituationCard({
         />
         <CheckboxField
           id={`${id}-penalty`}
-          label={wound ? `Penalidade de −${wound}` : 'Sem penalidade agora'}
+          label={
+            wound
+              ? `Descontar ferimentos (−${wound})`
+              : 'Sem penalidade: só aparece quando ferido ou com lesão'
+          }
           checked={situation.penalty && wound > 0}
           disabled={!wound}
           onChange={(event) => onSituation({ ...situation, penalty: event.target.checked })}
@@ -148,6 +156,25 @@ export function CheckResult({ check }: { check: CpCheck }) {
 export function PlayTab(props: TabProps) {
   return (
     <div className="flex flex-col gap-6">
+      <CpGlossary
+        terms={[
+          'dv',
+          'sp',
+          'serious',
+          'mortal',
+          'deathSave',
+          'initiative',
+          'luck',
+          'evasion',
+          'critical',
+          'armorPiercing',
+          'rof',
+          'round',
+          'action',
+          'fumble',
+        ]}
+        title="Termos do combate"
+      />
       <VitalsCard api={props.api} />
       <SituationCard {...props} withDv={false} />
       <AttackCard {...props} />
@@ -258,13 +285,18 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
         }
       />
       <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-        <Stat label="SP corpo" value={derived.sp.body} />
-        <Stat label="SP cabeça" value={derived.sp.head} />
-        <Stat label="Grave abaixo de" value={derived.seriousThreshold} />
-        <Stat label="Teste de Morte" value={derived.deathSave} />
-        <Stat label="Movimento" value={`${derived.moveMeters} m`} />
-        <Stat label="Sorte" value={`${luck}/${derived.stats.luck}`} />
+        <Stat label="Proteção do corpo (SP)" value={derived.sp.body} />
+        <Stat label="Proteção da cabeça (SP)" value={derived.sp.head} />
+        <Stat label="Gravemente ferido abaixo de" value={`${derived.seriousThreshold} PV`} />
+        <Stat label="Teste de Morte: tirar menos que" value={derived.deathSave} />
+        <Stat label="Movimento por turno" value={`${derived.moveMeters} m`} />
+        <Stat label="Sorte para gastar" value={`${luck} de ${derived.stats.luck}`} />
       </dl>
+      <p className="mt-2 text-xs text-fg-muted">
+        Iniciativa: 1d10 + {initiativeBreakdown(sheet)}. Gravemente ferido: metade dos PV,
+        arredondada para cima. Teste de Morte = CORPO. A Sorte volta cheia a cada sessão.
+        {derived.sp.head === 0 ? ' Cabeça sem armadura: um tiro na cabeça entra inteiro.' : ''}
+      </p>
 
       <div className="mt-4 grid items-end gap-3 sm:grid-cols-4">
         <TextField
@@ -291,20 +323,20 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
           value={armor}
           onChange={(event) => setArmor(event.target.value as typeof armor)}
         >
-          <option value="cheia">Inteira</option>
-          <option value="metade">Metade (branca, marcial)</option>
-          <option value="nenhuma">Ignora a armadura</option>
+          <option value="cheia">Inteira (o normal)</option>
+          <option value="metade">Metade (faca, soco, arte marcial)</option>
+          <option value="nenhuma">Nenhuma (o golpe ignora a armadura)</option>
         </SelectField>
         <div className="flex flex-col gap-1">
           <CheckboxField
             id={`${id}-critical`}
-            label="Lesão crítica (+5)"
+            label="Lesão crítica (+5 direto nos PV)"
             checked={critical}
             onChange={(event) => setCritical(event.target.checked)}
           />
           <CheckboxField
             id={`${id}-piercing`}
-            label="Antiblindagem"
+            label="Munição antiblindagem (gasta 2 de SP)"
             checked={piercing}
             onChange={(event) => setPiercing(event.target.checked)}
           />
@@ -344,6 +376,20 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
           Nova sessão: recuperar Sorte
         </Button>
       </div>
+      <p className="mt-2 text-xs text-fg-muted">
+        {!canPlay
+          ? 'Só o dono da ficha ou o mestre da campanha usam estes botões.'
+          : [
+              !sheet.stabilized
+                ? 'Descansar só recupera PV depois de alguém estabilizar o personagem.'
+                : hp >= derived.maxHp
+                  ? 'Descansar: os PV já estão cheios.'
+                  : 'Descansar: um dia recupera PV iguais ao CORPO.',
+              luck >= derived.stats.luck
+                ? 'Nova sessão: a Sorte já está cheia.'
+                : 'Nova sessão: use no começo de cada sessão para encher a Sorte.',
+            ].join(' ')}
+      </p>
       {state === 'mortal' ? (
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-ember-400/45 bg-danger-bg p-3">
           <Skull className="h-5 w-5 text-fg-brand" aria-hidden="true" />
@@ -486,7 +532,7 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
       <CardHeader
         icon={<Crosshair className="h-5 w-5" aria-hidden="true" />}
         title="Ataques"
-        description="A DV à distância vem da tabela de alcance do livro; corpo a corpo, do total de Evasão do alvo."
+        description="No tiro, o alvo (DV) vem da distância: quanto mais longe, maior, pela tabela de alcance do livro. Corpo a corpo, o alvo é a Evasão de quem leva o golpe."
       />
       <div className="grid items-end gap-3 sm:grid-cols-4">
         <SelectField
@@ -535,7 +581,7 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
         />
       </div>
       <p className="mt-2 text-xs text-fg-muted">
-        {cpAttackModeLabels[activeMode].hint} CDT {option.weapon.rof}
+        {cpAttackModeLabels[activeMode].hint} CDT {option.weapon.rof} (ataques por Ação)
         {option.weapon.hands === 2 ? ' · duas mãos' : ''}
         {option.halfArmor ? ' · ignora metade da armadura' : ''}
         {index !== null && option.weapon.magazine
@@ -546,11 +592,24 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
         <CheckboxField
           id={`${id}-weakness`}
           className="mt-2"
-          label={`Primeiro dano da rodada: Ponto fraco soma ${weakness}`}
+          label={`Ponto fraco (habilidade do Solo): +${weakness} no primeiro dano que você causa na rodada. Desmarca sozinho depois.`}
           checked={firstHit}
           onChange={(event) => setFirstHit(event.target.checked)}
         />
       ) : null}
+      <p className="mt-2 text-xs text-fg-secondary">
+        Conta do ataque: 1d10 +{' '}
+        {attackBreakdown(sheet, option.weapon, {
+          autofire: activeMode === 'automatico' || activeMode === 'supressivo',
+          aimed: activeMode === 'mirado',
+          modifier: situation.modifier + luck,
+          penalty: penaltyOf(api, situation),
+        })}{' '}
+        = 1d10 {signed(plan.bonus)}
+        {plan.target !== null
+          ? `, contra ${plan.target} ${option.weapon.mode === 'ranged' && !defense.trim() ? `(alvo a ${meters} m)` : '(defesa do alvo)'}.`
+          : '.'}
+      </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button disabled={!canPlay || busy || Boolean(plan.blocked)} onClick={() => void attack()}>
           Atacar {signed(plan.bonus)}
@@ -616,7 +675,7 @@ function InjuriesCard({ api }: { api: CpSheetApi }) {
     <Card>
       <CardHeader
         title="Lesões críticas"
-        description="Dois ou mais 6 no dano causam uma lesão. Role a tabela do livro ou escolha."
+        description="Quando os dados de dano tiram dois 6 ou mais, além do dano vem uma lesão: um efeito que fica (braço quebrado, olho perdido, costela trincada) até ser tratado. Role na tabela do seu livro ou escolha a que o mestre disser."
       />
       <div className="flex flex-wrap items-end gap-2">
         <Button

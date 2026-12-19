@@ -64,3 +64,52 @@ export async function removeCampaignMedia(client: CodexveilClient, campaignId: s
   }
   return paths.length;
 }
+
+/**
+ * Envia uma imagem já preparada para a pasta do personagem (`characters/{id}/`), a mesma do
+ * retrato: mesmas policies (quem edita a ficha envia; quem vê o personagem lê) e mesmos limites
+ * do bucket. Devolve o caminho; quem chama grava o caminho no registro.
+ */
+export async function uploadCharacterImage(
+  client: CodexveilClient,
+  characterId: string,
+  body: Blob | ArrayBuffer | Uint8Array,
+  mimeType: string,
+  extension: string,
+  prefix = 'img',
+): Promise<string> {
+  const random = Math.random().toString(36).slice(2, 10);
+  const path = `characters/${characterId}/${prefix}-${Date.now().toString(36)}-${random}.${extension}`;
+  const { error } = await client.storage
+    .from(CAMPAIGN_MEDIA_BUCKET)
+    .upload(path, body, { contentType: mimeType, upsert: false });
+  if (error) throw error;
+  return path;
+}
+
+/**
+ * Remove (melhor esforço) as imagens da pasta do personagem: retrato, token e foto da montaria.
+ * Roda depois de excluir o personagem; a policy deixa quem enviou apagar o próprio arquivo.
+ */
+export async function removeCharacterMedia(
+  client: CodexveilClient,
+  characterId: string,
+  extra: readonly (string | null | undefined)[] = [],
+): Promise<number> {
+  const bucket = client.storage.from(CAMPAIGN_MEDIA_BUCKET);
+  const root = `characters/${characterId}`;
+  const { data } = await bucket.list(root, { limit: 1000 });
+  const paths = [
+    ...new Set([
+      ...(data ?? []).filter((file) => file.id).map((file) => `${root}/${file.name}`),
+      ...extra.filter((path): path is string => Boolean(path)),
+    ]),
+  ];
+  if (paths.length === 0) return 0;
+  const { error } = await bucket.remove(paths);
+  if (error) {
+    console.warn(`[codexveil] não foi possível remover ${paths.length} imagem(ns) do personagem`, error);
+    return 0;
+  }
+  return paths.length;
+}

@@ -34,6 +34,7 @@ import {
 export * from './books/pack';
 export * from './creation';
 export * from './data';
+export * from './help';
 export * from './play';
 export * from './rules';
 export * from './sheet';

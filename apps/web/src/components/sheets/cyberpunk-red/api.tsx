@@ -22,6 +22,13 @@ export interface CpSheetApi {
   canEdit: boolean;
   busy: boolean;
   roll: CpRoller;
+  /**
+   * Humanidade em números (atual, máximo, perda de cada peça): só a vista do mestre da campanha.
+   * O jogador vê sinais narrativos (`humanitySign`).
+   */
+  showHumanity: boolean;
+  /** Rolagem sem mostrar o dado: perdas e terapia de Humanidade na vista do jogador. */
+  hiddenRoll: CpRoller;
   /** Muda a ficha (na ordem dos cliques) e grava; `false` se a gravação falhou. */
   update: (change: (current: CyberpunkSheet) => CyberpunkSheet) => Promise<boolean>;
   adjust: (key: 'pv' | 'sorte', operation: TrackOperation, value: number) => Promise<void>;

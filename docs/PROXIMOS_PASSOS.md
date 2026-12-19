@@ -3,10 +3,15 @@
 ## 2026-12-19 — Rodada única (CI, Festa, Cyberpunk para iniciantes, fotos)
 
 1. [x] Fase A: CI da main, ajustes do Modo Festa, abertura, excluir campanha, tema Cyberpunk e Golem.
-2. [ ] Fase B: Cyberpunk RED explicado para iniciantes, aba de cibernéticas com o corpo e Humanidade
+2. [x] Fase B: Cyberpunk RED explicado para iniciantes, aba de cibernéticas com o corpo e Humanidade
        oculta do jogador.
-3. [ ] Fase C: foto do personagem e da montaria no Som das Seis.
-4. [ ] Testes ao vivo no navegador e num Android com contas de teste; apagar depois.
+3. [x] Fase C: foto do personagem e da montaria no Som das Seis (teste ao vivo das permissões e da
+       limpeza feito; telas não abertas no navegador).
+4. [ ] Responsável: criar um personagem Cyberpunk do zero como iniciante no site e no app, conferir
+       que nenhum número de Humanidade aparece para o jogador e que o mestre vê; enviar foto da
+       personagem e do cavalo no Som das Seis. Apagar o que for de teste depois.
+5. [ ] Retrato pela ficha nos sistemas que ainda não têm (Cyberpunk, Ordem 2, Triangle; Assimilação
+       no app) e tema próprio do Cyberpunk nas telas da campanha no app.
 
 ## 2026-12-18 — Modo Festa
 

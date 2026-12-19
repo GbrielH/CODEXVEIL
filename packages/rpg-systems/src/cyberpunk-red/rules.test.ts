@@ -508,7 +508,7 @@ describe('criação', () => {
     };
     const messages = creationIssues(low, book, rules).map((issue) => issue.message);
     expect(messages.some((message) => message.includes('pelo menos nível 2'))).toBe(true);
-    expect(messages.some((message) => message.includes('86 pontos'))).toBe(true);
+    expect(messages.some((message) => message.includes('pontos de perícia'))).toBe(true);
     expect(skillPointsSpent([{ skill: 'autofire', level: 3, specialty: '' }])).toBe(6);
   });
 

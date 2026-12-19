@@ -2,21 +2,43 @@
 
 import { rollDiceLocally } from '@codexveil/domain';
 import {
+  CP_CHROME_WARNING,
   CP_CREATION,
+  CP_DAMAGE_HELP,
+  CP_ESSENTIALS,
+  CP_HOME_HELP,
+  CP_LANGUAGE_HELP,
+  CP_LANGUAGE_SUGGESTIONS,
+  CP_LIFEPATH_INTRO,
+  CP_LIFEPATH_ROLL_WARNING,
   CP_METHODS,
   CP_MEDTECH_OPTIONS,
+  CP_ORIGIN_SUGGESTIONS,
+  CP_RECOMMENDED_METHOD,
+  CP_RESET_NOTICE,
   CP_SKILLS,
   CP_SKILL_GROUPS,
+  CP_SKILL_HELP_INTRO,
+  CP_SKILL_POINTS_HELP,
   CP_SOLO_OPTIONS,
   CP_STATS,
+  CP_STAT_SCALE,
   CP_TECH_OPTIONS,
+  CP_TEMPLATE_HELP,
+  CP_MONEY_HELP,
+  abilityBudget,
   buildCyberpunkSheet,
   chooseBasis,
   computeCyberpunkDerived,
+  cpMethodHelp,
   cpMethodLabels,
+  cpRoleHelp,
   cpRoleLabels,
   cpSkillGroupLabels,
+  cpSkillHelp,
+  cpSoloHelp,
   cpSoloLabels,
+  cpSpecialtyHelp,
   cpSpecialtyLabels,
   cpStatLabels,
   createCpCreation,
@@ -26,35 +48,48 @@ import {
   findCpSkill,
   findOffer,
   findRole,
+  humanitySign,
   isCpBookReady,
+  isCultureTable,
+  lifepathGroups,
+  lifepathLabel,
   lifepathTables,
   lineCost,
   purchaseDetail,
   rollLifepath,
   skillPointsSpent,
+  soloLevel,
+  soloLevelCost,
+  soloMaxLevel,
+  splitCulture,
+  statOutcomes,
   statPointsSpent,
+  suggestedStats,
   type CpBook,
   type CpCreation,
   type CpCreationIssue,
   type CpMethod,
+  type CpSoloOption,
   type CyberpunkCampaignRules,
 } from '@codexveil/rpg-systems/cyberpunk-red';
-import { Dices, Minus, Plus, Trash2 } from 'lucide-react';
+import { Dices, Lock, Minus, Plus, Trash2 } from 'lucide-react';
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useId, useState, type ReactNode } from 'react';
 import { createCyberpunkCharacterAction } from '@/app/(app)/personagens/actions-cyberpunk-red';
+import { BookText } from '@/components/books/book-text';
 import {
   CreationAnswersFields,
   answersComplete,
   answersFor,
 } from '@/components/characters/creation-answers';
 import { CyberpunkCatalog } from '@/components/cyberpunk-red/catalog';
+import { CpGlossary } from '@/components/cyberpunk-red/glossary';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { BookText } from '@/components/books/book-text';
 import { SelectField, TextareaField, TextField } from '@/components/ui/field';
+import { useConfirm } from '@/components/ui/use-confirm';
 import { cx } from '@/lib/cx';
 import { characterPath } from '@/lib/routes';
 import { useDraftState } from '@/lib/use-draft-state';
@@ -68,11 +103,11 @@ interface CampaignInfo {
 
 const STEPS: { key: CpCreationIssue['step'] | 'revisao'; label: string }[] = [
   { key: 'metodo', label: 'Método e papel' },
-  { key: 'stats', label: 'STATs' },
+  { key: 'stats', label: 'Atributos (STATs)' },
   { key: 'pericias', label: 'Perícias' },
-  { key: 'papel', label: 'Habilidade' },
+  { key: 'papel', label: 'Habilidade do papel' },
   { key: 'compras', label: 'Equipamento' },
-  { key: 'lifepath', label: 'Lifepath' },
+  { key: 'lifepath', label: 'História (Lifepath)' },
   { key: 'revisao', label: 'Revisão' },
 ];
 /** Grupos que só fazem sentido com a campanha andando. */
@@ -87,12 +122,14 @@ function Stepper({
   min,
   max,
   onChange,
+  canIncrease = true,
 }: {
   label: string;
   value: number;
   min: number;
   max: number;
   onChange: (value: number) => void;
+  canIncrease?: boolean;
 }) {
   return (
     <span className="flex items-center gap-1">
@@ -114,7 +151,7 @@ function Stepper({
         variant="ghost"
         className="h-9 w-9"
         aria-label={`Aumentar ${label}`}
-        disabled={value >= max}
+        disabled={value >= max || !canIncrease}
         onClick={() => onChange(value + 1)}
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
@@ -123,7 +160,54 @@ function Stepper({
   );
 }
 
-/** Criação do Cyberpunk RED: os três métodos do livro, com as pendências de cada passo à vista. */
+/** Contador "X de Y usados · faltam Z", o mesmo em todas as etapas com pontos. */
+function Counter({ spent, total, unit }: { spent: number; total: number; unit: string }) {
+  const left = total - spent;
+  return (
+    <Badge tone={left === 0 ? 'success' : left < 0 ? 'danger' : 'warning'}>
+      {spent} de {total} {unit} ·{' '}
+      {left === 0 ? 'tudo distribuído' : left > 0 ? `faltam ${left}` : `passou ${-left}`}
+    </Badge>
+  );
+}
+
+/** Botões de sugestão que preenchem um campo de texto. */
+function Chips({
+  label,
+  items,
+  value,
+  onPick,
+}: {
+  label: string;
+  items: readonly string[];
+  value: string;
+  onPick: (value: string) => void;
+}) {
+  if (!items.length) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-xs text-fg-muted">{label}</span>
+      {items.map((item) => (
+        <button
+          key={item}
+          type="button"
+          aria-pressed={value === item}
+          onClick={() => onPick(item)}
+          className={cx(
+            'rounded-full border px-2.5 py-1 text-xs transition-colors',
+            value === item
+              ? 'border-wine-400 bg-hover text-fg'
+              : 'border-line text-fg-secondary hover:border-line-strong hover:text-fg',
+          )}
+        >
+          {item}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Criação do Cyberpunk RED: os três métodos do livro, explicados para quem nunca jogou. */
 export function CyberpunkCreationWizard({
   campaign,
   book,
@@ -150,12 +234,21 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   const [step, setStep] = useState(0);
   const [draft, setDraft, clearDraft, restored] = useDraftState(
     `cyberpunk-red:v1:${campaign?.id ?? npcCampaignId ?? 'pessoal'}`,
-    { name: '', creation: createCpCreation(rules.methods[0] ?? 'rato') },
+    {
+      name: '',
+      creation: createCpCreation(
+        rules.methods.includes(CP_RECOMMENDED_METHOD)
+          ? CP_RECOMMENDED_METHOD
+          : (rules.methods[0] ?? 'rato'),
+      ),
+    },
   );
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [extraSkill, setExtraSkill] = useState('');
+  const [chromeWarned, setChromeWarned] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const questions = campaign?.questions ?? [];
   const { creation, name } = draft;
   const change = (next: CpCreation) => setDraft((current) => ({ ...current, creation: next }));
@@ -170,6 +263,15 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   const derived = sheet ? computeCyberpunkDerived(sheet) : null;
   const budget = creationBudget(creation, book);
   const ready = issues.length === 0 && Boolean(name.trim()) && answersComplete(questions, answers);
+  const tables = lifepathTables(creation, book);
+  const cultureTable = tables.find((table) => isCultureTable(table.key));
+  const culture = cultureTable
+    ? splitCulture(cultureTable.data.options[creation.lifepath[cultureTable.key] ?? -1]?.text ?? '')
+    : null;
+  const lifepathText = (pattern: RegExp) => {
+    const table = tables.find((item) => pattern.test(item.key));
+    return table ? (table.data.options[creation.lifepath[table.key] ?? -1]?.text ?? '') : '';
+  };
 
   const submit = async () => {
     if (!sheet) return;
@@ -192,33 +294,66 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     );
   };
 
+  /** Troca método ou papel, confirmando quando já há escolhas que se perdem. */
+  const rebase = async (basis: { method?: CpMethod; role?: CpCreation['role'] & string }) => {
+    const started =
+      creation.role !== null &&
+      (creation.cart.length > 0 ||
+        creation.rows.some((row) => row >= 0) ||
+        skillPointsSpent(creation.skills) > skillPointsSpent(createCpCreation().skills));
+    if (started) {
+      const ok = await confirm({
+        title: 'Recomeçar as etapas seguintes?',
+        description: CP_RESET_NOTICE,
+        confirmLabel: 'Trocar',
+        tone: 'danger',
+      });
+      if (!ok) return;
+    }
+    change(chooseBasis(creation, book, basis));
+  };
+
   const current = STEPS[step]!;
   const pending = current.key === 'revisao' ? [] : issuesOf(current.key);
 
+  // --- 1. Método e papel ----------------------------------------------------------------------------
   const basisStep = (
     <div className="flex flex-col gap-6">
+      <CpGlossary
+        title="Primeira vez? Comece por aqui"
+        open={!creation.role}
+        terms={['edgerunner', 'nightCity', 'papel', 'stat', 'dice', 'cyberware', 'eurodollar']}
+      />
       <fieldset className="grid gap-3 sm:grid-cols-3">
-        <legend className="eyebrow mb-2">Método de criação</legend>
+        <legend className="eyebrow mb-2">Método de criação: quanto você monta à mão</legend>
         {CP_METHODS.filter((method) => rules.methods.includes(method)).map((method: CpMethod) => (
           <button
             key={method}
             type="button"
             aria-pressed={creation.method === method}
-            onClick={() => change(chooseBasis(creation, book, { method }))}
+            onClick={() => void rebase({ method })}
             className={cx(
-              'flex flex-col gap-1 rounded-md border p-4 text-left transition-colors',
+              'flex flex-col gap-1.5 rounded-md border p-4 text-left transition-colors',
               creation.method === method
                 ? 'border-wine-400 bg-hover'
                 : 'border-line hover:border-line-strong hover:bg-hover',
             )}
           >
-            <span className="font-semibold text-fg">{cpMethodLabels[method].name}</span>
-            <span className="text-sm text-fg-muted">{cpMethodLabels[method].summary}</span>
+            <span className="flex flex-wrap items-center gap-2 font-semibold text-fg">
+              {cpMethodLabels[method].name}
+              {method === CP_RECOMMENDED_METHOD ? (
+                <Badge tone="success">Recomendado para iniciantes</Badge>
+              ) : null}
+            </span>
+            <span className="text-sm text-fg-secondary">{cpMethodHelp[method].forWho}</span>
+            <span className="text-xs text-fg-muted">{cpMethodLabels[method].summary}</span>
+            <span className="text-xs text-fg-muted">{cpMethodHelp[method].freedom}</span>
+            <span className="text-xs text-fg-muted">{cpMethodHelp[method].money}</span>
           </button>
         ))}
       </fieldset>
       <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <legend className="eyebrow mb-2">Papel</legend>
+        <legend className="eyebrow mb-2">Papel: a profissão do personagem na equipe</legend>
         {book.roles.map((item) => {
           const key = item.key as keyof typeof cpRoleLabels;
           const label = cpRoleLabels[key];
@@ -228,7 +363,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
               key={item.key}
               type="button"
               aria-pressed={creation.role === key}
-              onClick={() => change(chooseBasis(creation, book, { role: key }))}
+              onClick={() => void rebase({ role: key })}
               className={cx(
                 'flex flex-col gap-1 rounded-md border p-3 text-left transition-colors',
                 creation.role === key
@@ -237,17 +372,26 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
               )}
             >
               <span className="font-semibold text-fg">{label.name}</span>
-              <span className="text-xs text-fg-muted">{label.ability}</span>
+              <span className="text-xs text-fg-accent">{cpRoleHelp[key].term}</span>
+              <span className="text-xs text-fg-muted">{cpRoleHelp[key].summary}</span>
             </button>
           );
         })}
       </fieldset>
-      <p className="text-sm text-fg-muted">
-        Trocar o método ou o papel recomeça STATs, perícias e compras, porque dependem do modelo.
-      </p>
+      {creation.role ? (
+        <Alert
+          tone="info"
+          title={`${cpRoleLabels[creation.role].name}: ${cpRoleHelp[creation.role].term.split(': ')[1]}`}
+        >
+          <p>{cpRoleHelp[creation.role].summary}</p>
+          <p className="mt-1">Habilidade do papel: {cpRoleHelp[creation.role].ability}</p>
+        </Alert>
+      ) : null}
+      <p className="text-sm text-fg-muted">{CP_RESET_NOTICE}</p>
     </div>
   );
 
+  // --- 2. STATs -------------------------------------------------------------------------------------
   const setRow = (column: number, row: number) =>
     patch({
       rows: creation.rows.map((value, index) =>
@@ -260,14 +404,14 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         <div key={stat} className="flex flex-col gap-2 rounded-md border border-line bg-sunken p-3">
           <div className="flex items-baseline justify-between gap-2">
             <span className="min-w-0">
-              <span className="font-semibold text-fg">{cpStatLabels[stat].short}</span>
-              <span className="block text-xs text-fg-secondary">{cpStatLabels[stat].name}</span>
+              <span className="font-semibold text-fg">{cpStatLabels[stat].name}</span>
+              <span className="block text-xs text-fg-muted">{cpStatLabels[stat].short}</span>
             </span>
             {creation.method !== 'completo' ? (
               <span className="tabular text-xl text-fg-accent">{stats[stat] || '—'}</span>
             ) : null}
           </div>
-          <p className="text-xs leading-snug text-fg-muted">{cpStatLabels[stat].hint}</p>
+          <p className="text-xs leading-snug text-fg-secondary">{cpStatLabels[stat].hint}</p>
           {render(stat, column)}
         </div>
       ))}
@@ -285,31 +429,71 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       ))}
     </>
   );
+  const ready10 = CP_STATS.every((key) => stats[key] > 0);
+  const outcomes = ready10 ? (
+    <section className="rounded-md border border-line p-4">
+      <h3 className="text-base">O que esses STATs geram</h3>
+      <dl className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {statOutcomes(stats).map((item) => (
+          <div key={item.label} className="rounded-md bg-sunken p-2">
+            <dt className="text-xs text-fg-muted">{item.label}</dt>
+            <dd className="text-fg">{item.value}</dd>
+            <dd className="text-xs text-fg-muted">{item.formula}</dd>
+          </div>
+        ))}
+        <div className="rounded-md bg-sunken p-2">
+          <dt className="text-xs text-fg-muted">Humanidade</dt>
+          <dd className="text-fg">Ligada à sua Empatia</dd>
+          <dd className="text-xs text-fg-muted">
+            Começa cheia; implantes e traumas a corroem. Você sente, não mede.
+          </dd>
+        </div>
+      </dl>
+    </section>
+  ) : null;
+  const statsIntro = (
+    <p className="text-sm text-fg-secondary">
+      STATs são os 10 atributos do personagem: o que ele faz bem por natureza. Escala:{' '}
+      {CP_STAT_SCALE}
+    </p>
+  );
   const statsStep =
     creation.method === 'completo' ? (
       <div className="flex flex-col gap-4">
+        {statsIntro}
         <p className="text-sm text-fg-secondary">
-          STATs são os atributos do personagem. Distribua {rules.statPoints} pontos, cada STAT de 2
-          (fraco) a 8 (excelente).{' '}
-          <strong>
-            {statPointsSpent(creation.stats)} de {rules.statPoints} usados.
-          </strong>
+          Reparta {rules.statPoints} pontos entre os 10 STATs, cada um de 2 a 8. Pontos não são
+          dinheiro: é só a soma dos valores.
         </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Counter spent={statPointsSpent(creation.stats)} total={rules.statPoints} unit="pontos" />
+          {creation.role && rules.statPoints === 62 ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => patch({ stats: suggestedStats(creation.role!) })}
+            >
+              Usar a sugestão para {cpRoleLabels[creation.role].name}
+            </Button>
+          ) : null}
+        </div>
         {statGrid((stat) => (
           <Stepper
             label={cpStatLabels[stat].name}
             value={creation.stats[stat]}
             min={CP_CREATION.statMin}
             max={CP_CREATION.statMax}
+            canIncrease={statPointsSpent(creation.stats) < rules.statPoints}
             onChange={(value) => patch({ stats: { ...creation.stats, [stat]: value } })}
           />
         ))}
+        {outcomes}
       </div>
     ) : creation.method === 'rato' ? (
       <div className="flex flex-col gap-4">
+        {statsIntro}
         <p className="text-sm text-fg-secondary">
-          STATs são os atributos do personagem, de 2 (fraco) a 8 (excelente). Role 1d10 no modelo do
-          papel: a linha sorteada dá todos os STATs de uma vez.
+          {CP_TEMPLATE_HELP} No Rato de Rua, uma linha só dá todos os STATs de uma vez.
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <SelectField
@@ -326,18 +510,19 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             icon={<Dices className="h-4 w-4" aria-hidden="true" />}
             onClick={() => setRow(0, roll(10) - 1)}
           >
-            Rolar 1d10
+            Sortear (1d10)
           </Button>
         </div>
         {statGrid(() => null)}
+        {outcomes}
       </div>
     ) : (
       <div className="flex flex-col gap-4">
+        {statsIntro}
         <div className="flex flex-wrap items-center gap-3">
           <p className="max-w-3xl text-sm text-fg-secondary">
-            STATs são os atributos do personagem, de 2 (fraco) a 8 (excelente). O papel escolhido
-            traz um modelo com 10 linhas de valores: para cada STAT, role 1d10 (ou escolha a linha)
-            e o valor dessa linha é o seu.
+            {CP_TEMPLATE_HELP} Aqui cada STAT tem o seu sorteio: escolha a linha de cada um ou role
+            todos.
           </p>
           <Button
             size="sm"
@@ -345,7 +530,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             icon={<Dices className="h-4 w-4" aria-hidden="true" />}
             onClick={() => patch({ rows: CP_STATS.map(() => roll(10) - 1) })}
           >
-            Rolar todos
+            Sortear todos
           </Button>
         </div>
         {statGrid((stat, column) => (
@@ -358,9 +543,11 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             {rowOptions(column)}
           </SelectField>
         ))}
+        {outcomes}
       </div>
     );
 
+  // --- 3. Perícias ----------------------------------------------------------------------------------
   const spentSkills = skillPointsSpent(creation.skills);
   const setSkill = (index: number, values: Partial<CpCreation['skills'][number]>) =>
     patch({
@@ -368,57 +555,98 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         position === index ? { ...item, ...values } : item,
       ),
     });
+  const pickOrigin = (region: string) => {
+    const lifepath = { ...creation.lifepath };
+    const index = cultureTable?.data.options.findIndex(
+      (option) => splitCulture(option.text).region === region,
+    );
+    if (cultureTable && index !== undefined && index >= 0) lifepath[cultureTable.key] = index;
+    patch({ origin: region, lifepath });
+  };
+  const regions = cultureTable
+    ? cultureTable.data.options.map((option) => splitCulture(option.text).region)
+    : [...CP_ORIGIN_SUGGESTIONS];
+  const extra = findCpSkill(extraSkill);
   const skillsStep = (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          id={`${id}-origin`}
-          label="Origem cultural"
-          value={creation.origin}
-          maxLength={200}
-          hint="De onde você ou a sua família vem. Dá para sortear no Lifepath."
-          onChange={(event) => patch({ origin: event.target.value })}
-        />
-        <TextField
-          id={`${id}-language`}
-          label="Idioma da origem"
-          required
-          value={creation.language}
-          maxLength={80}
-          hint={`Você começa com ${CP_CREATION.culturalLanguageLevel} níveis de graça nele.`}
-          onChange={(event) => patch({ language: event.target.value })}
-        />
+      <p className="text-sm text-fg-secondary">{CP_SKILL_HELP_INTRO}</p>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="flex flex-col gap-2">
+          <TextField
+            id={`${id}-origin`}
+            label="Origem cultural"
+            value={creation.origin}
+            maxLength={200}
+            placeholder="Ex.: Sul-americana"
+            hint="De que parte do mundo vem você ou a sua família. Só história."
+            onChange={(event) => patch({ origin: event.target.value })}
+          />
+          <Chips label="Sugestões:" items={regions} value={creation.origin} onPick={pickOrigin} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <TextField
+            id={`${id}-language`}
+            label="Idioma da sua origem"
+            required
+            value={creation.language}
+            maxLength={80}
+            placeholder="Ex.: Português"
+            hint={CP_LANGUAGE_HELP}
+            onChange={(event) => patch({ language: event.target.value })}
+          />
+          <Chips
+            label={culture?.languages.length ? 'Da sua origem:' : 'Comuns:'}
+            items={culture?.languages.length ? culture.languages : CP_LANGUAGE_SUGGESTIONS}
+            value={creation.language}
+            onPick={(language) => patch({ language })}
+          />
+        </div>
       </div>
-      <p className="text-sm text-fg-secondary">
-        {creation.method === 'rato'
-          ? 'No Rato de Rua as perícias vêm prontas do modelo; preencha só as especialidades.'
-          : `Distribua ${CP_CREATION.skillPoints} pontos, até o nível ${CP_CREATION.skillMax}. Perícias (×2) custam o dobro.`}{' '}
-        <strong>
-          {spentSkills} de {CP_CREATION.skillPoints} usados.
-        </strong>
-      </p>
+      <p className="text-xs text-fg-muted">{CP_HOME_HELP}</p>
+      {creation.method === 'rato' ? (
+        <p className="text-sm text-fg-secondary">
+          No Rato de Rua as perícias vêm prontas do modelo do papel; preencha só as especialidades
+          pedidas.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-fg-secondary">{CP_SKILL_POINTS_HELP}</p>
+          <Counter spent={spentSkills} total={CP_CREATION.skillPoints} unit="pontos" />
+        </div>
+      )}
       <ul className="grid gap-2 lg:grid-cols-2">
         {creation.skills.map((item, index) => {
           const definition = findCpSkill(item.skill);
           if (!definition) return null;
           const first = creation.skills.findIndex((other) => other.skill === item.skill) === index;
           const fixed = creation.method === 'edgerunner' || (definition.basic && first);
+          const statValue = stats[definition.stat] || 0;
           return (
             <li
               key={`${item.skill}-${index}`}
               className="flex flex-wrap items-center gap-2 rounded-md border border-line px-3 py-2"
             >
-              <span className="min-w-0 flex-1 text-sm text-fg">
-                {definition.label}
-                {definition.double ? ' (×2)' : ''}
-                <span className="ml-2 text-xs text-fg-muted">
-                  {cpStatLabels[definition.stat].short} {stats[definition.stat] || ''}
+              <span className="min-w-0 flex-1 basis-48 text-sm text-fg">
+                <span className="flex items-center gap-1.5">
+                  {fixed ? (
+                    <Lock
+                      className="h-3.5 w-3.5 text-fg-muted"
+                      aria-label="Básica: todo personagem tem, no mínimo nível 2"
+                    />
+                  ) : null}
+                  {definition.label}
+                  {definition.double ? <Badge tone="warning">×2: custa o dobro</Badge> : null}
+                </span>
+                <span className="block text-xs text-fg-muted">{cpSkillHelp[item.skill]}</span>
+                <span className="block text-xs text-fg-secondary">
+                  Rola 1d10 + {cpStatLabels[definition.stat].name} {statValue} + nível {item.level}{' '}
+                  = <strong className="text-fg-accent">1d10 + {statValue + item.level}</strong>
                 </span>
               </span>
               {definition.specialty ? (
                 <input
                   aria-label={`Especialidade de ${definition.label}`}
-                  placeholder="Especialidade"
+                  placeholder={item.skill === 'language' ? 'Qual idioma' : 'Especialidade'}
                   value={item.specialty}
                   maxLength={80}
                   onChange={(event) => setSkill(index, { specialty: event.target.value })}
@@ -433,6 +661,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                   value={item.level}
                   min={fixed ? CP_CREATION.skillMin : 0}
                   max={CP_CREATION.skillMax}
+                  canIncrease={spentSkills + (definition.double ? 2 : 1) <= CP_CREATION.skillPoints}
                   onChange={(level) => setSkill(index, { level })}
                 />
               )}
@@ -456,99 +685,181 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         })}
       </ul>
       {creation.method === 'completo' ? (
-        <div className="flex flex-wrap items-end gap-3">
-          <SelectField
-            id={`${id}-extra-skill`}
-            label="Outra perícia"
-            value={extraSkill}
-            onChange={(event) => setExtraSkill(event.target.value)}
-            fieldClassName="min-w-72"
-          >
-            <option value="">Escolha…</option>
-            {CP_SKILL_GROUPS.map((group) => (
-              <optgroup key={group} label={cpSkillGroupLabels[group]}>
-                {CP_SKILLS.filter(
-                  (item) =>
-                    item.group === group &&
-                    (item.specialty || !creation.skills.some((own) => own.skill === item.key)),
-                ).map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {item.label}
-                    {item.double ? ' (×2)' : ''}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </SelectField>
-          <Button
-            variant="secondary"
-            disabled={!extraSkill}
-            icon={<Plus className="h-4 w-4" aria-hidden="true" />}
-            onClick={() => {
-              patch({
-                skills: [...creation.skills, { skill: extraSkill, level: 1, specialty: '' }],
-              });
-              setExtraSkill('');
-            }}
-          >
-            Adicionar
-          </Button>
-        </div>
+        <section className="flex flex-col gap-2 rounded-md border border-line p-3">
+          <h3 className="text-base">Adicionar outra perícia</h3>
+          <div className="flex flex-wrap items-end gap-3">
+            <SelectField
+              id={`${id}-extra-skill`}
+              label="Perícia"
+              value={extraSkill}
+              onChange={(event) => setExtraSkill(event.target.value)}
+              fieldClassName="min-w-72"
+            >
+              <option value="">Escolha…</option>
+              {CP_SKILL_GROUPS.map((group) => (
+                <optgroup key={group} label={cpSkillGroupLabels[group]}>
+                  {CP_SKILLS.filter(
+                    (item) =>
+                      item.group === group &&
+                      (item.specialty || !creation.skills.some((own) => own.skill === item.key)),
+                  ).map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {item.label} ({cpStatLabels[item.stat].short}){item.double ? ' ×2' : ''}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </SelectField>
+            <Button
+              variant="secondary"
+              disabled={!extraSkill}
+              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => {
+                patch({
+                  skills: [...creation.skills, { skill: extraSkill, level: 1, specialty: '' }],
+                });
+                setExtraSkill('');
+              }}
+            >
+              Adicionar
+            </Button>
+          </div>
+          {extra ? (
+            <p className="text-sm text-fg-secondary">
+              {cpSkillHelp[extra.key]} Usa {cpStatLabels[extra.stat].name}
+              {extra.double ? '; custa 2 pontos por nível' : ''}.
+            </p>
+          ) : null}
+        </section>
       ) : null}
     </div>
   );
 
-  const points = (
-    field: 'solo' | 'tech' | 'medtech',
-    options: readonly string[],
-    label: (key: string) => { name: string; effect?: string },
-    max: number,
-  ) => (
+  // --- 4. Habilidade do papel -----------------------------------------------------------------------
+  const rank = CP_CREATION.roleRank;
+  const ability = abilityBudget(creation.role, creation.abilities, rank);
+  const setPoints = (field: 'solo' | 'tech' | 'medtech', key: string, value: number) =>
+    patch({
+      abilities: {
+        ...creation.abilities,
+        [field]: { ...(creation.abilities[field] as Record<string, number>), [key]: value },
+      },
+    });
+  const soloRows = (
+    <ul className="flex flex-col gap-2">
+      {CP_SOLO_OPTIONS.map((option: CpSoloOption) => {
+        const level = soloLevel(option, creation.abilities.solo[option]);
+        const nextCost = soloLevelCost(option, level + 1) - soloLevelCost(option, level);
+        return (
+          <li
+            key={option}
+            className="flex items-center justify-between gap-3 rounded-md border border-line px-3 py-2"
+          >
+            <span className="text-sm text-fg">
+              {cpSoloLabels[option].name}
+              <span className="block text-xs text-fg-muted">{cpSoloHelp[option]}</span>
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="text-xs text-fg-muted">nível</span>
+              <Stepper
+                label={cpSoloLabels[option].name}
+                value={level}
+                min={0}
+                max={soloMaxLevel(option)}
+                canIncrease={(ability?.left ?? 0) >= nextCost}
+                onChange={(value) => setPoints('solo', option, soloLevelCost(option, value))}
+              />
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+  const specialtyRows = (field: 'tech' | 'medtech', options: readonly string[]) => (
     <ul className="flex flex-col gap-2">
       {options.map((key) => {
-        const values = creation.abilities[field] as Record<string, number>;
+        const value = (creation.abilities[field] as Record<string, number>)[key] ?? 0;
         return (
           <li
             key={key}
             className="flex items-center justify-between gap-3 rounded-md border border-line px-3 py-2"
           >
             <span className="text-sm text-fg">
-              {label(key).name}
-              {label(key).effect ? (
-                <span className="block text-xs text-fg-muted">{label(key).effect}</span>
-              ) : null}
+              {cpSpecialtyLabels[key as keyof typeof cpSpecialtyLabels]}
+              <span className="block text-xs text-fg-muted">{cpSpecialtyHelp[key]}</span>
             </span>
             <Stepper
-              label={label(key).name}
-              value={values[key] ?? 0}
+              label={cpSpecialtyLabels[key as keyof typeof cpSpecialtyLabels]}
+              value={value}
               min={0}
-              max={max}
-              onChange={(value) =>
-                patch({
-                  abilities: { ...creation.abilities, [field]: { ...values, [key]: value } },
-                })
-              }
+              max={field === 'tech' ? rank : 5}
+              canIncrease={(ability?.left ?? 0) > 0}
+              onChange={(next) => setPoints(field, key, next)}
             />
           </li>
         );
       })}
     </ul>
   );
-  const specialty = (key: string) => ({
-    name: cpSpecialtyLabels[key as keyof typeof cpSpecialtyLabels],
-  });
-  const rank = CP_CREATION.roleRank;
+  const roleNotes = creation.roleNotes ?? {};
   const roleStep = creation.role ? (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-fg-secondary">
-        {cpRoleLabels[creation.role].name} começa com {cpRoleLabels[creation.role].ability} no posto{' '}
-        {rank}.
+        Todo papel tem uma habilidade só dele. Você começa no <strong>posto {rank}</strong>: o posto
+        é o nível da habilidade e sobe com Pontos de Melhoria ao longo da campanha.
       </p>
-      {/* O texto da habilidade vem do livro que a pessoa importou (nada dele fica no código). */}
+      <Alert tone="info" title={cpRoleLabels[creation.role].ability}>
+        {cpRoleHelp[creation.role].ability}
+      </Alert>
+      {creation.role === 'solo' ? (
+        <>
+          <CpGlossary terms={['round', 'action', 'initiative', 'fumble']} />
+          <p className="text-sm text-fg-secondary">
+            Escolha níveis nas opções abaixo. Cada opção diz quanto custa um nível; a soma não pode
+            passar de {rank} pontos.
+          </p>
+          {ability ? <Counter spent={ability.spent} total={ability.total} unit="pontos" /> : null}
+          {soloRows}
+        </>
+      ) : creation.role === 'tech' ? (
+        <>
+          {ability ? <Counter spent={ability.spent} total={ability.total} unit="pontos" /> : null}
+          {specialtyRows('tech', CP_TECH_OPTIONS)}
+        </>
+      ) : creation.role === 'medtech' ? (
+        <>
+          {ability ? <Counter spent={ability.spent} total={ability.total} unit="pontos" /> : null}
+          {specialtyRows('medtech', CP_MEDTECH_OPTIONS)}
+        </>
+      ) : (
+        <p className="text-sm text-fg-secondary">
+          Esta habilidade não tem pontos para repartir: ela fica mais forte sozinha quando o posto
+          sobe. Nada a fazer aqui além de anotar o que for útil para a mesa.
+        </p>
+      )}
+      {cpRoleHelp[creation.role].notes.length ? (
+        <section className="grid gap-3 sm:grid-cols-2">
+          <h3 className="text-base sm:col-span-2">Anote para a mesa (opcional)</h3>
+          {cpRoleHelp[creation.role].notes.map((field) => (
+            <TextField
+              key={field.key}
+              id={`${id}-note-${field.key}`}
+              label={field.label}
+              placeholder={field.placeholder}
+              maxLength={300}
+              value={roleNotes[field.key] ?? ''}
+              onChange={(event) =>
+                patch({ roleNotes: { ...roleNotes, [field.key]: event.target.value } })
+              }
+            />
+          ))}
+        </section>
+      ) : null}
+      {/* O texto completo da habilidade vem do livro importado (nada dele fica no código). */}
       {role?.data.ability ? (
-        <details open className="rounded-md border border-line bg-sunken p-4">
+        <details className="rounded-md border border-line bg-sunken p-4">
           <summary className="cursor-pointer text-sm font-semibold text-fg">
-            O que {cpRoleLabels[creation.role].ability} faz
+            Regra completa no seu livro
           </summary>
           <BookText
             body={role.data.ability}
@@ -556,62 +867,97 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           />
         </details>
       ) : null}
-      {creation.role === 'solo' ? (
-        <>
-          <p className="text-sm text-fg-muted">
-            Distribua {rank} pontos. Dá para redistribuir em jogo, com uma Ação fora de combate.
-          </p>
-          {points(
-            'solo',
-            CP_SOLO_OPTIONS,
-            (key) => {
-              const item = cpSoloLabels[key as keyof typeof cpSoloLabels];
-              return {
-                name: item.name,
-                effect: `${item.effect}. Custos: ${item.steps.slice(1).join(', ')}.`,
-              };
-            },
-            rank,
-          )}
-        </>
-      ) : creation.role === 'tech' ? (
-        <>
-          <p className="text-sm text-fg-muted">
-            Distribua {rank * 2} pontos entre as especialidades, até {rank} em cada uma.
-          </p>
-          {points('tech', CP_TECH_OPTIONS, specialty, rank)}
-        </>
-      ) : creation.role === 'medtech' ? (
-        <>
-          <p className="text-sm text-fg-muted">Distribua {rank} pontos entre as especialidades.</p>
-          {points('medtech', CP_MEDTECH_OPTIONS, specialty, rank)}
-        </>
-      ) : (
-        <p className="text-sm text-fg-muted">
-          Esta habilidade não tem pontos para distribuir: ela cresce com o posto. Anote equipe,
-          contatos ou veículos na ficha depois de criar.
-        </p>
-      )}
     </div>
   ) : null;
 
+  // --- 5. Equipamento -------------------------------------------------------------------------------
+  const hasChrome =
+    creation.cart.some((line) => line.kind === 'cp_cyberware') ||
+    (sheet?.cyberware.length ?? 0) > 0;
+  const fashionLeft = budget.fashion - budget.fashionSpent;
+  const noAmmo =
+    sheet !== null &&
+    sheet.weapons.some((weapon) => weapon.magazine > 0) &&
+    !sheet.inventory.some((item) => item.type === 'ammo');
+  const gearAlerts = sheet ? (
+    <>
+      {derived && derived.sp.head === 0 ? (
+        <Alert tone="warning" title="Cabeça sem proteção">
+          Armadura de corpo e de cabeça são duas peças. Sem nada na cabeça, um tiro mirado entra
+          inteiro (e dobra). Compre uma peça e escolha o local Cabeça.
+        </Alert>
+      ) : null}
+      {noAmmo ? (
+        <Alert tone="warning" title="Arma sem munição">
+          As armas vêm descarregadas. Compre munição do calibre delas (grupo Munição).
+        </Alert>
+      ) : null}
+      {budget.left > 0 ? (
+        <Alert tone="info" title={`Você ainda tem ${eb(budget.left)}`}>
+          O que sobrar fica com o personagem como dinheiro. Dá para comprar mais agora ou guardar.
+        </Alert>
+      ) : null}
+      {fashionLeft > 0 ? (
+        <Alert tone="info" title={`Sobram ${eb(fashionLeft)} da verba de moda`}>
+          Essa verba só compra roupas e Fashionware; o que não for usado se perde ao criar.
+        </Alert>
+      ) : null}
+    </>
+  ) : null;
+  const addToCart = async (line: CpCreation['cart'][number]) => {
+    if (line.kind === 'cp_cyberware' && !chromeWarned) {
+      const ok = await confirm({
+        title: 'Instalar cromo tem um preço',
+        description: CP_CHROME_WARNING,
+        confirmLabel: 'Instalar mesmo assim',
+      });
+      if (!ok) return;
+      setChromeWarned(true);
+    }
+    const same = creation.cart.findIndex(
+      (item) => item.kind === line.kind && item.key === line.key && item.detail === line.detail,
+    );
+    patch({
+      cart:
+        same < 0
+          ? [...creation.cart, line]
+          : creation.cart.map((item, index) =>
+              index === same ? { ...item, quantity: item.quantity + 1 } : item,
+            ),
+    });
+  };
   const gearStep = (
     <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1 text-sm text-fg-secondary">
+        <p>{CP_MONEY_HELP(creation.method)}</p>
+        <p>{CP_DAMAGE_HELP}</p>
+      </div>
+      <details className="rounded-md border border-line px-4 py-3 text-sm">
+        <summary className="cursor-pointer font-medium text-fg">O essencial para começar</summary>
+        <ul className="mt-2 list-disc pl-5 text-fg-secondary">
+          {CP_ESSENTIALS.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      </details>
+      <CpGlossary terms={['sp', 'head', 'cyberware', 'humanity']} />
       {creation.method !== 'completo' && role
         ? (['weapons', 'gear', 'cyberware'] as const).map((field) =>
             role.data[field].length ? (
               <section key={field}>
                 <h3 className="text-base">
                   {field === 'weapons'
-                    ? 'Armas e armadura'
+                    ? 'Armas e armadura do pacote'
                     : field === 'gear'
-                      ? 'Equipamento'
-                      : 'Cyberware'}
+                      ? 'Equipamento do pacote'
+                      : 'Implantes do pacote'}
                 </h3>
                 <ul className="mt-2 grid gap-2 sm:grid-cols-2">
                   {role.data[field].map((options, index) => {
                     const text = (item: (typeof options)[number]) =>
-                      `${item.quantity > 1 ? `${item.quantity} × ` : ''}${item.name}`;
+                      `${item.quantity > 1 ? `${item.quantity} × ` : ''}${item.name}${
+                        item.slot === 'head' ? ' (cabeça)' : item.slot === 'body' ? ' (corpo)' : ''
+                      }`;
                     return (
                       <li key={index} className="rounded-md border border-line px-3 py-2 text-sm">
                         {options.length === 1 ? (
@@ -619,7 +965,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                         ) : (
                           <SelectField
                             id={`${id}-${field}-${index}`}
-                            label="Escolha"
+                            label="Escolha um"
                             value={String(creation.picks[field][index] ?? 0)}
                             onChange={(event) => {
                               const picks = [...creation.picks[field]];
@@ -643,28 +989,26 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             ) : null,
           )
         : null}
+      {hasChrome && sheet ? (
+        <Alert
+          tone={humanitySign(sheet).tone === 'calm' ? 'info' : 'warning'}
+          title="Como você se sente"
+        >
+          {humanitySign(sheet).text} {CP_CHROME_WARNING}
+        </Alert>
+      ) : null}
       <section className="flex flex-col gap-3">
         <h3 className="text-base">Compras</h3>
         <div className="flex flex-wrap gap-2">
           <Badge tone={budget.left < 0 ? 'danger' : 'parchment'}>
-            {eb(budget.left)} de {eb(budget.total)} livres
+            Dinheiro: {eb(budget.left)} de {eb(budget.total)} livres
           </Badge>
           {budget.fashion ? (
             <Badge tone="info">
-              Moda: {eb(budget.fashion - budget.fashionSpent)} de {eb(budget.fashion)}
-            </Badge>
-          ) : null}
-          {derived ? (
-            <Badge tone={derived.humanity < 0 ? 'danger' : 'neutral'}>
-              Humanidade {derived.humanity} · EMP {derived.stats.emp}
+              Moda: {eb(fashionLeft)} de {eb(budget.fashion)}
             </Badge>
           ) : null}
         </div>
-        {budget.fashion ? (
-          <p className="text-xs text-fg-muted">
-            A verba de moda só paga roupas e Fashionware; o que sobrar dela se perde.
-          </p>
-        ) : null}
         {creation.cart.length ? (
           <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
             {creation.cart.map((line, index) => {
@@ -707,88 +1051,273 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             })}
           </ul>
         ) : null}
+        {gearAlerts}
         <CyberpunkCatalog
           book={book}
           skip={NOT_AT_CREATION}
-          onAdd={(line) => {
-            const same = creation.cart.findIndex(
-              (item) =>
-                item.kind === line.kind && item.key === line.key && item.detail === line.detail,
-            );
-            patch({
-              cart:
-                same < 0
-                  ? [...creation.cart, line]
-                  : creation.cart.map((item, index) =>
-                      index === same ? { ...item, quantity: item.quantity + 1 } : item,
-                    ),
-            });
-          }}
+          limit={Math.max(0, budget.left)}
+          fashionLimit={fashionLeft}
+          onAdd={(line) => void addToCart(line)}
         />
       </section>
     </div>
   );
 
-  const tables = lifepathTables(creation, book);
+  // --- 6. Lifepath ----------------------------------------------------------------------------------
+  const setLife = (key: string, index: number) => {
+    const lifepath = { ...creation.lifepath };
+    if (index < 0) delete lifepath[key];
+    else lifepath[key] = index;
+    const table = tables.find((item) => item.key === key);
+    const region =
+      table && isCultureTable(key) && index >= 0
+        ? splitCulture(table.data.options[index]?.text ?? '').region
+        : null;
+    patch({ lifepath, ...(region ? { origin: region } : {}) });
+  };
+  const rollOne = (key: string) => {
+    const table = tables.find((item) => item.key === key);
+    if (!table) return;
+    const value = roll(table.data.die);
+    setLife(
+      key,
+      table.data.options.findIndex((option) => value >= option.min && value <= option.max),
+    );
+  };
   const lifepathStep = (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-fg-secondary">
-        Opcional: role ou escolha a história do personagem. As escolhas entram na ficha e podem ser
-        editadas depois.
-      </p>
+      <p className="text-sm text-fg-secondary">{CP_LIFEPATH_INTRO}</p>
+      <p className="text-xs text-fg-muted">{CP_LIFEPATH_ROLL_WARNING}</p>
       <div className="flex flex-wrap gap-2">
         <Button
           variant="secondary"
           icon={<Dices className="h-4 w-4" aria-hidden="true" />}
-          onClick={() => change(rollLifepath(creation, book, roll))}
+          onClick={() => {
+            const next = rollLifepath(creation, book, roll);
+            const region =
+              cultureTable && next.lifepath[cultureTable.key] !== undefined
+                ? splitCulture(
+                    cultureTable.data.options[next.lifepath[cultureTable.key]!]?.text ?? '',
+                  ).region
+                : '';
+            change(region && !creation.origin ? { ...next, origin: region } : next);
+          }}
         >
-          Rolar o que falta
+          Sortear as perguntas vazias
         </Button>
         <Button
           variant="ghost"
           disabled={!Object.keys(creation.lifepath).length}
           onClick={() => patch({ lifepath: {} })}
         >
-          Limpar
+          Limpar tudo
         </Button>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {tables.map((table) => (
-          <SelectField
-            key={table.key}
-            id={`${id}-life-${table.key}`}
-            label={table.name}
-            value={String(creation.lifepath[table.key] ?? -1)}
-            onChange={(event) => {
-              const lifepath = { ...creation.lifepath };
-              if (Number(event.target.value) < 0) delete lifepath[table.key];
-              else lifepath[table.key] = Number(event.target.value);
-              patch({ lifepath });
-            }}
+      {lifepathGroups(tables, creation.role ? cpRoleLabels[creation.role].name : '').map(
+        (group) => (
+          <section
+            key={group.title}
+            className="flex flex-col gap-3 rounded-md border border-line p-4"
           >
-            <option value="-1">Não usar</option>
-            {table.data.options.map((option, index) => (
-              <option key={index} value={index}>
-                {option.text}
-              </option>
-            ))}
-          </SelectField>
-        ))}
-      </div>
+            <div>
+              <h3 className="text-base">{group.title}</h3>
+              {group.hint ? <p className="text-xs text-fg-muted">{group.hint}</p> : null}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {group.tables.map((table) => {
+                const chosen = table.data.options[creation.lifepath[table.key] ?? -1]?.text;
+                return (
+                  <div key={table.key} className="flex flex-col gap-1">
+                    <div className="flex items-end gap-2">
+                      <SelectField
+                        id={`${id}-life-${table.key}`}
+                        label={lifepathLabel(table)}
+                        value={String(creation.lifepath[table.key] ?? -1)}
+                        fieldClassName="min-w-0 flex-1"
+                        onChange={(event) => setLife(table.key, Number(event.target.value))}
+                      >
+                        <option value="-1">Em branco</option>
+                        {table.data.options.map((option, index) => (
+                          <option key={index} value={index}>
+                            {option.text.length > 70 ? `${option.text.slice(0, 68)}…` : option.text}
+                          </option>
+                        ))}
+                      </SelectField>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-10 w-10"
+                        aria-label={`Sortear ${lifepathLabel(table)}`}
+                        onClick={() => rollOne(table.key)}
+                      >
+                        <Dices className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                    {chosen ? <p className="text-xs text-fg-secondary">{chosen}</p> : null}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ),
+      )}
     </div>
   );
 
+  // --- 7. Revisão -----------------------------------------------------------------------------------
   const setIdentity = (values: Partial<CpCreation['identity']>) =>
     patch({ identity: { ...creation.identity, ...values } });
+  const lookText = [
+    lifepathText(/estilo-de-roupa/),
+    lifepathText(/penteado/),
+    lifepathText(/sem-adorno/),
+  ]
+    .filter(Boolean)
+    .join('; ');
+  const personalityText = [lifepathText(/personalidade/), lifepathText(/sente-em-relacao/)]
+    .filter(Boolean)
+    .join(' ');
+  const trained = sheet
+    ? sheet.skills
+        .filter((item) => item.level > 0)
+        .map(
+          (item) =>
+            `${findCpSkill(item.skill)?.label ?? item.skill}${item.specialty ? ` (${item.specialty})` : ''} ${item.level}`,
+        )
+    : [];
+  const summary =
+    sheet && derived && creation.role ? (
+      <section className="flex flex-col gap-4 rounded-md border border-line p-4">
+        <h3 className="text-base">Resumo das escolhas</h3>
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-xs text-fg-muted">Papel e método</dt>
+            <dd className="text-fg">
+              {cpRoleLabels[creation.role].name} ({cpRoleHelp[creation.role].term.split(': ')[1]}),
+              posto {rank} · {cpMethodLabels[creation.method].name}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-fg-muted">STATs</dt>
+            <dd className="text-fg">
+              {CP_STATS.map((key) => `${cpStatLabels[key].name} ${sheet.stats[key]}`).join(' · ')}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-fg-muted">Perícias treinadas</dt>
+            <dd className="text-fg">{trained.join(' · ')}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-fg-muted">Habilidade</dt>
+            <dd className="text-fg">
+              {cpRoleLabels[creation.role].ability}
+              {creation.role === 'solo'
+                ? `: ${CP_SOLO_OPTIONS.filter(
+                    (option) => soloLevel(option, sheet.abilities.solo[option]) > 0,
+                  )
+                    .map(
+                      (option) =>
+                        `${cpSoloLabels[option].name} ${soloLevel(option, sheet.abilities.solo[option])}`,
+                    )
+                    .join(', ')}`
+                : ''}
+              {sheet.abilities.notes ? (
+                <span className="block whitespace-pre-wrap text-xs text-fg-secondary">
+                  {sheet.abilities.notes}
+                </span>
+              ) : null}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-fg-muted">Armas</dt>
+            <dd className="text-fg">
+              {sheet.weapons.map((weapon) => `${weapon.name} (${weapon.damage})`).join(' · ') ||
+                'Nenhuma'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-fg-muted">Armadura</dt>
+            <dd className="text-fg">
+              Corpo:{' '}
+              {sheet.armor.body ? `${sheet.armor.body.name}, SP ${sheet.armor.body.sp}` : 'nada'} ·
+              Cabeça:{' '}
+              {sheet.armor.head ? `${sheet.armor.head.name}, SP ${sheet.armor.head.sp}` : 'nada'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-fg-muted">Implantes</dt>
+            <dd className="text-fg">
+              {sheet.cyberware.map((piece) => piece.name).join(' · ') || 'Nenhum'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-fg-muted">Itens</dt>
+            <dd className="text-fg">
+              {sheet.inventory
+                .map((item) => `${item.quantity > 1 ? `${item.quantity}× ` : ''}${item.name}`)
+                .join(' · ') || 'Nenhum'}
+            </dd>
+          </div>
+          {sheet.lifepath.length ? (
+            <div className="sm:col-span-2">
+              <dt className="text-xs text-fg-muted">História (Lifepath)</dt>
+              <dd className="text-fg">
+                {sheet.lifepath.map((item) => item.text.split(' · ')[0]).join(' · ')}
+              </dd>
+            </div>
+          ) : null}
+        </dl>
+        <h3 className="text-base">Números do personagem e de onde vêm</h3>
+        <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            ...statOutcomes(derived.stats),
+            {
+              label: 'Proteção (SP)',
+              value: `corpo ${derived.sp.body} · cabeça ${derived.sp.head}`,
+              formula: 'da armadura de cada local; o dano acima do SP passa',
+            },
+            {
+              label: 'Iniciativa',
+              value: `1d10 + ${derived.initiative}`,
+              formula: `Reflexos ${derived.stats.ref}${derived.initiative !== derived.stats.ref ? ` + ${derived.initiative - derived.stats.ref} da habilidade e implantes` : ''}`,
+            },
+            {
+              label: 'Dinheiro',
+              value: eb(sheet.money),
+              formula:
+                budget.fashion > 0
+                  ? `${eb(budget.total)} − ${eb(budget.spent)} gastos; a verba de moda não usada (${eb(fashionLeft)}) se perde`
+                  : `${eb(budget.total)} − ${eb(budget.spent)} gastos`,
+            },
+          ].map((item) => (
+            <div key={item.label} className="rounded-md bg-sunken p-2">
+              <dt className="text-xs text-fg-muted">{item.label}</dt>
+              <dd className="text-fg">{item.value}</dd>
+              <dd className="text-xs text-fg-muted">{item.formula}</dd>
+            </div>
+          ))}
+          <div className="rounded-md bg-sunken p-2">
+            <dt className="text-xs text-fg-muted">Humanidade</dt>
+            <dd className="text-fg">{humanitySign(sheet).text}</dd>
+            <dd className="text-xs text-fg-muted">Você sente, não mede: o mestre sabe o número.</dd>
+          </div>
+        </dl>
+        {gearAlerts}
+      </section>
+    ) : null;
   const reviewStep = (
     <div className="flex flex-col gap-5">
-      <div className="grid gap-4 sm:grid-cols-2">
+      {summary}
+      <section className="grid gap-4 sm:grid-cols-2">
+        <h3 className="text-base sm:col-span-2">Quem é o personagem</h3>
         <TextField
           id={`${id}-name`}
           label="Nome ou apelido"
           required
           value={name}
           maxLength={80}
+          placeholder="Ex.: Vex, Raposa, Dona Kim"
+          hint="Na rua quase todo mundo usa um apelido."
           onChange={(event) => setDraft((existing) => ({ ...existing, name: event.target.value }))}
         />
         <TextField
@@ -796,52 +1325,61 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           label="Idade"
           value={creation.identity.age}
           maxLength={40}
+          placeholder="Ex.: 24"
+          hint="Sugestão: entre 18 e 35, a idade comum de quem vive no limite. Qualquer idade serve."
           onChange={(event) => setIdentity({ age: event.target.value })}
         />
-        <TextareaField
-          id={`${id}-appearance`}
-          label="Aparência"
-          value={creation.identity.appearance}
-          maxLength={8000}
-          onChange={(event) => setIdentity({ appearance: event.target.value })}
-        />
-        <TextareaField
-          id={`${id}-personality`}
-          label="Personalidade"
-          value={creation.identity.personality}
-          maxLength={8000}
-          onChange={(event) => setIdentity({ personality: event.target.value })}
-        />
+        <div className="flex flex-col gap-1">
+          <TextareaField
+            id={`${id}-appearance`}
+            label="Aparência e estilo"
+            value={creation.identity.appearance}
+            maxLength={8000}
+            placeholder="Ex.: alta, cabelo raspado dos lados, jaqueta de couro com luzes"
+            onChange={(event) => setIdentity({ appearance: event.target.value })}
+          />
+          {lookText ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="self-start"
+              onClick={() => setIdentity({ appearance: lookText })}
+            >
+              Usar o que o Lifepath escolheu
+            </Button>
+          ) : null}
+        </div>
+        <div className="flex flex-col gap-1">
+          <TextareaField
+            id={`${id}-personality`}
+            label="Personalidade"
+            value={creation.identity.personality}
+            maxLength={8000}
+            placeholder="Ex.: desconfiada, leal aos amigos, odeia corporações"
+            onChange={(event) => setIdentity({ personality: event.target.value })}
+          />
+          {personalityText ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="self-start"
+              onClick={() => setIdentity({ personality: personalityText })}
+            >
+              Usar o que o Lifepath escolheu
+            </Button>
+          ) : null}
+        </div>
         <TextareaField
           id={`${id}-backstory`}
           label="História"
           fieldClassName="sm:col-span-2"
           value={creation.identity.backstory}
           maxLength={20000}
+          placeholder="Ex.: cresceu num prédio de contêineres; deve um favor a um Fixer de Kabuki…"
+          hint="Livre: junte o Lifepath numa história ou invente a sua."
           onChange={(event) => setIdentity({ backstory: event.target.value })}
         />
-      </div>
-      {derived && sheet ? (
-        <dl className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4 lg:grid-cols-8">
-          {(
-            [
-              ['PV', derived.maxHp],
-              ['Ferido a partir de', derived.seriousThreshold - 1],
-              ['Teste de Morte', derived.deathSave],
-              ['Humanidade', `${derived.humanity}/${derived.humanityMax}`],
-              ['SP corpo', derived.sp.body],
-              ['SP cabeça', derived.sp.head],
-              ['Movimento', `${derived.moveMeters} m`],
-              ['Dinheiro', eb(sheet.money)],
-            ] as const
-          ).map(([label, value]) => (
-            <div key={label} className="rounded-md border border-line bg-sunken p-2">
-              <dt className="text-xs text-fg-muted">{label}</dt>
-              <dd className="tabular text-fg">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
+      </section>
       {questions.length ? (
         <CreationAnswersFields questions={questions} values={answers} onChange={setAnswers} />
       ) : null}
@@ -886,11 +1424,12 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   const bodies = [basisStep, statsStep, skillsStep, roleStep, gearStep, lifepathStep, reviewStep];
   return (
     <div className="cp-theme flex flex-col gap-6">
+      {confirmDialog}
       <header className="cp-grid rounded-md border border-line p-5">
-        <p className="eyebrow">Novo edgerunner</p>
+        <p className="eyebrow">Novo edgerunner (mercenário de rua)</p>
         <h2 className="mt-1 text-2xl">Night City espera</h2>
         <p className="mt-1 text-sm text-fg-muted">
-          STATs, perícias, pacote e preços vêm do livro importado.
+          Sete passos, todos explicados. Modelos, itens e preços vêm do seu livro importado.
         </p>
       </header>
       {restored ? (
@@ -901,7 +1440,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
               size="sm"
               variant="ghost"
               onClick={() => {
-                setDraft({ name: '', creation: createCpCreation(rules.methods[0] ?? 'rato') });
+                setDraft({ name: '', creation: createCpCreation(CP_RECOMMENDED_METHOD) });
                 clearDraft();
                 setStep(0);
               }}

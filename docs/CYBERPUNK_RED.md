@@ -64,6 +64,60 @@ atualização automática como os outros: leitor versionado, errata e original p
 - **Campanha:** dado padrão 1d10, convite que leva à criação, inimigos com bloco próprio, tema e efeitos de
   jogador no app.
 
+## Para iniciantes (2026-12-19)
+
+Ninguém precisa conhecer o jogo nem o anime para criar o personagem. Os textos de ajuda são escritos com
+palavras próprias (nada copiado do livro) e moram num lugar só, `packages/rpg-systems/src/cyberpunk-red/help.ts`;
+o site e o app leem dali e dizem a mesma coisa:
+
+- **Glossário:** edgerunner, Night City, STAT, papel, posto, 1d10, teste, cyberware, eurodólar (eb), PM,
+  DV, SP, cabeça, Iniciativa, Ação, rodada, falha crítica, Sorte, Teste de Morte, ferimentos, Evasão,
+  lesão crítica, antiblindagem, CDT, Humanidade, cyberpsicose, EMP, terapia, Lifepath, descanso.
+- **Métodos:** para quem serve cada um, liberdade e dinheiro; o Edgerunner vem marcado como recomendado
+  e já escolhido.
+- **Papéis:** uma frase do que fazem, tradução do nome e o que a habilidade faz; anotações guiadas para
+  os papéis sem pontos (equipe, contatos, veículo, fontes, fãs, parceiro).
+- **STATs:** nome inteiro, o que fazem e a escala; sugestão por papel (somando 62) e o que os valores geram
+  (PV, gravemente ferido, Teste de Morte, Movimento, Sorte), com a conta. A sugestão é da casa.
+- **Perícias:** uma linha de cada uma, o total rolado, origens e idiomas para tocar, os 4 níveis de
+  idioma e a perícia de Sua Casa explicados, cadeado nas básicas.
+- **Habilidade do Solo:** a tela mostra níveis, e cada nível custa o que o livro diz (Deflexão 2 por
+  nível, Falha crítica 4, Iniciativa 1, Precisão 3, Ponto fraco 1, Ameaça 1). A validação usa a mesma
+  conta (`abilityBudget`) e há contador de pontos. Antes, o passo contava pontos e mostrava níveis, e
+  Deflexão 1 + Reação 1 + Ponto fraco 1 travava em "falta distribuir".
+- **Equipamento:** eurodólares e de onde vem o dinheiro, notação de dano, munição (as armas vêm
+  descarregadas), perícia de cada arma, lista do essencial, itens caros demais travados e avisos de
+  cabeça sem armadura, sem munição e dinheiro ou verba de moda sobrando.
+- **Lifepath:** grupos, sorteio por campo, aviso antes de sortear e o texto inteiro da escolha; a
+  origem cultural e a perícia de idioma andam juntas.
+- **Revisão:** resumo das escolhas e os números com a conta.
+- **Ficha:** posto, nomes dos STATs, termos do combate, conta do ataque e da Iniciativa, o motivo de
+  cada botão travado, terapia com custo e tempo do livro (padrão 500eb, extrema 1.000eb, uma semana) e
+  a história editável campo a campo.
+- **Correções de texto do livro** (só no pacote gerado; o PDF não muda): "Cybeolho", "Guangue", "Que
+  Tpos", nomes de idiomas em inglês e uma descrição trocada de bolsa. Ficam em `BOOK_TEXT_FIXES`
+  (`books/pack.ts`) e em `scripts/books/cyberpunk_red.py`.
+
+## Cromo no corpo e Humanidade oculta (2026-12-19)
+
+- A aba Chrome mostra uma silhueta original do Codexveil (traço neon, formas simples). Cada região
+  (neural, olhos, ouvidos, interno, pele, braços, pernas, moda, borgware) acende com quantas peças tem;
+  tocar mostra o que está ali, o que faz e o estado (`chromeRegion`, `chromeState`). Opções seguem o
+  membro onde estão instaladas.
+- **O jogador não vê números de Humanidade.** Nem na ficha, nem no cromo, na loja, na terapia, nas
+  pendências ou nos avisos. Em vez disso, frases por faixa: a razão Humanidade atual / (EMP × 10)
+  cai por 0,9, 0,75, 0,55, 0,35 e 0,15 (`CP_HUMANITY_BANDS`, `humanitySign`); abaixo de zero é
+  cyberpsicose, que segue valendo como regra.
+- Na criação, o aviso antes de instalar o primeiro implante é narrativo, sem custo nem total.
+- As rolagens de Humanidade do jogador (compra de cromo e terapia) são locais, sem ir para o mural;
+  as do mestre são secretas.
+- **O mestre da campanha vê tudo:** Humanidade atual e máxima, a conta do máximo, o custo de cada peça
+  e os botões Perder e Recuperar. A visão do mestre vem do papel na campanha (`isGm`); numa ficha
+  pessoal, fora de campanha, ninguém vê os números.
+- Limites conhecidos: o EMP continua visível (é um STAT usado em testes, e cai de 1 em 1 a cada 10
+  pontos de Humanidade); quem ler o JSON da própria ficha pela API vê o número; e o leitor do livro em
+  Meus livros mostra o custo de cada implante, porque é o texto do livro.
+
 ## Regras da casa e leituras da regra
 
 O livro é omisso ou a ficha simplifica nestes pontos. Cada escolha está aqui para a mesa poder mudar:

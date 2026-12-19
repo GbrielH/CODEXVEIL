@@ -35,6 +35,10 @@ export interface CpMobileApi {
   canEdit: boolean;
   busy: boolean;
   roll: CpRoller;
+  /** Só o mestre da campanha vê os números de Humanidade. */
+  showHumanity: boolean;
+  /** Rolagem que o jogador não vê (Humanidade): secreta para o mestre, local para o jogador. */
+  hiddenRoll: CpRoller;
   update: (change: (current: CyberpunkSheet) => CyberpunkSheet) => Promise<boolean>;
   adjust: (key: 'pv' | 'sorte', operation: TrackOperation, value: number) => Promise<void>;
   run: (action: () => Promise<void>) => Promise<void>;

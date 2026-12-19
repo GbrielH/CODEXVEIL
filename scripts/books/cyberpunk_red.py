@@ -67,6 +67,7 @@ WEAPON_SKILLS = {
 TYPOS = [
     ('Mtocicleta', 'Motocicleta'), ('Antiperssoal', 'Antipessoal'), ('Misseis', 'Mísseis'),
     ('Muniçao', 'Munição'), ('bAioneta', 'Baioneta'), ('emP', 'EMP'),
+    ('Cybeolho', 'Cyberolho'), ('Guangue', 'Gangue'), ('Que Tpos', 'Que Tipos'),
 ]
 CYBERWARE_GROUPS = [
     ((112, 0), 'fashionware'), ((113, 0), 'neuralware'), ((113, 1), 'cyberoptics'), ((114, 0), 'cyberoptics'),

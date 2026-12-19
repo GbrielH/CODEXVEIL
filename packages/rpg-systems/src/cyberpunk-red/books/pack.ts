@@ -330,6 +330,81 @@ export interface CpBook {
   tables: CpBookItem<'cp_table'>[];
 }
 
+/**
+ * Erros do PDF e nomes que vieram em inglês, corrigidos na leitura para valer também nos livros já
+ * importados (o extrator corrige os mesmos na geração).
+ */
+const BOOK_TEXT_FIXES: readonly (readonly [RegExp, string])[] = [
+  [/Cybeolho/g, 'Cyberolho'],
+  [/Guangue/g, 'Gangue'],
+  [/Que Tpos/g, 'Que Tipos'],
+  [/Bolsa feminina Elegante \(sem-teto, irregular, Vagrant\)/g, 'Mendigo Chique (sem-teto, esfarrapado, andarilho)'],
+  [/\bTattoos\b/g, 'Tatuagens'],
+];
+const LANGUAGES: Readonly<Record<string, string>> = {
+  'Cantonese Chinese': 'Cantonês',
+  'Mandarin Chinese': 'Mandarim',
+  Chinese: 'Chinês',
+  Creole: 'Crioulo',
+  English: 'Inglês',
+  French: 'Francês',
+  Spanish: 'Espanhol',
+  German: 'Alemão',
+  Mayan: 'Maia',
+  Portuguese: 'Português',
+  Quechua: 'Quíchua',
+  Dutch: 'Holandês',
+  Italian: 'Italiano',
+  Norwegian: 'Norueguês',
+  Finnish: 'Finlandês',
+  Polish: 'Polonês',
+  Romanian: 'Romeno',
+  Russian: 'Russo',
+  Ukrainian: 'Ucraniano',
+  Arabic: 'Árabe',
+  Berber: 'Berbere',
+  Farsi: 'Persa',
+  Hebrew: 'Hebraico',
+  Turkish: 'Turco',
+  Swahili: 'Suaíli',
+  Yoruba: 'Iorubá',
+  Nepali: 'Nepalês',
+  Sinhalese: 'Cingalês',
+  Tamil: 'Tâmil',
+  Burmese: 'Birmanês',
+  Indonesian: 'Indonésio',
+  Malayan: 'Malaio',
+  Vietnamese: 'Vietnamita',
+  Japanese: 'Japonês',
+  Korean: 'Coreano',
+  Mongolian: 'Mongol',
+  Hawaiian: 'Havaiano',
+  Tahitian: 'Taitiano',
+};
+const LANGUAGE_PATTERN = new RegExp(
+  `\\b(${Object.keys(LANGUAGES).join('|')})\\b`,
+  'g',
+);
+export function fixCpBookText(text: string): string {
+  let out = text;
+  for (const [wrong, right] of BOOK_TEXT_FIXES) out = out.replace(wrong, right);
+  return out.replace(LANGUAGE_PATTERN, (name) => LANGUAGES[name] ?? name);
+}
+function fixEntryText(kind: CyberpunkBookEntryKind, data: unknown): unknown {
+  if (kind === 'cp_lifepath') {
+    const table = data as { options?: { text: string }[] };
+    return {
+      ...table,
+      options: table.options?.map((option) => ({ ...option, text: fixCpBookText(option.text) })),
+    };
+  }
+  if (kind === 'cp_cyberware' || kind === 'cp_gear') {
+    const item = data as { text?: string };
+    return typeof item.text === 'string' ? { ...item, text: fixCpBookText(item.text) } : data;
+  }
+  return data;
+}
+
 /** Monta o índice a partir das entradas lidas do banco (ignora as inválidas e as repetidas). */
 export function buildCpBook(
   entries: readonly { kind: string; key: string; name: string; data: unknown }[],
@@ -341,7 +416,13 @@ export function buildCpBook(
       const data = safeCyberpunkBookEntryData(kind, entry.data);
       if (!data) return [];
       seen.add(entry.key);
-      return [{ key: entry.key, name: entry.name, data }];
+      return [
+        {
+          key: entry.key,
+          name: fixCpBookText(entry.name),
+          data: fixEntryText(kind, data) as typeof data,
+        },
+      ];
     });
   };
   return {

@@ -1,6 +1,6 @@
 'use client';
 
-import { CAMPAIGN_MEDIA_BUCKET, deleteCharacter } from '@codexveil/database';
+import { deleteCharacter, removeCharacterMedia } from '@codexveil/database';
 import { Trash2 } from 'lucide-react';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
@@ -31,7 +31,8 @@ export function DeleteCharacterCard({
     } catch (cause) {
       throw new Error(failureMessage(cause, 'Não foi possível excluir o personagem.'));
     }
-    if (portraitPath) await client.storage.from(CAMPAIGN_MEDIA_BUCKET).remove([portraitPath]);
+    // Retrato, token e foto da montaria: toda a pasta do personagem.
+    await removeCharacterMedia(client, characterId, [portraitPath]);
     router.replace(`${routes.characters}?aviso=personagem-excluido` as Route);
     router.refresh();
   };

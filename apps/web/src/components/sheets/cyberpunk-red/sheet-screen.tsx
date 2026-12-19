@@ -9,12 +9,15 @@ import {
   CP_STATS,
   CYBERPUNK_RESOURCE_KEYS,
   computeCyberpunkDerived,
+  cpRoleHelp,
+  cpRoleLabels,
   cpStatLabels,
-  roleSummary,
+  humanitySign,
   usesNet,
   type CpBook,
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
+import { rollDiceLocally } from '@codexveil/domain';
 import { useRef, useState } from 'react';
 import { DiceProvider, useDice } from '@/components/dice/dice-roller';
 import { Alert } from '@/components/ui/alert';
@@ -40,7 +43,7 @@ interface Props {
   resources: CharacterResource[];
   /** Livro liberado na campanha ou importado pelo dono (vazio quando não há). */
   book: CpBook;
-  permissions: { canEditSheet: boolean; canEditPlay: boolean };
+  permissions: { canEditSheet: boolean; canEditPlay: boolean; isGm?: boolean };
   variant?: 'full' | 'campaign';
 }
 
@@ -152,6 +155,15 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
       const shown = await dice?.roll({ expression, label });
       return shown ? shown.dice.flatMap((group) => [...group.values]) : null;
     },
+    showHumanity: Boolean(permissions.isGm),
+    // O mestre vê a rolagem na mesa; o jogador só sente o efeito.
+    hiddenRoll: async (expression, label) => {
+      if (permissions.isGm) {
+        const shown = await dice?.roll({ expression, label, secret: true });
+        return shown ? shown.dice.flatMap((group) => [...group.values]) : null;
+      }
+      return rollDiceLocally(expression)?.dice.flatMap((group) => [...group.values]) ?? null;
+    },
     update,
     adjust,
     run: async (action) => {
@@ -170,7 +182,14 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
   return (
     <div className="cp-theme flex flex-col gap-6">
       <header className="cp-grid rounded-lg border border-line p-5">
-        <p className="eyebrow">{roleSummary(sheet)}</p>
+        <p className="eyebrow">
+          {sheet.roles
+            .map(
+              (item) =>
+                `${cpRoleLabels[item.role].name} (${cpRoleHelp[item.role].term.split(': ')[1]}) · posto ${item.rank}`,
+            )
+            .join(' · ')}
+        </p>
         <h2 className="mt-1 text-3xl">{character.name}</h2>
         <dl className="mt-4 grid grid-cols-5 gap-2 sm:grid-cols-10">
           {CP_STATS.map((stat) => {
@@ -182,7 +201,10 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
                 className="rounded-md border border-line bg-sunken p-2 text-center"
                 title={cpStatLabels[stat].name}
               >
-                <dt className="text-xs text-fg-muted">{cpStatLabels[stat].short}</dt>
+                <dt className="text-xs text-fg-muted">
+                  {cpStatLabels[stat].short}
+                  <span className="block truncate text-[0.65rem]">{cpStatLabels[stat].name}</span>
+                </dt>
                 <dd className="tabular text-lg text-fg">
                   {value}
                   {value !== base ? (
@@ -194,9 +216,15 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
           })}
         </dl>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Badge tone={derived.humanity < 10 ? 'danger' : 'neutral'}>
-            Humanidade {derived.humanity}/{derived.humanityMax}
-          </Badge>
+          {permissions.isGm ? (
+            <Badge tone={derived.humanity < 10 ? 'danger' : 'neutral'}>
+              Mestre: Humanidade {derived.humanity}/{derived.humanityMax}
+            </Badge>
+          ) : (
+            <Badge tone={humanitySign(sheet).tone === 'calm' ? 'neutral' : 'warning'}>
+              {humanitySign(sheet).text}
+            </Badge>
+          )}
           {derived.armorPenalty ? (
             <Badge tone="warning">Armadura: −{derived.armorPenalty} em REF, DEX e MOVE</Badge>
           ) : null}
@@ -204,7 +232,7 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
       </header>
       {derived.cyberpsycho ? (
         <Alert tone="danger" title="Cyberpsicose">
-          A Humanidade está abaixo de zero: o mestre conduz o personagem até ele se recuperar.
+          O personagem perdeu o controle: o mestre conduz até ele se recuperar.
         </Alert>
       ) : null}
       {!book.gear.length ? (

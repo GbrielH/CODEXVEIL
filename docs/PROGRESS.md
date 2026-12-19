@@ -1,5 +1,35 @@
 # Progresso do Codexveil
 
+## 2026-12-19 — Cyberpunk para iniciantes, cromo no corpo, Humanidade oculta e fotos no Som das Seis
+
+- **Cyberpunk RED para iniciantes:** textos de ajuda com palavras próprias num lugar só
+  (`packages/rpg-systems/src/cyberpunk-red/help.ts`), lidos pelo site e pelo app. Assistente reescrito
+  nos dois: glossário, método recomendado, papel explicado, STATs com nome, escala, sugestão por papel e
+  o que geram; perícias com descrição e total rolado; habilidade do papel explicada com anotações
+  guiadas; equipamento com eurodólares, dano, munição, essenciais e alertas; Lifepath em grupos com
+  sorteio por campo; revisão com resumo e contas. Ficha com termos do combate, conta do ataque e da
+  Iniciativa e motivo dos botões travados. Detalhes em [`CYBERPUNK_RED.md`](CYBERPUNK_RED.md).
+- **Erro corrigido:** a habilidade do Solo contava pontos e mostrava níveis; Deflexão 1 + Reação 1 +
+  Ponto fraco 1 (4 pontos pelos custos) travava em "falta distribuir". Agora a tela escolhe níveis, a
+  validação usa a mesma conta (`abilityBudget`) e há contador.
+- **Aba Chrome:** silhueta original com o cromo por região, tocar mostra o que é e o estado.
+- **Humanidade oculta do jogador** no site e no app: frases por faixa no lugar dos números; rolagens de
+  Humanidade do jogador ficam fora do mural; o mestre da campanha vê números, custo por peça e Perder e
+  Recuperar.
+- **Som das Seis:** foto da personagem na criação e na ficha (aba Retrato no site; topo da ficha no app)
+  e foto da montaria na aba Montaria e bolsa, com trocar e remover. Usa o mesmo armazenamento, limites e
+  permissões do retrato dos outros sistemas (o `PortraitCard` do site ganhou o modo de outra imagem).
+  Excluir o personagem apaga a pasta inteira de imagens dele. Sem migração.
+- **Testes:** 10 novos de ajuda do Cyberpunk (incluindo a conta da habilidade); 4 ao vivo de fotos
+  (`character-images.live.test.ts`: enviar, ler, estranho sem leitura, envio e troca, trocar, remover,
+  excluir com limpeza): 4/4. Limpeza conferida no banco: 0 contas, perfis e personagens de teste e 0
+  arquivos de personagem sem dono.
+- **Verificações:** `pnpm check` 20/20 (rpg-systems 441, banco 284 + 25 ao vivo pulados, domain 116,
+  web 51, ui 37, validation 19); `pnpm build` 2/2 (web e Android/Hermes); lint e tipos do app também
+  sem `.expo/types`, como no CI.
+- **Não verificado:** as telas no navegador e num Android; a leitura da foto da montaria pelo mestre e
+  pelo grupo (vale pela política de leitura já existente, não foi testada ao vivo).
+
 ## 2026-12-19 — CI da main, ajustes do Modo Festa, tema Cyberpunk e Golem
 
 - **CI da main:** a run 50354310545 (`d8a2767`) falhou no lint do app: `as Href` em

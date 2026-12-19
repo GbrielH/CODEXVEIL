@@ -1,10 +1,12 @@
 import {
+  CP_CHROME_WARNING,
   CP_GEAR_TYPES,
   CP_QUALITIES,
   buyItem,
   cpGearTypeLabels,
   cpQualityLabels,
   findCpSkill,
+  humanitySign,
   purchaseCost,
   type CpQuality,
   type CyberpunkSheet,
@@ -12,6 +14,7 @@ import {
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { PickerField } from '@/components/ui/picker';
 import { AppText } from '@/components/ui/primitives';
@@ -26,6 +29,7 @@ const magazineNames = ['padrão', 'estendido', 'tambor'];
 
 export function GearTab({ api }: { api: CpMobileApi }) {
   const { sheet, canPlay, busy } = api;
+  const confirm = useConfirm();
   const [text, setText] = useState('');
   const [quality, setQuality] = useState<CpQuality>('padrao');
   const cash = Math.min(1_000_000, Math.max(0, Math.trunc(Number(text) || 0)));
@@ -56,7 +60,7 @@ export function GearTab({ api }: { api: CpMobileApi }) {
 
   return (
     <>
-      <NeonCard title={eb(sheet.money)} description="Eurobucks do personagem.">
+      <NeonCard title={eb(sheet.money)} description="Eurodólares (eb), o dinheiro do personagem.">
         <Field
           label="Valor"
           keyboardType="number-pad"
@@ -94,7 +98,8 @@ export function GearTab({ api }: { api: CpMobileApi }) {
           <Box key={index}>
             <AppText style={{ fontFamily: fonts.sansSemiBold }}>{weapon.name}</AppText>
             <AppText variant="small">
-              {weapon.damage} · {findCpSkill(weapon.skill)?.label} · CDT {weapon.rof}
+              {weapon.damage} · {findCpSkill(weapon.skill)?.label} · CDT {weapon.rof} (ataques por
+              Ação)
               {weapon.ammo ? ` · ${weapon.ammo}` : ''} · {cpQualityLabels[weapon.quality]}
             </AppText>
             {canPlay ? (
@@ -154,7 +159,7 @@ export function GearTab({ api }: { api: CpMobileApi }) {
 
       <NeonCard
         title="Armadura"
-        description="Vale a maior SP do local; a blindagem implantada fica em Chrome."
+        description="SP é a proteção: o dano acima dela passa, e cada acerto que fura a armadura tira 1 ponto da SP (ablação). Corpo e cabeça são peças separadas; vale a maior SP de cada local. Blindagem implantada fica em Chrome."
       >
         {(['body', 'head'] as const).map((location) => {
           const piece = sheet.armor[location];
@@ -273,7 +278,11 @@ export function GearTab({ api }: { api: CpMobileApi }) {
       {api.book.gear.length ? (
         <NeonCard
           title="Mercado noturno"
-          description="Compra descontando do dinheiro. Cyberware rola a perda de Humanidade e já fica instalado."
+          description={
+            api.showHumanity
+              ? 'Compra descontando do dinheiro. Cyberware rola a perda de Humanidade (em segredo, só você vê) e já fica instalado.'
+              : 'Compra descontando do dinheiro (eb = eurodólares). Implantes já ficam instalados; o preço na mente você sente, não vê.'
+          }
         >
           <PickerField
             label="Qualidade das armas compradas"
@@ -285,19 +294,41 @@ export function GearTab({ api }: { api: CpMobileApi }) {
             book={api.book}
             addLabel="Comprar"
             disabled={locked}
+            showHumanity={api.showHumanity}
+            limit={sheet.money}
             onAdd={(line, item) =>
               void api.run(async () => {
+                if (
+                  line.kind === 'cp_cyberware' &&
+                  !api.showHumanity &&
+                  !(await confirm({
+                    title: `Instalar ${item.name}?`,
+                    message: CP_CHROME_WARNING,
+                    confirmLabel: 'Instalar',
+                  }))
+                )
+                  return;
                 const cost = purchaseCost(api.book, line, quality);
                 if (cost > sheet.money) {
                   api.notify('warning', 'Dinheiro insuficiente', `${item.name} custa ${eb(cost)}.`);
                   return;
                 }
-                const bought = await buyItem(api.roll, sheet, api.book, line, quality);
+                const bought = await buyItem(
+                  line.kind === 'cp_cyberware' ? api.hiddenRoll : api.roll,
+                  sheet,
+                  api.book,
+                  line,
+                  quality,
+                );
                 if (!bought || !(await api.update(() => bought.sheet))) return;
                 api.notify(
                   'success',
                   `${item.name}: −${eb(bought.cost)}`,
-                  bought.humanity ? `Humanidade −${bought.humanity}.` : undefined,
+                  !bought.humanity
+                    ? undefined
+                    : api.showHumanity
+                      ? `Humanidade −${bought.humanity}.`
+                      : humanitySign(bought.sheet).text,
                 );
               })
             }

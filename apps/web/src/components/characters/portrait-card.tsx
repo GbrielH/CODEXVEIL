@@ -15,7 +15,8 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 /**
  * Retrato do personagem (a imagem da ficha, não a do grid). Comum às fichas de todos os sistemas;
- * `onVersion` recebe a nova versão da ficha depois de gravar.
+ * `onVersion` recebe a nova versão da ficha depois de gravar. Com `save`, o mesmo cartão guarda
+ * outra imagem da pasta do personagem (ex.: a foto da montaria, gravada na ficha).
  */
 export function PortraitCard({
   characterId,
@@ -23,12 +24,24 @@ export function PortraitCard({
   portraitPath,
   portraitUrl,
   onVersion,
+  save,
+  title = 'Retrato',
+  description = 'A imagem da ficha. Visível para quem pode ver a ficha. PNG, JPEG ou WebP, até 5 MB.',
+  noun = 'retrato',
+  filePrefix = '',
 }: {
   characterId: string;
   name: string;
   portraitPath: string | null;
   portraitUrl: string | null;
-  onVersion: (version: number) => void;
+  onVersion?: (version: number) => void;
+  /** Grava o caminho (ou `null`) em outro lugar que não o retrato do personagem. */
+  save?: (path: string | null) => Promise<void>;
+  title?: string;
+  description?: string;
+  /** Como a imagem é chamada nos botões e avisos ("retrato", "foto da montaria"). */
+  noun?: string;
+  filePrefix?: string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -36,6 +49,12 @@ export function PortraitCard({
   const inputId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const store = async (path: string | null) => {
+    if (save) return save(path);
+    const version = await setCharacterPortrait(getSupabaseBrowserClient(), characterId, path);
+    onVersion?.(version);
+  };
+  const Noun = noun.charAt(0).toUpperCase() + noun.slice(1);
 
   const upload = async (original: File) => {
     setError(null);
@@ -47,19 +66,19 @@ export function PortraitCard({
         setError(prepared.message);
         return;
       }
-      const path = characterPortraitPath(characterId, `${crypto.randomUUID()}.${IMAGE_EXTENSIONS[prepared.mimeType]}`);
+      const path = characterPortraitPath(characterId, `${filePrefix}${crypto.randomUUID()}.${IMAGE_EXTENSIONS[prepared.mimeType]}`);
       const { error: uploadError } = await client.storage
         .from(CAMPAIGN_MEDIA_BUCKET)
         .upload(path, prepared.file, { contentType: prepared.mimeType, upsert: false });
       if (uploadError) throw uploadError;
       try {
-        onVersion(await setCharacterPortrait(client, characterId, path));
+        await store(path);
       } catch (cause) {
         await client.storage.from(CAMPAIGN_MEDIA_BUCKET).remove([path]);
         throw cause;
       }
       if (portraitPath) await client.storage.from(CAMPAIGN_MEDIA_BUCKET).remove([portraitPath]);
-      toast({ tone: 'success', title: 'Retrato atualizado.' });
+      toast({ tone: 'success', title: `${Noun}: imagem salva.` });
       router.refresh();
     } catch (cause) {
       setError(failureMessage(cause, 'Não foi possível enviar a imagem.'));
@@ -74,12 +93,12 @@ export function PortraitCard({
     setBusy(true);
     const client = getSupabaseBrowserClient();
     try {
-      onVersion(await setCharacterPortrait(client, characterId, null));
+      await store(null);
       await client.storage.from(CAMPAIGN_MEDIA_BUCKET).remove([portraitPath]);
-      toast({ tone: 'success', title: 'Retrato removido.' });
+      toast({ tone: 'success', title: `${Noun}: imagem removida.` });
       router.refresh();
     } catch (cause) {
-      setError(failureMessage(cause, 'Não foi possível remover o retrato.'));
+      setError(failureMessage(cause, `Não foi possível remover: ${noun}.`));
     } finally {
       setBusy(false);
     }
@@ -87,7 +106,7 @@ export function PortraitCard({
 
   return (
     <Card>
-      <CardHeader title="Retrato" description="A imagem da ficha. Visível para quem pode ver a ficha. PNG, JPEG ou WebP, até 5 MB." />
+      <CardHeader title={title} description={description} />
       <div className="flex items-center gap-4">
         <Portrait name={name} url={portraitUrl} size="lg" />
         <div className="flex flex-col gap-2">
@@ -109,7 +128,7 @@ export function PortraitCard({
             onClick={() => inputRef.current?.click()}
             icon={<ImageUp className="h-4 w-4" aria-hidden="true" />}
           >
-            {portraitPath ? 'Trocar retrato' : 'Enviar retrato'}
+            {portraitPath ? `Trocar ${noun}` : `Enviar ${noun}`}
           </Button>
           {portraitPath ? (
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove()} icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}>

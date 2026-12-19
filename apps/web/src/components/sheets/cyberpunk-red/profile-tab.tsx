@@ -6,9 +6,14 @@ import {
   CP_SKILLS,
   CP_SOLO_OPTIONS,
   CP_STATS,
+  CP_IMPROVEMENT_HELP,
+  CP_LIFEPATH_INTRO,
   CP_TECH_OPTIONS,
+  cpRoleHelp,
   cpRoleLabels,
+  cpSoloHelp,
   cpSoloLabels,
+  cpSpecialtyHelp,
   cpSpecialtyLabels,
   cpStatLabels,
   findCpSkill,
@@ -18,6 +23,7 @@ import {
   roleRank,
   roleUpgradeCost,
   skillUpgradeCost,
+  soloLevel,
   type CpRole,
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
@@ -46,17 +52,30 @@ export function ProfileTab({ api }: { api: CpSheetApi }) {
   const points = (field: PointField, options: readonly string[], label: (key: string) => string) =>
     roleRank(sheet, field) ? (
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        {options.map((key) => (
-          <SavedNumber
-            key={key}
-            id={`${id}-${field}-${key}`}
-            label={label(key)}
-            value={(sheet.abilities[field] as Record<string, number>)[key] ?? 0}
-            max={10}
-            disabled={!canPlay}
-            onSave={(value) => setPoints(field, key, value)}
-          />
-        ))}
+        {options.map((key) => {
+          const value = (sheet.abilities[field] as Record<string, number>)[key] ?? 0;
+          return (
+            <div key={key} className="flex flex-col gap-1">
+              <SavedNumber
+                id={`${id}-${field}-${key}`}
+                label={
+                  field === 'solo'
+                    ? `${label(key)}: pontos (nível ${soloLevel(key as keyof typeof cpSoloHelp, value)})`
+                    : label(key)
+                }
+                value={value}
+                max={10}
+                disabled={!canPlay}
+                onSave={(next) => setPoints(field, key, next)}
+              />
+              <p className="text-xs text-fg-muted">
+                {field === 'solo'
+                  ? cpSoloHelp[key as keyof typeof cpSoloHelp]
+                  : cpSpecialtyHelp[key]}
+              </p>
+            </div>
+          );
+        })}
       </div>
     ) : null;
   const identity = (key: keyof CyberpunkSheet['identity'], value: string) =>
@@ -70,13 +89,16 @@ export function ProfileTab({ api }: { api: CpSheetApi }) {
       <Card>
         <CardHeader
           title="Habilidades de papel"
-          description="O Solo pode redistribuir em jogo, com uma Ação fora de combate."
+          description="Posto é o nível da habilidade: sobe com Pontos de Melhoria. O Solo pode redistribuir os pontos em jogo, com uma Ação fora de combate."
         />
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col gap-2">
           {sheet.roles.map((item) => (
-            <Badge key={item.role} tone="parchment">
-              {cpRoleLabels[item.role].name}: {cpRoleLabels[item.role].ability} {item.rank}
-            </Badge>
+            <div key={item.role}>
+              <Badge tone="parchment">
+                {cpRoleLabels[item.role].name}: {cpRoleLabels[item.role].ability}, posto {item.rank}
+              </Badge>
+              <p className="mt-1 text-sm text-fg-secondary">{cpRoleHelp[item.role].ability}</p>
+            </div>
           ))}
         </div>
         {points(
@@ -129,7 +151,7 @@ export function ProfileTab({ api }: { api: CpSheetApi }) {
             <SavedNumber
               key={stat}
               id={`${id}-stat-${stat}`}
-              label={cpStatLabels[stat].short}
+              label={`${cpStatLabels[stat].name} (${cpStatLabels[stat].short})`}
               value={sheet.stats[stat]}
               max={14}
               disabled={!canEdit || busy}
@@ -203,15 +225,31 @@ export function ProfileTab({ api }: { api: CpSheetApi }) {
         </div>
         {sheet.lifepath.length ? (
           <>
-            <h3 className="eyebrow mt-5 mb-2">Lifepath</h3>
-            <dl className="grid gap-3 sm:grid-cols-2">
+            <h3 className="eyebrow mt-5 mb-2">História (Lifepath)</h3>
+            <p className="mb-3 text-xs text-fg-muted">
+              {CP_LIFEPATH_INTRO} Cada resposta pode ser reescrita aqui.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
               {sheet.lifepath.map((item, index) => (
-                <div key={index} className="rounded-md border border-line p-3 text-sm">
-                  <dt className="text-fg-muted">{item.title}</dt>
-                  <dd className="text-fg">{item.text}</dd>
-                </div>
+                <SavedText
+                  key={index}
+                  id={`${id}-life-${index}`}
+                  label={item.title}
+                  value={item.text}
+                  max={2000}
+                  area
+                  disabled={!canEdit}
+                  onSave={(text) =>
+                    void api.update((current) => ({
+                      ...current,
+                      lifepath: current.lifepath.map((entry, position) =>
+                        position === index ? { ...entry, text } : entry,
+                      ),
+                    }))
+                  }
+                />
               ))}
-            </dl>
+            </div>
           </>
         ) : null}
       </Card>
@@ -242,7 +280,7 @@ function ImprovementCard({ api }: { api: CpSheetApi }) {
     <Card>
       <CardHeader
         title={`${sheet.improvementPoints} Pontos de Melhoria`}
-        description="Perícia: 20 × o novo nível (40 nas ×2). Papel: 60 × o novo posto; um papel novo exige posto 4 em algum."
+        description={`${CP_IMPROVEMENT_HELP} Um papel novo exige posto 4 em algum.`}
       />
       <div className="grid items-end gap-3 sm:grid-cols-[10rem_1fr_12rem_auto]">
         <SavedNumber

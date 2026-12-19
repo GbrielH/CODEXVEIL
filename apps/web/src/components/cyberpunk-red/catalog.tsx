@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  CP_ITEM_TERMS,
   buildCpCatalog,
+  catalogGroupHelp,
   purchaseDetail,
   type CpBook,
   type CpCartLine,
@@ -27,6 +29,8 @@ export function CyberpunkCatalog({
   disabled = false,
   addLabel = 'Adicionar',
   limit,
+  fashionLimit = 0,
+  showHumanity = false,
 }: {
   book: CpBook;
   /** Grupos que não aparecem (na criação: serviços, moradia e estilo de vida). */
@@ -36,6 +40,10 @@ export function CyberpunkCatalog({
   addLabel?: string;
   /** Dinheiro disponível: itens mais caros ficam desligados. */
   limit?: number;
+  /** Verba de moda ainda livre (roupas e Fashionware podem usar as duas). */
+  fashionLimit?: number;
+  /** Perda de Humanidade dos implantes: só a vista do mestre mostra. */
+  showHumanity?: boolean;
 }) {
   const id = useId();
   const catalog = useMemo(
@@ -54,8 +62,17 @@ export function CyberpunkCatalog({
   const found = catalog.filter((item) =>
     search ? plain(item.name).includes(search) : item.group === group,
   );
+  const groupHelp = search ? '' : catalogGroupHelp(group);
   return (
     <div className="flex flex-col gap-3">
+      <details className="text-xs text-fg-muted">
+        <summary className="cursor-pointer">Termos dos itens (SMG, CH, slots…)</summary>
+        <ul className="mt-1 list-disc pl-4">
+          {CP_ITEM_TERMS.map((term) => (
+            <li key={term}>{term}</li>
+          ))}
+        </ul>
+      </details>
       <div className="grid gap-3 sm:grid-cols-2">
         <SelectField
           id={`${id}-group`}
@@ -84,12 +101,22 @@ export function CyberpunkCatalog({
           }}
         />
       </div>
+      {groupHelp ? <p className="text-sm text-fg-secondary">{groupHelp}</p> : null}
       {found.length === 0 ? <p className="text-sm text-fg-muted">Nada encontrado.</p> : null}
       <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
         {found.slice(0, shown).map((item) => {
           const itemId = `${item.kind}:${item.key}`;
           const need = purchaseDetail(book, item);
           const detail = details[itemId] ?? need?.options[0]?.value;
+          const money = limit === undefined ? Infinity : limit + (item.fashion ? fashionLimit : 0);
+          const tooExpensive = item.cost > money;
+          const facts = [
+            item.facts,
+            item.skill && `usa ${item.skill}`,
+            showHumanity && item.humanity,
+          ]
+            .filter(Boolean)
+            .join(' · ');
           return (
             <li key={itemId} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3">
               <div className="min-w-0 flex-1 basis-56">
@@ -99,13 +126,16 @@ export function CyberpunkCatalog({
                     {item.cost.toLocaleString('pt-BR')}eb
                   </span>
                 </p>
-                {item.facts ? <p className="text-xs text-fg-muted">{item.facts}</p> : null}
-                {item.text ? (
-                  <details className="mt-1 text-xs text-fg-secondary">
-                    <summary className="cursor-pointer text-fg-muted">Descrição</summary>
-                    <p className="mt-1 whitespace-pre-wrap">{item.text}</p>
-                  </details>
+                {facts ? <p className="text-xs text-fg-muted">{facts}</p> : null}
+                {tooExpensive ? (
+                  <p className="text-xs text-fg-brand">Acima do dinheiro que sobra.</p>
                 ) : null}
+                <details className="mt-1 text-xs text-fg-secondary">
+                  <summary className="cursor-pointer text-fg-muted">O que é</summary>
+                  <p className="mt-1 whitespace-pre-wrap">
+                    {item.text || catalogGroupHelp(item.group) || 'O livro não traz descrição.'}
+                  </p>
+                </details>
               </div>
               {need ? (
                 <SelectField
@@ -127,7 +157,7 @@ export function CyberpunkCatalog({
                 variant="secondary"
                 icon={<Plus className="h-4 w-4" aria-hidden="true" />}
                 aria-label={`${addLabel} ${item.name}`}
-                disabled={disabled || (limit !== undefined && item.cost > limit)}
+                disabled={disabled || tooExpensive}
                 onClick={() =>
                   onAdd(
                     { kind: item.kind, key: item.key, quantity: 1, ...(detail ? { detail } : {}) },

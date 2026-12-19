@@ -1,4 +1,10 @@
-import { mirrorHealthResource, saveCharacterSheet } from '@codexveil/database';
+import {
+  characterPortraitPath,
+  mirrorHealthResource,
+  saveCharacterSheet,
+  setCharacterPortrait,
+  signedMediaUrls,
+} from '@codexveil/database';
 import {
   FORTUNATE_SON_USE,
   SDS_ABILITIES,
@@ -72,11 +78,12 @@ import {
   type SdsWeaponEntry,
 } from '@codexveil/rpg-systems/som-das-seis';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Image, ScrollView, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { CheckRow, Chip } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
 import { HealthBar } from '@/components/ui/health-bar';
+import { ImageUploadButtons } from '@/components/ui/image-upload';
 import { AppText, Card } from '@/components/ui/primitives';
 import { Segmented } from '@/components/ui/segmented';
 import { useToast } from '@/components/ui/toast';
@@ -117,12 +124,22 @@ export function SomDasSeisMobileSheet({
   sheet: initial,
   campaignId,
   canEditPlay,
+  canEditSheet = false,
+  portraitPath = null,
+  portraitUrl = null,
+  onReload,
   footer,
 }: {
   character: { id: string; name: string; version: number };
   sheet: SdsSheet;
   campaignId: string | null;
   canEditPlay: boolean;
+  /** Quem edita a ficha troca as fotos (mesma regra do retrato nos outros sistemas). */
+  canEditSheet?: boolean;
+  portraitPath?: string | null;
+  portraitUrl?: string | null;
+  /** Recarrega a ficha (o retrato novo vem com URL assinada nova). */
+  onReload?: () => void;
   /** Fim da ficha (ex.: excluir personagem, para o dono). */
   footer?: ReactNode;
 }) {
@@ -182,7 +199,7 @@ export function SomDasSeisMobileSheet({
     };
   }, [campaignId]);
 
-  const save = async (next: SdsSheet) => {
+  const save = async (next: SdsSheet): Promise<boolean> => {
     const previous = sheet;
     setSheet(next);
     try {
@@ -194,9 +211,11 @@ export function SomDasSeisMobileSheet({
         await mirrorHealthResource(getSupabase(), character.id, 'hp', next.hp, max).catch(
           () => undefined,
         );
+      return true;
     } catch (error) {
       setSheet(previous);
       toast({ tone: 'danger', title: 'A ficha não foi salva', description: failureMessage(error) });
+      return false;
     }
   };
   /** Aplica uma regra que pode recusar (ex.: subir de nível sem XP) e avisa o motivo. */
@@ -208,7 +227,14 @@ export function SomDasSeisMobileSheet({
     }
   };
 
-  const shared = { sheet, save, tryAction, canEditPlay };
+  const shared = {
+    sheet,
+    save,
+    tryAction,
+    canEditPlay,
+    canEditSheet,
+    characterId: character.id,
+  };
 
   return (
     <ScrollView
@@ -216,6 +242,34 @@ export function SomDasSeisMobileSheet({
       contentContainerStyle={{ padding: spacing[4], gap: spacing[4] }}
     >
       <Card ornate>
+        {portraitUrl || canEditSheet ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            {portraitUrl ? (
+              <Image
+                source={{ uri: portraitUrl }}
+                accessibilityLabel={`Foto de ${character.name}`}
+                style={{ width: 72, height: 72, borderRadius: 36 }}
+              />
+            ) : null}
+            {canEditSheet ? (
+              <View style={{ flex: 1 }}>
+                <ImageUploadButtons
+                  preset="portrait"
+                  label="Enviar foto"
+                  currentPath={portraitPath}
+                  pathFor={(fileName) => characterPortraitPath(character.id, fileName)}
+                  apply={async (path) =>
+                    setVersion(await setCharacterPortrait(getSupabase(), character.id, path))
+                  }
+                  onDone={() => {
+                    toast({ tone: 'success', title: 'Foto atualizada.' });
+                    onReload?.();
+                  }}
+                />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
         <AppText variant="title">{character.name}</AppText>
         <AppText variant="muted">
           Nível {sheet.level} · XP {sheet.xp}/{xpForNextLevel(sheet.level, rules.xpPerLevel)} ·{' '}
@@ -283,9 +337,27 @@ export function SomDasSeisMobileSheet({
 
 interface Shared {
   sheet: SdsSheet;
-  save: (next: SdsSheet) => Promise<void>;
+  save: (next: SdsSheet) => Promise<boolean>;
   tryAction: (action: () => SdsSheet) => void;
   canEditPlay: boolean;
+  canEditSheet: boolean;
+  characterId: string;
+}
+
+/** URL assinada (curta) de uma imagem privada da pasta do personagem; refaz quando o caminho muda. */
+function useSignedImage(path: string | null): string | null {
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!path || urls[path]) return;
+    let alive = true;
+    void signedMediaUrls(getSupabase(), [path]).then((found) => {
+      if (alive) setUrls((current) => ({ ...current, ...found }));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [path, urls]);
+  return path ? (urls[path] ?? null) : null;
 }
 
 // ------------------------------------------------------------------------------------- Jogo
@@ -1018,9 +1090,10 @@ function DuelTab({ sheet, save, canEditPlay }: Shared) {
 
 // ------------------------------------------------------------------------- Montaria e bolsa
 
-function MountTab({ sheet, save, tryAction, canEditPlay }: Shared) {
+function MountTab({ sheet, save, tryAction, canEditPlay, canEditSheet, characterId }: Shared) {
   const toast = useToast();
   const mount = sheet.mount;
+  const mountImage = useSignedImage(mount.imagePath);
   const stats = mountDerived(mount);
   const [amount, setAmount] = useState('');
   const [item, setItem] = useState('');
@@ -1044,6 +1117,27 @@ function MountTab({ sheet, save, tryAction, canEditPlay }: Shared) {
         <AppText variant="heading">Montaria</AppText>
         {mount.has ? (
           <>
+            {mountImage ? (
+              <Image
+                source={{ uri: mountImage }}
+                accessibilityLabel={`Foto de ${mount.name || 'a montaria'}`}
+                style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 8 }}
+                resizeMode="cover"
+              />
+            ) : null}
+            {canEditSheet ? (
+              <ImageUploadButtons
+                preset="portrait"
+                label="Enviar foto da montaria"
+                currentPath={mount.imagePath}
+                pathFor={(fileName) => characterPortraitPath(characterId, `montaria-${fileName}`)}
+                apply={async (imagePath) => {
+                  if (!(await save({ ...sheet, mount: { ...mount, imagePath } })))
+                    throw new Error('A ficha não foi salva. Tente de novo.');
+                }}
+                onDone={() => toast({ tone: 'success', title: 'Foto da montaria atualizada.' })}
+              />
+            ) : null}
             <AppText>
               {mount.name || 'Sem nome'}
               {mount.kind ? ` · ${mount.kind}` : ''}

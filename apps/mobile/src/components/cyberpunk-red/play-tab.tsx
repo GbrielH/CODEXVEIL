@@ -5,11 +5,13 @@ import {
   afterAttack,
   applyDamage,
   applyHealing,
+  attackBreakdown,
   attackModes,
   attackOptions,
   cpAttackModeLabels,
   cpWoundLabels,
   deathSave,
+  initiativeBreakdown,
   planAttack,
   reloadWeapon,
   restDay,
@@ -34,6 +36,7 @@ import { AppText, Badge } from '@/components/ui/primitives';
 import { Segmented } from '@/components/ui/segmented';
 import { Notice } from '@/components/ui/states';
 import { fonts, spacing } from '@/lib/theme';
+import { CpGlossary } from './glossary';
 import { Box, NeonCard, Row, SavedNumberField, Stat, Stepper, neon, type CpMobileApi } from './ui';
 
 /** Ajustes do próximo teste, divididos entre Jogo, Perícias e NET. */
@@ -65,7 +68,7 @@ export function SituationCard({
   return (
     <NeonCard
       title="Próximo teste"
-      description="STAT + perícia + 1d10 precisa passar da DV; empate falha. A Sorte é gasta ao rolar."
+      description="STAT + perícia + 1d10 precisa passar da DV; empate falha. A DV (dificuldade) quem diz é o mestre. A Sorte escolhida é gasta ao rolar."
     >
       {withDv ? (
         <PickerField
@@ -82,7 +85,7 @@ export function SituationCard({
         />
       ) : null}
       <Stepper
-        label="Modificador"
+        label="Modificador (bônus ou penalidade que o mestre der)"
         value={situation.modifier}
         min={-20}
         max={20}
@@ -96,11 +99,13 @@ export function SituationCard({
       />
       {wound ? (
         <CheckRow
-          label={`Penalidade de −${wound}`}
+          label={`Descontar ferimentos (−${wound})`}
           checked={situation.penalty}
           onChange={(penalty) => onSituation({ ...situation, penalty })}
         />
-      ) : null}
+      ) : (
+        <AppText variant="small">Sem penalidade: só aparece quando ferido ou com lesão.</AppText>
+      )}
     </NeonCard>
   );
 }
@@ -145,6 +150,25 @@ export function CheckResult({ check }: { check: CpCheck }) {
 export function PlayTab(props: SituationProps) {
   return (
     <>
+      <CpGlossary
+        title="Termos do combate"
+        terms={[
+          'dv',
+          'sp',
+          'serious',
+          'mortal',
+          'deathSave',
+          'initiative',
+          'luck',
+          'evasion',
+          'critical',
+          'armorPiercing',
+          'rof',
+          'round',
+          'action',
+          'fumble',
+        ]}
+      />
       <VitalsCard api={props.api} />
       <SituationCard {...props} withDv={false} />
       <AttackCard {...props} />
@@ -239,13 +263,18 @@ function VitalsCard({ api }: { api: CpMobileApi }) {
       description={wound.effect ? `${wound.name}: ${wound.effect}` : wound.name}
     >
       <Row>
-        <Stat label="SP corpo" value={derived.sp.body} />
-        <Stat label="SP cabeça" value={derived.sp.head} />
-        <Stat label="Grave abaixo de" value={derived.seriousThreshold} />
-        <Stat label="Teste de Morte" value={derived.deathSave} />
-        <Stat label="Movimento" value={`${derived.moveMeters} m`} />
-        <Stat label="Sorte" value={`${luck}/${derived.stats.luck}`} />
+        <Stat label="Proteção do corpo (SP)" value={derived.sp.body} />
+        <Stat label="Proteção da cabeça (SP)" value={derived.sp.head} />
+        <Stat label="Gravemente ferido abaixo de" value={`${derived.seriousThreshold} PV`} />
+        <Stat label="Teste de Morte: tirar menos que" value={derived.deathSave} />
+        <Stat label="Movimento por turno" value={`${derived.moveMeters} m`} />
+        <Stat label="Sorte para gastar" value={`${luck} de ${derived.stats.luck}`} />
       </Row>
+      <AppText variant="small">
+        Iniciativa: 1d10 + {initiativeBreakdown(sheet)}. Gravemente ferido: metade dos PV,
+        arredondada para cima. Teste de Morte = CORPO. A Sorte volta cheia a cada sessão.
+        {derived.sp.head === 0 ? ' Cabeça sem armadura: um tiro na cabeça entra inteiro.' : ''}
+      </AppText>
       <Button
         compact
         variant="secondary"
@@ -281,14 +310,22 @@ function VitalsCard({ api }: { api: CpMobileApi }) {
         label="Armadura"
         value={armor}
         options={[
-          { value: 'cheia', label: 'Inteira' },
-          { value: 'metade', label: 'Metade (branca, marcial)' },
-          { value: 'nenhuma', label: 'Ignora a armadura' },
+          { value: 'cheia', label: 'Inteira (o normal)' },
+          { value: 'metade', label: 'Metade (faca, soco, arte marcial)' },
+          { value: 'nenhuma', label: 'Nenhuma (o golpe ignora a armadura)' },
         ]}
         onChange={(value) => setArmor(value as typeof armor)}
       />
-      <CheckRow label="Lesão crítica (+5)" checked={critical} onChange={setCritical} />
-      <CheckRow label="Antiblindagem" checked={piercing} onChange={setPiercing} />
+      <CheckRow
+        label="Lesão crítica (+5 direto nos PV)"
+        checked={critical}
+        onChange={setCritical}
+      />
+      <CheckRow
+        label="Munição antiblindagem (gasta 2 de SP)"
+        checked={piercing}
+        onChange={setPiercing}
+      />
       {deflection ? (
         <CheckRow
           label={`Primeiro dano da rodada (−${deflection})`}
@@ -325,6 +362,20 @@ function VitalsCard({ api }: { api: CpMobileApi }) {
           onPress={() => void api.run(() => api.adjust('sorte', 'heal', derived.stats.luck))}
         />
       </Row>
+      <AppText variant="small">
+        {!canPlay
+          ? 'Só o dono da ficha ou o mestre da campanha usam estes botões.'
+          : [
+              !sheet.stabilized
+                ? 'Descansar só recupera PV depois de alguém estabilizar o personagem.'
+                : hp >= derived.maxHp
+                  ? 'Descansar: os PV já estão cheios.'
+                  : 'Descansar: um dia recupera PV iguais ao CORPO.',
+              luck >= derived.stats.luck
+                ? 'Nova sessão: a Sorte já está cheia.'
+                : 'Nova sessão: use no começo de cada sessão para encher a Sorte.',
+            ].join(' ')}
+      </AppText>
       {state === 'mortal' ? (
         <Box>
           <AppText>
@@ -402,9 +453,10 @@ function AttackCard({ api, situation, onSituation }: SituationProps) {
   const modes = attackModes(option.weapon);
   const activeMode = modes.includes(mode) ? mode : 'normal';
   const luck = Math.min(situation.luck, api.luck?.current ?? 0);
+  const meters = Math.min(800, Math.max(0, Math.trunc(Number(distance) || 0)));
   const plan = planAttack(sheet, book, option, {
     mode: activeMode,
-    meters: Math.min(800, Math.max(0, Math.trunc(Number(distance) || 0))),
+    meters,
     defense: defense.trim() && Number.isFinite(Number(defense)) ? Number(defense) : null,
     modifier: situation.modifier + luck,
     penalty: penaltyOf(api, situation),
@@ -452,7 +504,7 @@ function AttackCard({ api, situation, onSituation }: SituationProps) {
   return (
     <NeonCard
       title="Ataques"
-      description="A DV à distância vem da tabela de alcance do livro; corpo a corpo, do total de Evasão do alvo."
+      description="No tiro, o alvo (DV) vem da distância: quanto mais longe, maior, pela tabela de alcance do livro. Corpo a corpo, o alvo é a Evasão de quem leva o golpe."
     >
       <PickerField
         label="Arma"
@@ -486,7 +538,7 @@ function AttackCard({ api, situation, onSituation }: SituationProps) {
         onChangeText={setDefense}
       />
       <AppText variant="small">
-        {cpAttackModeLabels[activeMode].hint} CDT {option.weapon.rof}
+        {cpAttackModeLabels[activeMode].hint} CDT {option.weapon.rof} (ataques por Ação)
         {option.weapon.hands === 2 ? ' · duas mãos' : ''}
         {option.halfArmor ? ' · ignora metade da armadura' : ''}
         {index !== null && option.weapon.magazine
@@ -495,11 +547,24 @@ function AttackCard({ api, situation, onSituation }: SituationProps) {
       </AppText>
       {weakness ? (
         <CheckRow
-          label={`Primeiro dano da rodada: Ponto fraco soma ${weakness}`}
+          label={`Ponto fraco (habilidade do Solo): +${weakness} no primeiro dano que você causa na rodada. Desmarca sozinho depois.`}
           checked={firstHit}
           onChange={setFirstHit}
         />
       ) : null}
+      <AppText variant="small">
+        Conta do ataque: 1d10 +{' '}
+        {attackBreakdown(sheet, option.weapon, {
+          autofire: activeMode === 'automatico' || activeMode === 'supressivo',
+          aimed: activeMode === 'mirado',
+          modifier: situation.modifier + luck,
+          penalty: penaltyOf(api, situation),
+        })}{' '}
+        = 1d10 {signed(plan.bonus)}
+        {plan.target !== null
+          ? `, contra ${plan.target} ${option.weapon.mode === 'ranged' && !defense.trim() ? `(alvo a ${meters} m)` : '(defesa do alvo)'}.`
+          : '.'}
+      </AppText>
       <Row>
         <Button
           label={`Atacar ${signed(plan.bonus)}${plan.target !== null ? ` contra ${plan.target}` : ''}`}
@@ -562,7 +627,7 @@ function InjuriesCard({ api }: { api: CpMobileApi }) {
   return (
     <NeonCard
       title="Lesões críticas"
-      description="Dois ou mais 6 no dano causam uma lesão. Role a tabela do livro ou escolha."
+      description="Quando os dados de dano tiram dois 6 ou mais, além do dano vem uma lesão: um efeito que fica (braço quebrado, olho perdido, costela trincada) até ser tratado. Role na tabela do seu livro ou escolha a que o mestre disser."
     >
       <Row>
         <Button

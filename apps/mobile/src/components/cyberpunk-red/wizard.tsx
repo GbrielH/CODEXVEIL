@@ -1,20 +1,42 @@
 import { createCharacter } from '@codexveil/database';
 import { rollDiceLocally } from '@codexveil/domain';
 import {
+  CP_CHROME_WARNING,
   CP_CREATION,
+  CP_DAMAGE_HELP,
+  CP_ESSENTIALS,
+  CP_HOME_HELP,
+  CP_LANGUAGE_HELP,
+  CP_LANGUAGE_SUGGESTIONS,
+  CP_LIFEPATH_INTRO,
+  CP_LIFEPATH_ROLL_WARNING,
   CP_MEDTECH_OPTIONS,
   CP_METHODS,
+  CP_MONEY_HELP,
+  CP_ORIGIN_SUGGESTIONS,
+  CP_RECOMMENDED_METHOD,
+  CP_RESET_NOTICE,
   CP_SKILLS,
+  CP_SKILL_HELP_INTRO,
+  CP_SKILL_POINTS_HELP,
   CP_SOLO_OPTIONS,
   CP_STATS,
+  CP_STAT_SCALE,
   CP_TECH_OPTIONS,
+  CP_TEMPLATE_HELP,
+  abilityBudget,
   buildCyberpunkSheet,
   chooseBasis,
   computeCyberpunkDerived,
+  cpMethodHelp,
   cpMethodLabels,
+  cpRoleHelp,
   cpRoleLabels,
   cpSkillGroupLabels,
+  cpSkillHelp,
+  cpSoloHelp,
   cpSoloLabels,
+  cpSpecialtyHelp,
   cpSpecialtyLabels,
   cpStatLabels,
   createCpCreation,
@@ -26,17 +48,29 @@ import {
   findCpSkill,
   findOffer,
   findRole,
+  humanitySign,
   isCpBookReady,
+  isCultureTable,
+  lifepathGroups,
+  lifepathLabel,
   lifepathTables,
   lineCost,
   parseCyberpunkSheet,
   purchaseDetail,
   rollLifepath,
   skillPointsSpent,
+  soloLevel,
+  soloLevelCost,
+  soloMaxLevel,
+  splitCulture,
+  statOutcomes,
   statPointsSpent,
+  suggestedStats,
   type CpBook,
   type CpCreation,
   type CpCreationIssue,
+  type CpMethod,
+  type CpRole,
   type CyberpunkCampaignRules,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { router } from 'expo-router';
@@ -50,6 +84,7 @@ import {
 import { OptionCard } from '@/components/creation/choice-fields';
 import { Button } from '@/components/ui/button';
 import { Chip, ChipRow } from '@/components/ui/controls';
+import { useConfirm } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { PickerField } from '@/components/ui/picker';
 import { AppText, Badge } from '@/components/ui/primitives';
@@ -57,9 +92,10 @@ import { Notice } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
-import { colors, spacing } from '@/lib/theme';
+import { colors, fonts, spacing } from '@/lib/theme';
 import { CyberpunkCatalog } from './catalog';
-import { Box, NeonCard, Row, Stat, Stepper, eb } from './ui';
+import { CpGlossary } from './glossary';
+import { Box, NeonCard, Row, Stepper, eb } from './ui';
 
 interface CampaignInfo {
   id: string;
@@ -70,18 +106,67 @@ interface CampaignInfo {
 
 const STEPS: { key: CpCreationIssue['step'] | 'revisao'; label: string }[] = [
   { key: 'metodo', label: 'Método e papel' },
-  { key: 'stats', label: 'STATs' },
+  { key: 'stats', label: 'Atributos (STATs)' },
   { key: 'pericias', label: 'Perícias' },
-  { key: 'papel', label: 'Habilidade' },
+  { key: 'papel', label: 'Habilidade do papel' },
   { key: 'compras', label: 'Equipamento' },
-  { key: 'lifepath', label: 'Lifepath' },
+  { key: 'lifepath', label: 'História (Lifepath)' },
   { key: 'revisao', label: 'Revisão' },
 ];
 /** Grupos que só fazem sentido com a campanha andando. */
 const NOT_AT_CREATION = ['service', 'lifestyle', 'housing'] as const;
 const roll = (sides: number) => rollDiceLocally(`1d${sides}`)?.total ?? 1;
 
-/** Criação do Cyberpunk RED no app: os mesmos três métodos e pendências do site. */
+/** "X de Y usados · faltam Z" em todas as etapas com pontos (igual ao site). */
+function Counter({ spent, total }: { spent: number; total: number }) {
+  const left = total - spent;
+  return (
+    <Badge
+      label={`${spent} de ${total} pontos · ${
+        left === 0 ? 'tudo distribuído' : left > 0 ? `faltam ${left}` : `passou ${-left}`
+      }`}
+      tone={left === 0 ? 'success' : left < 0 ? 'danger' : 'warning'}
+    />
+  );
+}
+
+/** Sugestões tocáveis que preenchem um campo. */
+function Suggestions({
+  label,
+  items,
+  value,
+  onPick,
+}: {
+  label: string;
+  items: readonly string[];
+  value: string;
+  onPick: (value: string) => void;
+}) {
+  if (!items.length) return null;
+  return (
+    <View style={{ gap: spacing[1] }}>
+      <AppText variant="small">{label}</AppText>
+      <ChipRow>
+        {items.map((item) => (
+          <Chip key={item} label={item} selected={value === item} onPress={() => onPick(item)} />
+        ))}
+      </ChipRow>
+    </View>
+  );
+}
+
+/** Uma linha de explicação com rótulo e conta. */
+function Outcome({ label, value, formula }: { label: string; value: string; formula: string }) {
+  return (
+    <Box>
+      <AppText variant="small">{label}</AppText>
+      <AppText style={{ fontFamily: fonts.sansSemiBold }}>{value}</AppText>
+      <AppText variant="small">{formula}</AppText>
+    </Box>
+  );
+}
+
+/** Criação do Cyberpunk RED no app: os mesmos três métodos e textos do site. */
 export function CyberpunkMobileWizard({
   campaign,
   book,
@@ -108,17 +193,23 @@ export function CyberpunkMobileWizard({
 
 function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: CpBook }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const scroll = useRef<ScrollView>(null);
   const rules = campaign?.rules ?? { methods: [...CP_METHODS], statPoints: 62 };
   const questions = campaign?.questions ?? [];
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
   const [creation, setCreation] = useState<CpCreation>(() =>
-    createCpCreation(rules.methods[0] ?? 'rato'),
+    createCpCreation(
+      rules.methods.includes(CP_RECOMMENDED_METHOD)
+        ? CP_RECOMMENDED_METHOD
+        : (rules.methods[0] ?? 'rato'),
+    ),
   );
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [extraSkill, setExtraSkill] = useState('');
   const [busy, setBusy] = useState(false);
+  const [chromeWarned, setChromeWarned] = useState(false);
   const patch = (values: Partial<CpCreation>) =>
     setCreation((current) => ({ ...current, ...values }));
   const goTo = (next: number) => {
@@ -135,6 +226,15 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   const derived = sheet ? computeCyberpunkDerived(sheet) : null;
   const budget = creationBudget(creation, book);
   const ready = issues.length === 0 && Boolean(name.trim()) && answersComplete(questions, answers);
+  const tables = lifepathTables(creation, book);
+  const cultureTable = tables.find((table) => isCultureTable(table.key));
+  const culture = cultureTable
+    ? splitCulture(cultureTable.data.options[creation.lifepath[cultureTable.key] ?? -1]?.text ?? '')
+    : null;
+  const lifepathText = (pattern: RegExp) => {
+    const table = tables.find((item) => pattern.test(item.key));
+    return table ? (table.data.options[creation.lifepath[table.key] ?? -1]?.text ?? '') : '';
+  };
 
   const submit = async () => {
     if (!sheet || busy) return;
@@ -167,23 +267,47 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     }
   };
 
+  /** Troca método ou papel, confirmando quando já há escolhas que se perdem. */
+  const rebase = async (basis: { method?: CpMethod; role?: CpRole }) => {
+    const started =
+      creation.role !== null &&
+      (creation.cart.length > 0 ||
+        creation.rows.some((row) => row >= 0) ||
+        skillPointsSpent(creation.skills) > skillPointsSpent(createCpCreation().skills));
+    if (
+      started &&
+      !(await confirm({
+        title: 'Recomeçar as etapas seguintes?',
+        message: CP_RESET_NOTICE,
+        confirmLabel: 'Trocar',
+        tone: 'danger',
+      }))
+    )
+      return;
+    setCreation(chooseBasis(creation, book, basis));
+  };
+
+  // --- 1. Método e papel ----------------------------------------------------------------------------
   const basisStep = (
     <>
-      <NeonCard title="Método de criação">
+      <CpGlossary
+        title="Primeira vez? Comece por aqui"
+        open={!creation.role}
+        terms={['edgerunner', 'nightCity', 'papel', 'stat', 'dice', 'cyberware', 'eurodollar']}
+      />
+      <NeonCard title="Método de criação" description="Quanto do personagem você monta à mão.">
         {CP_METHODS.filter((method) => rules.methods.includes(method)).map((method) => (
           <OptionCard
             key={method}
             selected={creation.method === method}
-            title={cpMethodLabels[method].name}
-            description={cpMethodLabels[method].summary}
-            onPress={() => setCreation(chooseBasis(creation, book, { method }))}
+            title={`${cpMethodLabels[method].name}${method === CP_RECOMMENDED_METHOD ? ' · recomendado para iniciantes' : ''}`}
+            description={`${cpMethodHelp[method].forWho} ${cpMethodLabels[method].summary}`}
+            note={`${cpMethodHelp[method].freedom} ${cpMethodHelp[method].money}`}
+            onPress={() => void rebase({ method })}
           />
         ))}
       </NeonCard>
-      <NeonCard
-        title="Papel"
-        description="Trocar o método ou o papel recomeça STATs, perícias e compras, porque dependem do modelo."
-      >
+      <NeonCard title="Papel" description="A profissão do personagem na equipe.">
         {book.roles.map((item) => {
           const key = item.key as keyof typeof cpRoleLabels;
           const label = cpRoleLabels[key];
@@ -191,16 +315,19 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             <OptionCard
               key={key}
               selected={creation.role === key}
-              title={label.name}
-              description={label.ability}
-              onPress={() => setCreation(chooseBasis(creation, book, { role: key }))}
+              title={`${label.name} · ${cpRoleHelp[key].term.split(': ')[1]}`}
+              description={cpRoleHelp[key].summary}
+              {...(creation.role === key ? { note: cpRoleHelp[key].ability } : {})}
+              onPress={() => void rebase({ role: key })}
             />
           ) : null;
         })}
+        <AppText variant="small">{CP_RESET_NOTICE}</AppText>
       </NeonCard>
     </>
   );
 
+  // --- 2. STATs -------------------------------------------------------------------------------------
   const setRow = (column: number, row: number) =>
     patch({
       rows: creation.rows.map((value, index) =>
@@ -215,107 +342,186 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           ? `Linha ${index + 1} → ${row.join(' · ')}`
           : `Linha ${index + 1} → ${row[column]}`,
     }));
+  const outcomes = CP_STATS.every((key) => stats[key] > 0) ? (
+    <NeonCard title="O que esses STATs geram">
+      {statOutcomes(stats).map((item) => (
+        <Outcome key={item.label} {...item} />
+      ))}
+      <Outcome
+        label="Humanidade"
+        value="Ligada à sua Empatia"
+        formula="Começa cheia; implantes e traumas a corroem. Você sente, não mede."
+      />
+    </NeonCard>
+  ) : null;
+  const statHint = (stat: (typeof CP_STATS)[number]) => (
+    <AppText variant="small">{cpStatLabels[stat].hint}</AppText>
+  );
+  const statsIntro = `STATs são os 10 atributos do personagem: o que ele faz bem por natureza. Escala: ${CP_STAT_SCALE}`;
   const statsStep =
     creation.method === 'completo' ? (
-      <NeonCard
-        title={`${statPointsSpent(creation.stats)} de ${rules.statPoints} pontos usados`}
-        description={`STATs são os atributos do personagem. Distribua ${rules.statPoints} pontos, cada STAT de ${CP_CREATION.statMin} (fraco) a ${CP_CREATION.statMax} (excelente).`}
-      >
-        {CP_STATS.map((stat) => (
-          <View key={stat} style={{ gap: 2 }}>
-            <Stepper
-              label={`${cpStatLabels[stat].short} · ${cpStatLabels[stat].name}`}
-              value={creation.stats[stat]}
-              min={CP_CREATION.statMin}
-              max={CP_CREATION.statMax}
-              onChange={(value) => patch({ stats: { ...creation.stats, [stat]: value } })}
+      <>
+        <NeonCard
+          title="Atributos (STATs)"
+          description={`${statsIntro} Reparta ${rules.statPoints} pontos, cada um de 2 a 8. Pontos não são dinheiro: é só a soma dos valores.`}
+        >
+          <Counter spent={statPointsSpent(creation.stats)} total={rules.statPoints} />
+          {creation.role && rules.statPoints === 62 ? (
+            <Button
+              compact
+              variant="secondary"
+              label={`Usar a sugestão para ${cpRoleLabels[creation.role].name}`}
+              onPress={() => patch({ stats: suggestedStats(creation.role!) })}
             />
-            <AppText variant="small">{cpStatLabels[stat].hint}</AppText>
-          </View>
-        ))}
-      </NeonCard>
-    ) : creation.method === 'rato' ? (
-      <NeonCard
-        title="Modelo do papel"
-        description="STATs são os atributos do personagem, de 2 (fraco) a 8 (excelente). Role 1d10 no modelo do papel: a linha sorteada dá todos os STATs de uma vez."
-      >
-        <Button label="Rolar 1d10" variant="secondary" onPress={() => setRow(0, roll(10) - 1)} />
-        <PickerField
-          label="Linha do modelo"
-          options={rowOptions(0)}
-          value={String(creation.rows[0])}
-          onChange={(value) => setRow(0, Number(value))}
-        />
-        <Row>
+          ) : null}
           {CP_STATS.map((stat) => (
-            <Stat key={stat} label={cpStatLabels[stat].short} value={stats[stat] || '—'} />
+            <View key={stat} style={{ gap: 2 }}>
+              <Stepper
+                label={`${cpStatLabels[stat].name} (${cpStatLabels[stat].short})`}
+                value={creation.stats[stat]}
+                min={CP_CREATION.statMin}
+                max={
+                  statPointsSpent(creation.stats) < rules.statPoints
+                    ? CP_CREATION.statMax
+                    : creation.stats[stat]
+                }
+                onChange={(value) => patch({ stats: { ...creation.stats, [stat]: value } })}
+              />
+              {statHint(stat)}
+            </View>
           ))}
-        </Row>
-      </NeonCard>
+        </NeonCard>
+        {outcomes}
+      </>
+    ) : creation.method === 'rato' ? (
+      <>
+        <NeonCard
+          title="Modelo do papel"
+          description={`${statsIntro} ${CP_TEMPLATE_HELP} No Rato de Rua, uma linha só dá todos os STATs de uma vez.`}
+        >
+          <Button
+            label="Sortear (1d10)"
+            variant="secondary"
+            onPress={() => setRow(0, roll(10) - 1)}
+          />
+          <PickerField
+            label="Linha do modelo"
+            options={rowOptions(0)}
+            value={String(creation.rows[0])}
+            onChange={(value) => setRow(0, Number(value))}
+          />
+          {CP_STATS.map((stat) => (
+            <Box key={stat}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <AppText style={{ flex: 1 }}>
+                  {cpStatLabels[stat].name} ({cpStatLabels[stat].short})
+                </AppText>
+                <AppText style={{ fontFamily: fonts.sansSemiBold }}>{stats[stat] || '—'}</AppText>
+              </Row>
+              {statHint(stat)}
+            </Box>
+          ))}
+        </NeonCard>
+        {outcomes}
+      </>
     ) : (
-      <NeonCard
-        title="STATs"
-        description="STATs são os atributos do personagem, de 2 (fraco) a 8 (excelente). O papel traz um modelo com 10 linhas: para cada STAT, role 1d10 (ou escolha a linha) e o valor dela é o seu."
-      >
-        <Button
-          label="Rolar todos"
-          variant="secondary"
-          onPress={() => patch({ rows: CP_STATS.map(() => roll(10) - 1) })}
-        />
-        {CP_STATS.map((stat, column) => (
-          <View key={stat} style={{ gap: 2 }}>
-            <PickerField
-              label={`${cpStatLabels[stat].short} · ${cpStatLabels[stat].name}: ${stats[stat] || '—'}`}
-              options={rowOptions(column)}
-              value={String(creation.rows[column])}
-              onChange={(value) => setRow(column, Number(value))}
-            />
-            <AppText variant="small">{cpStatLabels[stat].hint}</AppText>
-          </View>
-        ))}
-      </NeonCard>
+      <>
+        <NeonCard
+          title="Atributos (STATs)"
+          description={`${statsIntro} ${CP_TEMPLATE_HELP} Aqui cada STAT tem o seu sorteio.`}
+        >
+          <Button
+            label="Sortear todos"
+            variant="secondary"
+            onPress={() => patch({ rows: CP_STATS.map(() => roll(10) - 1) })}
+          />
+          {CP_STATS.map((stat, column) => (
+            <View key={stat} style={{ gap: 2 }}>
+              <PickerField
+                label={`${cpStatLabels[stat].name} (${cpStatLabels[stat].short}): ${stats[stat] || '—'}`}
+                options={rowOptions(column)}
+                value={String(creation.rows[column])}
+                onChange={(value) => setRow(column, Number(value))}
+              />
+              {statHint(stat)}
+            </View>
+          ))}
+        </NeonCard>
+        {outcomes}
+      </>
     );
 
+  // --- 3. Perícias ----------------------------------------------------------------------------------
+  const spentSkills = skillPointsSpent(creation.skills);
   const setSkill = (index: number, values: Partial<CpCreation['skills'][number]>) =>
     patch({
       skills: creation.skills.map((item, position) =>
         position === index ? { ...item, ...values } : item,
       ),
     });
+  const pickOrigin = (region: string) => {
+    const lifepath = { ...creation.lifepath };
+    const index = cultureTable?.data.options.findIndex(
+      (option) => splitCulture(option.text).region === region,
+    );
+    if (cultureTable && index !== undefined && index >= 0) lifepath[cultureTable.key] = index;
+    patch({ origin: region, lifepath });
+  };
+  const regions = cultureTable
+    ? cultureTable.data.options.map((option) => splitCulture(option.text).region)
+    : [...CP_ORIGIN_SUGGESTIONS];
+  const extra = findCpSkill(extraSkill);
   const skillsStep = (
     <>
-      <NeonCard title="Origem">
+      <NeonCard title="Origem" description={CP_SKILL_HELP_INTRO}>
         <Field
           label="Origem cultural"
           value={creation.origin}
           maxLength={200}
-          hint="De onde você ou a sua família vem. Dá para sortear no Lifepath."
+          placeholder="Ex.: Sul-americana"
+          hint="De que parte do mundo vem você ou a sua família. Só história."
           onChangeText={(origin) => patch({ origin })}
         />
+        <Suggestions
+          label="Sugestões"
+          items={regions}
+          value={creation.origin}
+          onPick={pickOrigin}
+        />
         <Field
-          label="Idioma da origem"
+          label="Idioma da sua origem"
           value={creation.language}
           maxLength={80}
-          hint={`Você começa com ${CP_CREATION.culturalLanguageLevel} níveis de graça nele.`}
+          placeholder="Ex.: Português"
+          hint={CP_LANGUAGE_HELP}
           onChangeText={(language) => patch({ language })}
         />
+        <Suggestions
+          label={culture?.languages.length ? 'Da sua origem' : 'Comuns'}
+          items={culture?.languages.length ? culture.languages : CP_LANGUAGE_SUGGESTIONS}
+          value={creation.language}
+          onPick={(language) => patch({ language })}
+        />
+        <AppText variant="small">{CP_HOME_HELP}</AppText>
       </NeonCard>
       <NeonCard
-        title={`${skillPointsSpent(creation.skills)} de ${CP_CREATION.skillPoints} pontos usados`}
+        title="Perícias"
         description={
           creation.method === 'rato'
-            ? 'No Rato de Rua as perícias vêm prontas do modelo; preencha só as especialidades.'
-            : `Distribua ${CP_CREATION.skillPoints} pontos, até o nível ${CP_CREATION.skillMax}. Perícias (×2) custam o dobro.`
+            ? 'No Rato de Rua as perícias vêm prontas do modelo do papel; preencha só as especialidades pedidas.'
+            : CP_SKILL_POINTS_HELP
         }
       >
+        {creation.method !== 'rato' ? (
+          <Counter spent={spentSkills} total={CP_CREATION.skillPoints} />
+        ) : null}
         {creation.skills.map((item, index) => {
           const definition = findCpSkill(item.skill);
           if (!definition) return null;
           const first = creation.skills.findIndex((other) => other.skill === item.skill) === index;
           const fixed = creation.method === 'edgerunner' || (definition.basic && first);
-          const label = `${definition.label}${definition.double ? ' (×2)' : ''} · ${
-            cpStatLabels[definition.stat].short
-          } ${stats[definition.stat] || ''}`;
+          const statValue = stats[definition.stat] || 0;
+          const label = `${fixed ? '🔒 ' : ''}${definition.label}${definition.double ? ' (×2: custa o dobro)' : ''}`;
           return (
             <Box key={`${item.skill}-${index}`}>
               {creation.method === 'rato' ? (
@@ -328,13 +534,26 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                   label={label}
                   value={item.level}
                   min={fixed ? CP_CREATION.skillMin : 0}
-                  max={CP_CREATION.skillMax}
+                  max={
+                    spentSkills + (definition.double ? 2 : 1) <= CP_CREATION.skillPoints
+                      ? CP_CREATION.skillMax
+                      : item.level
+                  }
                   onChange={(level) => setSkill(index, { level })}
                 />
               )}
+              <AppText variant="small">{cpSkillHelp[item.skill]}</AppText>
+              <AppText variant="small">
+                Rola 1d10 + {cpStatLabels[definition.stat].name} {statValue} + nível {item.level} ={' '}
+                1d10 + {statValue + item.level}
+              </AppText>
               {definition.specialty ? (
                 <Field
-                  label={`Especialidade de ${definition.label}`}
+                  label={
+                    item.skill === 'language'
+                      ? 'Qual idioma'
+                      : `Especialidade de ${definition.label}`
+                  }
                   value={item.specialty}
                   maxLength={80}
                   onChangeText={(specialty) => setSkill(index, { specialty })}
@@ -354,20 +573,27 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             </Box>
           );
         })}
+        {fixedNote(creation.method)}
         {creation.method === 'completo' ? (
           <>
             <PickerField
-              label="Outra perícia"
+              label="Adicionar outra perícia"
               value={extraSkill}
               options={CP_SKILLS.filter(
                 (item) => item.specialty || !creation.skills.some((own) => own.skill === item.key),
               ).map((item) => ({
                 value: item.key,
-                label: `${item.label}${item.double ? ' (×2)' : ''}`,
-                description: cpSkillGroupLabels[item.group],
+                label: `${item.label} (${cpStatLabels[item.stat].short})${item.double ? ' ×2' : ''}`,
+                description: `${cpSkillGroupLabels[item.group]}: ${cpSkillHelp[item.key] ?? ''}`,
               }))}
               onChange={setExtraSkill}
             />
+            {extra ? (
+              <AppText variant="small">
+                {cpSkillHelp[extra.key]} Usa {cpStatLabels[extra.stat].name}
+                {extra.double ? '; custa 2 pontos por nível' : ''}.
+              </AppText>
+            ) : null}
             <Button
               compact
               variant="secondary"
@@ -386,74 +612,170 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     </>
   );
 
+  // --- 4. Habilidade do papel -----------------------------------------------------------------------
   const rank = CP_CREATION.roleRank;
-  const points = (
-    field: 'solo' | 'tech' | 'medtech',
-    options: readonly string[],
-    label: (key: string) => { name: string; effect?: string },
-  ) =>
-    options.map((key) => {
-      const values = creation.abilities[field] as Record<string, number>;
-      const { name: title, effect } = label(key);
-      return (
-        <Box key={key}>
-          <Stepper
-            label={title}
-            value={values[key] ?? 0}
-            max={rank}
-            onChange={(value) =>
-              patch({ abilities: { ...creation.abilities, [field]: { ...values, [key]: value } } })
-            }
-          />
-          {effect ? <AppText variant="small">{effect}</AppText> : null}
-        </Box>
-      );
+  const ability = abilityBudget(creation.role, creation.abilities, rank);
+  const setPoints = (field: 'solo' | 'tech' | 'medtech', key: string, value: number) =>
+    patch({
+      abilities: {
+        ...creation.abilities,
+        [field]: { ...(creation.abilities[field] as Record<string, number>), [key]: value },
+      },
     });
-  const specialty = (key: string) => ({
-    name: cpSpecialtyLabels[key as keyof typeof cpSpecialtyLabels],
-  });
+  const roleNotes = creation.roleNotes ?? {};
   const roleStep = creation.role ? (
-    <NeonCard
-      title={`${cpRoleLabels[creation.role].ability} ${rank}`}
-      description={
-        creation.role === 'solo'
-          ? `Distribua ${rank} pontos. Dá para redistribuir em jogo, com uma Ação fora de combate.`
-          : creation.role === 'tech'
-            ? `Distribua ${rank * 2} pontos entre as especialidades, até ${rank} em cada uma.`
-            : creation.role === 'medtech'
-              ? `Distribua ${rank} pontos entre as especialidades.`
-              : 'Esta habilidade não tem pontos para distribuir: ela cresce com o posto. Anote equipe, contatos ou veículos na ficha depois de criar.'
-      }
-    >
-      {/* O texto da habilidade vem do livro que a pessoa importou (nada dele fica no código). */}
-      {role?.data.ability ? (
-        <Box>
-          <AppText variant="heading">O que {cpRoleLabels[creation.role].ability} faz</AppText>
-          {plainBookText(role.data.ability).map((paragraph, index) => (
-            <AppText key={index} variant="muted">
-              {paragraph}
+    <>
+      <NeonCard
+        title={`${cpRoleLabels[creation.role].ability}, posto ${rank}`}
+        description={`Todo papel tem uma habilidade só dele. O posto é o nível dela: você começa no ${rank} e sobe com Pontos de Melhoria.`}
+      >
+        <AppText>{cpRoleHelp[creation.role].ability}</AppText>
+        {creation.role === 'solo' ? (
+          <>
+            <CpGlossary terms={['round', 'action', 'initiative', 'fumble']} />
+            <AppText variant="small">
+              Escolha níveis nas opções. Cada opção diz quanto custa um nível; a soma não pode
+              passar de {rank} pontos.
             </AppText>
+            {ability ? <Counter spent={ability.spent} total={ability.total} /> : null}
+            {CP_SOLO_OPTIONS.map((option) => {
+              const level = soloLevel(option, creation.abilities.solo[option]);
+              const nextCost = soloLevelCost(option, level + 1) - soloLevelCost(option, level);
+              return (
+                <Box key={option}>
+                  <Stepper
+                    label={`${cpSoloLabels[option].name}: nível`}
+                    value={level}
+                    max={(ability?.left ?? 0) >= nextCost ? soloMaxLevel(option) : level}
+                    onChange={(value) => setPoints('solo', option, soloLevelCost(option, value))}
+                  />
+                  <AppText variant="small">{cpSoloHelp[option]}</AppText>
+                </Box>
+              );
+            })}
+          </>
+        ) : creation.role === 'tech' || creation.role === 'medtech' ? (
+          <>
+            {ability ? <Counter spent={ability.spent} total={ability.total} /> : null}
+            {(creation.role === 'tech' ? CP_TECH_OPTIONS : CP_MEDTECH_OPTIONS).map((key) => {
+              const field = creation.role as 'tech' | 'medtech';
+              const value = (creation.abilities[field] as Record<string, number>)[key] ?? 0;
+              return (
+                <Box key={key}>
+                  <Stepper
+                    label={cpSpecialtyLabels[key]}
+                    value={value}
+                    max={(ability?.left ?? 0) > 0 ? (field === 'tech' ? rank : 5) : value}
+                    onChange={(next) => setPoints(field, key, next)}
+                  />
+                  <AppText variant="small">{cpSpecialtyHelp[key]}</AppText>
+                </Box>
+              );
+            })}
+          </>
+        ) : (
+          <AppText variant="small">
+            Esta habilidade não tem pontos para repartir: ela fica mais forte sozinha quando o posto
+            sobe. Nada a fazer aqui além de anotar o que for útil para a mesa.
+          </AppText>
+        )}
+      </NeonCard>
+      {cpRoleHelp[creation.role].notes.length ? (
+        <NeonCard title="Anote para a mesa (opcional)">
+          {cpRoleHelp[creation.role].notes.map((field) => (
+            <Field
+              key={field.key}
+              label={field.label}
+              placeholder={field.placeholder}
+              maxLength={300}
+              value={roleNotes[field.key] ?? ''}
+              onChangeText={(value) => patch({ roleNotes: { ...roleNotes, [field.key]: value } })}
+            />
           ))}
-        </Box>
+        </NeonCard>
       ) : null}
-      {creation.role === 'solo'
-        ? points('solo', CP_SOLO_OPTIONS, (key) => {
-            const item = cpSoloLabels[key as keyof typeof cpSoloLabels];
-            return {
-              name: item.name,
-              effect: `${item.effect}. Custos: ${item.steps.slice(1).join(', ')}.`,
-            };
-          })
-        : creation.role === 'tech'
-          ? points('tech', CP_TECH_OPTIONS, specialty)
-          : creation.role === 'medtech'
-            ? points('medtech', CP_MEDTECH_OPTIONS, specialty)
-            : null}
-    </NeonCard>
+      {/* O texto completo da habilidade vem do livro importado (nada dele fica no código). */}
+      {role?.data.ability ? <BookAbility body={role.data.ability} /> : null}
+    </>
   ) : null;
 
+  // --- 5. Equipamento -------------------------------------------------------------------------------
+  const fashionLeft = budget.fashion - budget.fashionSpent;
+  const hasChrome =
+    creation.cart.some((line) => line.kind === 'cp_cyberware') ||
+    (sheet?.cyberware.length ?? 0) > 0;
+  const noAmmo =
+    sheet !== null &&
+    sheet.weapons.some((weapon) => weapon.magazine > 0) &&
+    !sheet.inventory.some((item) => item.type === 'ammo');
+  const gearAlerts = sheet ? (
+    <>
+      {derived && derived.sp.head === 0 ? (
+        <Notice
+          tone="warning"
+          title="Cabeça sem proteção"
+          message="Armadura de corpo e de cabeça são duas peças. Sem nada na cabeça, um tiro mirado entra inteiro (e dobra). Compre uma peça e escolha o local Cabeça."
+        />
+      ) : null}
+      {noAmmo ? (
+        <Notice
+          tone="warning"
+          title="Arma sem munição"
+          message="As armas vêm descarregadas. Compre munição do calibre delas (grupo Munição)."
+        />
+      ) : null}
+      {budget.left > 0 ? (
+        <Notice
+          title={`Você ainda tem ${eb(budget.left)}`}
+          message="O que sobrar fica com o personagem como dinheiro. Dá para comprar mais agora ou guardar."
+        />
+      ) : null}
+      {fashionLeft > 0 ? (
+        <Notice
+          title={`Sobram ${eb(fashionLeft)} da verba de moda`}
+          message="Essa verba só compra roupas e Fashionware; o que não for usado se perde ao criar."
+        />
+      ) : null}
+    </>
+  ) : null;
+  const addToCart = async (line: CpCreation['cart'][number], itemName: string) => {
+    if (line.kind === 'cp_cyberware' && !chromeWarned) {
+      const ok = await confirm({
+        title: 'Instalar cromo tem um preço',
+        message: CP_CHROME_WARNING,
+        confirmLabel: 'Instalar mesmo assim',
+      });
+      if (!ok) return;
+      setChromeWarned(true);
+    }
+    setCreation((current) => {
+      const same = current.cart.findIndex(
+        (own) => own.kind === line.kind && own.key === line.key && own.detail === line.detail,
+      );
+      return {
+        ...current,
+        cart:
+          same < 0
+            ? [...current.cart, line]
+            : current.cart.map((own, index) =>
+                index === same ? { ...own, quantity: own.quantity + 1 } : own,
+              ),
+      };
+    });
+    toast({ tone: 'success', title: `${itemName} na compra` });
+  };
   const gearStep = (
     <>
+      <NeonCard
+        title="Equipamento"
+        description={`${CP_MONEY_HELP(creation.method)} ${CP_DAMAGE_HELP}`}
+      >
+        <AppText variant="small">
+          O essencial para começar:{'\n'}
+          {CP_ESSENTIALS.map((item) => `• ${item}`).join('\n')}
+        </AppText>
+        <CpGlossary terms={['sp', 'head', 'cyberware', 'humanity']} />
+      </NeonCard>
       {creation.method !== 'completo' && role
         ? (['weapons', 'gear', 'cyberware'] as const).map((field) =>
             role.data[field].length ? (
@@ -461,21 +783,23 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                 key={field}
                 title={
                   field === 'weapons'
-                    ? 'Armas e armadura'
+                    ? 'Armas e armadura do pacote'
                     : field === 'gear'
-                      ? 'Equipamento'
-                      : 'Cyberware'
+                      ? 'Equipamento do pacote'
+                      : 'Implantes do pacote'
                 }
               >
                 {role.data[field].map((options, index) => {
                   const text = (item: (typeof options)[number]) =>
-                    `${item.quantity > 1 ? `${item.quantity} × ` : ''}${item.name}`;
+                    `${item.quantity > 1 ? `${item.quantity} × ` : ''}${item.name}${
+                      item.slot === 'head' ? ' (cabeça)' : item.slot === 'body' ? ' (corpo)' : ''
+                    }`;
                   return options.length === 1 ? (
                     <AppText key={index}>{text(options[0]!)}</AppText>
                   ) : (
                     <PickerField
                       key={index}
-                      label="Escolha"
+                      label="Escolha um"
                       options={options.map((item, position) => ({
                         value: String(position),
                         label: text(item),
@@ -494,30 +818,21 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             ) : null,
           )
         : null}
-      <NeonCard
-        title="Compras"
-        {...(budget.fashion
-          ? {
-              description:
-                'A verba de moda só paga roupas e Fashionware; o que sobrar dela se perde.',
-            }
-          : {})}
-      >
+      {hasChrome && sheet ? (
+        <Notice
+          tone={humanitySign(sheet).tone === 'calm' ? 'info' : 'warning'}
+          title="Como você se sente"
+          message={`${humanitySign(sheet).text} ${CP_CHROME_WARNING}`}
+        />
+      ) : null}
+      <NeonCard title="Compras">
         <Row>
           <Badge
-            label={`${eb(budget.left)} de ${eb(budget.total)} livres`}
+            label={`Dinheiro: ${eb(budget.left)} de ${eb(budget.total)} livres`}
             tone={budget.left < 0 ? 'danger' : 'parchment'}
           />
           {budget.fashion ? (
-            <Badge
-              label={`Moda: ${eb(budget.fashion - budget.fashionSpent)} de ${eb(budget.fashion)}`}
-            />
-          ) : null}
-          {derived ? (
-            <Badge
-              label={`Humanidade ${derived.humanity} · EMP ${derived.stats.emp}`}
-              tone={derived.humanity < 0 ? 'danger' : 'neutral'}
-            />
+            <Badge label={`Moda: ${eb(fashionLeft)} de ${eb(budget.fashion)}`} />
           ) : null}
         </Row>
         {creation.cart.map((line, index) => {
@@ -552,114 +867,285 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             </Box>
           );
         })}
+        {gearAlerts}
         <CyberpunkCatalog
           book={book}
           skip={NOT_AT_CREATION}
-          onAdd={(line, item) => {
-            const same = creation.cart.findIndex(
-              (own) => own.kind === line.kind && own.key === line.key && own.detail === line.detail,
-            );
-            patch({
-              cart:
-                same < 0
-                  ? [...creation.cart, line]
-                  : creation.cart.map((own, index) =>
-                      index === same ? { ...own, quantity: own.quantity + 1 } : own,
-                    ),
-            });
-            toast({ tone: 'success', title: `${item.name} na compra` });
-          }}
+          limit={Math.max(0, budget.left)}
+          fashionLimit={fashionLeft}
+          onAdd={(line, item) => void addToCart(line, item.name)}
         />
       </NeonCard>
     </>
   );
 
+  // --- 6. Lifepath ----------------------------------------------------------------------------------
+  const setLife = (key: string, index: number) => {
+    const lifepath = { ...creation.lifepath };
+    if (index < 0) delete lifepath[key];
+    else lifepath[key] = index;
+    const table = tables.find((item) => item.key === key);
+    const region =
+      table && isCultureTable(key) && index >= 0
+        ? splitCulture(table.data.options[index]?.text ?? '').region
+        : null;
+    patch({ lifepath, ...(region ? { origin: region } : {}) });
+  };
+  const rollOne = (key: string) => {
+    const table = tables.find((item) => item.key === key);
+    if (!table) return;
+    const value = roll(table.data.die);
+    setLife(
+      key,
+      table.data.options.findIndex((option) => value >= option.min && value <= option.max),
+    );
+  };
   const lifepathStep = (
-    <NeonCard
-      title="Lifepath"
-      description="Opcional: role ou escolha a história do personagem. As escolhas entram na ficha e podem ser editadas depois."
-    >
-      <Row>
-        <Button
-          label="Rolar o que falta"
-          variant="secondary"
-          compact
-          onPress={() => setCreation(rollLifepath(creation, book, roll))}
-        />
-        <Button
-          label="Limpar"
-          variant="ghost"
-          compact
-          disabled={!Object.keys(creation.lifepath).length}
-          onPress={() => patch({ lifepath: {} })}
-        />
-      </Row>
-      {lifepathTables(creation, book).map((table) => (
-        <PickerField
-          key={table.key}
-          label={table.name}
-          options={[
-            { value: '-1', label: 'Não usar' },
-            ...table.data.options.map((option, index) => ({
-              value: String(index),
-              label: option.text,
-            })),
-          ]}
-          value={String(creation.lifepath[table.key] ?? -1)}
-          onChange={(value) => {
-            const lifepath = { ...creation.lifepath };
-            if (Number(value) < 0) delete lifepath[table.key];
-            else lifepath[table.key] = Number(value);
-            patch({ lifepath });
-          }}
-        />
-      ))}
-    </NeonCard>
+    <>
+      <NeonCard title="História (Lifepath)" description={CP_LIFEPATH_INTRO}>
+        <AppText variant="small">{CP_LIFEPATH_ROLL_WARNING}</AppText>
+        <Row>
+          <Button
+            label="Sortear as vazias"
+            variant="secondary"
+            compact
+            onPress={() => {
+              const next = rollLifepath(creation, book, roll);
+              const region =
+                cultureTable && next.lifepath[cultureTable.key] !== undefined
+                  ? splitCulture(
+                      cultureTable.data.options[next.lifepath[cultureTable.key]!]?.text ?? '',
+                    ).region
+                  : '';
+              setCreation(region && !creation.origin ? { ...next, origin: region } : next);
+            }}
+          />
+          <Button
+            label="Limpar tudo"
+            variant="ghost"
+            compact
+            disabled={!Object.keys(creation.lifepath).length}
+            onPress={() => patch({ lifepath: {} })}
+          />
+        </Row>
+      </NeonCard>
+      {lifepathGroups(tables, creation.role ? cpRoleLabels[creation.role].name : '').map(
+        (group) => (
+          <NeonCard
+            key={group.title}
+            title={group.title}
+            {...(group.hint ? { description: group.hint } : {})}
+          >
+            {group.tables.map((table) => {
+              const chosen = table.data.options[creation.lifepath[table.key] ?? -1]?.text;
+              return (
+                <Box key={table.key}>
+                  <PickerField
+                    label={lifepathLabel(table)}
+                    options={[
+                      { value: '-1', label: 'Em branco' },
+                      ...table.data.options.map((option, index) => ({
+                        value: String(index),
+                        label: option.text,
+                      })),
+                    ]}
+                    value={String(creation.lifepath[table.key] ?? -1)}
+                    onChange={(value) => setLife(table.key, Number(value))}
+                  />
+                  {chosen ? <AppText variant="small">{chosen}</AppText> : null}
+                  <Button
+                    compact
+                    variant="ghost"
+                    label="Sortear esta"
+                    accessibilityLabel={`Sortear ${lifepathLabel(table)}`}
+                    onPress={() => rollOne(table.key)}
+                  />
+                </Box>
+              );
+            })}
+          </NeonCard>
+        ),
+      )}
+    </>
   );
 
+  // --- 7. Revisão -----------------------------------------------------------------------------------
   const setIdentity = (values: Partial<CpCreation['identity']>) =>
     patch({ identity: { ...creation.identity, ...values } });
+  const lookText = [
+    lifepathText(/estilo-de-roupa/),
+    lifepathText(/penteado/),
+    lifepathText(/sem-adorno/),
+  ]
+    .filter(Boolean)
+    .join('; ');
+  const personalityText = [lifepathText(/personalidade/), lifepathText(/sente-em-relacao/)]
+    .filter(Boolean)
+    .join(' ');
+  const summary =
+    sheet && derived && creation.role ? (
+      <>
+        <NeonCard title="Resumo das escolhas">
+          <Outcome
+            label="Papel e método"
+            value={`${cpRoleLabels[creation.role].name}, posto ${rank}`}
+            formula={`${cpRoleHelp[creation.role].term} · ${cpMethodLabels[creation.method].name}`}
+          />
+          <Outcome
+            label="STATs"
+            value={CP_STATS.map((key) => `${cpStatLabels[key].short} ${sheet.stats[key]}`).join(
+              ' · ',
+            )}
+            formula={CP_STATS.map(
+              (key) => `${cpStatLabels[key].short} = ${cpStatLabels[key].name}`,
+            ).join(', ')}
+          />
+          <Outcome
+            label="Perícias treinadas"
+            value={sheet.skills
+              .filter((item) => item.level > 0)
+              .map(
+                (item) =>
+                  `${findCpSkill(item.skill)?.label ?? item.skill}${item.specialty ? ` (${item.specialty})` : ''} ${item.level}`,
+              )
+              .join(' · ')}
+            formula="nível de cada uma"
+          />
+          <Outcome
+            label="Habilidade"
+            value={`${cpRoleLabels[creation.role].ability}${
+              creation.role === 'solo'
+                ? `: ${CP_SOLO_OPTIONS.filter(
+                    (option) => soloLevel(option, sheet.abilities.solo[option]) > 0,
+                  )
+                    .map(
+                      (option) =>
+                        `${cpSoloLabels[option].name} ${soloLevel(option, sheet.abilities.solo[option])}`,
+                    )
+                    .join(', ')}`
+                : ''
+            }`}
+            formula={sheet.abilities.notes || 'sem anotações'}
+          />
+          <Outcome
+            label="Armas e armadura"
+            value={
+              sheet.weapons.map((weapon) => `${weapon.name} (${weapon.damage})`).join(' · ') ||
+              'Nenhuma arma'
+            }
+            formula={`Corpo: ${sheet.armor.body ? `${sheet.armor.body.name}, SP ${sheet.armor.body.sp}` : 'nada'} · Cabeça: ${sheet.armor.head ? `${sheet.armor.head.name}, SP ${sheet.armor.head.sp}` : 'nada'}`}
+          />
+          <Outcome
+            label="Implantes e itens"
+            value={sheet.cyberware.map((piece) => piece.name).join(' · ') || 'Nenhum implante'}
+            formula={
+              sheet.inventory
+                .map((item) => `${item.quantity > 1 ? `${item.quantity}× ` : ''}${item.name}`)
+                .join(' · ') || 'Nenhum item'
+            }
+          />
+          {sheet.lifepath.length ? (
+            <Outcome
+              label="História (Lifepath)"
+              value={sheet.lifepath.map((item) => item.text.split(' · ')[0]).join(' · ')}
+              formula="dá para reescrever na ficha"
+            />
+          ) : null}
+        </NeonCard>
+        <NeonCard title="Números do personagem e de onde vêm">
+          {statOutcomes(derived.stats).map((item) => (
+            <Outcome key={item.label} {...item} />
+          ))}
+          <Outcome
+            label="Proteção (SP)"
+            value={`corpo ${derived.sp.body} · cabeça ${derived.sp.head}`}
+            formula="da armadura de cada local; o dano acima do SP passa"
+          />
+          <Outcome
+            label="Iniciativa"
+            value={`1d10 + ${derived.initiative}`}
+            formula={`Reflexos ${derived.stats.ref}${derived.initiative !== derived.stats.ref ? ` + ${derived.initiative - derived.stats.ref} da habilidade e implantes` : ''}`}
+          />
+          <Outcome
+            label="Dinheiro"
+            value={eb(sheet.money)}
+            formula={
+              budget.fashion > 0
+                ? `${eb(budget.total)} − ${eb(budget.spent)} gastos; a verba de moda não usada (${eb(fashionLeft)}) se perde`
+                : `${eb(budget.total)} − ${eb(budget.spent)} gastos`
+            }
+          />
+          <Outcome
+            label="Humanidade"
+            value={humanitySign(sheet).text}
+            formula="Você sente, não mede: o mestre sabe o número."
+          />
+          {gearAlerts}
+        </NeonCard>
+      </>
+    ) : null;
   const reviewStep = (
     <>
-      <NeonCard title="Identidade">
-        <Field label="Nome ou apelido" value={name} maxLength={80} onChangeText={setName} />
+      {summary}
+      <NeonCard title="Quem é o personagem">
+        <Field
+          label="Nome ou apelido"
+          value={name}
+          maxLength={80}
+          placeholder="Ex.: Vex, Raposa, Dona Kim"
+          hint="Na rua quase todo mundo usa um apelido."
+          onChangeText={setName}
+        />
         <Field
           label="Idade"
           value={creation.identity.age}
           maxLength={40}
+          placeholder="Ex.: 24"
+          hint="Sugestão: entre 18 e 35, a idade comum de quem vive no limite. Qualquer idade serve."
           onChangeText={(age) => setIdentity({ age })}
         />
-        {(
-          [
-            ['appearance', 'Aparência', 8000],
-            ['personality', 'Personalidade', 8000],
-            ['backstory', 'História', 20000],
-          ] as const
-        ).map(([key, label, max]) => (
-          <Field
-            key={key}
-            label={label}
-            multiline
-            maxLength={max}
-            value={creation.identity[key]}
-            onChangeText={(value) => setIdentity({ [key]: value })}
+        <Field
+          label="Aparência e estilo"
+          multiline
+          maxLength={8000}
+          placeholder="Ex.: alta, cabelo raspado dos lados, jaqueta de couro com luzes"
+          value={creation.identity.appearance}
+          onChangeText={(appearance) => setIdentity({ appearance })}
+        />
+        {lookText ? (
+          <Button
+            compact
+            variant="ghost"
+            label="Usar o que o Lifepath escolheu"
+            onPress={() => setIdentity({ appearance: lookText })}
           />
-        ))}
+        ) : null}
+        <Field
+          label="Personalidade"
+          multiline
+          maxLength={8000}
+          placeholder="Ex.: desconfiada, leal aos amigos, odeia corporações"
+          value={creation.identity.personality}
+          onChangeText={(personality) => setIdentity({ personality })}
+        />
+        {personalityText ? (
+          <Button
+            compact
+            variant="ghost"
+            label="Usar o que o Lifepath escolheu"
+            onPress={() => setIdentity({ personality: personalityText })}
+          />
+        ) : null}
+        <Field
+          label="História"
+          multiline
+          maxLength={20000}
+          placeholder="Ex.: cresceu num prédio de contêineres; deve um favor a um Fixer…"
+          hint="Livre: junte o Lifepath numa história ou invente a sua."
+          value={creation.identity.backstory}
+          onChangeText={(backstory) => setIdentity({ backstory })}
+        />
       </NeonCard>
-      {derived && sheet ? (
-        <NeonCard title="Resumo">
-          <Row>
-            <Stat label="PV" value={derived.maxHp} />
-            <Stat label="Ferido a partir de" value={derived.seriousThreshold - 1} />
-            <Stat label="Teste de Morte" value={derived.deathSave} />
-            <Stat label="Humanidade" value={`${derived.humanity}/${derived.humanityMax}`} />
-            <Stat label="SP corpo" value={derived.sp.body} />
-            <Stat label="SP cabeça" value={derived.sp.head} />
-            <Stat label="Movimento" value={`${derived.moveMeters} m`} />
-            <Stat label="Dinheiro" value={eb(sheet.money)} />
-          </Row>
-        </NeonCard>
-      ) : null}
       <CreationAnswersCard questions={questions} values={answers} onChange={setAnswers} />
       {!ready ? (
         <NeonCard title="O que falta">
@@ -713,8 +1199,8 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         title="Night City espera"
         description={
           campaign
-            ? `Novo edgerunner para ${campaign.name}.`
-            : 'STATs, perícias, pacote e preços vêm do livro importado.'
+            ? `Novo edgerunner (mercenário de rua) para ${campaign.name}. Sete passos, todos explicados.`
+            : 'Novo edgerunner (mercenário de rua). Sete passos, todos explicados; itens e preços vêm do seu livro.'
         }
       />
       <ChipRow>
@@ -756,6 +1242,38 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         ) : null}
       </Row>
     </ScrollView>
+  );
+}
+
+/** Aviso das perícias com cadeado: as básicas que todo personagem tem. */
+function fixedNote(method: CpMethod) {
+  return method === 'rato' ? null : (
+    <AppText variant="small">
+      🔒 = perícia básica: todo personagem tem, no mínimo nível 2
+      {method === 'edgerunner' ? ' (no Edgerunner, todas as do papel)' : ''}.
+    </AppText>
+  );
+}
+
+/** Regra completa da habilidade, do livro importado, aberta só quando a pessoa quer. */
+function BookAbility({ body }: { body: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <NeonCard>
+      <Button
+        compact
+        variant="ghost"
+        label={open ? 'Fechar a regra do livro' : 'Regra completa no seu livro'}
+        onPress={() => setOpen(!open)}
+      />
+      {open
+        ? plainBookText(body).map((paragraph, index) => (
+            <AppText key={index} variant="muted">
+              {paragraph}
+            </AppText>
+          ))
+        : null}
+    </NeonCard>
   );
 }
 

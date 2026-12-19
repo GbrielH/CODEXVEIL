@@ -1,12 +1,17 @@
 import {
+  CP_IMPROVEMENT_HELP,
+  CP_LIFEPATH_INTRO,
   CP_MEDTECH_OPTIONS,
   CP_ROLES,
   CP_SKILLS,
   CP_SOLO_OPTIONS,
   CP_STATS,
   CP_TECH_OPTIONS,
+  cpRoleHelp,
   cpRoleLabels,
+  cpSoloHelp,
   cpSoloLabels,
+  cpSpecialtyHelp,
   cpSpecialtyLabels,
   cpStatLabels,
   findCpSkill,
@@ -16,6 +21,7 @@ import {
   roleRank,
   roleUpgradeCost,
   skillUpgradeCost,
+  soloLevel,
   type CpRole,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState } from 'react';
@@ -24,7 +30,7 @@ import { Field } from '@/components/ui/field';
 import { PickerField } from '@/components/ui/picker';
 import { AppText, Badge } from '@/components/ui/primitives';
 import { Notice } from '@/components/ui/states';
-import { Box, NeonCard, Row, SavedField, SavedNumberField, Stepper, type CpMobileApi } from './ui';
+import { Box, NeonCard, SavedField, SavedNumberField, Stepper, type CpMobileApi } from './ui';
 
 type PointField = 'solo' | 'tech' | 'medtech';
 const specialtyName = (key: string) => cpSpecialtyLabels[key as keyof typeof cpSpecialtyLabels];
@@ -34,41 +40,54 @@ export function ProfileTab({ api }: { api: CpMobileApi }) {
   const issues = roleAbilityIssues(sheet);
   const points = (field: PointField, options: readonly string[], label: (key: string) => string) =>
     roleRank(sheet, field)
-      ? options.map((key) => (
-          <Stepper
-            key={`${field}-${key}`}
-            label={label(key)}
-            value={(sheet.abilities[field] as Record<string, number>)[key] ?? 0}
-            max={10}
-            disabled={!canPlay || busy}
-            onChange={(value) =>
-              void api.update((current) => ({
-                ...current,
-                abilities: {
-                  ...current.abilities,
-                  [field]: { ...current.abilities[field], [key]: value },
-                },
-              }))
-            }
-          />
-        ))
+      ? options.map((key) => {
+          const value = (sheet.abilities[field] as Record<string, number>)[key] ?? 0;
+          return (
+            <Box key={`${field}-${key}`}>
+              <Stepper
+                label={
+                  field === 'solo'
+                    ? `${label(key)}: pontos (nível ${soloLevel(key as keyof typeof cpSoloHelp, value)})`
+                    : label(key)
+                }
+                value={value}
+                max={10}
+                disabled={!canPlay || busy}
+                onChange={(value) =>
+                  void api.update((current) => ({
+                    ...current,
+                    abilities: {
+                      ...current.abilities,
+                      [field]: { ...current.abilities[field], [key]: value },
+                    },
+                  }))
+                }
+              />
+              <AppText variant="small">
+                {field === 'solo'
+                  ? cpSoloHelp[key as keyof typeof cpSoloHelp]
+                  : cpSpecialtyHelp[key]}
+              </AppText>
+            </Box>
+          );
+        })
       : null;
 
   return (
     <>
       <NeonCard
         title="Habilidades de papel"
-        description="O Solo pode redistribuir em jogo, com uma Ação fora de combate."
+        description="Posto é o nível da habilidade: sobe com Pontos de Melhoria. O Solo pode redistribuir os pontos em jogo, com uma Ação fora de combate."
       >
-        <Row>
-          {sheet.roles.map((item) => (
+        {sheet.roles.map((item) => (
+          <Box key={item.role}>
             <Badge
-              key={item.role}
               tone="parchment"
-              label={`${cpRoleLabels[item.role].name}: ${cpRoleLabels[item.role].ability} ${item.rank}`}
+              label={`${cpRoleLabels[item.role].name}: ${cpRoleLabels[item.role].ability}, posto ${item.rank}`}
             />
-          ))}
-        </Row>
+            <AppText variant="small">{cpRoleHelp[item.role].ability}</AppText>
+          </Box>
+        ))}
         {points(
           'solo',
           CP_SOLO_OPTIONS,
@@ -169,12 +188,31 @@ export function ProfileTab({ api }: { api: CpMobileApi }) {
           disabled={!canPlay}
           onSave={(notes) => void api.update((current) => ({ ...current, notes }))}
         />
-        {sheet.lifepath.length ? <AppText variant="eyebrow">Lifepath</AppText> : null}
+        {sheet.lifepath.length ? (
+          <>
+            <AppText variant="eyebrow">História (Lifepath)</AppText>
+            <AppText variant="small">
+              {CP_LIFEPATH_INTRO} Cada resposta pode ser reescrita aqui.
+            </AppText>
+          </>
+        ) : null}
         {sheet.lifepath.map((item, index) => (
-          <Box key={index}>
-            <AppText variant="small">{item.title}</AppText>
-            <AppText>{item.text}</AppText>
-          </Box>
+          <SavedField
+            key={index}
+            label={item.title}
+            multiline
+            value={item.text}
+            max={2000}
+            disabled={!canEdit}
+            onSave={(text) =>
+              void api.update((current) => ({
+                ...current,
+                lifepath: current.lifepath.map((entry, position) =>
+                  position === index ? { ...entry, text } : entry,
+                ),
+              }))
+            }
+          />
         ))}
       </NeonCard>
     </>
@@ -202,7 +240,7 @@ function ImprovementCard({ api }: { api: CpMobileApi }) {
   return (
     <NeonCard
       title={`${sheet.improvementPoints} Pontos de Melhoria`}
-      description="Perícia: 20 × o novo nível (40 nas ×2). Papel: 60 × o novo posto; um papel novo exige posto 4 em algum."
+      description={`${CP_IMPROVEMENT_HELP} Um papel novo exige posto 4 em algum.`}
     >
       <SavedNumberField
         label="PM guardados"

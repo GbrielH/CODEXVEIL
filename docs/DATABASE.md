@@ -335,6 +335,12 @@ não chama mais a função).
 Migração `20261023110000_character_token_image.sql`: `characters.token_path` (imagem do token no
 mapa; mesma pasta do retrato).
 
+Foto da montaria do Som das Seis (2026-12-19, sem migração): o caminho fica na ficha
+(`sheet.mount.imagePath`, validado como `characters/{id}/{arquivo}`), e o arquivo vai para a mesma
+pasta do retrato, com as mesmas políticas: envia quem edita a ficha; lê quem vê o personagem e os
+participantes da campanha (como o token). `uploadCharacterImage` envia para a pasta, e
+`removeCharacterMedia` apaga a pasta inteira depois de excluir o personagem (retrato, token e montaria).
+
 Migração `20261021140000_map_tools.sql`: `session_maps.fog_auto_reveal`, `areas` (áreas de magia do
 mestre) e `drawings` (desenhos e anotações públicos); tabela `session_map_secrets` (desenhos só do
 mestre; RLS sem acesso para jogadores).

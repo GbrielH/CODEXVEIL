@@ -3,6 +3,21 @@
  * números; textos, preços e tabelas do livro vêm do pacote importado (`books/pack.ts`).
  */
 
+/** Números da criação de personagem (p. 73-118). */
+export const CP_CREATION = {
+  skillPoints: 86,
+  skillMin: 2,
+  skillMax: 6,
+  statMin: 2,
+  statMax: 8,
+  roleRank: 4,
+  culturalLanguageLevel: 4,
+  /** Dinheiro: 500 no pacote pronto; 2.550 e mais 800 só para moda no Pacote Completo. */
+  packageMoney: 500,
+  completeMoney: 2550,
+  fashionMoney: 800,
+} as const;
+
 export const CP_STATS = [
   'int',
   'ref',
@@ -227,11 +242,12 @@ export const cpMethodLabels: Record<CpMethod, { name: string; summary: string }>
   edgerunner: {
     name: 'Edgerunner',
     summary:
-      'Cada STAT sai de uma linha do modelo do papel, e você distribui os pontos nas perícias dele.',
+      'Os STATs saem do modelo do papel (um sorteio por STAT), e você distribui os pontos nas perícias.',
   },
   completo: {
     name: 'Pacote Completo',
-    summary: 'Compre STATs, perícias, armas, equipamento e cyberware ponto a ponto.',
+    summary:
+      'Você reparte pontos entre STATs e perícias e compra cada arma, item e implante com o dinheiro inicial.',
   },
 };
 

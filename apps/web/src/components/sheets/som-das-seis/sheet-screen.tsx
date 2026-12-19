@@ -1,6 +1,6 @@
 'use client';
 
-import { mirrorHealthResource, saveCharacterSheet } from '@codexveil/database';
+import { mirrorHealthResource, saveCharacterSheet, signedMediaUrls } from '@codexveil/database';
 import {
   FORTUNATE_SON_USE,
   SDS_ABILITIES,
@@ -82,7 +82,10 @@ import {
   type SdsTestResult,
   type SdsWeaponEntry,
 } from '@codexveil/rpg-systems/som-das-seis';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Portrait } from '@/components/characters/portrait';
+import { PortraitCard } from '@/components/characters/portrait-card';
+import { TokenImageCard } from '@/components/characters/token-image-card';
 import { DiceProvider, useDice } from '@/components/dice/dice-roller';
 import {
   HouseRule,
@@ -107,6 +110,8 @@ interface Props {
     name: string;
     version: number;
     campaign: { id: string; name: string } | null;
+    portraitPath: string | null;
+    portraitUrl: string | null;
   };
   sheet: SdsSheet;
   rules: SdsCampaignRules;
@@ -122,6 +127,7 @@ const TABS = [
   { value: 'montaria', label: 'Montaria e bolsa' },
   { value: 'progresso', label: 'XP e reputação' },
   { value: 'duelo', label: 'Duelo' },
+  { value: 'retrato', label: 'Retrato' },
 ] as const;
 
 type Tab = (typeof TABS)[number]['value'];
@@ -156,7 +162,7 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
   const canPlay = permissions.canEditPlay;
   const canEdit = permissions.canEditSheet;
 
-  const save = async (next: SdsSheet) => {
+  const save = async (next: SdsSheet): Promise<boolean> => {
     const previous = sheet;
     setSheet(next);
     try {
@@ -174,6 +180,7 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
           next.hp,
           max,
         ).catch(() => undefined);
+      return true;
     } catch (error) {
       setSheet(previous);
       toast({
@@ -181,6 +188,7 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
         title: 'A ficha não foi salva',
         description: failureMessage(error, 'Recarregue a página e tente de novo.'),
       });
+      return false;
     }
   };
 
@@ -235,11 +243,31 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
     return true;
   };
 
-  const shared = { sheet, save, rollDice, rollExpression, busy, canPlay, canEdit, toast };
+  const shared = {
+    sheet,
+    save,
+    rollDice,
+    rollExpression,
+    busy,
+    canPlay,
+    canEdit,
+    toast,
+    characterId: character.id,
+    characterName: character.name,
+  };
 
   return (
     <div className="flex flex-col gap-6">
       <Card ornate>
+        {character.portraitUrl ? (
+          <Portrait
+            name={character.name}
+            url={character.portraitUrl}
+            size="lg"
+            zoomable
+            className="float-right ml-4"
+          />
+        ) : null}
         <CardHeader
           title={character.name}
           description={[
@@ -279,7 +307,7 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
       </Card>
 
       <nav className="flex flex-wrap gap-2" aria-label="Seções da ficha">
-        {TABS.map((item) => (
+        {TABS.filter((item) => item.value !== 'retrato' || canEdit).map((item) => (
           <Button
             key={item.value}
             size="sm"
@@ -312,6 +340,19 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
       {tab === 'montaria' ? <MountTab {...shared} /> : null}
       {tab === 'progresso' ? <ProgressTab {...shared} rules={rules} /> : null}
       {tab === 'duelo' ? <DuelTab {...shared} /> : null}
+      {tab === 'retrato' && canEdit ? (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <PortraitCard
+            characterId={character.id}
+            name={character.name}
+            portraitPath={character.portraitPath}
+            portraitUrl={character.portraitUrl}
+            onVersion={setVersion}
+            description="A foto da personagem: aparece na ficha, na lista de personagens e na mesa. Visível para quem pode ver a ficha. PNG, JPEG ou WebP, até 5 MB."
+          />
+          <TokenImageCard characterId={character.id} portraitUrl={character.portraitUrl} />
+        </div>
+      ) : null}
 
       <SdsCredit />
     </div>
@@ -336,7 +377,9 @@ interface LastTest {
 
 interface Shared {
   sheet: SdsSheet;
-  save: (next: SdsSheet) => Promise<void>;
+  save: (next: SdsSheet) => Promise<boolean>;
+  characterId: string;
+  characterName: string;
   rollDice: (label: string, count?: number, sides?: number) => Promise<number[] | null>;
   rollExpression: (label: string, expression: string) => Promise<number | null>;
   busy: boolean;
@@ -1323,8 +1366,34 @@ function NotesFields({ sheet, save, canEdit }: Pick<Shared, 'sheet' | 'save' | '
 
 // ------------------------------------------------------------------------- montaria e bolsa
 
-function MountTab({ sheet, save, rollDice, busy, canPlay, canEdit, toast }: Shared) {
+/** URL assinada (curta) de uma imagem privada da pasta do personagem; refaz quando o caminho muda. */
+function useSignedImage(path: string | null): string | null {
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!path || urls[path]) return;
+    let alive = true;
+    void signedMediaUrls(getSupabaseBrowserClient(), [path]).then((found) => {
+      if (alive) setUrls((current) => ({ ...current, ...found }));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [path, urls]);
+  return path ? (urls[path] ?? null) : null;
+}
+
+function MountTab({
+  sheet,
+  save,
+  rollDice,
+  busy,
+  canPlay,
+  canEdit,
+  toast,
+  characterId,
+}: Shared) {
   const mount = sheet.mount;
+  const mountImage = useSignedImage(mount.imagePath);
   const stats = mountDerived(mount);
   const [money, setMoney] = useState('');
   const [item, setItem] = useState(SDS_SHOP.find((entry) => entry.price !== null)!.name);
@@ -1350,6 +1419,24 @@ function MountTab({ sheet, save, rollDice, busy, canPlay, canEdit, toast }: Shar
         </label>
         {mount.has ? (
           <div className="mt-4 flex flex-col gap-4">
+            {canEdit ? (
+              <PortraitCard
+                characterId={characterId}
+                name={mount.name || 'Montaria'}
+                portraitPath={mount.imagePath}
+                portraitUrl={mountImage}
+                title="Foto da montaria"
+                description="Aparece aqui, junto da montaria, para quem pode ver a ficha. PNG, JPEG ou WebP, até 5 MB."
+                noun="foto da montaria"
+                filePrefix="montaria-"
+                save={async (imagePath) => {
+                  if (!(await save({ ...sheet, mount: { ...mount, imagePath } })))
+                    throw new Error('A ficha não foi salva. Recarregue a página e tente de novo.');
+                }}
+              />
+            ) : mountImage ? (
+              <Portrait name={mount.name || 'Montaria'} url={mountImage} size="lg" zoomable />
+            ) : null}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Stat label="Potência" value={stats.potencia} />
               <Stat label="Vigor" value={stats.vigor} />
@@ -2020,7 +2107,7 @@ function HpBox({
   sheet: SdsSheet;
   hpMax: number;
   canPlay: boolean;
-  save: (next: SdsSheet) => Promise<void>;
+  save: (next: SdsSheet) => Promise<unknown>;
 }) {
   const change = (delta: number) => {
     const hp = Math.max(0, Math.min(hpMax, sheet.hp + delta));

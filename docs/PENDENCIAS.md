@@ -10,8 +10,18 @@
 - [x] Golem desperto: sem etapa de Origem.
 - [ ] Furtividade por tamanho (Tormenta20): os números da tabela de tamanho não vieram na extração
       do livro; não entra até o livro trazer o valor. Vale para todas as raças, não só o golem.
-- [ ] Cyberpunk para iniciantes (Parte 1), fotos no Som das Seis (Parte 3) e mapa do corpo com
-      Humanidade oculta (Parte 4): próximas fases desta rodada.
+- [x] Cyberpunk para iniciantes (Parte 1): textos de ajuda num lugar só (`help.ts`), site e app;
+      conta da habilidade do Solo corrigida (custo exibido = custo validado) com contador.
+- [x] Aba Chrome com o corpo como mapa e Humanidade oculta do jogador (Parte 4); o mestre vê os
+      números.
+- [x] Foto da personagem (criação e ficha) e da montaria (ficha), no site e no app (Parte 3).
+- [ ] Cyberpunk: o EMP segue visível (é STAT de teste) e denuncia a Humanidade de 10 em 10; o leitor
+      do livro mostra o custo de cada implante; o JSON da própria ficha, lido pela API, tem o número.
+- [ ] Foto da montaria na criação: hoje só na ficha (o personagem precisa existir para ter pasta).
+- [ ] Retrato pela ficha ainda falta no Cyberpunk RED, Ordem Paranormal 2 e Triangle Agency (site e
+      app) e na Assimilação no app. A imagem aparece na lista e na mesa para todos; o que falta é o
+      botão de enviar nessas fichas.
+- [ ] Nada desta rodada foi conferido no navegador nem num Android.
 
 ## 2026-12-18 — Modo Festa
 
