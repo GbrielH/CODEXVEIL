@@ -11,6 +11,7 @@ import type {
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState, type ReactNode } from 'react';
 import { TextareaField, TextField } from '@/components/ui/field';
+import type { CpCheckEntry } from './play-tab';
 
 /** O que cada aba da ficha recebe da tela: dados, permissões e as ações que gravam. */
 export interface CpSheetApi {
@@ -41,6 +42,9 @@ export interface CpSheetApi {
   notify: (tone: 'success' | 'warning', title: string, description?: string) => void;
   /** Leva para outra aba da ficha (cada informação tem uma aba dona). */
   goTo: (tab: CpSheetTab) => void;
+  /** Testes rolados nesta ficha durante a sessão, do mais novo ao mais antigo. */
+  checks: CpCheckEntry[];
+  record: (entry: CpCheckEntry) => void;
 }
 
 /** Campo de texto que grava ao sair dele, e só se mudou. */

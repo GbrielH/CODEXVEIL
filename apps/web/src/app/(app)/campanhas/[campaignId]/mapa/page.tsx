@@ -49,7 +49,7 @@ export default async function MapTabPage({ params }: PageProps<'/campanhas/[camp
       <EmptyState
         title="Nenhuma sessão criada"
         description="Os mapas pertencem a uma sessão. Crie uma em Sessões para preparar o primeiro mapa."
-        action={<ButtonLink href={campaignPath(campaign.id, '/sessoes') as Route}>Ir para as sessões</ButtonLink>}
+        action={<ButtonLink href={campaignPath(campaign.id, '/sessao') as Route}>Ir para a Sessão</ButtonLink>}
       />
     )
   ) : current ? (

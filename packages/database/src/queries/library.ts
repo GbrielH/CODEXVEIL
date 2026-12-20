@@ -24,6 +24,8 @@ export interface CreatureSummary {
   size: TokenSize;
   /** Partes da ficha (chaves do bloco de estatísticas) que o mestre liberou aos jogadores. */
   revealedStats: string[];
+  /** Cartão público de um NPC de ficha completa (a ficha continua só do mestre). */
+  npcCharacterId: string | null;
   updatedAt: string;
 }
 
@@ -40,7 +42,7 @@ export interface CreatureDetail extends CreatureSummary {
 }
 
 const CREATURE_COLUMNS =
-  'id, campaign_id, kind, name, subtitle, description, image_path, visibility, size, revealed_stats, updated_at' as const;
+  'id, campaign_id, kind, name, subtitle, description, image_path, visibility, size, revealed_stats, npc_character_id, updated_at' as const;
 
 type CreatureRow = Pick<
   Tables<'creatures'>,
@@ -54,6 +56,7 @@ type CreatureRow = Pick<
   | 'visibility'
   | 'size'
   | 'revealed_stats'
+  | 'npc_character_id'
   | 'updated_at'
 >;
 
@@ -69,6 +72,7 @@ function toCreatureSummary(row: CreatureRow): CreatureSummary {
     visibility: row.visibility === 'members' ? 'members' : 'gm',
     size: isTokenSize(row.size) ? row.size : 'medium',
     revealedStats: row.revealed_stats,
+    npcCharacterId: row.npc_character_id,
     updatedAt: row.updated_at,
   };
 }
@@ -110,6 +114,43 @@ export async function getCreature(
     if (gmRow) gm = { stats: gmRow.stats, notes: gmRow.notes, secrets: gmRow.secrets };
   }
   return { ...toCreatureSummary(data), gm };
+}
+
+/**
+ * Libera um NPC de ficha completa na Biblioteca dos jogadores: cria (ou reabre) o cartão público
+ * ligado à ficha, só com nome e linha curta. A ficha em si continua só do mestre.
+ */
+export async function releaseNpcSheet(
+  client: CodexveilClient,
+  campaignId: string,
+  npc: { characterId: string; name: string; subtitle: string },
+): Promise<string> {
+  const { data: existing, error } = await client
+    .from('creatures')
+    .select('id')
+    .eq('campaign_id', campaignId)
+    .eq('npc_character_id', npc.characterId)
+    .maybeSingle();
+  if (error) throw toAppError(error);
+  if (existing) {
+    await setCreatureVisibility(client, existing.id, 'members');
+    return existing.id;
+  }
+  const { data, error: insertError } = await client
+    .from('creatures')
+    .insert({
+      campaign_id: campaignId,
+      kind: 'npc',
+      name: npc.name.slice(0, 120),
+      subtitle: npc.subtitle.slice(0, 200),
+      description: '',
+      visibility: 'members',
+      npc_character_id: npc.characterId,
+    })
+    .select('id')
+    .single();
+  if (insertError) throw toAppError(insertError);
+  return data.id;
 }
 
 /** Blocos de estatísticas de vários registros (somente mestres recebem linhas). */

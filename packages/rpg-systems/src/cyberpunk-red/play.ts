@@ -21,6 +21,7 @@ import {
   type CpD10Result,
 } from './rules';
 import type { CpWeapon, CyberpunkSheet } from './sheet';
+import { cpStatLabels, type CpStat } from './data';
 
 /** Rola a expressão e devolve os valores dos dados; `null` se a rolagem não aconteceu. */
 export type CpRoller = (expression: string, label: string) => Promise<readonly number[] | null>;
@@ -38,6 +39,45 @@ export interface CpCheck {
   target: number | null;
   /** `null` sem DV. */
   success: boolean | null;
+}
+
+/** Uma parcela da conta aberta de um teste (STAT, perícia, Sorte, modificador…). */
+export interface CpRollPart {
+  label: string;
+  value: number;
+}
+
+/** Parcelas de uma perícia: o STAT (pelo nome em português), o nível e cada bônus. */
+export function skillRollParts(skill: {
+  stat: CpStat;
+  label: string;
+  level: number;
+  total: number;
+  bonuses: readonly { source: string; value: number }[];
+}): CpRollPart[] {
+  const bonus = skill.bonuses.reduce((sum, item) => sum + item.value, 0);
+  return [
+    { label: cpStatLabels[skill.stat].name, value: skill.total - skill.level - bonus },
+    { label: skill.label, value: skill.level },
+    ...skill.bonuses.map((item) => ({ label: item.source, value: item.value })),
+  ];
+}
+
+/**
+ * A conta inteira de um teste, para o iniciante ver de onde veio o número:
+ * "Reflexos 7 + Armas Longas 6 + Sorte 2 + 1d10 (8) = 23". No crítico, o segundo d10 aparece
+ * somado (10 + 4) ou subtraído (1 − 3).
+ */
+export function describeCheck(check: Pick<CpCheck, 'dice' | 'critical' | 'total'>, parts: readonly CpRollPart[]): string {
+  const terms = parts
+    .filter((part, index) => index === 0 || part.value !== 0)
+    .map((part, index) =>
+      index === 0
+        ? `${part.label} ${part.value}`
+        : `${part.value < 0 ? '−' : '+'} ${part.label} ${Math.abs(part.value)}`,
+    );
+  const die = check.dice.join(check.critical === 'falha' ? ' − ' : ' + ');
+  return `${terms.join(' ')} + 1d10 (${die}) = ${check.total}`;
 }
 
 /** STAT + perícia + 1d10 contra a DV, com o segundo dado no 10 e no 1 naturais (p. 128-130). */
@@ -432,6 +472,9 @@ export function gmAdjustHumanity(
   change: { current?: number; max?: number; reason?: string },
   at: string = new Date().toISOString(),
 ): CyberpunkSheet {
+  // Motivo obrigatório: sem ele, nada muda (a mesa precisa saber por que a Humanidade mudou).
+  const reason = change.reason?.trim();
+  if (!reason) return sheet;
   const before = { current: sheet.humanity.current, max: humanityMax(sheet) };
   const ceiling = before.max + sheet.humanity.permanentLoss;
   const max = change.max === undefined ? before.max : Math.max(0, Math.min(ceiling, change.max));
@@ -442,8 +485,7 @@ export function gmAdjustHumanity(
   if (current !== before.current) pieces.push(`atual ${before.current} → ${current}`);
   if (max !== before.max) pieces.push(`máxima ${before.max} → ${max}`);
   if (!pieces.length) return sheet;
-  const reason = change.reason?.trim();
-  const text = `${pieces.join('; ')}${reason ? ` · ${reason}` : ''}`.slice(0, 300);
+  const text = `${pieces.join('; ')} · ${reason}`.slice(0, 300);
   return {
     ...sheet,
     humanity: {

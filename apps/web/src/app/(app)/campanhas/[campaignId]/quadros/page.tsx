@@ -15,7 +15,7 @@ export default async function BoardsRedirect({ params, searchParams }: PageProps
   if (campaign.role !== 'gm') notFound();
   const sessions = await listSessions(await createSupabaseServerClient(), campaign.id);
   const target = sessions.find((entry) => entry.status === 'in_progress') ?? [...sessions].sort((a, b) => b.number - a.number)[0];
-  if (!target) redirect(campaignPath(campaign.id, '/sessoes') as Route);
+  if (!target) redirect(campaignPath(campaign.id, '/sessao') as Route);
   const board = typeof query.quadro === 'string' ? `&quadro=${query.quadro}` : '';
   redirect(`${sessionPath(campaign.id, target.id)}/editar?aba=quadro${board}` as Route);
 }

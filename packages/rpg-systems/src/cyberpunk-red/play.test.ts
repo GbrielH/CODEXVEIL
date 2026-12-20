@@ -7,7 +7,10 @@ import {
   buildCpBook,
   buyItem,
   cyberpunkSheetSchema,
+  describeCheck,
   gmAdjustHumanity,
+  skillRollParts,
+  humanityBandsForGm,
   humanityGmLine,
   planAttack,
   reloadWeapon,
@@ -183,12 +186,16 @@ describe('munição e compras', () => {
       text: 'máxima 60 → 55 · trauma',
     });
     // Não passa do teto (EMP × 10 menos o cromo) e a atual acompanha o máximo.
-    const capped = gmAdjustHumanity(lower, { current: 99, max: 80 }, 'x');
+    // Sem motivo, nada muda.
+    expect(gmAdjustHumanity(lower, { current: 10 })).toBe(lower);
+    expect(gmAdjustHumanity(lower, { current: 10, reason: '   ' })).toBe(lower);
+    const capped = gmAdjustHumanity(lower, { current: 99, max: 80, reason: 'terapia' }, 'x');
     expect(capped.humanity.permanentLoss).toBe(0);
     expect(capped.humanity.current).toBe(60);
     expect(capped.humanity.log).toHaveLength(2);
     // Sem mudança real, nada é registrado.
-    expect(gmAdjustHumanity(capped, { current: 60 })).toBe(capped);
+    expect(gmAdjustHumanity(capped, { current: 60, reason: 'nada' })).toBe(capped);
+    expect(humanityBandsForGm(3).map((band) => band.from)).toEqual([30, 14, 7, 4, 2, 0]);
   });
 
   it('a linha do mestre conta −4 por borgware', () => {
@@ -223,5 +230,28 @@ describe('munição e compras', () => {
     const gun = await buyItem(roller().roll, sheet, book, line, 'excelente');
     expect(gun).toMatchObject({ cost: 500 });
     expect(gun!.sheet.weapons.at(-1)!.quality).toBe('excelente');
+  });
+});
+
+describe('conta aberta do teste', () => {
+  it('mostra STAT em português, perícia, Sorte e o d10', () => {
+    const parts = [
+      ...skillRollParts({
+        stat: 'ref',
+        label: 'Armas Longas',
+        level: 6,
+        total: 14,
+        bonuses: [{ source: 'Mira inteligente', value: 1 }],
+      }),
+      { label: 'Sorte', value: 2 },
+      { label: 'Ferimentos', value: -2 },
+    ];
+    expect(parts[0]).toEqual({ label: 'Reflexos', value: 7 });
+    expect(describeCheck({ dice: [8], critical: null, total: 22 }, parts)).toBe(
+      'Reflexos 7 + Armas Longas 6 + Mira inteligente 1 + Sorte 2 − Ferimentos 2 + 1d10 (8) = 22',
+    );
+    expect(describeCheck({ dice: [1, 3], critical: 'falha', total: 12 }, parts.slice(0, 2))).toBe(
+      'Reflexos 7 + Armas Longas 6 + 1d10 (1 − 3) = 12',
+    );
   });
 });

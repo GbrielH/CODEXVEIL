@@ -1,0 +1,1361 @@
+import {
+  addMapToken,
+  createBoard,
+  createCampaign,
+  createCampaignHandout,
+  createCampaignInvite,
+  createCampaignNote,
+  createCreature,
+  createSession,
+  createSessionBlock,
+  createSessionMap,
+  deleteBoard,
+  deleteCampaign,
+  deleteCampaignHandout,
+  deleteCampaignNote,
+  deleteCharacter,
+  deleteCreature,
+  deleteMapToken,
+  deleteSession,
+  deleteSessionBlock,
+  deleteSessionMap,
+  getBoard,
+  getCampaign,
+  getCharacter,
+  getCreature,
+  getOpenEncounter,
+  getSession,
+  getSessionMap,
+  listBoards,
+  listCampaignCharacters,
+  listCampaignHandouts,
+  listCampaignInvites,
+  listCampaignMaps,
+  listCampaignNotes,
+  listCampaignNpcSheets,
+  listCharacterResources,
+  listCreatures,
+  listMapTokens,
+  listMyCampaigns,
+  listMyCharacters,
+  listSessionBlocks,
+  listSessionMaps,
+  listSessions,
+  publishSession,
+  releaseNpcSheet,
+  reorderSessionBlocks,
+  revokeCampaignInvite,
+  saveBoardItems,
+  saveCharacterSheet,
+  setActiveMap,
+  setCampaignHandoutRevealed,
+  setCreatureVisibility,
+  updateBoard,
+  updateCampaign,
+  updateCampaignHandout,
+  updateCampaignNote,
+  updateCreature,
+  updateCreatureGmData,
+  updateMapToken,
+  updateSession,
+  updateSessionBlock,
+  updateSessionMap,
+  type ApiScope,
+  type CampaignDetail,
+  type CodexveilClient,
+  type StoredSessionBlock,
+} from '@codexveil/database';
+import { SHARED_VISIBILITIES, TOKEN_SIZES } from '@codexveil/domain';
+import { findSystem } from '@codexveil/rpg-systems';
+import {
+  CREATURE_KINDS,
+  campaignCreateSchema,
+  campaignUpdateSchema,
+  creatureSchema,
+  inviteCreateSchema,
+  noteSchema,
+  sessionBlockContentSchema,
+  sessionBlockSchema,
+  sessionCreateSchema,
+  sessionUpdateSchema,
+  uuidSchema,
+} from '@codexveil/validation';
+import { z } from 'zod';
+import { parseBoardItems } from '@/components/boards/board-items';
+import { createCharacterFromApi } from '@/lib/api/characters';
+import { siteUrl } from '@/lib/env';
+import type { ApiContext } from './auth';
+import { ApiError, invalid, notFound, paginate, parseWith } from './http';
+
+export type ApiMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+
+export interface ApiCall {
+  context: ApiContext;
+  params: Record<string, string>;
+  query: URLSearchParams;
+  body: unknown;
+}
+
+export interface ApiReply {
+  status?: number;
+  body: unknown;
+  /** Id do alvo para o registro de auditoria (quando a rota cria algo). */
+  targetId?: string;
+}
+
+export interface ApiRoute {
+  method: ApiMethod;
+  path: string;
+  /** Permissão exigida; `null` = qualquer chave válida. */
+  scope: ApiScope | null;
+  handler: (call: ApiCall) => Promise<ApiReply>;
+  /** Registro de auditoria: ação e tipo do alvo (o id vem do parâmetro `:id` ou da resposta). */
+  audit?: { action: string; target: string };
+}
+
+// --- Ajudantes ----------------------------------------------------------------------------------
+
+const id = (call: ApiCall, name = 'id') => {
+  const value = call.params[name] ?? '';
+  if (!uuidSchema.safeParse(value).success) throw notFound();
+  return value;
+};
+
+const ok = (body: unknown, status = 200, targetId?: string): ApiReply => ({
+  status,
+  body,
+  ...(targetId ? { targetId } : {}),
+});
+
+const bodyObject = (body: unknown): Record<string, unknown> => {
+  if (!body || typeof body !== 'object' || Array.isArray(body))
+    throw invalid('Mande um objeto JSON no corpo.');
+  return body as Record<string, unknown>;
+};
+
+async function campaignOf(call: ApiCall, campaignId = id(call)): Promise<CampaignDetail> {
+  const campaign = await getCampaign(call.context.client, campaignId, call.context.userId);
+  if (!campaign) throw notFound('a campanha');
+  return campaign;
+}
+
+const isGm = (campaign: CampaignDetail) => campaign.role !== 'player';
+
+async function sessionOf(client: CodexveilClient, sessionId: string) {
+  const session = await getSession(client, sessionId);
+  if (!session) throw notFound('a sessão');
+  return session;
+}
+
+const versionSchema = z
+  .number({ error: 'Mande a `versao` atual (leia o recurso antes).' })
+  .int()
+  .min(0);
+
+/**
+ * Números que a tela esconde de quem não é dono nem mestre (decisão do responsável: a Humanidade do
+ * Cyberpunk é segredo). Jogador lendo a ficha de outro jogador recebe a ficha sem eles.
+ */
+export function hideFromOtherPlayers(systemId: string, sheet: unknown): unknown {
+  if (systemId !== 'cyberpunk-red' || !sheet || typeof sheet !== 'object') return sheet;
+  const { humanity: _hidden, ...rest } = sheet as Record<string, unknown>;
+  const cyberware = Array.isArray(rest.cyberware)
+    ? rest.cyberware.map((piece: unknown) => {
+        if (!piece || typeof piece !== 'object') return piece;
+        const { humanityLost: _lost, ...visible } = piece as Record<string, unknown>;
+        return visible;
+      })
+    : rest.cyberware;
+  return { ...rest, ...(cyberware === undefined ? {} : { cyberware }) };
+}
+
+/** Selo de privacidade das anotações, igual ao da tela. */
+const NOTE_SEAL = { author: 'Só você', gm: 'Só mestre', members: 'Compartilhada' } as const;
+
+// --- Rotas --------------------------------------------------------------------------------------
+
+const routes: ApiRoute[] = [];
+const route = (definition: ApiRoute) => routes.push(definition);
+
+// Quem é a chave (o "Testar conexão" do assistente e do Muse).
+route({
+  method: 'GET',
+  path: 'whoami',
+  scope: null,
+  handler: ({ context }) =>
+    Promise.resolve(
+      ok({
+        dono: { id: context.userId, nome: context.userName },
+        chave: {
+          id: context.key.id,
+          nome: context.key.name,
+          prefixo: context.key.prefix,
+          permissoes: context.key.scopes,
+          criada_em: context.key.createdAt,
+          expira_em: context.key.expiresAt,
+          primeiro_uso_em: context.key.firstUsedAt,
+        },
+      }),
+    ),
+});
+
+// Campanhas ---------------------------------------------------------------------------------------
+
+route({
+  method: 'GET',
+  path: 'campanhas',
+  scope: 'ler',
+  handler: async ({ context, query }) =>
+    ok(paginate(await listMyCampaigns(context.client, context.userId), query)),
+});
+
+route({
+  method: 'POST',
+  path: 'campanhas',
+  scope: 'campanhas',
+  audit: { action: 'campanha.criar', target: 'campanha' },
+  handler: async (call) => {
+    const input = parseWith(campaignCreateSchema, call.body);
+    const campaignId = await createCampaign(call.context.client, input);
+    return ok(await campaignOf(call, campaignId), 201, campaignId);
+  },
+});
+
+route({
+  method: 'GET',
+  path: 'campanhas/:id',
+  scope: 'ler',
+  handler: async (call) => ok(await campaignOf(call)),
+});
+
+route({
+  method: 'PATCH',
+  path: 'campanhas/:id',
+  scope: 'campanhas',
+  audit: { action: 'campanha.editar', target: 'campanha' },
+  handler: async (call) => {
+    const current = await campaignOf(call);
+    const body = bodyObject(call.body);
+    const input = parseWith(campaignUpdateSchema, {
+      name: current.name,
+      description: current.description,
+      partySheetsVisible: current.settings.partySheetsVisible,
+      playersCanEditSheets: current.settings.playersCanEditSheets,
+      ...body,
+    });
+    await updateCampaign(call.context.client, current.id, input);
+    return ok(await campaignOf(call));
+  },
+});
+
+route({
+  method: 'DELETE',
+  path: 'campanhas/:id',
+  scope: 'campanhas',
+  audit: { action: 'campanha.apagar', target: 'campanha' },
+  handler: async (call) => {
+    const current = await campaignOf(call);
+    // A tela pede para digitar o nome; a API pede o nome em `?confirmar=`.
+    if (call.query.get('confirmar') !== current.name)
+      throw invalid(
+        'Apagar a campanha não tem volta. Para confirmar, mande o nome exato dela em `?confirmar=`.',
+        'confirmar',
+      );
+    await deleteCampaign(call.context.client, current.id);
+    return ok(null, 204);
+  },
+});
+
+route({
+  method: 'GET',
+  path: 'campanhas/:id/convites',
+  scope: 'ler',
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    const invites = await listCampaignInvites(call.context.client, campaign.id, { limit: 200 });
+    return ok(paginate(invites, call.query));
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'campanhas/:id/convites',
+  scope: 'campanhas',
+  audit: { action: 'convite.criar', target: 'convite' },
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    const input = parseWith(inviteCreateSchema, call.body);
+    const invite = await createCampaignInvite(call.context.client, campaign.id, input);
+    return ok(
+      { id: invite.id, codigo: invite.code, link: `${siteUrl()}/convite/${invite.code}` },
+      201,
+      invite.id,
+    );
+  },
+});
+
+route({
+  method: 'DELETE',
+  path: 'convites/:id',
+  scope: 'campanhas',
+  audit: { action: 'convite.revogar', target: 'convite' },
+  handler: async (call) => {
+    await revokeCampaignInvite(call.context.client, id(call));
+    return ok(null, 204);
+  },
+});
+
+// Sessões e roteiro -------------------------------------------------------------------------------
+
+route({
+  method: 'GET',
+  path: 'campanhas/:id/sessoes',
+  scope: 'ler',
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    return ok(paginate(await listSessions(call.context.client, campaign.id), call.query));
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'campanhas/:id/sessoes',
+  scope: 'sessoes',
+  audit: { action: 'sessao.criar', target: 'sessao' },
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    const input = parseWith(sessionCreateSchema, call.body);
+    const sessionId = await createSession(call.context.client, campaign.id, input);
+    return ok(await sessionOf(call.context.client, sessionId), 201, sessionId);
+  },
+});
+
+route({
+  method: 'GET',
+  path: 'sessoes/:id',
+  scope: 'ler',
+  handler: async (call) => ok(await sessionOf(call.context.client, id(call))),
+});
+
+route({
+  method: 'PATCH',
+  path: 'sessoes/:id',
+  scope: 'sessoes',
+  audit: { action: 'sessao.editar', target: 'sessao' },
+  handler: async (call) => {
+    const current = await sessionOf(call.context.client, id(call));
+    const { versao, ...body } = bodyObject(call.body);
+    const version = parseWith(versionSchema, versao ?? current.version);
+    const input = parseWith(sessionUpdateSchema, {
+      title: current.title,
+      scheduledAt: current.scheduledAt,
+      isPublished: current.isPublished,
+      mode: current.mode,
+      physicalDice: current.physicalDice,
+      recap: current.recap,
+      ...body,
+    });
+    await updateSession(call.context.client, current.id, version, input);
+    return ok(await sessionOf(call.context.client, current.id));
+  },
+});
+
+route({
+  method: 'DELETE',
+  path: 'sessoes/:id',
+  scope: 'sessoes',
+  audit: { action: 'sessao.apagar', target: 'sessao' },
+  handler: async (call) => {
+    const current = await sessionOf(call.context.client, id(call));
+    await deleteSession(call.context.client, current.id);
+    return ok(null, 204);
+  },
+});
+
+route({
+  method: 'GET',
+  path: 'sessoes/:id/roteiro',
+  scope: 'ler',
+  handler: async (call) => {
+    const session = await sessionOf(call.context.client, id(call));
+    return ok(paginate(await listSessionBlocks(call.context.client, session.id), call.query));
+  },
+});
+
+const newBlockSchema = z.object({
+  visibility: z.enum(SHARED_VISIBILITIES).default('gm'),
+  content: sessionBlockContentSchema,
+  /** "Para liberar na mesa" (aparece no painel de liberar sem pedir confirmação). */
+  revealable: z.boolean().default(false),
+  /** Posição no roteiro; sem ela, o bloco entra no fim. */
+  position: z.number().int().min(0).optional(),
+});
+
+/** Liberar bloco não marcado pede confirmação explícita, como o painel da tela. */
+function checkUnmarked(blocks: readonly StoredSessionBlock[], confirmed: unknown) {
+  const unmarked = blocks.filter((block) => !block.revealable);
+  if (unmarked.length && confirmed !== true)
+    throw invalid(
+      `${unmarked.length === 1 ? 'Um trecho não está marcado' : `${unmarked.length} trechos não estão marcados`} "Para liberar na mesa": era roteiro só do mestre. Para liberar mesmo assim, mande \`"confirmar_nao_marcados": true\`.`,
+      'confirmar_nao_marcados',
+    );
+}
+
+route({
+  method: 'POST',
+  path: 'sessoes/:id/roteiro',
+  scope: 'sessoes',
+  audit: { action: 'roteiro.criar_bloco', target: 'bloco' },
+  handler: async (call) => {
+    const session = await sessionOf(call.context.client, id(call));
+    const body = bodyObject(call.body);
+    const input = parseWith(newBlockSchema, body);
+    parseWith(sessionBlockSchema, { visibility: input.visibility, content: input.content });
+    if (input.visibility === 'members' && !input.revealable && body.confirmar_nao_marcados !== true)
+      checkUnmarked([{ revealable: false } as StoredSessionBlock], body.confirmar_nao_marcados);
+    const existing = await listSessionBlocks(call.context.client, session.id);
+    const position =
+      input.position ?? existing.reduce((max, block) => Math.max(max, block.position + 1), 0);
+    let block = await createSessionBlock(call.context.client, {
+      sessionId: session.id,
+      campaignId: session.campaignId,
+      position,
+      visibility: input.visibility,
+      content: input.content,
+    });
+    if (input.revealable)
+      block = await updateSessionBlock(call.context.client, block.id, { revealable: true });
+    return ok(block, 201, block.id);
+  },
+});
+
+async function blockOf(client: CodexveilClient, blockId: string) {
+  const { data, error } = await client
+    .from('session_blocks')
+    .select('id, session_id')
+    .eq('id', blockId)
+    .maybeSingle();
+  if (error || !data) throw notFound('o bloco');
+  const blocks = await listSessionBlocks(client, data.session_id);
+  const block = blocks.find((entry) => entry.id === blockId);
+  if (!block) throw notFound('o bloco');
+  return block;
+}
+
+route({
+  method: 'PATCH',
+  path: 'roteiro/:id',
+  scope: 'sessoes',
+  audit: { action: 'roteiro.editar_bloco', target: 'bloco' },
+  handler: async (call) => {
+    const current = await blockOf(call.context.client, id(call));
+    const body = bodyObject(call.body);
+    const patch = parseWith(newBlockSchema.partial(), body);
+    const visibility = patch.visibility ?? current.visibility;
+    const content = patch.content ?? current.content;
+    if (content) parseWith(sessionBlockSchema, { visibility, content });
+    const revealable = patch.revealable ?? current.revealable;
+    if (visibility === 'members' && current.visibility !== 'members' && !revealable)
+      checkUnmarked([current], body.confirmar_nao_marcados);
+    const block = await updateSessionBlock(call.context.client, current.id, {
+      ...(patch.visibility ? { visibility: patch.visibility } : {}),
+      ...(patch.content ? { content: patch.content } : {}),
+      ...(patch.revealable === undefined ? {} : { revealable: patch.revealable }),
+      ...(patch.position === undefined ? {} : { position: patch.position }),
+    });
+    return ok(block);
+  },
+});
+
+route({
+  method: 'DELETE',
+  path: 'roteiro/:id',
+  scope: 'sessoes',
+  audit: { action: 'roteiro.apagar_bloco', target: 'bloco' },
+  handler: async (call) => {
+    const current = await blockOf(call.context.client, id(call));
+    await deleteSessionBlock(call.context.client, current.id);
+    return ok(null, 204);
+  },
+});
+
+route({
+  method: 'PUT',
+  path: 'sessoes/:id/roteiro/ordem',
+  scope: 'sessoes',
+  audit: { action: 'roteiro.reordenar', target: 'sessao' },
+  handler: async (call) => {
+    const session = await sessionOf(call.context.client, id(call));
+    const { ids } = parseWith(z.object({ ids: z.array(uuidSchema).min(1).max(500) }), call.body);
+    const blocks = await listSessionBlocks(call.context.client, session.id);
+    const known = new Set(blocks.map((block) => block.id));
+    if (ids.length !== blocks.length || ids.some((blockId) => !known.has(blockId)))
+      throw invalid(
+        'Mande todos os ids dos blocos desta sessão, uma vez cada, na nova ordem.',
+        'ids',
+      );
+    await reorderSessionBlocks(call.context.client, session.id, ids);
+    return ok(await listSessionBlocks(call.context.client, session.id));
+  },
+});
+
+const releaseSchema = z.object({ blocos: z.array(uuidSchema).min(1).max(200) });
+
+route({
+  method: 'POST',
+  path: 'sessoes/:id/liberar',
+  scope: 'sessoes',
+  audit: { action: 'roteiro.liberar', target: 'sessao' },
+  handler: async (call) => {
+    const session = await sessionOf(call.context.client, id(call));
+    const body = bodyObject(call.body);
+    const { blocos } = parseWith(releaseSchema, body);
+    const all = await listSessionBlocks(call.context.client, session.id);
+    const chosen = blocos.map((blockId) => {
+      const block = all.find((entry) => entry.id === blockId);
+      if (!block) throw notFound(`o bloco ${blockId} nesta sessão`);
+      if (block.type === 'gm_note' || block.type === 'divider')
+        throw invalid('Notas privadas do mestre e separadores não são liberados.', 'blocos');
+      return block;
+    });
+    checkUnmarked(
+      chosen.filter((block) => block.visibility !== 'members'),
+      body.confirmar_nao_marcados,
+    );
+    const library: string[] = [];
+    for (const block of chosen) {
+      if (block.visibility !== 'members')
+        await updateSessionBlock(call.context.client, block.id, { visibility: 'members' });
+      // NPC/inimigo citado no trecho entra na Biblioteca dos jogadores junto, como na tela.
+      const creatureId =
+        (block.content?.type === 'npc_ref' || block.content?.type === 'monster_ref') &&
+        block.content.data.creatureId
+          ? block.content.data.creatureId
+          : null;
+      if (creatureId) {
+        try {
+          await setCreatureVisibility(call.context.client, creatureId, 'members');
+          library.push(creatureId);
+        } catch {
+          // Sem a permissão de biblioteca ou registro apagado: o trecho já foi liberado.
+        }
+      }
+    }
+    // Os jogadores só enxergam sessões publicadas: liberar publica, como na tela.
+    if (!session.isPublished) await publishSession(call.context.client, session.id);
+    return ok({ liberados: chosen.map((block) => block.id), biblioteca_liberada: library });
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'sessoes/:id/ocultar',
+  scope: 'sessoes',
+  audit: { action: 'roteiro.ocultar', target: 'sessao' },
+  handler: async (call) => {
+    const session = await sessionOf(call.context.client, id(call));
+    const { blocos } = parseWith(releaseSchema, call.body);
+    const all = await listSessionBlocks(call.context.client, session.id);
+    for (const blockId of blocos) {
+      const block = all.find((entry) => entry.id === blockId);
+      if (!block) throw notFound(`o bloco ${blockId} nesta sessão`);
+      if (block.visibility !== 'gm')
+        await updateSessionBlock(call.context.client, block.id, { visibility: 'gm' });
+    }
+    return ok({ ocultados: blocos });
+  },
+});
+
+// Quadros (a mesma estrutura de itens da tela) -----------------------------------------------------
+
+function boardItemsFrom(raw: unknown) {
+  if (!Array.isArray(raw)) throw invalid('Mande `itens` como uma lista.', 'itens');
+  if (raw.length > 1000) throw invalid('Um quadro aceita até 1000 itens.', 'itens');
+  const items = parseBoardItems(raw);
+  if (items.length !== raw.length) {
+    const kept = new Set(items.map((item) => item.id));
+    const index = raw.findIndex((entry) => {
+      const itemId = (entry as { id?: unknown } | null)?.id;
+      return typeof itemId !== 'string' || !kept.has(itemId);
+    });
+    throw invalid(
+      `O item ${index} do quadro não segue o formato da tela (note, text, frame, image ou arrow entre itens que existem). Veja docs/API.md.`,
+      `itens.${index}`,
+    );
+  }
+  return items;
+}
+
+route({
+  method: 'GET',
+  path: 'sessoes/:id/quadros',
+  scope: 'ler',
+  handler: async (call) => {
+    const session = await sessionOf(call.context.client, id(call));
+    return ok(
+      paginate(await listBoards(call.context.client, session.campaignId, session.id), call.query),
+    );
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'sessoes/:id/quadros',
+  scope: 'sessoes',
+  audit: { action: 'quadro.criar', target: 'quadro' },
+  handler: async (call) => {
+    const session = await sessionOf(call.context.client, id(call));
+    const body = bodyObject(call.body);
+    const { titulo } = parseWith(
+      z.object({ titulo: z.string().trim().min(1, 'Dê um título ao quadro.').max(120) }),
+      body,
+    );
+    const items = body.itens === undefined ? [] : boardItemsFrom(body.itens);
+    const boardId = await createBoard(call.context.client, session.campaignId, session.id, titulo);
+    if (items.length) {
+      const board = await getBoard(call.context.client, boardId);
+      await saveBoardItems(call.context.client, boardId, items, board?.version ?? 0);
+    }
+    return ok(await getBoard(call.context.client, boardId), 201, boardId);
+  },
+});
+
+route({
+  method: 'GET',
+  path: 'quadros/:id',
+  scope: 'ler',
+  handler: async (call) => {
+    const board = await getBoard(call.context.client, id(call));
+    if (!board) throw notFound('o quadro');
+    return ok({ ...board, items: parseBoardItems(board.items) });
+  },
+});
+
+route({
+  method: 'PUT',
+  path: 'quadros/:id',
+  scope: 'sessoes',
+  audit: { action: 'quadro.editar', target: 'quadro' },
+  handler: async (call) => {
+    const board = await getBoard(call.context.client, id(call));
+    if (!board) throw notFound('o quadro');
+    const body = bodyObject(call.body);
+    const version = parseWith(versionSchema, body.versao);
+    if (body.titulo !== undefined) {
+      const { titulo } = parseWith(z.object({ titulo: z.string().trim().min(1).max(120) }), body);
+      await updateBoard(call.context.client, board.id, { title: titulo });
+    }
+    if (body.itens !== undefined)
+      await saveBoardItems(call.context.client, board.id, boardItemsFrom(body.itens), version);
+    const saved = await getBoard(call.context.client, board.id);
+    return ok(saved ? { ...saved, items: parseBoardItems(saved.items) } : null);
+  },
+});
+
+route({
+  method: 'DELETE',
+  path: 'quadros/:id',
+  scope: 'sessoes',
+  audit: { action: 'quadro.apagar', target: 'quadro' },
+  handler: async (call) => {
+    const board = await getBoard(call.context.client, id(call));
+    if (!board) throw notFound('o quadro');
+    await deleteBoard(call.context.client, board.id);
+    return ok(null, 204);
+  },
+});
+
+// Biblioteca: NPCs e monstros -----------------------------------------------------------------------
+
+const gmFieldsSchema = z.object({
+  notas: z.string().max(8000).optional(),
+  segredos: z.string().max(8000).optional(),
+  /** Bloco de estatísticas no formato do sistema da campanha (validado pelo módulo do sistema). */
+  ficha: z.unknown().optional(),
+});
+
+function statBlockFor(campaign: CampaignDetail, raw: unknown) {
+  const system = findSystem(campaign.systemId);
+  if (!system) throw invalid('O sistema da campanha não aceita ficha de NPC.');
+  try {
+    return system.parseStatBlock(raw);
+  } catch {
+    throw invalid(
+      'A ficha do NPC não segue o formato do sistema da campanha. Leia um NPC criado pela tela para ver o formato.',
+      'mestre.ficha',
+    );
+  }
+}
+
+route({
+  method: 'GET',
+  path: 'campanhas/:id/npcs',
+  scope: 'ler',
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    const kind = call.query.get('tipo');
+    if (kind !== null && !(CREATURE_KINDS as readonly string[]).includes(kind))
+      throw invalid('Use `tipo=npc` ou `tipo=monster`.', 'tipo');
+    const items = await listCreatures(
+      call.context.client,
+      campaign.id,
+      (kind as (typeof CREATURE_KINDS)[number] | null) ?? undefined,
+    );
+    return ok(paginate(items, call.query));
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'campanhas/:id/npcs',
+  scope: 'biblioteca',
+  audit: { action: 'npc.criar', target: 'npc' },
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    const { mestre, ...body } = bodyObject(call.body);
+    const input = parseWith(creatureSchema, { kind: 'npc', size: 'medium', ...body });
+    const gm = parseWith(gmFieldsSchema, mestre ?? {});
+    const stats = gm.ficha === undefined ? undefined : statBlockFor(campaign, gm.ficha);
+    const creatureId = await createCreature(call.context.client, campaign.id, input);
+    if (stats !== undefined || gm.notas || gm.segredos)
+      await updateCreatureGmData(call.context.client, creatureId, {
+        stats: (stats ?? {}) as never,
+        notes: gm.notas ?? '',
+        secrets: gm.segredos ?? '',
+      });
+    return ok(await getCreature(call.context.client, creatureId, true), 201, creatureId);
+  },
+});
+
+route({
+  method: 'GET',
+  path: 'npcs/:id',
+  scope: 'ler',
+  handler: async (call) => {
+    // O segredo do mestre só vem para quem é mestre: o RLS esconde o resto.
+    const creature = await getCreature(call.context.client, id(call), true);
+    if (!creature) throw notFound('o NPC');
+    return ok(creature);
+  },
+});
+
+route({
+  method: 'PATCH',
+  path: 'npcs/:id',
+  scope: 'biblioteca',
+  audit: { action: 'npc.editar', target: 'npc' },
+  handler: async (call) => {
+    const current = await getCreature(call.context.client, id(call), true);
+    if (!current) throw notFound('o NPC');
+    const { mestre, ...body } = bodyObject(call.body);
+    if (Object.keys(body).length) {
+      const input = parseWith(creatureSchema.omit({ kind: true }), {
+        name: current.name,
+        subtitle: current.subtitle,
+        description: current.description,
+        visibility: current.visibility,
+        size: current.size,
+        ...body,
+      });
+      await updateCreature(call.context.client, current.id, input);
+    }
+    if (mestre !== undefined) {
+      const gm = parseWith(gmFieldsSchema, mestre);
+      const campaign = await campaignOf(call, current.campaignId);
+      const stats =
+        gm.ficha === undefined ? (current.gm?.stats ?? {}) : statBlockFor(campaign, gm.ficha);
+      await updateCreatureGmData(call.context.client, current.id, {
+        stats: stats as never,
+        notes: gm.notas ?? current.gm?.notes ?? '',
+        secrets: gm.segredos ?? current.gm?.secrets ?? '',
+      });
+    }
+    return ok(await getCreature(call.context.client, current.id, true));
+  },
+});
+
+route({
+  method: 'DELETE',
+  path: 'npcs/:id',
+  scope: 'biblioteca',
+  audit: { action: 'npc.apagar', target: 'npc' },
+  handler: async (call) => {
+    const current = await getCreature(call.context.client, id(call), false);
+    if (!current) throw notFound('o NPC');
+    await deleteCreature(call.context.client, current.id);
+    return ok(null, 204);
+  },
+});
+
+for (const [verb, visibility] of [
+  ['liberar', 'members'],
+  ['ocultar', 'gm'],
+] as const)
+  route({
+    method: 'POST',
+    path: `npcs/:id/${verb}`,
+    scope: 'biblioteca',
+    audit: { action: `npc.${verb}`, target: 'npc' },
+    handler: async (call) => {
+      const current = await getCreature(call.context.client, id(call), false);
+      if (!current) throw notFound('o NPC');
+      await setCreatureVisibility(call.context.client, current.id, visibility);
+      return ok(await getCreature(call.context.client, current.id, true));
+    },
+  });
+
+// NPC de ficha completa: criado em POST /personagens com `npcCampaignId`; aqui lista e libera.
+route({
+  method: 'GET',
+  path: 'campanhas/:id/npcs-ficha',
+  scope: 'ler',
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    return ok(paginate(await listCampaignNpcSheets(call.context.client, campaign.id), call.query));
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'campanhas/:id/npcs-ficha/:personagem/liberar',
+  scope: 'biblioteca',
+  audit: { action: 'npc_ficha.liberar', target: 'personagem' },
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    if (!isGm(campaign)) throw new ApiError(403, 'sem_permissao', 'Só o mestre libera NPCs.');
+    const characterId = id(call, 'personagem');
+    const sheets = await listCampaignNpcSheets(call.context.client, campaign.id);
+    const npc = sheets.find((entry) => entry.id === characterId);
+    if (!npc) throw notFound('a ficha de NPC nesta campanha');
+    const creatureId = await releaseNpcSheet(call.context.client, campaign.id, {
+      characterId,
+      name: npc.name,
+      subtitle: '',
+    });
+    return ok({ npc_id: creatureId, personagem_id: characterId }, 200, characterId);
+  },
+});
+
+// Mapas ------------------------------------------------------------------------------------------
+
+const fogRect = z.tuple([
+  z.number().int().min(0),
+  z.number().int().min(0),
+  z.number().int().min(1),
+  z.number().int().min(1),
+]);
+const mapPatchSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Dê um nome ao mapa.').max(80),
+    cols: z.number().int().min(4).max(200),
+    rows: z.number().int().min(4).max(200),
+    showGrid: z.boolean(),
+    fogEnabled: z.boolean(),
+    fogRevealed: z.array(fogRect).max(2000),
+    fogAutoReveal: z.boolean(),
+    lineOfSight: z.boolean(),
+  })
+  .partial()
+  .strict();
+
+route({
+  method: 'GET',
+  path: 'campanhas/:id/mapas',
+  scope: 'ler',
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    return ok(paginate(await listCampaignMaps(call.context.client, campaign.id), call.query));
+  },
+});
+
+route({
+  method: 'GET',
+  path: 'sessoes/:id/mapas',
+  scope: 'ler',
+  handler: async (call) => {
+    const session = await sessionOf(call.context.client, id(call));
+    return ok(paginate(await listSessionMaps(call.context.client, session.id), call.query));
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'sessoes/:id/mapas',
+  scope: 'mapas',
+  audit: { action: 'mapa.criar', target: 'mapa' },
+  handler: async (call) => {
+    const session = await sessionOf(call.context.client, id(call));
+    const input = parseWith(
+      z.object({
+        name: z.string().trim().min(1, 'Dê um nome ao mapa.').max(80),
+        cols: z.number().int().min(4).max(200).default(30),
+        rows: z.number().int().min(4).max(200).default(20),
+      }),
+      call.body,
+    );
+    const mapId = await createSessionMap(call.context.client, {
+      campaignId: session.campaignId,
+      sessionId: session.id,
+      ...input,
+    });
+    return ok(await getSessionMap(call.context.client, mapId), 201, mapId);
+  },
+});
+
+async function mapOf(client: CodexveilClient, mapId: string) {
+  const map = await getSessionMap(client, mapId);
+  if (!map) throw notFound('o mapa');
+  return map;
+}
+
+route({
+  method: 'GET',
+  path: 'mapas/:id',
+  scope: 'ler',
+  handler: async (call) => {
+    const map = await mapOf(call.context.client, id(call));
+    return ok({ ...map, tokens: await listMapTokens(call.context.client, map.id) });
+  },
+});
+
+route({
+  method: 'PATCH',
+  path: 'mapas/:id',
+  scope: 'mapas',
+  audit: { action: 'mapa.editar', target: 'mapa' },
+  handler: async (call) => {
+    const map = await mapOf(call.context.client, id(call));
+    const patch = parseWith(mapPatchSchema, call.body);
+    const cols = patch.cols ?? map.cols;
+    const rows = patch.rows ?? map.rows;
+    if (patch.fogRevealed?.some(([x, y, w, h]) => x + w > cols || y + h > rows))
+      throw invalid('Uma área revelada passa da borda do mapa.', 'fogRevealed');
+    await updateSessionMap(call.context.client, map.id, patch);
+    return ok(await mapOf(call.context.client, map.id));
+  },
+});
+
+route({
+  method: 'DELETE',
+  path: 'mapas/:id',
+  scope: 'mapas',
+  audit: { action: 'mapa.apagar', target: 'mapa' },
+  handler: async (call) => {
+    const map = await mapOf(call.context.client, id(call));
+    await deleteSessionMap(call.context.client, map.id);
+    return ok(null, 204);
+  },
+});
+
+route({
+  method: 'PUT',
+  path: 'campanhas/:id/mapa-ativo',
+  scope: 'mapas',
+  audit: { action: 'mapa.ativar', target: 'campanha' },
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    const { mapa_id: mapId } = parseWith(z.object({ mapa_id: uuidSchema.nullable() }), call.body);
+    if (mapId) {
+      const map = await mapOf(call.context.client, mapId);
+      if (map.campaignId !== campaign.id) throw notFound('o mapa nesta campanha');
+    }
+    await setActiveMap(call.context.client, campaign.id, mapId);
+    return ok({ mapa_ativo: mapId });
+  },
+});
+
+const tokenSchema = z.object({
+  kind: z.enum(['character', 'creature', 'marker']),
+  characterId: uuidSchema.nullable().optional(),
+  creatureId: uuidSchema.nullable().optional(),
+  label: z.string().trim().min(1, 'Dê um nome ao token.').max(60),
+  x: z.number().int().min(0),
+  y: z.number().int().min(0),
+  size: z.enum(TOKEN_SIZES).default('medium'),
+  isHidden: z.boolean().default(false),
+});
+
+route({
+  method: 'POST',
+  path: 'mapas/:id/tokens',
+  scope: 'mapas',
+  audit: { action: 'token.criar', target: 'token' },
+  handler: async (call) => {
+    const map = await mapOf(call.context.client, id(call));
+    const input = parseWith(tokenSchema, call.body);
+    if (input.kind === 'character' && !input.characterId)
+      throw invalid('Token de personagem precisa do `characterId`.', 'characterId');
+    if (input.kind === 'creature' && !input.creatureId)
+      throw invalid('Token de NPC precisa do `creatureId`.', 'creatureId');
+    if (input.x >= map.cols || input.y >= map.rows)
+      throw invalid('A posição fica fora do mapa.', 'x');
+    const tokenId = await addMapToken(call.context.client, {
+      mapId: map.id,
+      campaignId: map.campaignId,
+      ...input,
+    });
+    const tokens = await listMapTokens(call.context.client, map.id);
+    return ok(tokens.find((token) => token.id === tokenId) ?? { id: tokenId }, 201, tokenId);
+  },
+});
+
+route({
+  method: 'PATCH',
+  path: 'tokens/:id',
+  scope: 'mapas',
+  audit: { action: 'token.editar', target: 'token' },
+  handler: async (call) => {
+    const patch = parseWith(
+      tokenSchema
+        .pick({ label: true, x: true, y: true, size: true, isHidden: true })
+        .partial()
+        .strict(),
+      call.body,
+    );
+    await updateMapToken(call.context.client, id(call), patch);
+    return ok({ id: id(call), ...patch });
+  },
+});
+
+route({
+  method: 'DELETE',
+  path: 'tokens/:id',
+  scope: 'mapas',
+  audit: { action: 'token.apagar', target: 'token' },
+  handler: async (call) => {
+    await deleteMapToken(call.context.client, id(call));
+    return ok(null, 204);
+  },
+});
+
+// Personagens ------------------------------------------------------------------------------------
+
+route({
+  method: 'GET',
+  path: 'personagens',
+  scope: 'ler',
+  handler: async ({ context, query }) =>
+    ok(paginate(await listMyCharacters(context.client, context.userId), query)),
+});
+
+route({
+  method: 'GET',
+  path: 'campanhas/:id/personagens',
+  scope: 'ler',
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    const characters = await listCampaignCharacters(call.context.client, campaign.id);
+    const visible = characters.map((character) =>
+      isGm(campaign) || character.ownerId === call.context.userId
+        ? character
+        : { ...character, sheet: hideFromOtherPlayers(character.systemId, character.sheet) },
+    );
+    return ok(paginate(visible, call.query));
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'personagens',
+  scope: 'personagens',
+  audit: { action: 'personagem.criar', target: 'personagem' },
+  handler: async (call) => {
+    const characterId = await createCharacterFromApi(call.context, call.body);
+    const character = await getCharacter(call.context.client, characterId, call.context.userId);
+    return ok(character, 201, characterId);
+  },
+});
+
+route({
+  method: 'GET',
+  path: 'personagens/:id',
+  scope: 'ler',
+  handler: async (call) => {
+    const character = await getCharacter(call.context.client, id(call), call.context.userId);
+    if (!character) throw notFound('o personagem');
+    const gmView = character.viewer.membership?.role === 'gm';
+    return ok({
+      ...character,
+      // O dono e o mestre veem a ficha inteira; outro jogador, sem os números escondidos.
+      sheet:
+        character.viewer.isOwner || gmView
+          ? character.sheet
+          : hideFromOtherPlayers(character.systemId, character.sheet),
+      resources: await listCharacterResources(call.context.client, character.id),
+    });
+  },
+});
+
+route({
+  method: 'PATCH',
+  path: 'personagens/:id',
+  scope: 'personagens',
+  audit: { action: 'personagem.editar', target: 'personagem' },
+  handler: async (call) => {
+    const character = await getCharacter(call.context.client, id(call), call.context.userId);
+    if (!character) throw notFound('o personagem');
+    const body = bodyObject(call.body);
+    const version = parseWith(versionSchema, body.versao);
+    const patch: { name?: string; sheet?: unknown } = {};
+    if (body.nome !== undefined)
+      patch.name = parseWith(
+        z.string().trim().min(1, 'O nome não pode ficar vazio.').max(80),
+        body.nome,
+      );
+    if (body.ficha !== undefined) {
+      const system = findSystem(character.systemId);
+      if (!system) throw invalid('Sistema desconhecido.');
+      try {
+        patch.sheet = system.parseSheet(body.ficha);
+      } catch {
+        throw invalid(
+          'A ficha não segue o formato do sistema. Leia o personagem, mude só o que precisa e mande a ficha inteira de volta.',
+          'ficha',
+        );
+      }
+    }
+    if (!Object.keys(patch).length) throw invalid('Mande `nome` e/ou `ficha` para editar.');
+    const result = await saveCharacterSheet(call.context.client, character.id, version, patch);
+    return ok({ id: character.id, resultado: result });
+  },
+});
+
+route({
+  method: 'DELETE',
+  path: 'personagens/:id',
+  scope: 'personagens',
+  audit: { action: 'personagem.apagar', target: 'personagem' },
+  handler: async (call) => {
+    const character = await getCharacter(call.context.client, id(call), call.context.userId);
+    if (!character) throw notFound('o personagem');
+    if (!character.viewer.isOwner)
+      throw new ApiError(403, 'sem_permissao', 'Só o dono apaga o personagem.');
+    await deleteCharacter(call.context.client, character.id);
+    return ok(null, 204);
+  },
+});
+
+// Anotações (individuais, como na tela) ----------------------------------------------------------
+
+const withSeal = <T extends { visibility: keyof typeof NOTE_SEAL }>(note: T) => ({
+  ...note,
+  selo: NOTE_SEAL[note.visibility],
+});
+
+route({
+  method: 'GET',
+  path: 'campanhas/:id/anotacoes',
+  scope: 'ler',
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    const notes = await listCampaignNotes(call.context.client, campaign.id, { limit: 500 });
+    return ok(paginate(notes.map(withSeal), call.query));
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'campanhas/:id/anotacoes',
+  scope: 'campanhas',
+  audit: { action: 'anotacao.criar', target: 'anotacao' },
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    const input = parseWith(noteSchema, call.body);
+    const noteId = await createCampaignNote(call.context.client, campaign.id, input);
+    const notes = await listCampaignNotes(call.context.client, campaign.id, { limit: 500 });
+    const note = notes.find((entry) => entry.id === noteId);
+    return ok(note ? withSeal(note) : { id: noteId }, 201, noteId);
+  },
+});
+
+async function noteOf(call: ApiCall) {
+  const noteId = id(call);
+  const { data, error } = await call.context.client
+    .from('campaign_notes')
+    .select('campaign_id')
+    .eq('id', noteId)
+    .maybeSingle();
+  if (error || !data) throw notFound('a anotação');
+  const notes = await listCampaignNotes(call.context.client, data.campaign_id, { limit: 500 });
+  const note = notes.find((entry) => entry.id === noteId);
+  if (!note) throw notFound('a anotação');
+  return note;
+}
+
+route({
+  method: 'PATCH',
+  path: 'anotacoes/:id',
+  scope: 'campanhas',
+  audit: { action: 'anotacao.editar', target: 'anotacao' },
+  handler: async (call) => {
+    const note = await noteOf(call);
+    const { versao, ...body } = bodyObject(call.body);
+    const version = parseWith(versionSchema, versao ?? note.version);
+    const input = parseWith(noteSchema, {
+      title: note.title,
+      body: note.body,
+      isPinned: note.isPinned,
+      ...body,
+    });
+    await updateCampaignNote(call.context.client, note.id, version, input);
+    return ok(withSeal(await noteOf(call)));
+  },
+});
+
+route({
+  method: 'DELETE',
+  path: 'anotacoes/:id',
+  scope: 'campanhas',
+  audit: { action: 'anotacao.apagar', target: 'anotacao' },
+  handler: async (call) => {
+    const note = await noteOf(call);
+    await deleteCampaignNote(call.context.client, note.id);
+    return ok(null, 204);
+  },
+});
+
+// Revelações (anexos preparados pelo mestre) ------------------------------------------------------
+
+const handoutSchema = z.object({
+  title: z.string().trim().min(1, 'Dê um título à revelação.').max(120),
+  body: z.string().max(20000).default(''),
+  audience: z.enum(['all', 'characters']).default('all'),
+  characterIds: z.array(uuidSchema).max(50).default([]),
+  isRevealed: z.boolean().default(false),
+});
+
+async function handoutOf(call: ApiCall) {
+  const handoutId = id(call);
+  const { data, error } = await call.context.client
+    .from('campaign_handouts')
+    .select('campaign_id')
+    .eq('id', handoutId)
+    .maybeSingle();
+  if (error || !data) throw notFound('a revelação');
+  const list = await listCampaignHandouts(call.context.client, data.campaign_id);
+  const handout = list.find((entry) => entry.id === handoutId);
+  if (!handout) throw notFound('a revelação');
+  return handout;
+}
+
+route({
+  method: 'GET',
+  path: 'campanhas/:id/revelacoes',
+  scope: 'ler',
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    return ok(paginate(await listCampaignHandouts(call.context.client, campaign.id), call.query));
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'campanhas/:id/revelacoes',
+  scope: 'sessoes',
+  audit: { action: 'revelacao.criar', target: 'revelacao' },
+  handler: async (call) => {
+    const campaign = await campaignOf(call);
+    const input = parseWith(handoutSchema, call.body);
+    const handout = await createCampaignHandout(call.context.client, campaign.id, input);
+    return ok(handout, 201, handout.id);
+  },
+});
+
+route({
+  method: 'PATCH',
+  path: 'revelacoes/:id',
+  scope: 'sessoes',
+  audit: { action: 'revelacao.editar', target: 'revelacao' },
+  handler: async (call) => {
+    const current = await handoutOf(call);
+    const input = parseWith(handoutSchema, {
+      title: current.title,
+      body: current.body,
+      audience: current.audience,
+      characterIds: current.characterIds,
+      isRevealed: current.isRevealed,
+      ...bodyObject(call.body),
+    });
+    return ok(await updateCampaignHandout(call.context.client, current.id, input));
+  },
+});
+
+for (const [verb, revealed] of [
+  ['revelar', true],
+  ['ocultar', false],
+] as const)
+  route({
+    method: 'POST',
+    path: `revelacoes/:id/${verb}`,
+    scope: 'sessoes',
+    audit: { action: `revelacao.${verb}`, target: 'revelacao' },
+    handler: async (call) => {
+      const current = await handoutOf(call);
+      return ok(await setCampaignHandoutRevealed(call.context.client, current.id, revealed));
+    },
+  });
+
+route({
+  method: 'DELETE',
+  path: 'revelacoes/:id',
+  scope: 'sessoes',
+  audit: { action: 'revelacao.apagar', target: 'revelacao' },
+  handler: async (call) => {
+    const current = await handoutOf(call);
+    await deleteCampaignHandout(call.context.client, current.id);
+    return ok(null, 204);
+  },
+});
+
+// Mesa do mestre: leitura do combate -------------------------------------------------------------
+
+route({
+  method: 'GET',
+  path: 'sessoes/:id/combate',
+  scope: 'ler',
+  handler: async (call) => {
+    const session = await sessionOf(call.context.client, id(call));
+    return ok({ encontro: await getOpenEncounter(call.context.client, session.id) });
+  },
+});
+
+// Imagens: ainda não (ver docs/API.md e PENDENCIAS) ----------------------------------------------
+
+route({
+  method: 'POST',
+  path: 'imagens',
+  scope: null,
+  handler: () =>
+    Promise.reject(
+      new ApiError(
+        501,
+        'indisponivel',
+        'O envio de imagens pela API ainda não existe: envie a imagem pela tela do Codexveil. Os outros campos funcionam pela API.',
+      ),
+    ),
+});
+
+export const API_ROUTES: readonly ApiRoute[] = routes;
+
+/** Encontra a rota do caminho; `allowed` lista os métodos daquele caminho (para o 405). */
+export function matchRoute(method: string, path: string) {
+  const parts = path.split('/').filter(Boolean);
+  const allowed = new Set<string>();
+  for (const candidate of routes) {
+    const pattern = candidate.path.split('/');
+    if (pattern.length !== parts.length) continue;
+    const params: Record<string, string> = {};
+    const matches = pattern.every((segment, index) => {
+      const part = parts[index] ?? '';
+      if (segment.startsWith(':')) {
+        params[segment.slice(1)] = decodeURIComponent(part);
+        return true;
+      }
+      return segment === part;
+    });
+    if (!matches) continue;
+    allowed.add(candidate.method);
+    if (candidate.method === method) return { route: candidate, params, allowed };
+  }
+  return { route: null, params: {} as Record<string, string>, allowed };
+}

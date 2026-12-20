@@ -1595,31 +1595,41 @@ html[data-motion='reduce'] .screen-fx { display: none; }
   position: relative;
   isolation: isolate;
 }
+/*
+ * Faixas da frase "como você se sente": 1 quase nada; 2 ("Rostos conhecidos…") já dá para ver;
+ * 3 e 4 falham com frequência; 5 (cyberpsicose / "por um fio") falha quase o tempo todo, com o
+ * card cortado em fatias e cor vazando, mas o texto continua legível entre as falhas.
+ */
 .cp-glitch-1,
 .cp-glitch-2,
 .cp-glitch-3,
 .cp-glitch-4,
 .cp-glitch-5 {
-  --cp-glitch-shift: 1px;
-  --cp-glitch-speed: 9s;
+  --cp-glitch-shift: 2px;
+  --cp-glitch-speed: 7s;
   animation: cp-glitch-frame var(--cp-glitch-speed) steps(1, end) infinite;
 }
 .cp-glitch-2 {
-  --cp-glitch-shift: 2px;
-  --cp-glitch-speed: 7s;
+  --cp-glitch-shift: 4px;
+  --cp-glitch-speed: 3.6s;
+  animation-name: cp-glitch-double;
 }
 .cp-glitch-3 {
-  --cp-glitch-shift: 2px;
-  --cp-glitch-speed: 5s;
+  --cp-glitch-shift: 6px;
+  --cp-glitch-speed: 2.8s;
+  animation-name: cp-glitch-double;
 }
 .cp-glitch-4 {
-  --cp-glitch-shift: 3px;
-  --cp-glitch-speed: 3.5s;
+  --cp-glitch-shift: 8px;
+  --cp-glitch-speed: 2.2s;
+  animation-name: cp-glitch-heavy;
 }
 .cp-glitch-5 {
-  --cp-glitch-shift: 4px;
-  --cp-glitch-speed: 2.2s;
+  --cp-glitch-shift: 11px;
+  --cp-glitch-speed: 1.5s;
+  animation-name: cp-glitch-heavy;
 }
+.cp-glitch-2::after,
 .cp-glitch-3::after,
 .cp-glitch-4::after,
 .cp-glitch-5::after {
@@ -1631,17 +1641,18 @@ html[data-motion='reduce'] .screen-fx { display: none; }
   border-radius: inherit;
   background: repeating-linear-gradient(
     to bottom,
-    rgba(33, 230, 230, 0.05) 0 1px,
+    rgba(33, 230, 230, 0.06) 0 1px,
     transparent 1px 3px
   );
   animation: cp-glitch-scan var(--cp-glitch-speed) steps(1, end) infinite;
 }
+.cp-glitch-4::after,
 .cp-glitch-5::after {
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(255, 92, 120, 0.09) 0 1px,
-    transparent 1px 3px
-  );
+  z-index: 1;
+  mix-blend-mode: screen;
+  background:
+    linear-gradient(to bottom, transparent 0 38%, rgba(255, 92, 120, 0.18) 38% 41%, transparent 41%),
+    repeating-linear-gradient(to bottom, rgba(255, 92, 120, 0.12) 0 1px, transparent 1px 3px);
 }
 @keyframes cp-glitch-frame {
   0%,
@@ -1652,25 +1663,114 @@ html[data-motion='reduce'] .screen-fx { display: none; }
   }
   92% {
     transform: translateX(var(--cp-glitch-shift));
-    filter: drop-shadow(calc(var(--cp-glitch-shift) * -1) 0 rgba(255, 92, 120, 0.7));
+    filter: drop-shadow(calc(var(--cp-glitch-shift) * -1) 0 rgba(255, 92, 120, 0.75));
   }
   94% {
-    transform: translateX(calc(var(--cp-glitch-shift) * -1)) skewX(-0.6deg);
-    filter: drop-shadow(var(--cp-glitch-shift) 0 rgba(33, 230, 230, 0.7));
+    transform: translateX(calc(var(--cp-glitch-shift) * -1)) skewX(-0.8deg);
+    filter: drop-shadow(var(--cp-glitch-shift) 0 rgba(33, 230, 230, 0.75));
   }
   96% {
     transform: none;
     filter: none;
   }
 }
+@keyframes cp-glitch-double {
+  0%,
+  37%,
+  44%,
+  87%,
+  100% {
+    transform: none;
+    filter: none;
+    clip-path: none;
+  }
+  38% {
+    transform: translateX(var(--cp-glitch-shift));
+    filter: drop-shadow(calc(var(--cp-glitch-shift) * -1) 0 rgba(255, 92, 120, 0.8));
+  }
+  41% {
+    transform: translateX(calc(var(--cp-glitch-shift) * -0.6)) skewX(-1.2deg);
+    filter: drop-shadow(var(--cp-glitch-shift) 0 rgba(33, 230, 230, 0.8));
+    clip-path: inset(12% 0 30% 0);
+  }
+  88% {
+    transform: translateX(calc(var(--cp-glitch-shift) * -1));
+    filter: drop-shadow(var(--cp-glitch-shift) 0 rgba(33, 230, 230, 0.8)) saturate(1.6);
+  }
+  91% {
+    transform: translateX(calc(var(--cp-glitch-shift) * 0.5)) skewX(1deg);
+    filter: drop-shadow(calc(var(--cp-glitch-shift) * -1) 0 rgba(255, 92, 120, 0.8));
+  }
+  93% {
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes cp-glitch-heavy {
+  0%,
+  9%,
+  21%,
+  33%,
+  47%,
+  59%,
+  72%,
+  84%,
+  100% {
+    transform: none;
+    filter: none;
+    clip-path: none;
+    opacity: 1;
+  }
+  10% {
+    transform: translateX(var(--cp-glitch-shift)) skewX(-2deg);
+    filter: drop-shadow(calc(var(--cp-glitch-shift) * -1) 0 rgba(255, 92, 120, 0.9));
+    clip-path: inset(0 0 55% 0);
+  }
+  14% {
+    transform: translateX(calc(var(--cp-glitch-shift) * -1));
+    filter: drop-shadow(var(--cp-glitch-shift) 0 rgba(33, 230, 230, 0.9)) hue-rotate(40deg);
+    clip-path: inset(40% 0 10% 0);
+    opacity: 0.75;
+  }
+  34% {
+    transform: translateX(calc(var(--cp-glitch-shift) * 0.7)) skewX(2.5deg);
+    filter: drop-shadow(calc(var(--cp-glitch-shift) * -1) 0 rgba(255, 92, 120, 0.9)) contrast(1.4);
+  }
+  38% {
+    transform: translateX(calc(var(--cp-glitch-shift) * -0.4));
+    clip-path: inset(20% 0 45% 0);
+    opacity: 0.8;
+  }
+  60% {
+    transform: translateY(1px) translateX(calc(var(--cp-glitch-shift) * -1));
+    filter: drop-shadow(var(--cp-glitch-shift) 0 rgba(33, 230, 230, 0.9)) saturate(2);
+  }
+  64% {
+    transform: translateX(var(--cp-glitch-shift)) skewX(-1.5deg);
+    clip-path: inset(62% 0 0 0);
+    opacity: 0.7;
+  }
+  85% {
+    transform: translateX(calc(var(--cp-glitch-shift) * 1.2));
+    filter: drop-shadow(calc(var(--cp-glitch-shift) * -1) 0 rgba(255, 92, 120, 0.9)) invert(0.08);
+  }
+  89% {
+    transform: translateX(calc(var(--cp-glitch-shift) * -0.8)) skewX(1.8deg);
+    clip-path: inset(8% 0 70% 0);
+  }
+}
 @keyframes cp-glitch-scan {
   0%,
-  90%,
+  35%,
+  45%,
+  85%,
   100% {
-    opacity: 0;
+    opacity: 0.35;
   }
-  91%,
-  97% {
+  36%,
+  44%,
+  86%,
+  95% {
     opacity: 1;
   }
 }
@@ -1679,6 +1779,7 @@ html[data-motion='light'] .cp-glitch,
 html[data-motion='light'] .cp-glitch::after {
   animation: none;
 }
+html[data-motion='light'] .cp-glitch-2::after,
 html[data-motion='light'] .cp-glitch-3::after,
 html[data-motion='light'] .cp-glitch-4::after,
 html[data-motion='light'] .cp-glitch-5::after {

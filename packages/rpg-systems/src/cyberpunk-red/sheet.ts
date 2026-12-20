@@ -80,6 +80,8 @@ const cyberware = z.object({
   maxSp: count(40),
   /** Efeito ligado agora (Sandevistan). */
   active: z.boolean().default(false),
+  /** Lado do corpo de membros e olhos ('' = não se aplica ou não anotado). */
+  side: z.enum(['', 'esquerdo', 'direito']).default(''),
   weapon: cpWeaponSchema.optional(),
   text: text(2000),
 });

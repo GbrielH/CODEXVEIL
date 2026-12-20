@@ -1,5 +1,6 @@
 'use client';
 
+import { StageSlot } from '@/components/game/table-stage';
 import {
   CAMPAIGN_MEDIA_BUCKET,
   addMapToken,
@@ -686,6 +687,21 @@ export function MapManager({ campaignId, sessions, sessionId, systemId, characte
     if (!map) return;
     const key = `${input.kind}:${input.characterId ?? input.creatureId ?? input.label}`;
     if (adding.current === key) return;
+    // O mesmo personagem/NPC duas vezes no mapa só se o mestre pedir (capangas iguais, por exemplo).
+    const twin = tokens.find(
+      (entry) =>
+        (input.characterId && entry.characterId === input.characterId) ||
+        (input.creatureId && entry.creatureId === input.creatureId),
+    );
+    if (
+      twin &&
+      !(await confirm({
+        title: `${twin.label} já está neste mapa`,
+        description: 'Colocar outro token igual? Útil para vários capangas do mesmo tipo; para mover o que já está lá, é só arrastá-lo.',
+        confirmLabel: 'Colocar outro',
+      }))
+    )
+      return;
     adding.current = key;
     // Começa no centro do mapa; o mestre arrasta para o lugar.
     const side = tokenSizeSquares[input.size];
@@ -775,7 +791,7 @@ export function MapManager({ campaignId, sessions, sessionId, systemId, characte
       <div className="flex flex-wrap items-end gap-2">
         <SelectField
           id={`${id}-sessao`}
-          label="Sessão"
+          label="1. Sessão"
           value={newSessionId}
           onChange={(event) => {
             const next = event.target.value;
@@ -792,7 +808,7 @@ export function MapManager({ campaignId, sessions, sessionId, systemId, characte
           ))}
         </SelectField>
         {sessionMaps.length ? (
-          <SelectField id={`${id}-mapa`} label="Mapa desta sessão" value={selectedId ?? ''} onChange={(event) => setSelectedId(event.target.value || null)} className="min-w-64">
+          <SelectField id={`${id}-mapa`} label="2. Mapa desta sessão" value={selectedId ?? ''} onChange={(event) => setSelectedId(event.target.value || null)} className="min-w-64">
             {sessionMaps.map((entry) => (
               <option key={entry.id} value={entry.id}>
                 {entry.name}
@@ -805,7 +821,11 @@ export function MapManager({ campaignId, sessions, sessionId, systemId, characte
         )}
         {canManage ? (
           <details className="w-full rounded-lg border border-line p-3" open={sessionMaps.length === 0}>
-            <summary className="cursor-pointer text-sm font-medium text-fg">Novo mapa: criar, importar ou gerar masmorra</summary>
+            <summary className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-wine-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-wine-500">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Novo mapa
+              <span className="font-normal text-white/80">· criar, importar ou gerar masmorra</span>
+            </summary>
             <div className="mt-3 flex flex-wrap items-end gap-3">
             <p className="w-full text-xs text-fg-muted">O mapa novo entra na sessão escolhida acima. Durante o jogo, use para improvisar.</p>
             <TextField id={`${id}-novo`} label="Nome do mapa" placeholder="Ex.: Taverna do Javali" maxLength={80} value={newName} onChange={(event) => setNewName(event.target.value)} />
@@ -1140,6 +1160,7 @@ export function MapManager({ campaignId, sessions, sessionId, systemId, characte
 
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
             <div ref={boardAreaRef} className={cx('relative bg-canvas', fullscreen && 'p-2')}>
+            <StageSlot />
             <Button
               size="sm"
               variant="secondary"

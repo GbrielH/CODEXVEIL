@@ -20,6 +20,7 @@ import {
 import {
   cyberwareIssues,
   installCyberware,
+  isSidedCyberware,
   roleAbilityIssues,
   roleRank,
   weaponFromBook,
@@ -31,6 +32,8 @@ import {
   cultureIssues,
   cultureLanguages,
   isCultureTable,
+  isLookLifepathTable,
+  isOptionalLifepathTable,
   lifepathLabel,
   roleNotesText,
   splitCulture,
@@ -88,6 +91,8 @@ export interface CpCreation {
   abilities: Pick<CyberpunkSheet['abilities'], 'solo' | 'tech' | 'medtech'>;
   /** Opção escolhida ou sorteada em cada tabela do lifepath (chave da tabela → índice). */
   lifepath: Record<string, number>;
+  /** Resposta escrita à mão (vale no lugar da opção sorteada; a origem cultural é só lista). */
+  lifepathText?: Record<string, string>;
   identity: { age: string; appearance: string; personality: string; backstory: string };
   /** Campos guiados da habilidade do papel (equipe, contatos, veículo…); vão para `abilities.notes`. */
   roleNotes?: Record<string, string>;
@@ -156,6 +161,12 @@ export function chooseBasis(
     identity: creation.identity,
     lifepath: Object.fromEntries(
       Object.entries(creation.lifepath).filter(([key]) => {
+        const scope = book.lifepath.find((item) => item.key === key)?.data.scope;
+        return scope === 'geral' || scope === role;
+      }),
+    ),
+    lifepathText: Object.fromEntries(
+      Object.entries(creation.lifepathText ?? {}).filter(([key]) => {
         const scope = book.lifepath.find((item) => item.key === key)?.data.scope;
         return scope === 'geral' || scope === role;
       }),
@@ -238,7 +249,8 @@ export function lineCost(book: CpBook, line: CpCartLine): number {
   if (!offer) return 0;
   const chip = line.kind === 'cp_cyberware' && findCpSkill(line.detail ?? '')?.double;
   const max = chip ? book.cyberware.find((item) => item.key === line.key)?.data.costMax : 0;
-  return Math.max(offer.cost, max ?? 0) * line.quantity;
+  const pair = line.kind === 'cp_cyberware' && line.detail === 'par' ? 2 : 1;
+  return Math.max(offer.cost, max ?? 0) * line.quantity * pair;
 }
 
 export interface CpBudget {
@@ -285,10 +297,17 @@ export function acquireItem(
     const item = book.cyberware.find((entry) => entry.key === line.key);
     if (!item) return sheet;
     let next = sheet;
-    const pieces = line.quantity * (item.data.paired ? 2 : 1);
+    // "par" compra os dois lados de uma vez (dois braços, duas pernas, dois olhos).
+    const pair = isSidedCyberware(item.key) && line.detail === 'par';
+    const pieces = line.quantity * (item.data.paired || pair ? 2 : 1);
     for (let index = 0; index < pieces; index += 1)
       next = installCyberware(next, item, options.humanity ?? item.data.humanity, {
         skill: item.key === 'chip-de-habilidade' ? line.detail : '',
+        ...(line.detail === 'esquerdo' || line.detail === 'direito'
+          ? { side: line.detail }
+          : pair
+            ? { side: index % 2 ? 'esquerdo' : 'direito' }
+            : {}),
       });
     const deck = /^cyberdeck/.test(item.key) && !next.netrunning.deckSlots;
     return deck ? withDeck(next, book, item.name) : next;
@@ -468,9 +487,9 @@ export function buildCyberpunkSheet(creation: CpCreation, book: CpBook): Cyberpu
     housing: exec
       ? 'Conapt corporativo (cedido pela corporação)'
       : 'Contêiner alugado (primeiro mês grátis)',
-    lifepath: book.lifepath.flatMap((table) => {
-      const option = table.data.options[creation.lifepath[table.key] ?? -1];
-      return option ? [{ title: table.name, text: option.text }] : [];
+    lifepath: lifepathTables(creation, book).flatMap((table) => {
+      const text = lifepathAnswer(creation, table);
+      return text ? [{ title: table.name, text }] : [];
     }),
   };
 }
@@ -546,7 +565,7 @@ export function creationIssues(
       `A origem cultural da história (${told}) precisa ser a mesma escolhida em Perícias (${creation.origin.trim()}).`,
     );
   const missing = lifepathTables(creation, book).filter(
-    (table) => creation.lifepath[table.key] === undefined,
+    (table) => !isOptionalLifepathTable(table.key) && !lifepathAnswer(creation, table),
   );
   if (missing.length)
     add(
@@ -568,6 +587,11 @@ export function creationIssues(
     if (line.key === 'chip-de-habilidade' && !line.detail)
       add('compras', 'Escolha a perícia do Chip de Habilidade.');
   for (const message of cyberwareIssues(sheet)) add('compras', message);
+  if (budget.fashion > 0 && !sheet.inventory.some((item) => item.type === 'fashion'))
+    add(
+      'compras',
+      'Escolha pelo menos uma roupa (grupo Roupas, primeiro da lista): todo personagem começa vestido, e a verba de moda só serve para isso e para Fashionware.',
+    );
   if (sheet.humanity.current < 0)
     add('compras', 'Cromo demais: o personagem começaria em cyberpsicose. Tire algum implante.');
   return issues;
@@ -724,8 +748,20 @@ export function originIssues(
 }
 export const lifepathTables = (creation: Pick<CpCreation, 'role'>, book: CpBook) =>
   book.lifepath.filter(
-    (table) => table.data.scope === 'geral' || table.data.scope === creation.role,
+    (table) =>
+      (table.data.scope === 'geral' || table.data.scope === creation.role) &&
+      !isLookLifepathTable(table.key),
   );
+
+/** Resposta da pergunta: o que foi escrito à mão ou, sem texto, a opção escolhida/sorteada. */
+export function lifepathAnswer(
+  creation: Pick<CpCreation, 'lifepath' | 'lifepathText'>,
+  table: CpBook['lifepath'][number],
+): string {
+  const typed = creation.lifepathText?.[table.key]?.trim();
+  if (typed && !isCultureTable(table.key)) return typed;
+  return table.data.options[creation.lifepath[table.key] ?? -1]?.text ?? '';
+}
 
 /** Perguntas da história ainda sem resposta numa ficha pronta (personagens antigos, criados com vazias). */
 export function missingLifepath(sheet: Pick<CyberpunkSheet, 'roles' | 'lifepath'>, book: CpBook) {
@@ -733,7 +769,7 @@ export function missingLifepath(sheet: Pick<CyberpunkSheet, 'roles' | 'lifepath'
     sheet.lifepath.filter((entry) => entry.text.trim()).map((entry) => entry.title),
   );
   return lifepathTables({ role: sheet.roles[0]?.role ?? null }, book).filter(
-    (table) => !answered.has(table.name),
+    (table) => !answered.has(table.name) && !isOptionalLifepathTable(table.key),
   );
 }
 /** Responde uma pergunta da história na ficha (substitui a resposta vazia, se houver). */
@@ -824,11 +860,45 @@ export function buildCpCatalog(book: CpBook): CpCatalogItem[] {
   ];
 }
 
+/**
+ * Ordem guiada da loja na criação: roupa primeiro (obrigatória quando há verba de moda), depois
+ * armas e proteção, o cromo por tipo, veículos e o resto.
+ */
+export const CP_SHOP_SECTIONS: readonly { title: string; groups: readonly string[] }[] = [
+  { title: '1. Roupas (obrigatório)', groups: ['fashion'] },
+  { title: '2. Armas e proteção', groups: ['weapon', 'armor', 'ammo', 'attachment'] },
+  {
+    title: '3. Cibernética, por tipo',
+    groups: [
+      'cyber-fashionware',
+      'cyber-neuralware',
+      'cyber-cyberoptics',
+      'cyber-cyberaudio',
+      'cyber-internal',
+      'cyber-external',
+      'cyber-cyberlimbs',
+      'cyber-borgware',
+    ],
+  },
+  { title: '4. Veículos', groups: ['vehicle'] },
+  { title: '5. Outros', groups: ['gear', 'hardware', 'program'] },
+];
+export const CP_SHOP_ORDER: readonly string[] = CP_SHOP_SECTIONS.flatMap((section) => section.groups);
+
 /** Escolha que a compra exige: local da armadura, calibre ou a perícia do chip. */
 export function purchaseDetail(
   book: CpBook,
   line: Pick<CpCartLine, 'kind' | 'key'>,
 ): { label: string; options: { value: string; label: string }[] } | null {
+  if (line.kind === 'cp_cyberware' && isSidedCyberware(line.key))
+    return {
+      label: 'Lado',
+      options: [
+        { value: 'direito', label: 'Direito' },
+        { value: 'esquerdo', label: 'Esquerdo' },
+        { value: 'par', label: 'Par (os dois lados, preço dobrado)' },
+      ],
+    };
   if (line.key === 'chip-de-habilidade')
     return {
       label: 'Perícia do chip',

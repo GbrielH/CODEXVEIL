@@ -16,6 +16,7 @@ import {
   gmAdjustHumanity,
   humanityGmLine,
   removeCyberware,
+  removalNote,
   type CpBodyRegion,
   type CpCyberware,
 } from '@codexveil/rpg-systems/cyberpunk-red';
@@ -51,7 +52,7 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
     region === 'all'
       ? sheet.cyberware
       : sheet.cyberware.filter((piece) => chromeRegion(sheet, piece) === region);
-  // Todo ajuste do mestre passa pelo registro (motivo opcional), para a mesa saber o que mudou.
+  // Todo ajuste do mestre passa pelo registro com motivo obrigatório, para a mesa saber o que mudou.
   const adjustHumanity = (change: { current?: number; max?: number }) =>
     void api.run(async () => {
       if (await api.update((current) => gmAdjustHumanity(current, { ...change, reason })))
@@ -132,7 +133,10 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
                         />
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-fg">{piece.name}</span>
+                            <span className="font-medium text-fg">
+                              {piece.name}
+                              {piece.side ? ` (${piece.side})` : ''}
+                            </span>
                             {region === 'all' && where ? <Badge>{where.label}</Badge> : null}
                             {piece.active ? <Badge tone="success">Ligado</Badge> : null}
                           </span>
@@ -193,8 +197,7 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
                               onClick={() =>
                                 void confirm({
                                   title: `Remover ${piece.name}?`,
-                                  description:
-                                    'O que estiver instalado nele sai junto. O que o cromo levou da sua mente não volta sozinho: só com terapia.',
+                                  description: `${removalNote(piece, api.book).text} O que estiver instalado nele sai junto. O que o cromo levou da sua mente não volta sozinho: só com terapia.`,
                                   confirmLabel: 'Remover',
                                   tone: 'danger',
                                 }).then(async (ok) => {
@@ -227,9 +230,24 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
       {showHumanity ? (
         <Card>
           <CardHeader
-            title={humanityGmLine(sheet)}
-            description="Vista do mestre: o jogador nunca vê estes números, só a frase no topo da ficha."
+            title={`Sanidade (só o mestre vê): ${humanityGmLine(sheet)}`}
+            description="Vista do mestre: o jogador nunca vê estes números, só a frase no topo da ficha. O painel com o grupo inteiro fica na aba Jogo da campanha, no botão Sanidade."
           />
+          <TextField
+            id={`${id}-reason`}
+            label="Motivo do ajuste (obrigatório, vai para o registro)"
+            value={reason}
+            maxLength={200}
+            placeholder="Ex.: trauma na cena do porto"
+            onChange={(event) => setReason(event.target.value)}
+            disabled={!canPlay}
+            fieldClassName="mb-3"
+          />
+          {!reason.trim() ? (
+            <p className="mb-3 text-xs text-fg-muted">
+              Escreva o motivo para liberar os botões de ajuste.
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-end gap-3">
             <SavedNumber
               id={`${id}-amount`}
@@ -243,14 +261,16 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
             />
             <Button
               variant="secondary"
-              disabled={!canPlay || busy}
+              disabled={!canPlay || busy || !reason.trim()}
               onClick={() => adjustHumanity({ current: Math.max(-200, derived.humanity - amount) })}
             >
               Perder
             </Button>
             <Button
               variant="ghost"
-              disabled={!canPlay || busy || derived.humanity >= derived.humanityMax}
+              disabled={
+                !canPlay || busy || !reason.trim() || derived.humanity >= derived.humanityMax
+              }
               onClick={() =>
                 adjustHumanity({
                   current: Math.min(derived.humanityMax, derived.humanity + amount),
@@ -272,7 +292,7 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
               value={sheet.humanity.current}
               min={-200}
               max={derived.humanityMax}
-              disabled={!canPlay || busy}
+              disabled={!canPlay || busy || !reason.trim()}
               onSave={(value) => adjustHumanity({ current: value })}
               className="w-36"
             />
@@ -282,18 +302,9 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
               value={derived.humanityMax}
               min={0}
               max={derived.humanityMax + sheet.humanity.permanentLoss}
-              disabled={!canPlay || busy}
+              disabled={!canPlay || busy || !reason.trim()}
               onSave={(value) => adjustHumanity({ max: value })}
               className="w-36"
-            />
-            <TextField
-              id={`${id}-reason`}
-              label="Motivo (vai para o registro)"
-              value={reason}
-              maxLength={200}
-              onChange={(event) => setReason(event.target.value)}
-              disabled={!canPlay}
-              fieldClassName="min-w-48 flex-1"
             />
             <p className="basis-full text-xs text-fg-muted">
               A máxima vem da EMP e do cromo; aqui o mestre baixa (perda permanente) ou devolve o

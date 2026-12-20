@@ -38,7 +38,8 @@ export function TurnStatus({
   initialTurn,
   ownCharacterId = null,
   systemId,
-}: TurnStatusProps) {
+  compact = false,
+}: TurnStatusProps & { compact?: boolean }) {
   const [turn, setTurn] = useState<CampaignTurn | null>(initialTurn ?? null);
   // Ordem 2: o Dado de Pavor de cada agente que o jogador pode ver (as fichas que o RLS libera).
   const [party, setParty] = useState<PartyCharacter[]>([]);
@@ -100,6 +101,68 @@ export function TurnStatus({
   const mine = ownCharacterId !== null && turn.activeCharacterId === ownCharacterId;
   const guide = systemId === 'dnd5e' ? dnd5eTurnGuides[turn.mode] : null;
   const active = turn.status === 'active';
+
+  // Faixa de iniciativa da aba Jogo (organização C): uma linha com a rodada e a ordem, a vez
+  // destacada. Sem PV nem números de ninguém: só nome e estado (já agiu, fora de combate).
+  if (compact)
+    return (
+      <div
+        className={cx(
+          'flex max-w-full items-center gap-3 overflow-x-auto rounded-lg border border-line bg-card/95 px-3 py-2 shadow-lg backdrop-blur',
+          mine && 'border-parchment-300/70',
+        )}
+        aria-live="polite"
+      >
+        <span className="shrink-0 text-xs font-semibold tracking-[0.18em] text-fg-accent uppercase">
+          {active ? `Rodada ${turn.round}` : 'Preparando turnos'}
+        </span>
+        {turn.order.length ? (
+          <ol className="flex gap-1.5" aria-label="Ordem dos turnos">
+            {turn.order.map((entry, index) => {
+              const own = entry.characterId !== null && entry.characterId === ownCharacterId;
+              const passed = turn.order.findIndex((item) => item.current) > index;
+              return (
+                <li
+                  key={entry.id}
+                  aria-current={entry.current ? 'step' : undefined}
+                  className={cx(
+                    'flex shrink-0 flex-col rounded-md border px-2 py-1 text-xs leading-tight',
+                    entry.current
+                      ? 'border-parchment-300/80 bg-wine-900/70 text-fg-accent'
+                      : 'border-line text-fg-secondary',
+                    entry.defeated && 'opacity-50',
+                  )}
+                >
+                  <span className="font-medium">
+                    {own ? 'Você · ' : ''}
+                    <ColoredName characterId={entry.characterId}>{entry.name}</ColoredName>
+                  </span>
+                  <span className="text-[0.65rem] text-fg-muted">
+                    {entry.defeated
+                      ? 'fora de combate'
+                      : entry.current
+                        ? own
+                          ? 'sua vez — mova e aja'
+                          : 'vez agora'
+                        : passed
+                          ? 'já agiu'
+                          : 'aguardando'}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <span className="text-xs text-fg-muted">
+            {active
+              ? turn.activeName
+                ? `Vez de ${turn.activeName}`
+                : 'Vez do mestre'
+              : 'O mestre está montando a ordem.'}
+          </span>
+        )}
+      </div>
+    );
 
   return (
     <Card ornate className={cx(mine && 'border-parchment-300/70')}>

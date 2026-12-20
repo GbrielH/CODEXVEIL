@@ -14,6 +14,7 @@ export const routes = {
   authError: '/auth/erro',
   dashboard: '/painel',
   profile: '/perfil',
+  muse: '/perfil/muse',
   community: '/comunidade',
   campaigns: '/campanhas',
   newCampaign: '/campanhas/nova',

@@ -19,13 +19,30 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Meus livros' };
 
-export default async function MyBooksPage() {
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+
+export default async function MyBooksPage({ searchParams }: PageProps<'/livros'>) {
   const user = await requireSessionUser(routes.books);
+  const raw = (await searchParams).q;
+  const query = (typeof raw === 'string' ? raw : '').trim().slice(0, 80);
   const supabase = await createSupabaseServerClient();
   const [packs, revisions] = await Promise.all([
     listMyBookPacks(supabase, user.id),
     listMyBookRevisions(supabase),
   ]);
+  const shown = query
+    ? packs.filter((pack) =>
+        plain(
+          `${pack.name} ${pack.systemId} ${pack.edition ?? ''} ${
+            sourcebookCategoryLabels[pack.category as SourcebookCategory]?.name ?? pack.category
+          }`,
+        ).includes(plain(query)),
+      )
+    : packs;
 
   return (
     <div className="flex flex-col gap-8">
@@ -44,6 +61,37 @@ export default async function MyBooksPage() {
         <BookImporter userId={user.id} existingKeys={packs.map((pack) => pack.bookKey)} />
       </Card>
 
+      {packs.length > 3 || query ? (
+        <form role="search" className="flex flex-wrap items-end gap-2">
+          <label className="flex min-w-0 flex-1 basis-64 flex-col gap-1 text-sm text-fg-secondary">
+            Buscar nos meus livros
+            <input
+              type="search"
+              name="q"
+              defaultValue={query}
+              maxLength={80}
+              placeholder="Nome do livro ou do sistema"
+              className="h-10 rounded-md border border-line-strong bg-sunken px-3 text-fg"
+            />
+          </label>
+          <button
+            type="submit"
+            className="h-10 rounded-md border border-line-strong px-4 text-sm text-fg hover:bg-hover"
+          >
+            Buscar
+          </button>
+          {query ? (
+            <Link href={routes.books} className="h-10 px-2 py-2 text-sm text-fg-brand">
+              Limpar
+            </Link>
+          ) : null}
+        </form>
+      ) : null}
+
+      {query && shown.length === 0 ? (
+        <p className="text-sm text-fg-muted">Nenhum livro com “{query}”.</p>
+      ) : null}
+
       {packs.length === 0 ? (
         <EmptyState
           icon={<BookOpen className="h-8 w-8" aria-hidden="true" />}
@@ -52,7 +100,7 @@ export default async function MyBooksPage() {
         />
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
-          {packs.map((pack) => (
+          {shown.map((pack) => (
             <li key={pack.id}>
               <Card className="flex h-full flex-col gap-3">
                 <div className="flex flex-wrap items-center gap-2">

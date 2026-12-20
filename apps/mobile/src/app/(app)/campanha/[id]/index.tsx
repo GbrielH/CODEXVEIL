@@ -105,6 +105,8 @@ export default function CampaignScreen() {
   }
 
   const { campaign, members, party, sessions, coverUrl, portraits } = data;
+  const currentSession =
+    sessions.find((session) => session.status === 'in_progress') ?? sessions[0] ?? null;
   const isGm = campaign.role === 'gm';
   const isActive = campaign.status === 'active';
   const ownCharacter = party.find((character) => character.ownerId === userId) ?? null;
@@ -317,6 +319,26 @@ export default function CampaignScreen() {
             }
           />
         ) : null}
+        {/* Mesma ordem do site (20/12): Jogo, Sessão, Mapa, Dados, Biblioteca. A sessão junta o
+            que foi liberado do roteiro e as revelações/anexos do mestre. */}
+        {currentSession ? (
+          <NavTile
+            icon={<CalendarClock size={20} color={colors.fgAccent} />}
+            label="Sessão"
+            hint={`Sessão ${currentSession.number}: o que o mestre liberou`}
+            onPress={() =>
+              router.push({ pathname: '/sessao/[id]', params: { id: currentSession.id } })
+            }
+          />
+        ) : null}
+        <NavTile
+          icon={<ScrollText size={20} color={colors.fgAccent} />}
+          label="Revelações e anexos"
+          hint="Da sessão: cartas, pistas e imagens do mestre"
+          onPress={() =>
+            router.push({ pathname: '/campanha/[id]/revelacoes', params: { id: campaign.id } })
+          }
+        />
         <NavTile
           icon={<MapIcon size={20} color={colors.fgAccent} />}
           label="Mapa"
@@ -339,14 +361,6 @@ export default function CampaignScreen() {
           hint="NPCs, monstros e itens revelados"
           onPress={() =>
             router.push({ pathname: '/campanha/[id]/biblioteca', params: { id: campaign.id } })
-          }
-        />
-        <NavTile
-          icon={<ScrollText size={20} color={colors.fgAccent} />}
-          label="Revelações"
-          hint="Cartas, pistas e imagens do mestre"
-          onPress={() =>
-            router.push({ pathname: '/campanha/[id]/revelacoes', params: { id: campaign.id } })
           }
         />
         <NavTile

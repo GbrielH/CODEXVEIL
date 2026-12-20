@@ -2,6 +2,12 @@ import { createCharacter } from '@codexveil/database';
 import { rollDiceLocally } from '@codexveil/domain';
 import {
   CP_CHROME_WARNING,
+  CP_LOCAL_PLACES,
+  CP_SHOP_SECTIONS,
+  cpAllLanguages,
+  isOptionalLifepathTable,
+  lifepathAnswer,
+  type CpChromeCheck,
   CP_CREATION,
   CP_DAMAGE_HELP,
   CP_ESSENTIALS,
@@ -214,7 +220,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   const originLanguages = cultureLanguages(cultures, creation.origin);
   const lifepathText = (pattern: RegExp) => {
     const table = tables.find((item) => pattern.test(item.key));
-    return table ? (table.data.options[creation.lifepath[table.key] ?? -1]?.text ?? '') : '';
+    return table ? lifepathAnswer(creation, table) : '';
   };
 
   const submit = async () => {
@@ -522,7 +528,25 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                 Rola 1d10 + {cpStatLabels[definition.stat].name} {statValue} + nível {item.level} ={' '}
                 1d10 + {statValue + item.level}
               </AppText>
-              {definition.specialty ? (
+              {item.skill === 'language' || item.skill === 'local-expert' ? (
+                <PickerField
+                  label={item.skill === 'language' ? 'Qual idioma' : 'Qual lugar'}
+                  placeholder={item.skill === 'language' ? 'Escolha o idioma' : 'Escolha o lugar'}
+                  options={[
+                    ...(item.specialty &&
+                    !(
+                      item.skill === 'language'
+                        ? cpAllLanguages(cultures)
+                        : (CP_LOCAL_PLACES as readonly string[])
+                    ).includes(item.specialty)
+                      ? [item.specialty]
+                      : []),
+                    ...(item.skill === 'language' ? cpAllLanguages(cultures) : CP_LOCAL_PLACES),
+                  ].map((value) => ({ value, label: value }))}
+                  value={item.specialty}
+                  onChange={(specialty) => setSkill(index, { specialty })}
+                />
+              ) : definition.specialty ? (
                 <Field
                   label={
                     item.skill === 'language'
@@ -714,12 +738,21 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       ) : null}
     </>
   ) : null;
-  const addToCart = async (line: CpCreation['cart'][number], itemName: string) => {
-    if (line.kind === 'cp_cyberware' && !chromeWarned) {
+  const addToCart = async (
+    line: CpCreation['cart'][number],
+    itemName: string,
+    check: CpChromeCheck | null,
+  ) => {
+    if (line.kind === 'cp_cyberware') {
       const ok = await confirm({
-        title: 'Instalar cromo tem um preço',
-        message: CP_CHROME_WARNING,
-        confirmLabel: 'Instalar mesmo assim',
+        title: chromeWarned ? `Instalar ${itemName}?` : 'Instalar cromo tem um preço',
+        message: [
+          ...(check?.lines ?? []).map((text) => `• ${text}`),
+          chromeWarned ? '' : CP_CHROME_WARNING,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        confirmLabel: chromeWarned ? 'Instalar' : 'Instalar mesmo assim',
       });
       if (!ok) return;
       setChromeWarned(true);
@@ -849,7 +882,9 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           skip={NOT_AT_CREATION}
           limit={Math.max(0, budget.left)}
           fashionLimit={fashionLeft}
-          onAdd={(line, item) => void addToCart(line, item.name)}
+          sheet={sheet}
+          sections={CP_SHOP_SECTIONS}
+          onAdd={(line, item, check) => void addToCart(line, item.name, check)}
         />
       </NeonCard>
     </>
@@ -860,6 +895,9 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     const lifepath = { ...creation.lifepath };
     if (index < 0) delete lifepath[key];
     else lifepath[key] = index;
+    // Sortear ou escolher do livro troca o que estava escrito à mão.
+    const lifepathText = { ...creation.lifepathText };
+    delete lifepathText[key];
     const table = tables.find((item) => item.key === key);
     const region =
       table && isCultureTable(key) && index >= 0
@@ -867,9 +905,11 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         : null;
     if (region) {
       const keep = cultureLanguages(cultures, region).includes(creation.language);
-      patch({ lifepath, origin: region, language: keep ? creation.language : '' });
-    } else patch({ lifepath });
+      patch({ lifepath, lifepathText, origin: region, language: keep ? creation.language : '' });
+    } else patch({ lifepath, lifepathText });
   };
+  const writeLife = (key: string, text: string) =>
+    patch({ lifepathText: { ...creation.lifepathText, [key]: text } });
   const rollOne = (key: string) => {
     const table = tables.find((item) => item.key === key);
     if (!table) return;
@@ -883,7 +923,9 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     <>
       <NeonCard title="História (Lifepath)" description={CP_LIFEPATH_INTRO}>
         <AppText variant="small">
-          {CP_LIFEPATH_ROLL_WARNING} Todas as perguntas são obrigatórias (*): escolha ou sorteie.
+          {CP_LIFEPATH_ROLL_WARNING} Escreva com as suas palavras; &quot;Sortear uma ideia&quot;
+          traz uma do livro, que você pode editar. As marcadas com * são obrigatórias; família e
+          amigos são opcionais. A origem cultural é uma lista: ela define os idiomas que você fala.
         </AppText>
         <Row>
           <Button
@@ -898,7 +940,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             variant="ghost"
             compact
             disabled={!Object.keys(creation.lifepath).length}
-            onPress={() => patch({ lifepath: {} })}
+            onPress={() => patch({ lifepath: {}, lifepathText: {} })}
           />
         </Row>
       </NeonCard>
@@ -911,6 +953,27 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           >
             {group.tables.map((table) => {
               const chosen = table.data.options[creation.lifepath[table.key] ?? -1]?.text;
+              const optional = isOptionalLifepathTable(table.key);
+              if (!isCultureTable(table.key))
+                return (
+                  <Box key={table.key}>
+                    <Field
+                      label={`${lifepathLabel(table)}${optional ? ' (opcional)' : ' *'}`}
+                      multiline
+                      maxLength={1000}
+                      placeholder="Escreva ou sorteie uma ideia."
+                      value={lifepathAnswer(creation, table)}
+                      onChangeText={(text) => writeLife(table.key, text)}
+                    />
+                    <Button
+                      compact
+                      variant="ghost"
+                      label="Sortear uma ideia"
+                      accessibilityLabel={`Sortear uma ideia do livro para ${lifepathLabel(table)}`}
+                      onPress={() => rollOne(table.key)}
+                    />
+                  </Box>
+                );
               return (
                 <Box key={table.key}>
                   <PickerField
@@ -943,13 +1006,6 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   // --- 7. Revisão -----------------------------------------------------------------------------------
   const setIdentity = (values: Partial<CpCreation['identity']>) =>
     patch({ identity: { ...creation.identity, ...values } });
-  const lookText = [
-    lifepathText(/estilo-de-roupa/),
-    lifepathText(/penteado/),
-    lifepathText(/sem-adorno/),
-  ]
-    .filter(Boolean)
-    .join('; ');
   const personalityText = [lifepathText(/personalidade/), lifepathText(/sente-em-relacao/)]
     .filter(Boolean)
     .join(' ');
@@ -1076,21 +1132,13 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           onChangeText={(age) => setIdentity({ age })}
         />
         <Field
-          label="Aparência e estilo"
+          label="Aparência (opcional, vai para o prompt da foto)"
           multiline
           maxLength={8000}
           placeholder="Ex.: alta, cabelo raspado dos lados, jaqueta de couro com luzes"
           value={creation.identity.appearance}
           onChangeText={(appearance) => setIdentity({ appearance })}
         />
-        {lookText ? (
-          <Button
-            compact
-            variant="ghost"
-            label="Usar o que o Lifepath escolheu"
-            onPress={() => setIdentity({ appearance: lookText })}
-          />
-        ) : null}
         <Field
           label="Personalidade"
           multiline

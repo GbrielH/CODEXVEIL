@@ -1,5 +1,21 @@
 # Arquitetura e decisões
 
+## API do Muse (2026-12-20)
+
+- **Rotas:** um catch-all `apps/web/src/app/api/v1/[...rota]/route.ts` chama `runApi`
+  (`apps/web/src/lib/api/run.ts`): rota → chave → permissão → corpo → idempotência → ação →
+  auditoria. A tabela de rotas fica em `lib/api/routes.ts`; cada rota reaproveita as consultas de
+  `@codexveil/database` e os esquemas de `@codexveil/validation` que a tela já usa, então a API não
+  aceita o que a tela recusaria.
+- **Como a chave age como o dono:** bilhete curto emitido pelo banco + gancho `db_pre_request` do
+  PostgREST (ver [`SECURITY.md`](SECURITY.md)). Alternativas descartadas: guardar a chave secreta
+  do Supabase no site (contra a regra do projeto) e assinar JWT no site (o segredo do JWT não fica no
+  banco nem no site).
+- **Criação de personagem compartilhada:** o miolo de cada assistente saiu das Server Actions para
+  `apps/web/src/lib/character-create/<sistema>.ts` (recebe cliente e usuário). As ações do site e a
+  rota `POST /personagens` chamam o mesmo código: mesma validação, mesmos livros exigidos.
+- **OpenAPI:** não gerado nesta versão; [`API.md`](API.md) e a tabela de rotas são a referência.
+
 ## Momentos da mesa no app (2026-12-11)
 
 - Os avisos do jogador no app ("Sua vez!", capítulo, troca de cena, revelação, personagem caído e PV

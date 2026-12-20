@@ -4,6 +4,37 @@
 
 **2026-12-09:** `20261209100000_map_weather.sql` adiciona `session_maps.weather` (`none`, `rain`, `storm`, `snow`, `fog`, `ash`; padrão `none`), com UPDATE de coluna liberado (o RLS de mapas limita ao mestre); aplicada em produção.
 
+## API do Muse (`20261220120000_muse_api.sql`, 2026-12-20)
+
+- `public.api_keys`: chaves do Muse por pessoa (`user_id` padrão `auth.uid()`), com nome, prefixo
+  visível (`cvk_` + 6), `key_hash` (SHA-256 em hexadecimal, único; a chave nunca é guardada),
+  permissões (`ler`, `campanhas`, `sessoes`, `biblioteca`, `mapas`, `personagens`, `imagens`),
+  validade, revogação, primeiro e último uso, IP do último uso e contagem de chamadas do dia. RLS:
+  o dono lê, cria e revoga **só com sessão normal** (sem `api_key_id` no token). Grants por coluna:
+  `key_hash` não é legível; UPDATE só em `revoked_at`. Gatilho `private.check_api_key_change`: até
+  20 ativas, validade no futuro, revogação sem volta.
+- `public.api_audit`: o que cada chave criou, editou, apagou, liberou ou ocultou (ação, tipo e id do
+  alvo, nome da chave, hora). O dono lê com sessão normal; só `api_audit_log` grava.
+- `private.api_key_usage` (chamadas por minuto, guardadas 2 h), `private.api_tickets` (bilhetes de
+  2 min, só o hash) e `private.api_idempotency` (respostas de criação por `Idempotency-Key`, 24 h).
+- Funções: `api_key_begin(chave, ip)` (confere o hash, limite de 300/min e 20.000/dia, último uso,
+  limpeza e bilhete), `api_ticket_owner`, `api_scope_for(método, caminho)` (permissão por tabela,
+  função e método; `null` = proibido), `api_pre_request` (gancho do PostgREST, ver
+  [`SECURITY.md`](SECURITY.md)), `api_audit_log`, `api_idem_get`, `api_idem_put`.
+- O papel `authenticator` ganhou `pgrst.db_pre_request = public.api_pre_request`. Para desligar o
+  gancho numa emergência: `alter role authenticator reset pgrst.db_pre_request; notify pgrst,
+'reload config';` (a API do Muse para; o resto do Codexveil segue igual).
+- Validada antes numa transação desfeita (`begin … rollback`) com asserções; aplicada em produção
+  depois do dry-run, seguida do teste ao vivo completo.
+
+## NPC de ficha completa na Biblioteca (`20261220100000_npc_sheet_release.sql`, 2026-12-20)
+
+`creatures.npc_character_id` liga o cartão público da Biblioteca à ficha completa de NPC do mestre
+(um cartão por ficha em cada campanha; `on delete set null`). O gatilho
+`private.check_creature_npc_character` só aceita ficha do próprio mestre guardada como NPC naquela
+campanha. Os jogadores veem o cartão (nome, descrição, imagem), nunca a ficha. Aplicada em produção
+depois do dry-run.
+
 ## Inativação das auras recentes (2026-11-19)
 
 A migração `20261119100000_inactivate_recent_dice_auras.sql` inativa `sungod`, `tarrasque`,

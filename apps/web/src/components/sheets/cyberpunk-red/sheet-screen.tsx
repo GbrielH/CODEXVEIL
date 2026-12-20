@@ -25,7 +25,7 @@ import {
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { rollDiceLocally } from '@codexveil/domain';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Portrait } from '@/components/characters/portrait';
 import { PortraitCard } from '@/components/characters/portrait-card';
 import { TokenImageCard } from '@/components/characters/token-image-card';
@@ -41,7 +41,7 @@ import type { CpSheetApi } from './api';
 import { CharacterTab, EvolutionTab } from './character-tab';
 import { CromoTab } from './cromo-tab';
 import { GearTab } from './gear-tab';
-import { PlayTab, type CpSituation } from './play-tab';
+import { CheckResult, PlayTab, useCheck, type CpCheckEntry, type CpSituation } from './play-tab';
 
 interface Props {
   character: {
@@ -86,7 +86,32 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
     modifier: 0,
     luck: 0,
     penalty: true,
+    secret: false,
   });
+  // Histórico de testes da sessão: guardado na aba do navegador (some ao fechá-la).
+  const historyKey = `codexveil:cp-rolagens:${character.id}`;
+  const [checks, setChecks] = useState<CpCheckEntry[]>([]);
+  useEffect(() => {
+    // Depois da hidratação (o servidor não tem o histórico da aba).
+    const timer = window.setTimeout(() => {
+      try {
+        setChecks(JSON.parse(window.sessionStorage.getItem(historyKey) ?? '[]') as CpCheckEntry[]);
+      } catch {
+        // Histórico ilegível: começa vazio.
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [historyKey]);
+  const record = (entry: CpCheckEntry) =>
+    setChecks((current) => {
+      const next = [entry, ...current].slice(0, 30);
+      try {
+        window.sessionStorage.setItem(historyKey, JSON.stringify(next));
+      } catch {
+        // Sem armazenamento: o histórico vale só enquanto a ficha estiver aberta.
+      }
+      return next;
+    });
   // Cliques seguidos gravam em fila, sempre sobre a última versão salva.
   const saved = useRef({ sheet: initial, version: character.version, resources: tracks });
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -170,7 +195,7 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
     canEdit: permissions.canEditSheet,
     busy,
     roll: async (expression, label) => {
-      const shown = await dice?.roll({ expression, label });
+      const shown = await dice?.roll({ expression, label, secret: situation.secret });
       return shown ? shown.dice.flatMap((group) => [...group.values]) : null;
     },
     showHumanity: Boolean(permissions.isGm),
@@ -195,6 +220,8 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
     },
     notify: (tone, title, description) =>
       toast({ tone, title, ...(description ? { description } : {}) }),
+    checks,
+    record,
     goTo: (next) => {
       setTab(next);
       if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -268,7 +295,11 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
           <HeaderStat
             label="Proteção (SP)"
             value={`${derived.sp.body} corpo · ${derived.sp.head} cabeça`}
-            note={derived.sp.head === 0 ? 'Cabeça sem proteção' : 'Armadura vestida'}
+            note={
+              derived.sp.head === 0
+                ? 'Cabeça sem proteção'
+                : 'Não somam: vale a maior (vestida ou implantada)'
+            }
             tone={derived.sp.head === 0 ? 'warning' : 'neutral'}
           />
           <HeaderStat
@@ -301,31 +332,12 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
             small={!permissions.isGm}
           />
         </dl>
-        <ul className="mt-2 grid grid-cols-5 gap-1.5 lg:grid-cols-10" aria-label="STATs atuais">
-          {CP_STATS.map((stat) => (
-            <li
-              key={stat}
-              title={`${cpStatLabels[stat].name}: ${cpStatLabels[stat].hint}`}
-              className="rounded-md border border-line bg-sunken px-2 py-1.5 text-center"
-            >
-              <span className="block text-[0.65rem] tracking-wider text-fg-muted">
-                {cpStatLabels[stat].short}
-              </span>
-              <span
-                className={`tabular block text-base leading-tight ${derived.stats[stat] !== sheet.stats[stat] ? 'text-fg-brand' : 'text-fg'}`}
-              >
-                {derived.stats[stat]}
-              </span>
-              <span className="sr-only">{cpStatLabels[stat].name}</span>
-              {derived.stats[stat] !== sheet.stats[stat] ? (
-                <span className="block text-[0.65rem] text-fg-muted">base {sheet.stats[stat]}</span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <StatRollGrid {...tabProps} checks={checks} />
         {derived.armorPenalty ? (
           <div className="mt-3">
-            <Badge tone="warning">Armadura: −{derived.armorPenalty} em REF, DEX e MOVE</Badge>
+            <Badge tone="warning">
+              Armadura: −{derived.armorPenalty} em Reflexos, Destreza e Movimento
+            </Badge>
           </div>
         ) : null}
       </header>
@@ -360,6 +372,60 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
 }
 
 /** Número do topo da ficha: só leitura, para olhar de relance durante o jogo. */
+/** STATs do card fixo: clicar rola STAT + 1d10 com o "Próximo teste" (DV, modificador, Sorte). */
+function StatRollGrid({
+  checks,
+  ...tabProps
+}: Parameters<typeof useCheck>[0] & { checks: CpCheckEntry[] }) {
+  const { api } = tabProps;
+  const { sheet, derived, busy } = api;
+  const statCheck = useCheck(tabProps);
+  return (
+    <>
+      <ul
+        className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-5 xl:grid-cols-10"
+        aria-label="Atributos (STATs): clique para rolar"
+      >
+        {CP_STATS.map((stat) => (
+          <li key={stat}>
+            <button
+              type="button"
+              disabled={!api.canPlay || busy}
+              title={`${cpStatLabels[stat].hint} Clique para rolar ${cpStatLabels[stat].name} + 1d10.`}
+              onClick={() =>
+                statCheck.test(cpStatLabels[stat].name, derived.stats[stat], [
+                  { label: cpStatLabels[stat].name, value: derived.stats[stat] },
+                ])
+              }
+              className="w-full rounded-md border border-line bg-sunken px-2 py-1.5 text-center transition-colors hover:border-line-strong hover:bg-hover disabled:cursor-default disabled:hover:bg-sunken"
+            >
+              <span className="block truncate text-[0.7rem] text-fg-muted">
+                {cpStatLabels[stat].name}
+              </span>
+              <span
+                className={`tabular block text-base leading-tight ${derived.stats[stat] !== sheet.stats[stat] ? 'text-fg-brand' : 'text-fg'}`}
+              >
+                {derived.stats[stat]}
+              </span>
+              {derived.stats[stat] !== sheet.stats[stat] ? (
+                <span className="block text-[0.65rem] text-fg-muted">base {sheet.stats[stat]}</span>
+              ) : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {checks[0] ? (
+        <div className="mt-3 rounded-md border border-line bg-sunken/70 px-3 py-2">
+          <p className="mb-1 text-[0.65rem] tracking-[0.18em] text-fg-muted uppercase">
+            Última rolagem
+          </p>
+          <CheckResult check={checks[0].check} parts={checks[0].parts} secret={checks[0].secret} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function HeaderStat({
   label,
   value,

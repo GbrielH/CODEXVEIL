@@ -58,15 +58,25 @@ describe('migrações', () => {
     expect(unsafe).toEqual([]);
   });
 
-  it('nenhuma função pública é executável por anon', async () => {
+  it('nenhuma função pública é executável por anon (fora a porta da API do Muse)', async () => {
     const executable = await db.as(admin, (s) =>
       s.query<{ proname: string }>(
         `select p.proname
          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-         where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')`,
+         where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+         order by p.proname`,
       ),
     );
-    expect(executable).toEqual([]);
+    // API do Muse (docs/SECURITY.md): o site chama `api_key_begin` sem login (só a chave do Muse,
+    // conferida por hash), e o PostgREST roda o gancho `api_pre_request` com o papel da requisição;
+    // o gancho não pode ser `security definer` (troca de papel), então as duas funções que ele usa
+    // também precisam de anon. Nenhuma delas entrega algo sem chave ou bilhete válido.
+    expect(executable.map((row) => row.proname)).toEqual([
+      'api_key_begin',
+      'api_pre_request',
+      'api_scope_for',
+      'api_ticket_owner',
+    ]);
   });
 
   it('publicam no Realtime apenas as tabelas de estado de jogo', async () => {

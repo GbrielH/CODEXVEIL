@@ -4,6 +4,7 @@ import {
   cpSkillGroupLabels,
   cpSkillHelp,
   cpStatLabels,
+  skillRollParts,
   deckSlotsUsed,
   findCpSkill,
   interfaceBonus,
@@ -46,7 +47,7 @@ export function SkillsTab(props: SituationProps) {
       <SituationSummary api={api} situation={props.situation} />
       {last ? (
         <NeonCard>
-          <CheckResult check={last} />
+          <CheckResult check={last.check} parts={last.parts} secret={last.secret} />
         </NeonCard>
       ) : null}
       <NeonCard
@@ -77,7 +78,7 @@ export function SkillsTab(props: SituationProps) {
                 <Pressable
                   key={`${item.key}:${item.specialty}`}
                   disabled={disabled}
-                  onPress={() => test(item.label, item.total)}
+                  onPress={() => test(item.label, item.total, skillRollParts(item))}
                   accessibilityRole="button"
                   accessibilityLabel={`Rolar ${item.label}, ${signed(item.total + extra)}`}
                   style={({ pressed }) => ({
@@ -150,7 +151,7 @@ export function NetTab(props: SituationProps) {
           <Stat label="Ações NET" value={derived.netActions} />
           <Stat label="Slots do deck" value={`${used}/${net.deckSlots}`} />
         </Row>
-        {last ? <CheckResult check={last} /> : null}
+        {last ? <CheckResult check={last.check} parts={last.parts} secret={last.secret} /> : null}
         <Row>
           {CP_NET_ACTIONS.map((action) => (
             <Button

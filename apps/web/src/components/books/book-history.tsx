@@ -6,17 +6,15 @@ import {
   outdatedBookPacks,
   reprocessBookPack,
   resumeBookUpdates,
-  rollbackBookUpdate,
   type BookRevision,
   type BookRevisionItem,
 } from '@codexveil/database';
 import { BOOK_PARSER_VERSIONS } from '@codexveil/rpg-systems/book-versions';
-import { History, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { failureMessage } from '@/lib/client-errors';
 import { bookKindLabel } from '@/lib/books';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
@@ -55,11 +53,10 @@ function describeFields(item: BookRevisionItem): string {
     .join(', ');
 }
 
-/** Histórico das atualizações automáticas de um livro, com a opção de voltar a última. */
+/** Histórico das atualizações automáticas de um livro (a atualização é definitiva para o usuário). */
 export function BookHistory({
   packId,
   systemId,
-  dataVersion,
   updatesHeld,
   revisions,
 }: {
@@ -73,7 +70,6 @@ export function BookHistory({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (revisions.length === 0) return null;
-  const current = revisions.find((revision) => !revision.undone);
 
   const resume = async () => {
     setBusy(true);
@@ -136,32 +132,8 @@ export function BookHistory({
       </details>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div className="flex flex-wrap gap-2">
-        {current?.undoable ? (
-          <ConfirmDialog
-            trigger={(open) => (
-              <Button
-                size="sm"
-                variant="ghost"
-                icon={<History className="h-4 w-4" aria-hidden="true" />}
-                onClick={open}
-              >
-                Voltar à versão {current.fromVersion}
-              </Button>
-            )}
-            title={`Voltar da versão ${dataVersion} para a ${current.fromVersion}?`}
-            description="O conteúdo do livro volta a ser o de antes desta atualização, para você e para as campanhas em que ele está liberado. As fichas não mudam. A atualização desfeita não volta sozinha: só uma versão mais nova, ou o botão de atualizar de novo."
-            confirmLabel="Voltar versão"
-            tone="primary"
-            onConfirm={async () => {
-              try {
-                await rollbackBookUpdate(getSupabaseBrowserClient(), packId);
-              } catch (failure) {
-                throw new Error(failureMessage(failure, 'Não foi possível voltar a versão.'));
-              }
-              router.refresh();
-            }}
-          />
-        ) : null}
+        {/* "Voltar à versão anterior" saiu da tela (20/12): a atualização é automática e
+            definitiva para o usuário. `rollbackBookUpdate` continua no banco para suporte. */}
         {updatesHeld ? (
           <Button
             size="sm"

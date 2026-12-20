@@ -12,6 +12,7 @@ import {
   listSkills,
   roleRank,
   signed,
+  skillRollParts,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -57,7 +58,7 @@ export function SkillsTab(props: TabProps) {
       <SituationSummary api={api} situation={props.situation} />
       {last ? (
         <Card ornate>
-          <CheckResult check={last} />
+          <CheckResult check={last.check} parts={last.parts} secret={last.secret} />
         </Card>
       ) : null}
       <Card>
@@ -104,7 +105,7 @@ export function SkillsTab(props: TabProps) {
                       <button
                         type="button"
                         disabled={!api.canPlay || api.busy}
-                        onClick={() => test(item.label, item.total)}
+                        onClick={() => test(item.label, item.total, skillRollParts(item))}
                         title={item.bonuses
                           .map((bonus) => `${bonus.source} ${signed(bonus.value)}`)
                           .join(', ')}
@@ -183,7 +184,7 @@ export function NetTab(props: TabProps) {
         </div>
         {last ? (
           <div className="mt-4">
-            <CheckResult check={last} />
+            <CheckResult check={last.check} parts={last.parts} secret={last.secret} />
           </div>
         ) : null}
         {used > net.deckSlots ? (

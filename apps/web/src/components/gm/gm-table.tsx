@@ -7,19 +7,18 @@ import {
   sessionStatusLabels,
   type CampaignNote,
   type CampaignTurnSettings,
-  type DiceRoll,
   type Encounter,
   type PartyCharacter,
   type SceneEntity,
   type SessionStatus,
 } from '@codexveil/database';
-import { BookOpen, Dices, Lock, NotebookPen, ScrollText } from 'lucide-react';
+import { visibilityLabels } from '@codexveil/domain';
+import { BookOpen, Eye, Lock, ScrollText } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useCallback, useState } from 'react';
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ButtonLink } from '@/components/ui/button';
-import { Card, CardHeader } from '@/components/ui/card';
 import { LiveBadge } from '@/components/ui/save-status';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/client-errors';
@@ -27,8 +26,6 @@ import { formatDateTime } from '@/lib/format';
 import { campaignPath, sessionPath } from '@/lib/routes';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
-import { DicePanel, DiceProvider } from '@/components/dice/dice-roller';
-import { RollFeed } from '@/components/dice/roll-feed';
 import { CombatTracker } from './combat-tracker';
 import { PartyStatus } from './party-status';
 import { RevealPanel, type RevealBlock } from './reveal-panel';
@@ -52,25 +49,6 @@ export interface GmSession {
   scheduledAt: string | null;
 }
 
-interface GmTableProps {
-  campaignId: string;
-  systemId: string;
-  currentUserId: string;
-  isActive: boolean;
-  session: GmSession;
-  initialParty: PartyCharacter[];
-  initialEntities: SceneEntity[];
-  initialEncounter: Encounter | null;
-  portraits: Record<string, string>;
-  library: LibraryOption[];
-  outline: { id: string; type: string; text: string }[];
-  reveal: RevealBlock[];
-  sessionPublished: boolean;
-  notes: CampaignNote[];
-  turnSettings: CampaignTurnSettings;
-  rolls: DiceRoll[];
-}
-
 export interface GmTableContext {
   campaignId: string;
   systemId: string;
@@ -88,17 +66,46 @@ export interface GmTableContext {
   fail: (title: string, error: unknown) => void;
 }
 
+const Context = createContext<
+  (GmTableContext & { live: ReturnType<typeof useRealtimeRefresh> }) | null
+>(null);
+
+function useGmTable() {
+  const value = useContext(Context);
+  if (!value) throw new Error('Peça da mesa do mestre fora do GmTableProvider.');
+  return value;
+}
+
 /**
- * Central da sessão para o mestre. Mudanças feitas por jogadores (vida, condições) ou por
- * outros mestres chegam em tempo real; cada evento recarrega os dados pelas consultas
- * normais, que passam pelo RLS.
+ * Estado da mesa do mestre na aba Jogo. Mudanças feitas por jogadores (vida, condições) ou por
+ * outros mestres chegam em tempo real; cada evento recarrega os dados pelas consultas normais,
+ * que passam pelo RLS. As peças (combate, grupo, cena…) leem daqui, onde quer que estejam na tela.
  */
-export function GmTable(props: GmTableProps) {
-  const { campaignId, systemId, session } = props;
+export function GmTableProvider({
+  campaignId,
+  systemId,
+  session,
+  isActive,
+  turnSettings,
+  initialParty,
+  initialEntities,
+  initialEncounter,
+  children,
+}: {
+  campaignId: string;
+  systemId: string;
+  session: GmSession;
+  isActive: boolean;
+  turnSettings: CampaignTurnSettings;
+  initialParty: PartyCharacter[];
+  initialEntities: SceneEntity[];
+  initialEncounter: Encounter | null;
+  children: ReactNode;
+}) {
   const { toast } = useToast();
-  const [party, setPartyState] = useState(props.initialParty);
-  const [entities, setEntitiesState] = useState(props.initialEntities);
-  const [encounter, setEncounter] = useState(props.initialEncounter);
+  const [party, setPartyState] = useState(initialParty);
+  const [entities, setEntitiesState] = useState(initialEntities);
+  const [encounter, setEncounter] = useState(initialEncounter);
 
   const reload = useCallback(async () => {
     const client = getSupabaseBrowserClient();
@@ -130,19 +137,20 @@ export function GmTable(props: GmTableProps) {
     () => void reload(),
   );
 
-  const context: GmTableContext = {
+  const value = {
     campaignId,
     systemId,
     session,
-    turnSettings: props.turnSettings,
-    canManage: props.isActive,
+    turnSettings,
+    canManage: isActive,
     party,
     entities,
     encounter,
+    live,
     setParty: setPartyState,
     setEntities: setEntitiesState,
     reload,
-    fail: (title, error) => {
+    fail: (title: string, error: unknown) => {
       toast({
         tone: 'danger',
         title,
@@ -154,34 +162,64 @@ export function GmTable(props: GmTableProps) {
       void reload();
     },
   };
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
 
+/** Combate: iniciativa, turnos, PV e condições dos combatentes. */
+export function GmCombat() {
+  return <CombatTracker context={useGmTable()} />;
+}
+
+/** Grupo: os personagens vinculados à campanha, com PV e condições ao vivo. */
+export function GmParty({
+  portraits,
+  currentUserId,
+}: {
+  portraits: Record<string, string>;
+  currentUserId: string;
+}) {
+  return <PartyStatus context={useGmTable()} portraits={portraits} currentUserId={currentUserId} />;
+}
+
+/** Cena: NPCs e monstros postos na cena desta sessão. */
+export function GmScene({ library }: { library: LibraryOption[] }) {
+  return <ScenePanel context={useGmTable()} library={library} />;
+}
+
+/** Roteiro da sessão: estado, atalhos para os títulos e notas privadas, e a liberação de blocos. */
+export function GmScript({
+  outline,
+  reveal,
+  sessionPublished,
+}: {
+  outline: { id: string; type: string; text: string }[];
+  reveal: RevealBlock[];
+  sessionPublished: boolean;
+}) {
+  const { campaignId, session, canManage, live } = useGmTable();
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-3 rounded-lg border border-line bg-card p-4 shadow-card sm:flex-row sm:items-center">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={session.status === 'in_progress' ? 'brand' : 'parchment'}>
-              {sessionStatusLabels[session.status]}
-            </Badge>
-            <LiveBadge status={live} />
-            {session.scheduledAt ? (
-              <span className="text-xs text-fg-muted">{formatDateTime(session.scheduledAt)}</span>
-            ) : null}
-          </div>
-          <h2 className="mt-1 truncate text-xl">
-            Sessão {session.number}: {session.title}
-          </h2>
-        </div>
-        <div className="flex flex-wrap gap-2">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone={session.status === 'in_progress' ? 'brand' : 'parchment'}>
+          {sessionStatusLabels[session.status]}
+        </Badge>
+        <LiveBadge status={live} />
+        {session.scheduledAt ? (
+          <span className="text-xs text-fg-muted">{formatDateTime(session.scheduledAt)}</span>
+        ) : null}
+        <strong className="min-w-0 truncate">
+          Sessão {session.number}: {session.title}
+        </strong>
+        <span className="ml-auto flex flex-wrap gap-2">
           <ButtonLink
             href={sessionPath(campaignId, session.id) as Route}
             size="sm"
             variant="secondary"
             icon={<ScrollText className="h-4 w-4" aria-hidden="true" />}
           >
-            Roteiro
+            Abrir roteiro
           </ButtonLink>
-          {props.isActive ? (
+          {canManage ? (
             <ButtonLink
               href={sessionPath(campaignId, session.id, '/editar') as Route}
               size="sm"
@@ -190,127 +228,94 @@ export function GmTable(props: GmTableProps) {
               Editar roteiro
             </ButtonLink>
           ) : null}
-        </div>
-      </header>
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-6">
-          <CombatTracker context={context} />
-          <PartyStatus
-            context={context}
-            portraits={props.portraits}
-            currentUserId={props.currentUserId}
-          />
-        </div>
-        <div className="flex flex-col gap-6">
-          <Card>
-            <CardHeader
-              icon={<Dices className="h-5 w-5" aria-hidden="true" />}
-              title="Mural de rolagens"
-              description="Rolagens dos jogadores e as suas, ao vivo (as secretas só aparecem para os mestres)."
-            />
-            {props.isActive ? (
-              <details className="mb-3 rounded-md border border-line bg-sunken/50 px-3 py-2">
-                <summary className="cursor-pointer text-sm font-medium text-fg-secondary">
-                  Rolar dados
-                </summary>
-                <div className="mt-3">
-                  <DiceProvider campaignId={campaignId}>
-                    <DicePanel isGm />
-                  </DiceProvider>
-                </div>
-              </details>
-            ) : null}
-            <RollFeed
-              campaignId={campaignId}
-              initialRolls={props.rolls}
-              canClear={props.isActive}
-              limit={30}
-              compact
-            />
-          </Card>
-          <RevealPanel
-            sessionId={session.id}
-            isPublished={props.sessionPublished}
-            isActive={props.isActive}
-            blocks={props.reveal}
-          />
-          <ScenePanel context={context} library={props.library} />
-          <Card>
-            <CardHeader
-              icon={<BookOpen className="h-5 w-5" aria-hidden="true" />}
-              title="Atalhos do roteiro"
-            />
-            {props.outline.length === 0 ? (
-              <p className="text-sm text-fg-muted">
-                Títulos e notas privadas do roteiro aparecem aqui para consulta rápida.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {props.outline.map((entry) => (
-                  <li key={entry.id}>
-                    <Link
-                      href={`${sessionPath(campaignId, session.id)}#bloco-${entry.id}` as Route}
-                      className={
-                        entry.type === 'heading'
-                          ? 'block truncate rounded px-2 py-1 font-display text-fg-accent hover:bg-hover'
-                          : entry.type === 'subheading'
-                            ? 'block truncate rounded px-2 py-1 pl-5 text-sm text-fg-secondary hover:bg-hover'
-                            : 'flex items-center gap-1.5 truncate rounded px-2 py-1 pl-5 text-sm text-wine-200 hover:bg-hover'
-                      }
-                    >
-                      {entry.type === 'gm_note' ? (
-                        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      ) : null}
-                      <span className="truncate">
-                        {entry.text || (entry.type === 'gm_note' ? 'Nota privada' : 'Sem título')}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-          <Card>
-            <CardHeader
-              icon={<NotebookPen className="h-5 w-5" aria-hidden="true" />}
-              title="Anotações importantes"
-              action={
-                <ButtonLink
-                  href={campaignPath(campaignId, '/anotacoes') as Route}
-                  size="sm"
-                  variant="ghost"
-                >
-                  Todas
-                </ButtonLink>
-              }
-            />
-            {props.notes.length === 0 ? (
-              <p className="text-sm text-fg-muted">
-                Fixe anotações ou marque-as como “somente mestres” para vê-las aqui.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-3">
-                {props.notes.map((note) => (
-                  <li key={note.id} className="rounded-md border border-line bg-raised px-3 py-2">
-                    <p className="flex items-center gap-1.5 text-sm font-medium text-fg-accent">
-                      {note.visibility !== 'members' ? (
-                        <Lock className="h-3.5 w-3.5" aria-label="Privada" />
-                      ) : null}
-                      {note.title}
-                    </p>
-                    {note.body ? (
-                      <p className="mt-1 line-clamp-4 whitespace-pre-line text-sm text-fg-secondary">
-                        {note.body}
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </div>
+        </span>
       </div>
+      <RevealPanel
+        sessionId={session.id}
+        isPublished={sessionPublished}
+        isActive={canManage}
+        blocks={reveal}
+      />
+      <section>
+        <h3 className="mb-2 flex items-center gap-2 font-display text-fg-accent">
+          <BookOpen className="h-4 w-4" aria-hidden="true" />
+          Atalhos do roteiro
+        </h3>
+        {outline.length === 0 ? (
+          <p className="text-sm text-fg-muted">
+            Títulos e notas privadas do roteiro aparecem aqui para consulta rápida.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {outline.map((entry) => (
+              <li key={entry.id}>
+                <Link
+                  href={`${sessionPath(campaignId, session.id)}#bloco-${entry.id}` as Route}
+                  className={
+                    entry.type === 'heading'
+                      ? 'block truncate rounded px-2 py-1 font-display text-fg-accent hover:bg-hover'
+                      : entry.type === 'subheading'
+                        ? 'block truncate rounded px-2 py-1 pl-5 text-sm text-fg-secondary hover:bg-hover'
+                        : 'flex items-center gap-1.5 truncate rounded px-2 py-1 pl-5 text-sm text-wine-200 hover:bg-hover'
+                  }
+                >
+                  {entry.type === 'gm_note' ? (
+                    <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : null}
+                  <span className="truncate">
+                    {entry.text || (entry.type === 'gm_note' ? 'Nota privada' : 'Sem título')}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** Anotações fixadas e privadas, cada uma com o selo de quem pode ler. */
+export function GmNotes({ campaignId, notes }: { campaignId: string; notes: CampaignNote[] }) {
+  return (
+    <div className="flex flex-col gap-3">
+      {notes.length === 0 ? (
+        <p className="text-sm text-fg-muted">
+          Fixe anotações para vê-las aqui. Anotações novas são individuais: só quem escreveu lê.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {notes.map((note) => (
+            <li key={note.id} className="rounded-md border border-line bg-raised px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-medium text-fg-accent">{note.title}</p>
+                <Badge
+                  tone={note.visibility === 'members' ? 'info' : 'neutral'}
+                  icon={
+                    note.visibility === 'members' ? (
+                      <Eye className="h-3 w-3" aria-hidden="true" />
+                    ) : (
+                      <Lock className="h-3 w-3" aria-hidden="true" />
+                    )
+                  }
+                >
+                  {note.visibility === 'members'
+                    ? 'Visível aos jogadores'
+                    : `Privada: ${visibilityLabels[note.visibility].toLowerCase()}`}
+                </Badge>
+              </div>
+              {note.body ? (
+                <p className="mt-1 line-clamp-4 whitespace-pre-line text-sm text-fg-secondary">
+                  {note.body}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ButtonLink href={campaignPath(campaignId, '/anotacoes') as Route} size="sm" variant="ghost">
+        Todas as anotações
+      </ButtonLink>
     </div>
   );
 }

@@ -286,7 +286,62 @@ o "Sdispositivo" do livro vira "Dispositivo" na leitura e no extrator.
 
 - O custo de Humanidade de cada peça continua visível no leitor do livro: a mesa resolve na
   interpretação.
-- Usar Sandevistan não custa Humanidade.
+- Usar Sandevistan não custa Humanidade e não pede rolagem para "se acalmar" depois.
+
+## Compra de cromo, cirurgia e mesa (2026-12-20, tarde)
+
+### Checagem na hora da compra
+
+Loja da criação e da ficha, no site e no app (`chromePurchaseCheck` em `market.ts`): antes de comprar,
+a tela diz o que acontece e bloqueia o que não pode.
+
+- **Base que falta:** opção sem a peça onde ela encaixa fica bloqueada, com o botão "Ver <peça>"
+  levando até ela. Par (cyberolhos, por exemplo) pede duas bases.
+- **Espaço:** mostra quantos espaços a peça ocupa e quantos ficam livres ("ocupa 1; ficam 2 de 3
+  ocupados"); sem espaço livre, bloqueia. O Chip de Memória encaixa no Soquete para Chipware.
+- **Repetidas:** a maioria das peças sem base só faz sentido uma vez. Até duas (uma por lado):
+  cyberbraço, cyberperna, cyberolho, mão e pé padrão, enxerto muscular. Cyberbraços vão a quatro com
+  o Encaixe de Ombro Artificial. Sem limite: tatuagem luminosa, soquete para chipware, chips, bolso
+  subdérmico e coldre oculto. **Leitura do Codexveil**, porque o livro não lista limites.
+- **Speedware:** uma peça de speedware por vez (Kerenzikov ou Sandevistan).
+- **EMP 0 ou ciberpsicose:** o jogador fica sem comprar cromo, com aviso narrativo e sem número; o
+  mestre vê o motivo e pode comprar mesmo assim.
+- **Lado do membro:** cyberbraço, cyberperna e cyberolho guardam o lado (esquerdo ou direito); "par"
+  compra os dois. O lado aparece na aba Cromo e no prompt da foto ("no lado esquerdo", "nos dois
+  lados").
+
+### Cirurgia
+
+- **Instalar:** o preço do livro já inclui a cirurgia, inclusive na criação (livro, p. 111). A
+  tela mostra onde se instala (Loja, Clínica ou Hospital) e não cobra a mais.
+- **Remover:** o aviso antes de remover diz quem faz, a DV e o tempo (4 horas): Loja DV13, Clínica
+  DV15, Hospital DV17; quem instala ou remove por conta própria paga 100, 500 ou 1.000eb; falhar
+  destrói a peça (p. 227). Membro removido: o membro clonado já vem com a visita ao hospital, ou
+  50eb para comprar o próprio (p. 227).
+
+### Mesa e ficha
+
+- **Painel de sanidade do mestre** na aba Jogo: de cada personagem, Humanidade atual e máxima, faixa
+  (1 a 5 ou cyberpsicose), EMP, PV, SP e Sorte, com ajuste manual que pede motivo e o histórico. Só
+  na vista do mestre; o jogador continua sem número.
+- **Toda cibernética com uso** ganha cartão na aba Jogo (liga e desliga, usos e rodadas), não só o
+  speedware; peça passiva fica só na aba Cromo.
+- **Rolagens:** STAT e perícia clicáveis com a conta aberta parte a parte (STAT, perícia, Sorte
+  separada, modificador, ferimentos), histórico das rolagens da sessão na ficha e rolagem secreta
+  também pela ficha (só quem rolou e o mestre veem no mural). Dados mais rápidos (1,8 s) e sem
+  travar a tela.
+- **Lesão crítica avulsa** registrada aplica os 5 PV de dano bônus da regra; o estado se chama
+  "Gravemente ferido".
+- **Armadura Subdérmica e SP** explicadas na ficha: proteções não se somam (vale a maior entre a
+  vestida e a implantada, Malha ou Armadura Subdérmica), e a implantada recupera 1 de SP por dia de
+  descanso.
+- **Mercado encontrável:** busca sem acento, por plural e sinônimos, no nome, grupo e texto; a loja
+  da criação vai em ordem (roupas primeiro, obrigatórias, depois armas e proteção, cibernética por
+  tipo, veículos, outros).
+- **Lifepath:** cada pergunta aceita texto escrito à mão, com o dado para sortear uma ideia; as
+  tabelas de aparência e família/amigos são opcionais; a aparência vai para o prompt da foto.
+- **NPC de ficha completa** pode ser liberado na Biblioteca dos jogadores (cartão público; a ficha
+  fica com o mestre).
 
 ## Regras da casa e leituras da regra
 
@@ -300,14 +355,17 @@ O livro é omisso ou a ficha simplifica nestes pontos. Cada escolha está aqui p
 - O preço por qualidade de uma arma fora da tabela usa a faixa de preço vizinha.
 - Munição é vendida em lotes de 10; granadas e mísseis, por unidade.
 - Armas exóticas usam os números do tipo em que se baseiam.
-- Cyberware em par custa e perde Humanidade duas vezes. Comprado em jogo, um resultado de Humanidade vale
-  para cada peça.
+- Cyberware em par custa duas vezes e tira 2 do máximo por peça. A perda de Humanidade atual é **uma
+  rolagem só** para o par, e o resultado vale para cada peça (mesma regra de "Peças em par e contagem").
 - Os PV não passam de 0 na trilha: 0 é o estado mortalmente ferido.
 - Sorte volta com o botão "Nova sessão", não sozinha.
 - Programas atacam com Interface + ATK + 1d10.
 - O segundo d10 do crítico aparece no mural como uma rolagem à parte.
 - A munição de armas implantadas não é contada.
 - Serviços, estilo de vida e moradia não aparecem na loja da criação, só na da ficha.
+- Limites de peças repetidas (uma, duas por lado ou várias) são leitura do Codexveil: o livro não
+  lista.
+- Na criação, o orçamento de moda exige pelo menos uma roupa no inventário.
 
 ## Fora do alcance por enquanto
 

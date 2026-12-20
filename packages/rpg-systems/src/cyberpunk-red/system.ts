@@ -74,7 +74,7 @@ export function describeCyberpunkCampaignRules(rules: CyberpunkCampaignRules): s
 export const cyberpunkConditions: readonly ConditionDefinition[] = [
   {
     key: 'seriamente-ferido',
-    label: 'Seriamente ferido',
+    label: 'Gravemente ferido',
     summary: '−2 em todas as Ações, com menos da metade dos Pontos de Vida.',
   },
   {

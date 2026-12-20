@@ -55,10 +55,10 @@ export default async function SessionReaderPage({
   return (
     <article className="flex flex-col gap-6">
       <Link
-        href={campaignPath(campaign.id, '/sessoes') as Route}
+        href={campaignPath(campaign.id, '/sessao') as Route}
         className="text-sm text-fg-muted hover:text-fg"
       >
-        ← Sessões
+        ← Sessão
       </Link>
       {session.coverPath && imageUrls[session.coverPath] ? (
         <ZoomableImage

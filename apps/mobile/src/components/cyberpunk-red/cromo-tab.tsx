@@ -14,6 +14,7 @@ import {
   gmAdjustHumanity,
   humanityGmLine,
   removeCyberware,
+  removalNote,
   type CpBodyRegion,
   type CpCyberware,
 } from '@codexveil/rpg-systems/cyberpunk-red';
@@ -51,7 +52,8 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
     region === 'all'
       ? sheet.cyberware
       : sheet.cyberware.filter((piece) => chromeRegion(sheet, piece) === region);
-  // Todo ajuste do mestre passa pelo registro (motivo opcional), igual ao site.
+  // Todo ajuste do mestre passa pelo registro, com motivo obrigatório, igual ao site.
+  const noReason = !reason.trim();
   const adjustHumanity = (change: { current?: number; max?: number }) =>
     void api.run(async () => {
       if (await api.update((current) => gmAdjustHumanity(current, { ...change, reason })))
@@ -123,7 +125,10 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
               >
                 <PieceImage sheet={sheet} piece={piece} />
                 <View style={{ flex: 1, gap: 2 }}>
-                  <AppText style={{ fontFamily: fonts.sansSemiBold }}>{piece.name}</AppText>
+                  <AppText style={{ fontFamily: fonts.sansSemiBold }}>
+                    {piece.name}
+                    {piece.side ? ` (${piece.side})` : ''}
+                  </AppText>
                   <AppText variant="small" numberOfLines={2}>
                     {chromeSummary(piece)}
                   </AppText>
@@ -191,8 +196,7 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
                         void (async () => {
                           const yes = await confirm({
                             title: `Remover ${piece.name}?`,
-                            message:
-                              'O que estiver instalado nele sai junto. O que o cromo levou da sua mente não volta sozinho: só com terapia.',
+                            message: `${removalNote(piece, api.book).text} O que estiver instalado nele sai junto. O que o cromo levou da sua mente não volta sozinho: só com terapia.`,
                             confirmLabel: 'Remover',
                             tone: 'danger',
                           });
@@ -229,14 +233,14 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
               compact
               variant="secondary"
               label="Perder"
-              disabled={locked}
+              disabled={locked || noReason}
               onPress={() => adjustHumanity({ current: Math.max(-200, derived.humanity - amount) })}
             />
             <Button
               compact
               variant="ghost"
               label="Recuperar"
-              disabled={locked || derived.humanity >= derived.humanityMax}
+              disabled={locked || noReason || derived.humanity >= derived.humanityMax}
               onPress={() =>
                 adjustHumanity({
                   current: Math.min(derived.humanityMax, derived.humanity + amount),
@@ -250,7 +254,7 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
             {derived.stats.emp} de {sheet.stats.emp}.
           </AppText>
           <Field
-            label="Motivo (vai para o registro)"
+            label="Motivo do ajuste (obrigatório, vai para o registro)"
             value={reason}
             maxLength={200}
             onChangeText={setReason}
@@ -261,14 +265,14 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
             value={sheet.humanity.current}
             min={-200}
             max={derived.humanityMax}
-            disabled={locked}
+            disabled={locked || noReason}
             onSave={(value) => adjustHumanity({ current: value })}
           />
           <SavedNumberField
             label="Máxima"
             value={derived.humanityMax}
             max={derived.humanityMax + sheet.humanity.permanentLoss}
-            disabled={locked}
+            disabled={locked || noReason}
             onSave={(value) => adjustHumanity({ max: value })}
           />
           <AppText variant="small">

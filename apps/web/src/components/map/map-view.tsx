@@ -1,5 +1,6 @@
 'use client';
 
+import { StageSlot } from '@/components/game/table-stage';
 import { CAMPAIGN_MEDIA_BUCKET, addMyMapArea, addMyQuickToken, clearMyMapAreas, moveMyToken, quickTokenImagePath, removeMyQuickToken, setMyQuickTokenImage } from '@codexveil/database';
 import { IMAGE_EXTENSIONS } from '@codexveil/validation';
 import { MAP_AREA_KINDS, activeTurnTokenId, type MapArea } from '@codexveil/domain';
@@ -96,6 +97,7 @@ export function MapView({ campaignId, systemId, myCharacterId }: { campaignId: s
       {tool === 'ruler' ? <p className="mb-2 text-xs text-fg-muted">Arraste de um quadrado a outro para medir.</p> : null}
       {tool === 'area' ? <p className="mb-2 text-xs text-fg-muted">Arraste a partir de um canto de quadrado (círculo: comece no meio do quadrado para centrá-lo ali, como no do seu token). Todos na mesa veem as áreas que você coloca.</p> : null}
       <div ref={boardAreaRef} className={fullscreen ? 'relative bg-canvas p-2' : 'relative'}>
+      <StageSlot />
       <Button
         size="sm"
         variant="secondary"

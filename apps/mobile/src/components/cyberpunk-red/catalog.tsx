@@ -1,12 +1,17 @@
 import {
   CP_ITEM_TERMS,
   buildCpCatalog,
+  catalogKindLabel,
+  catalogMatches,
   chromeImagePath,
+  chromePurchaseCheck,
   catalogGroupHelp,
   purchaseDetail,
   type CpBook,
   type CpCartLine,
   type CpCatalogItem,
+  type CpChromeCheck,
+  type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -19,11 +24,6 @@ import { CatalogChromeImage } from './chrome-image';
 import { Box, eb, neon } from './ui';
 
 const PAGE = 12;
-const plain = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
 
 /** Loja do livro no app: grupo, busca e a escolha que a compra exige (igual ao site). */
 export function CyberpunkCatalog({
@@ -35,12 +35,21 @@ export function CyberpunkCatalog({
   limit,
   fashionLimit = 0,
   showHumanity = false,
+  sheet,
+  gm = false,
+  sections,
 }: {
   book: CpBook;
+  /** Ficha (ou prévia da criação): barra cromo duplicado, sem base ou sem espaço antes de gastar. */
+  sheet?: CyberpunkSheet | null;
+  /** Mestre: pode instalar mesmo com o personagem em cyberpsicose (com aviso). */
+  gm?: boolean;
+  /** Passos guiados da loja (a criação usa `CP_SHOP_SECTIONS`). */
+  sections?: readonly { title: string; groups: readonly string[] }[];
   skip?: readonly string[];
   addLabel?: string;
   disabled?: boolean;
-  onAdd: (line: CpCartLine, item: CpCatalogItem) => void;
+  onAdd: (line: CpCartLine, item: CpCatalogItem, check: CpChromeCheck | null) => void;
   /** Dinheiro disponível: itens mais caros ficam desligados. */
   limit?: number;
   /** Verba de moda ainda livre (roupas e Fashionware). */
@@ -60,28 +69,47 @@ export function CyberpunkCatalog({
       })),
     [catalog],
   );
-  const [group, setGroup] = useState('weapon');
+  const [group, setGroup] = useState(sections?.[0]?.groups[0] ?? 'weapon');
+  const pick = (value: string) => {
+    setGroup(value);
+    setQuery('');
+    setShown(PAGE);
+  };
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, string>>({});
   const [terms, setTerms] = useState(false);
-  const search = plain(query.trim());
+  const search = query.trim();
   const found = catalog.filter((item) =>
-    search ? plain(item.name).includes(search) : item.group === group,
+    search ? catalogMatches(item, search) : item.group === group,
   );
   return (
     <View style={{ gap: spacing[3] }}>
-      <PickerField
-        label="Grupo"
-        options={groups}
-        value={group}
-        onChange={(value) => {
-          setGroup(value);
-          setQuery('');
-          setShown(PAGE);
-        }}
-      />
+      {sections ? (
+        sections.map((section) => (
+          <View key={section.title} style={{ gap: spacing[1] }}>
+            <AppText variant="small">{section.title}</AppText>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[1] }}>
+              {section.groups
+                .filter((value) => groups.some((item) => item.value === value))
+                .map((value) => (
+                  <Button
+                    key={value}
+                    compact
+                    variant={group === value && !search ? 'primary' : 'secondary'}
+                    label={groups
+                      .find((item) => item.value === value)!
+                      .label.replace(/^Cyberware: /, '')}
+                    onPress={() => pick(value)}
+                  />
+                ))}
+            </View>
+          </View>
+        ))
+      ) : (
+        <PickerField label="Grupo" options={groups} value={group} onChange={pick} />
+      )}
       {!search && catalogGroupHelp(group) ? (
         <AppText variant="small">{catalogGroupHelp(group)}</AppText>
       ) : null}
@@ -108,7 +136,12 @@ export function CyberpunkCatalog({
         const need = purchaseDetail(book, item);
         const detail = details[itemId] ?? need?.options[0]?.value;
         const money = limit === undefined ? Infinity : limit + (item.fashion ? fashionLimit : 0);
-        const tooExpensive = item.cost > money;
+        const check =
+          sheet && item.kind === 'cp_cyberware'
+            ? chromePurchaseCheck(sheet, book, { key: item.key, detail }, { gm })
+            : null;
+        const tooExpensive =
+          item.cost * (item.kind === 'cp_cyberware' && detail === 'par' ? 2 : 1) > money;
         const facts = [item.facts, item.skill && `usa ${item.skill}`, showHumanity && item.humanity]
           .filter(Boolean)
           .join(' · ');
@@ -125,7 +158,32 @@ export function CyberpunkCatalog({
                 {item.name} · {eb(item.cost)}
               </AppText>
             </View>
+            <AppText
+              variant="small"
+              style={{ color: item.kind === 'cp_cyberware' ? neon.cyan : undefined }}
+            >
+              {catalogKindLabel(item)}
+              {check?.installed
+                ? ` · Já instalado${check.installed > 1 ? ` (${check.installed})` : ''}`
+                : ''}
+            </AppText>
             {facts ? <AppText variant="small">{facts}</AppText> : null}
+            {check?.blocked ? (
+              <AppText variant="small" style={{ color: neon.red }}>
+                {check.blocked}
+              </AppText>
+            ) : null}
+            {check?.needs ? (
+              <Button
+                compact
+                variant="ghost"
+                label={`Ver ${check.needs.name}`}
+                onPress={() => {
+                  setQuery(check.needs!.name);
+                  setShown(PAGE);
+                }}
+              />
+            ) : null}
             {tooExpensive ? (
               <AppText variant="small" style={{ color: neon.red }}>
                 Acima do dinheiro que sobra.
@@ -150,11 +208,12 @@ export function CyberpunkCatalog({
                 variant="secondary"
                 label={addLabel}
                 accessibilityLabel={`${addLabel} ${item.name}`}
-                disabled={disabled || tooExpensive}
+                disabled={disabled || tooExpensive || Boolean(check?.blocked)}
                 onPress={() =>
                   onAdd(
                     { kind: item.kind, key: item.key, quantity: 1, ...(detail ? { detail } : {}) },
                     item,
+                    check,
                   )
                 }
               />

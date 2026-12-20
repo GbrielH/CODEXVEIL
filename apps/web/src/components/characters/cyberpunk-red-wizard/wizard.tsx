@@ -3,6 +3,12 @@
 import { rollDiceLocally } from '@codexveil/domain';
 import {
   CP_CHROME_WARNING,
+  CP_SHOP_SECTIONS,
+  CP_LOCAL_PLACES,
+  cpAllLanguages,
+  isOptionalLifepathTable,
+  lifepathAnswer,
+  type CpChromeCheck,
   CP_CREATION,
   CP_DAMAGE_HELP,
   CP_ESSENTIALS,
@@ -92,6 +98,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SelectField, TextareaField, TextField } from '@/components/ui/field';
+import { SearchSelect } from '@/components/ui/search-select';
 import { useConfirm } from '@/components/ui/use-confirm';
 import { cx } from '@/lib/cx';
 import { characterPath } from '@/lib/routes';
@@ -234,9 +241,10 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   const cultureTable = tables.find((table) => isCultureTable(table.key));
   const cultures = cpCultures(tables);
   const originLanguages = cultureLanguages(cultures, creation.origin);
+  const allLanguages = cpAllLanguages(cultures);
   const lifepathText = (pattern: RegExp) => {
     const table = tables.find((item) => pattern.test(item.key));
-    return table ? (table.data.options[creation.lifepath[table.key] ?? -1]?.text ?? '') : '';
+    return table ? lifepathAnswer(creation, table) : '';
   };
 
   const submit = async () => {
@@ -622,7 +630,15 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                   = <strong className="text-fg-accent">1d10 + {statValue + item.level}</strong>
                 </span>
               </span>
-              {definition.specialty ? (
+              {item.skill === 'language' || item.skill === 'local-expert' ? (
+                <SearchSelect
+                  label={item.skill === 'language' ? 'Qual idioma' : 'Qual lugar'}
+                  value={item.specialty}
+                  options={item.skill === 'language' ? allLanguages : CP_LOCAL_PLACES}
+                  placeholder={item.skill === 'language' ? 'Escolha o idioma' : 'Escolha o lugar'}
+                  onChange={(specialty) => setSkill(index, { specialty })}
+                />
+              ) : definition.specialty ? (
                 <input
                   aria-label={`Especialidade de ${definition.label}`}
                   placeholder={item.skill === 'language' ? 'Qual idioma' : 'Especialidade'}
@@ -884,12 +900,25 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       ) : null}
     </>
   ) : null;
-  const addToCart = async (line: CpCreation['cart'][number]) => {
-    if (line.kind === 'cp_cyberware' && !chromeWarned) {
+  const addToCart = async (line: CpCreation['cart'][number], check: CpChromeCheck | null) => {
+    if (line.kind === 'cp_cyberware') {
       const ok = await confirm({
-        title: 'Instalar cromo tem um preço',
-        description: CP_CHROME_WARNING,
-        confirmLabel: 'Instalar mesmo assim',
+        title: chromeWarned
+          ? `Instalar ${findOffer(book, line)?.name ?? 'o implante'}?`
+          : 'Instalar cromo tem um preço',
+        description: (
+          <div className="flex flex-col gap-2">
+            {check?.lines.length ? (
+              <ul className="list-disc pl-5">
+                {check.lines.map((text) => (
+                  <li key={text}>{text}</li>
+                ))}
+              </ul>
+            ) : null}
+            {chromeWarned ? null : <p>{CP_CHROME_WARNING}</p>}
+          </div>
+        ),
+        confirmLabel: chromeWarned ? 'Instalar' : 'Instalar mesmo assim',
       });
       if (!ok) return;
       setChromeWarned(true);
@@ -1037,7 +1066,9 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           skip={NOT_AT_CREATION}
           limit={Math.max(0, budget.left)}
           fashionLimit={fashionLeft}
-          onAdd={(line) => void addToCart(line)}
+          sheet={sheet}
+          sections={CP_SHOP_SECTIONS}
+          onAdd={(line, _item, check) => void addToCart(line, check)}
         />
       </section>
     </div>
@@ -1048,6 +1079,9 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     const lifepath = { ...creation.lifepath };
     if (index < 0) delete lifepath[key];
     else lifepath[key] = index;
+    // Sortear ou escolher do livro troca o que estava escrito à mão.
+    const lifepathText = { ...creation.lifepathText };
+    delete lifepathText[key];
     const table = tables.find((item) => item.key === key);
     const region =
       table && isCultureTable(key) && index >= 0
@@ -1055,9 +1089,11 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         : null;
     if (region) {
       const keep = cultureLanguages(cultures, region).includes(creation.language);
-      patch({ lifepath, origin: region, language: keep ? creation.language : '' });
-    } else patch({ lifepath });
+      patch({ lifepath, lifepathText, origin: region, language: keep ? creation.language : '' });
+    } else patch({ lifepath, lifepathText });
   };
+  const writeLife = (key: string, text: string) =>
+    patch({ lifepathText: { ...creation.lifepathText, [key]: text } });
   const rollOne = (key: string) => {
     const table = tables.find((item) => item.key === key);
     if (!table) return;
@@ -1071,7 +1107,9 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     <div className="flex flex-col gap-4">
       <p className="text-sm text-fg-secondary">{CP_LIFEPATH_INTRO}</p>
       <p className="text-xs text-fg-muted">
-        {CP_LIFEPATH_ROLL_WARNING} Todas as perguntas são obrigatórias (*): escolha ou sorteie.
+        {CP_LIFEPATH_ROLL_WARNING} Escreva com as suas palavras; o dado ao lado sorteia uma ideia do
+        livro, que você pode editar. As marcadas com * são obrigatórias; família e amigos são
+        opcionais. A origem cultural é uma lista: ela define os idiomas que você fala.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
@@ -1085,7 +1123,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         <Button
           variant="ghost"
           disabled={!Object.keys(creation.lifepath).length}
-          onClick={() => patch({ lifepath: {} })}
+          onClick={() => patch({ lifepath: {}, lifepathText: {} })}
         >
           Limpar tudo
         </Button>
@@ -1103,6 +1141,36 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             <div className="grid gap-4 sm:grid-cols-2">
               {group.tables.map((table) => {
                 const chosen = table.data.options[creation.lifepath[table.key] ?? -1]?.text;
+                const optional = isOptionalLifepathTable(table.key);
+                if (!isCultureTable(table.key))
+                  return (
+                    <div key={table.key} className="flex items-start gap-2">
+                      <TextareaField
+                        id={`${id}-life-${table.key}`}
+                        label={lifepathLabel(table)}
+                        required={!optional}
+                        rows={2}
+                        maxLength={1000}
+                        value={lifepathAnswer(creation, table)}
+                        fieldClassName="min-w-0 flex-1"
+                        placeholder={
+                          optional
+                            ? 'Opcional. Escreva ou sorteie uma ideia.'
+                            : 'Escreva ou sorteie uma ideia.'
+                        }
+                        onChange={(event) => writeLife(table.key, event.target.value)}
+                      />
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="mt-6 h-10 w-10"
+                        aria-label={`Sortear uma ideia do livro para ${lifepathLabel(table)}`}
+                        onClick={() => rollOne(table.key)}
+                      >
+                        <Dices className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  );
                 return (
                   <div key={table.key} className="flex flex-col gap-1">
                     <div className="flex items-end gap-2">
@@ -1147,13 +1215,6 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   // --- 7. Revisão -----------------------------------------------------------------------------------
   const setIdentity = (values: Partial<CpCreation['identity']>) =>
     patch({ identity: { ...creation.identity, ...values } });
-  const lookText = [
-    lifepathText(/estilo-de-roupa/),
-    lifepathText(/penteado/),
-    lifepathText(/sem-adorno/),
-  ]
-    .filter(Boolean)
-    .join('; ');
   const personalityText = [lifepathText(/personalidade/), lifepathText(/sente-em-relacao/)]
     .filter(Boolean)
     .join(' ');
@@ -1312,22 +1373,12 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         <div className="flex flex-col gap-1">
           <TextareaField
             id={`${id}-appearance`}
-            label="Aparência e estilo"
+            label="Aparência (opcional, vai para o prompt da foto)"
             value={creation.identity.appearance}
             maxLength={8000}
             placeholder="Ex.: alta, cabelo raspado dos lados, jaqueta de couro com luzes"
             onChange={(event) => setIdentity({ appearance: event.target.value })}
           />
-          {lookText ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="self-start"
-              onClick={() => setIdentity({ appearance: lookText })}
-            >
-              Usar o que o Lifepath escolheu
-            </Button>
-          ) : null}
         </div>
         <div className="flex flex-col gap-1">
           <TextareaField

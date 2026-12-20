@@ -449,6 +449,34 @@ export function cpCultures(
     .filter((item) => item.region);
   return fromBook.length ? fromBook : [...CP_CULTURES];
 }
+/** Todos os idiomas das origens culturais, mais a Linguagem de Rua, em ordem alfabética. */
+export function cpAllLanguages(
+  cultures: readonly { region: string; languages: readonly string[] }[],
+): string[] {
+  return [...new Set(['Linguagem de Rua', ...cultures.flatMap((item) => item.languages)])].sort(
+    (a, b) => a.localeCompare(b, 'pt-BR'),
+  );
+}
+/**
+ * Locais genéricos do Especialista Local (o livro pede um lugar que você conhece bem; os nomes são
+ * do Codexveil, sem exigir lore da cidade).
+ */
+export const CP_LOCAL_PLACES = [
+  'Sua Casa',
+  'Centro da cidade',
+  'Distrito corporativo',
+  'Zona de combate',
+  'Mercado noturno',
+  'Porto e docas',
+  'Subúrbio',
+  'Periferia e favelas',
+  'Bairro de imigrantes',
+  'Área industrial',
+  'Zona de festas e boates',
+  'Estradas e as Terras Áridas',
+  'Ponto perigoso conhecido',
+] as const;
+
 /** Idiomas da origem escolhida (vazio quando a origem não está na lista). */
 export const cultureLanguages = (
   cultures: readonly { region: string; languages: readonly string[] }[],
@@ -675,6 +703,25 @@ export function humanityGmLine(sheet: CyberpunkSheet): string {
   return `Humanidade ${sheet.humanity.current} de ${humanityMax(sheet)} (${parts.join(', ')}).`;
 }
 
+/**
+ * Faixas da frase "como você se sente" para o MESTRE: a partir de quanta Humanidade abaixo da
+ * EMP × 10 cada frase aparece. O jogador nunca vê esta tabela, só a frase.
+ */
+export function humanityBandsForGm(emp: number): { from: number; text: string }[] {
+  const start = Math.max(0, emp * 10);
+  const losses = humanityBandLosses(emp);
+  return [
+    { from: start, text: HUMANITY_SIGNS[0].text },
+    ...losses.map((loss, index) => ({
+      from: Math.max(0, start - loss),
+      text: HUMANITY_SIGNS[index + 1]!.text,
+    })),
+  ];
+}
+
+export const CP_HUMANITY_GM_HELP =
+  'Só o mestre vê. A Humanidade começa em EMP × 10; cada implante com perda baixa a máxima em 2 (borgware em 4) e o custo de instalação baixa a atual. A cada 10 pontos perdidos, a EMP cai 1. Em 0 ou menos, o personagem entra em cyberpsicose e passa para o mestre até a recuperação (remover implantes e terapia extrema). O jogador só lê a frase da faixa.';
+
 export const CP_IMPROVEMENT_HELP =
   'Pontos de Melhoria (PM) vêm do mestre ao fim das sessões. Subir uma perícia custa 20 × o novo nível (o dobro nas ×2); subir o posto do papel custa 60 × o novo posto.';
 
@@ -695,23 +742,18 @@ const LIFEPATH_GROUPS: readonly { title: string; hint: string; pages: readonly n
     pages: [46, 47],
   },
   {
-    title: 'Aparência',
-    hint: 'Roupa, cabelo e o detalhe que não falta. Vai para a Aparência na revisão.',
-    pages: [48],
-  },
-  {
     title: 'O que importa para você',
     hint: 'O que você valoriza, o que pensa das pessoas, a pessoa e o objeto mais importantes.',
     pages: [49],
   },
   {
     title: 'Família e infância',
-    hint: 'Como a sua família vivia, o que deu errado e onde você cresceu.',
+    hint: 'Como a sua família vivia, o que deu errado e onde você cresceu. Não é obrigatório.',
     pages: [50, 51],
   },
   {
     title: 'Amigos, inimigos e amores',
-    hint: 'Gente do seu passado que o mestre pode trazer de volta.',
+    hint: 'Gente do seu passado que o mestre pode trazer de volta. Não é obrigatório.',
     pages: [52, 53],
   },
   { title: 'Metas', hint: 'O que você quer da vida.', pages: [54] },
@@ -727,12 +769,23 @@ export function lifepathLabel(table: { key: string; name: string }): string {
   return name.replace(/\s+\?/g, '?');
 }
 
+/** Página do livro da tabela do lifepath (vem na chave: `lifepath-46-…`). */
+export const lifepathPage = (key: string): number => Number(/-(\d+)-/.exec(key)?.[1] ?? 0);
+/**
+ * Aparência (p. 48: roupa, cabelo, adorno) saiu da história: a roupa vem do equipamento e o visual,
+ * da foto e dos implantes (20/12).
+ */
+export const isLookLifepathTable = (key: string) => lifepathPage(key) === 48;
+/** Família e infância, amigos, inimigos e amores: respondidos se o jogador quiser. */
+export const isOptionalLifepathTable = (key: string) =>
+  [50, 51, 52, 53].includes(lifepathPage(key));
+
 /** Agrupa as tabelas do lifepath geral pelo assunto e junta as do papel no fim. */
 export function lifepathGroups<T extends { key: string; name: string; data: { scope: string } }>(
   tables: readonly T[],
   roleName: string,
 ): { title: string; hint: string; tables: T[] }[] {
-  const page = (key: string) => Number(/-(\d+)-/.exec(key)?.[1] ?? 0);
+  const page = lifepathPage;
   const groups = LIFEPATH_GROUPS.map((group) => ({
     title: group.title,
     hint: group.hint,
@@ -741,7 +794,10 @@ export function lifepathGroups<T extends { key: string; name: string; data: { sc
     ),
   }));
   const placed = new Set(groups.flatMap((group) => group.tables.map((table) => table.key)));
-  const rest = tables.filter((table) => table.data.scope === 'geral' && !placed.has(table.key));
+  const rest = tables.filter(
+    (table) =>
+      table.data.scope === 'geral' && !placed.has(table.key) && !isLookLifepathTable(table.key),
+  );
   if (rest.length) groups.push({ title: 'Mais perguntas', hint: '', tables: rest });
   const role = tables.filter((table) => table.data.scope !== 'geral');
   if (role.length)
@@ -847,6 +903,145 @@ export function toggleSandevistan(sheet: CyberpunkSheet): CyberpunkSheet {
     ),
   };
 }
+
+// --- Cromo com uso (aba Jogo) ----------------------------------------------------------------------
+
+/**
+ * Peças que o jogador usa na cena (mostrar/esconder, disparo único, tempo de uso, Ação), além do
+ * speedware, que tem cartão próprio. Os números saem do texto do livro importado; o que o livro não
+ * diz (quantos PV tem o escudo, por exemplo) fica sem número.
+ */
+export interface CpChromeUse {
+  kind: 'conceal' | 'single-shot' | 'timed' | 'action';
+  /** Rótulos do estado ligado/desligado (`active` da peça); sem eles, só a explicação. */
+  states?: { on: string; off: string; turnOn: string; turnOff: string };
+  help: string;
+}
+const CONCEAL = {
+  on: 'À mostra',
+  off: 'Escondida',
+  turnOn: 'Mostrar',
+  turnOff: 'Esconder',
+} as const;
+const concealHelp = (what: string) =>
+  `${what} Pode ficar escondida no corpo até a hora de usar; marque quando estiver à mostra para a mesa saber.`;
+export const CP_CHROME_USES: Readonly<Record<string, CpChromeUse>> = {
+  'arma-a-distancia-embutida': {
+    kind: 'conceal',
+    states: CONCEAL,
+    help: concealHelp('Arma de uma mão dentro do cyberbraço.'),
+  },
+  'arma-branca-embutida': {
+    kind: 'conceal',
+    states: CONCEAL,
+    help: concealHelp('Arma branca dentro do cyberbraço.'),
+  },
+  arranhadores: {
+    kind: 'conceal',
+    states: CONCEAL,
+    help: concealHelp('Unhas de carbovidro (arma branca leve).'),
+  },
+  estripadores: {
+    kind: 'conceal',
+    states: CONCEAL,
+    help: concealHelp('Garras de carbovidro (arma branca média).'),
+  },
+  wolvers: {
+    kind: 'conceal',
+    states: CONCEAL,
+    help: concealHelp('Garras longas saindo das juntas (arma branca pesada).'),
+  },
+  'slice-n-dice': {
+    kind: 'conceal',
+    states: CONCEAL,
+    help: concealHelp('Chicote de monofilamento no polegar (arma branca média).'),
+  },
+  'soqueira-grande': {
+    kind: 'conceal',
+    states: CONCEAL,
+    help: concealHelp('Juntas blindadas (arma branca média).'),
+  },
+  'lamina-embutida': {
+    kind: 'conceal',
+    states: CONCEAL,
+    help: concealHelp('Lâmina no pé (arma branca leve).'),
+  },
+  cybervibora: {
+    kind: 'conceal',
+    states: CONCEAL,
+    help: concealHelp('Arma branca muito pesada no esôfago.'),
+  },
+  vampiros: {
+    kind: 'conceal',
+    states: CONCEAL,
+    help: concealHelp('Presas na boca (arma branca leve, excelente); dá para pôr veneno.'),
+  },
+  'escudo-embutido': {
+    kind: 'conceal',
+    states: CONCEAL,
+    help: concealHelp(
+      'Escudo à prova de balas no cyberbraço; quando chega a 0 PV, precisa ser trocado.',
+    ),
+  },
+  'camera-de-ombro': {
+    kind: 'conceal',
+    states: CONCEAL,
+    help: concealHelp('Câmera de vídeo no ombro.'),
+  },
+  'patins-embutidos': {
+    kind: 'conceal',
+    states: CONCEAL,
+    help: concealHelp('Patins nos pés: à mostra, somam 6 m ao movimento na Ação de Corrida.'),
+  },
+  'lancador-de-granadas-embutido': {
+    kind: 'single-shot',
+    states: { on: 'Carregado', off: 'Disparado', turnOn: 'Recarregar', turnOff: 'Disparar' },
+    help: 'Tiro único: depois de disparar, só atira de novo quando você puser outra granada. Pode ficar escondido no cyberbraço.',
+  },
+  dartgun: {
+    kind: 'single-shot',
+    states: { on: 'Carregado', off: 'Disparado', turnOn: 'Recarregar', turnOff: 'Disparar' },
+    help: 'Dardo de disparo único escondido no olho: depois do tiro, precisa recarregar.',
+  },
+  'suprimento-de-oxigenio': {
+    kind: 'timed',
+    states: { on: 'Em uso', off: 'Cheio', turnOn: 'Começar a usar', turnOff: 'Reabastecido' },
+    help: 'Dá 30 minutos de oxigênio. Depois de usado, leva 1 hora para encher de novo com o ar do ambiente.',
+  },
+  'mao-gancho': {
+    kind: 'action',
+    states: { on: 'Disparada', off: 'Recolhida', turnOn: 'Disparar', turnOff: 'Recolher' },
+    help: 'Dispara a mão presa a um cabo, até 30 m, para escalar ou puxar. Não serve como arma.',
+  },
+  'encaixe-de-troca-rapida': {
+    kind: 'action',
+    help: 'Tirar ou pôr um cyberbraço gasta só uma Ação.',
+  },
+};
+
+/** Peças instaladas com uso na cena (sem o speedware, que tem cartão próprio). */
+export function chromeInUse(
+  sheet: Pick<CyberpunkSheet, 'cyberware'>,
+): { piece: CyberpunkSheet['cyberware'][number]; use: CpChromeUse }[] {
+  return sheet.cyberware.flatMap((piece) => {
+    const use = CP_CHROME_USES[piece.key];
+    return use ? [{ piece, use }] : [];
+  });
+}
+
+/** Liga/desliga o estado de uso de uma peça (à mostra, disparada, em uso…). */
+export function toggleChromeUse(sheet: CyberpunkSheet, id: string): CyberpunkSheet {
+  return {
+    ...sheet,
+    cyberware: sheet.cyberware.map((item) =>
+      item.id === id ? { ...item, active: !item.active } : item,
+    ),
+  };
+}
+
+/** Proteções não se somam (p. 96 e 184): explicação curta para a ficha e o mercado. */
+export const CP_SP_RULE =
+  'Proteções não se somam: vale a maior entre a armadura vestida e a implantada (Malha ou Armadura Subdérmica). A implantada recupera 1 de SP por dia de descanso.';
 
 // --- Mapa do corpo (aba de cromo) -----------------------------------------------------------------
 

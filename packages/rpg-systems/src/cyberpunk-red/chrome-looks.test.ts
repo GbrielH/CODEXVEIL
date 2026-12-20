@@ -36,7 +36,10 @@ describe('imagens do cromo', () => {
 
 describe('cromo na foto do personagem', () => {
   it('cromo interno ou neural não gera prompt; o visível gera, para pôr e para tirar', () => {
-    expect(chromeQuickPrompt(piece('link-neural', 'Link Neural', 'neuralware'), 'add')).toBeNull();
+    expect(chromeQuickPrompt(piece('kerenzikov', 'Kerenzikov', 'neuralware'), 'add')).toBeNull();
+    expect(chromeLook({ key: 'cyberbraco', side: 'esquerdo' })).toMatch(/no lado esquerdo$/);
+    for (const key of ['techcabelo', 'guelras', 'armadura-subdermica', 'malha-subdermica'])
+      expect(chromeLook({ key })).not.toBeNull();
     expect(chromeLook(piece('filtros-nasais', 'Filtros Nasais', 'internal'))).toBeNull();
     const add = chromeQuickPrompt(piece('cyberbraco', 'Cyberbraço'), 'add')!;
     expect(add).toContain('foto anexada');

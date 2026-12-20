@@ -58,6 +58,12 @@ export function toAppError(error: unknown): AppError {
           { cause: error, details: resource ? { resource } : undefined },
         );
       }
+      case 'PT401':
+        // Gancho da API do Muse: bilhete vencido ou inválido.
+        return new AppError('session_expired', message, { cause: error });
+      case 'PT403':
+        // Gancho da API do Muse: a permissão da chave não cobre este recurso.
+        return new AppError('forbidden', message, { cause: error });
       case 'P0002':
       case 'PGRST116':
         return new AppError('not_found', undefined, { cause: error });

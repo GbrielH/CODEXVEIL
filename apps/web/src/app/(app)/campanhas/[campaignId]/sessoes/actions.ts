@@ -74,7 +74,7 @@ export async function deleteSessionAction(campaignId: string, sessionId: string)
     return { ok: false, message: failureMessage(error) };
   }
   revalidatePath(campaignPath(campaignId), 'layout');
-  redirect(`${campaignPath(campaignId, '/sessoes')}?aviso=sessao-excluida` as Route);
+  redirect(`${campaignPath(campaignId, '/sessao')}?aviso=sessao-excluida` as Route);
 }
 
 const statusSchema = z.enum(['planned', 'in_progress', 'completed']);

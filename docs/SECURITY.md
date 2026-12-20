@@ -1,5 +1,41 @@
 # Segurança e autorização
 
+## API do Muse (2026-12-20)
+
+- **Uma chave por pessoa, só para a própria conta.** A chave (`cvk_` + 48 caracteres de
+  `crypto.getRandomValues`) aparece uma vez; o banco guarda só o SHA-256 e o prefixo. Ela não
+  aparece em log, erro nem relatório; `failureMessage` não recebe a chave.
+- **Sem segredo novo no site.** O site só tem a chave publicável. Em cada chamada,
+  `api_key_begin` devolve um bilhete de 2 minutos; as consultas levam o bilhete no cabeçalho
+  `x-codexveil-ticket`, e o gancho `api_pre_request` (`pgrst.db_pre_request`) troca a requisição
+  para o papel `authenticated` com o `sub` do dono (o `authenticator` tem SET sobre esse papel).
+  Daí em diante vale o **mesmo RLS** da tela: a chave faz o que o dono faria clicando, nada além.
+- **Permissão por chave no banco**, não só no site: `api_scope_for` decide por tabela/função e
+  método. Leitura pede `ler`; escrita só nas tabelas da permissão; funções só as da lista; tabelas
+  `api_*`, `profiles`, `push_tokens` e `notifications` nunca são escritas pela chave. Quem usar o
+  bilhete direto no PostgREST continua preso às mesmas regras.
+- **Chave não mexe em chave:** as políticas de `api_keys` e `api_audit` exigem token sem
+  `api_key_id` (sessão normal); o gancho também recusa escrita em `api_*`.
+- **Revogar e expirar valem na hora**, inclusive para bilhetes já emitidos (o `api_ticket_owner`
+  confere a chave a cada requisição).
+- **Isolamento:** id de outra conta responde 404 (o RLS não devolve a linha). Onde o dono é jogador,
+  a chave age como jogador; a API ainda tira a Humanidade do Cyberpunk das fichas de **outros**
+  jogadores (o banco entrega a ficha inteira quando as fichas do grupo são visíveis, e só a tela
+  escondia).
+- **Abuso:** 300 chamadas/min e 20.000/dia por chave (429 com `Retry-After`), corpo de até 1 MB,
+  até 20 chaves ativas por conta.
+- **Requisição sem o cabeçalho** do bilhete passa direto pelo gancho (primeira linha), então o
+  resto do Codexveil não muda. Teste ao vivo: `packages/database/test/live/muse-api.live.test.ts`.
+- **Limite conhecido:** o Storage não passa pelo gancho, então a API não envia imagens (501).
+- **Funções públicas executáveis por `anon`:** a regra continua "nenhuma", com quatro exceções da API,
+  fixadas no teste `test/migrations.test.ts`: `api_key_begin` (quem chama ainda não tem sessão; ela
+  só aceita uma chave válida e não revogada, e conta o limite), `api_pre_request` (o PostgREST roda o
+  gancho antes de saber o papel), `api_ticket_owner` e `api_scope_for` (usadas pelo gancho; sem
+  bilhete válido não devolvem dono nenhum). Nenhuma delas lê ou grava dado de jogo.
+- **Desligar a API numa emergência**, sem migração: `alter role authenticator reset
+pgrst.db_pre_request; notify pgrst, 'reload config';`. As chamadas com bilhete passam a cair como
+  `anon` e o RLS recusa tudo; o resto do Codexveil segue igual.
+
 ## Call (revisão de 2026-11-03)
 
 A migração `20261102110000_call_security_hardening.sql` separa localizar uma sala de

@@ -197,14 +197,60 @@ export function cyberwareIssues(sheet: CyberpunkSheet): string[] {
   return issues;
 }
 
+/**
+ * Base em que a peça é instalada. A tabela do livro deixa o Chip de Memória sem base, mas ele está
+ * entre o chipware (encaixe sem cirurgia, como os outros chips): vai num Soquete para Chipware.
+ */
+export const cyberwareBase = (item: Pick<CpBook['cyberware'][number], 'key' | 'data'>): string =>
+  item.key === 'chip-de-memoria' ? 'soquete-para-chipware' : item.data.base;
+/** Membros e olhos têm lado (esquerdo/direito). */
+export const CP_SIDED_CYBERWARE = ['cyberbraco', 'cyberperna', 'cyberolho'] as const;
+export const isSidedCyberware = (key: string) =>
+  (CP_SIDED_CYBERWARE as readonly string[]).includes(key);
+
+/** Lado ainda livre para um membro ou olho novo (direito primeiro). */
+function freeSide(sheet: CyberpunkSheet, key: string): CpCyberware['side'] {
+  const taken = sheet.cyberware.filter((piece) => piece.key === key).map((piece) => piece.side);
+  return !taken.includes('direito') ? 'direito' : !taken.includes('esquerdo') ? 'esquerdo' : '';
+}
+
+const fitsBase = (host: Pick<CpCyberware, 'key'>, base: string) =>
+  base === 'limb' ? ['cyberbraco', 'cyberperna'].includes(host.key) : host.key === base;
+
+/**
+ * Opções compradas antes da base ficam soltas (sem `host`). Ao instalar a base, elas são ligadas
+ * à primeira peça compatível com espaço livre.
+ */
+export function relinkOrphanCyberware(sheet: CyberpunkSheet): CyberpunkSheet {
+  let pieces = sheet.cyberware;
+  for (const orphan of sheet.cyberware) {
+    if (!orphan.base || orphan.host) continue;
+    const used = (id: string) =>
+      pieces.filter((piece) => piece.host === id).reduce((total, piece) => total + piece.uses, 0);
+    const taken = pieces.filter((piece) => piece.key === orphan.key).map((piece) => piece.host);
+    const host = pieces.find(
+      (piece) =>
+        piece.id !== orphan.id &&
+        fitsBase(piece, orphan.base) &&
+        used(piece.id) + orphan.uses <= piece.gives + (piece.gives ? 0 : orphan.uses) &&
+        !(orphan.paired && taken.includes(piece.id)),
+    );
+    if (host)
+      pieces = pieces.map((piece) =>
+        piece.id === orphan.id ? { ...piece, host: host.id } : piece,
+      );
+  }
+  return pieces === sheet.cyberware ? sheet : { ...sheet, cyberware: pieces };
+}
+
 /** Cria as peças de um item do livro, já encaixadas na primeira base com slots livres. */
 export function installCyberware(
   sheet: CyberpunkSheet,
   item: CpBook['cyberware'][number],
   humanityLost: number,
-  options: { skill?: string } = {},
+  options: { skill?: string; side?: CpCyberware['side'] } = {},
 ): CyberpunkSheet {
-  const { data } = item;
+  const data = { ...item.data, base: cyberwareBase(item) };
   const used = (id: string) =>
     sheet.cyberware
       .filter((piece) => piece.host === id)
@@ -242,14 +288,15 @@ export function installCyberware(
     sp,
     maxSp: sp,
     active: false,
+    side: isSidedCyberware(item.key) ? (options.side ?? freeSide(sheet, item.key)) : '',
     ...(data.weapon ? { weapon: data.weapon } : {}),
     text: data.text.slice(0, 2000),
   };
   const next = { ...sheet, cyberware: [...sheet.cyberware, piece] };
-  return {
+  return relinkOrphanCyberware({
     ...next,
     humanity: { ...sheet.humanity, current: sheet.humanity.current - humanityLost },
-  };
+  });
 }
 
 /** Remove a peça (e as instaladas nela). A Humanidade perdida só volta com terapia (p. 230). */
@@ -270,7 +317,7 @@ export const cpWoundLabels: Record<
 > = {
   ileso: { name: 'Sem ferimentos', effect: '', dv: null },
   leve: { name: 'Levemente ferido', effect: 'Sem penalidade.', dv: 10 },
-  grave: { name: 'Seriamente ferido', effect: '−2 em todas as Ações.', dv: 13 },
+  grave: { name: 'Gravemente ferido', effect: '−2 em todas as Ações.', dv: 13 },
   mortal: {
     name: 'Mortalmente ferido',
     effect: '−4 em todas as Ações, −6 no MOVE e Teste de Morte no início do turno.',
@@ -364,7 +411,7 @@ export function cyberpunkInitiative(sheet: CyberpunkSheet, ref?: number): number
   return base + soloEffect(sheet, 'initiative') + speedware;
 }
 
-/** Penalidade de ferimento + lesões nas ações; o Editor de Dor ignora só "seriamente ferido". */
+/** Penalidade de ferimento + lesões nas ações; o Editor de Dor ignora só "gravemente ferido". */
 export function actionPenaltyFor(sheet: CyberpunkSheet, hp: number, maxHp: number): number {
   const state = woundState(hp, maxHp);
   const wound = state === 'mortal' ? 4 : state === 'grave' && !has(sheet, 'editor-de-dor') ? 2 : 0;

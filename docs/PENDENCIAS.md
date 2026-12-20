@@ -1,5 +1,116 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-20 (noite) — API do Muse
+
+- [x] 1–8. Chaves: tela "Conectar o Muse" no Perfil do site (assistente de 5 passos: permissões, nome
+      e validade; chave mostrada uma vez com copiar; texto pronto para o Muse; "Testar conexão" com o
+      primeiro uso; onde ver o registro e revogar). Lista de chaves com permissões, criação, último uso
+      (data e IP), chamadas de hoje, validade e Revogar com confirmação. App: aviso com atalho para o
+      site (gerar e revogar é só no site). `cvk_` + 48 caracteres; banco guarda só hash e prefixo; só a
+      sessão normal mexe em chaves; `Authorization: Bearer` ou `X-Api-Key`.
+- [x] 9–15. Rotas `/api/v1`: health, whoami, campanhas e convites, sessões, roteiro (criar, editar,
+      reordenar, apagar, liberar e ocultar em lote com confirmação de não marcado), quadros no formato
+      da tela, NPCs básicos com segredo e ficha de stats do sistema, liberar e ocultar, NPC de ficha
+      completa (criar por `/personagens` e liberar), mapas, tokens, névoa e mapa ativo, personagens
+      (criar com o miolo do assistente de cada sistema, ler, editar a ficha validada, apagar),
+      anotações com selo e revelações. Listas paginadas.
+- [ ] 16. **Envio de imagens pela API:** não feito. O Storage do Supabase só aceita o login da própria
+      pessoa e não passa pelo gancho do PostgREST; a API não tem esse login e o site não guarda a chave
+      secreta. `POST /imagens` responde 501 explicando. Caminhos possíveis: uma Edge Function com a
+      chave secreta guardada só no Supabase, ou uma política de Storage que aceite o bilhete. Decisão
+      do responsável.
+- [~] 17. Mesa do mestre: só a leitura do combate (`GET /sessoes/:id/combate`). Montar combate,
+  iniciativa, passar turno, dano/cura e encerrar ficaram de fora: a mesa grava o turno com versão
+  e tempo real, e repetir isso fora da tela pede uma revisão própria das funções de turno.
+- [x] 18–22. Isolamento (404 para o que a conta não vê), mestre × jogador pelo RLS, Humanidade de outro
+      jogador tirada das fichas lidas pela API, erros `{ erro: { codigo, mensagem, campo } }` com
+      401/403/404/405/409/422/429, limite 300/min e 20.000/dia com `Retry-After`, `Idempotency-Key`,
+      auditoria por chave sem corpo.
+- [x] 23. `docs/API.md` com o fluxo em curl. OpenAPI não gerado (registrado em PROGRESS).
+- [x] 25. Testes no `pnpm check`: chave (formato, hash, tradução do banco), rotas e erros (web), RLS do
+      gancho no PGlite (bilhete, permissão por chave, revogação, hash ilegível, auditoria).
+- [x] Teste ao vivo do banco (`muse-api.live.test.ts`) contra o Supabase real; teste HTTP opcional
+      (`apps/web/src/lib/api/api.live.test.ts`) com o site local. Resultados em PROGRESS.
+- [ ] Criar personagem **para outra conta** pela API: a tela não permite ao mestre, então a API também
+      não.
+- [ ] Ponto para o responsável decidir: a chave do **dono** lê a ficha inteira, inclusive a Humanidade
+      do próprio personagem (pedido do item 14 desta rodada). Isso deixa um jogador ver a própria
+      Humanidade pelo Muse, o que contraria a decisão "jogador não vê Humanidade" na tela. Se a
+      Humanidade deve ficar escondida também do dono jogador, é uma linha em `routes.ts`
+      (`hideFromOtherPlayers` para o dono quando ele não é o mestre).
+
+## 2026-12-20 (tarde) — Teste completo: ficha, fusão de abas e mercado de cromo
+
+Parte 1, Cyberpunk:
+
+- [x] 1. STATs clicáveis no card fixo (site e app) e perícias com a conta aberta parte a parte.
+- [x] 2. STATs pelo nome em português no card fixo.
+- [x] 3. Glitch mais forte por faixa (site e app), só no card fixo, respeitando os efeitos.
+- [x] 4. "Próximo teste" com as três caixas alinhadas (a explicação foi para cima).
+- [x] 5. Toda cibernética com uso tem cartão na aba Jogo (`CP_CHROME_USES`).
+- [x] 6. Terapia sem dinheiro recusa sem descontar nem marcar (teste de unidade `therapyBlock`; não
+      forçado na tela).
+- [x] 7. Lifepath escrito à mão, com o dado para sortear ideia.
+- [x] 8. Idioma e lugar (especialidades) em lista fechada com busca.
+- [x] 9. Loja da criação em ordem guiada; roupa obrigatória.
+- [x] 10. Checagem na compra de cromo (base, espaço, repetidas, speedware, EMP 0), site e app.
+- [x] 11. Cirurgia conforme o livro (instalação incluída; remoção com DV, tempo e membro clonado).
+- [x] 12. Lado do membro guardado e no prompt da foto.
+
+Parte 2, abas da campanha:
+
+- [x] 13. Jogo e Mesa do mestre numa aba só (`/mesa` leva a `/jogo`).
+- [x] 14. Sessão e Sessões numa aba só (`/sessoes` leva a `/sessao`).
+- [x] 15. Ordem: Visão geral, Jogo, Sessão, Mapa, Dados, Biblioteca, Anotações (site e app).
+- [x] 16. NPC ou inimigo citado num trecho liberado entra na Biblioteca dos jogadores.
+- [x] 17. Aba Revelações removida; os anexos ficam em Sessão → Revelações e anexos
+      (`/revelacoes` leva para lá).
+- [x] 18. Botão "+ Novo mapa" claro.
+
+Partes 3 a 6:
+
+- [ ] 19. Sidebar e símbolo redesenhados.
+- [ ] 20. Símbolo próprio de cada sistema.
+- [ ] 21. Auras nos cards de campanha.
+- [ ] 22. Taverna com UX nova.
+- [x] 23. Busca em Meus livros; "Voltar à versão" retirado da tela (a função segue no banco).
+- [ ] 24. Anéis do Tomo.
+- [ ] 25. Conhecimento do Tomo sobre os sistemas novos (o Tomo segue no Gemini, por decisão).
+- [ ] 26. Correções da Call.
+- [ ] 27. Efeitos de voz na Call só para o mestre.
+- [~] 28. Paridade do app: as novidades do Cyberpunk e a ordem das abas estão no app; a revisão visual
+  geral do app não foi feita.
+- [x] 29. Fio Metálico EMP em português: já estava em `c03f3bc` (`ENGLISH_TEXT_OVERRIDES` em
+      `cyberpunk-red/books/pack.ts`; o texto do pacote importado segue em inglês e é trocado na
+      leitura).
+- [x] 30. "FAmigável": já corrigido em `c03f3bc` (`BOOK_TEXT_FIXES` no leitor e no extrator).
+- [ ] 31. Ficha do Som das Seis no padrão do Cyberpunk.
+- [ ] 32. Abas iguais site/app nos outros 6 sistemas e pendência clicável.
+- [ ] 33. D&D 5e: salvaguarda no app; CA, CD e proficiência no card.
+- [ ] 34. Ordem 2: exemplo de ficha preenchida.
+- [x] 35. Doc que se contradizia sobre peças em par corrigida.
+
+Parte 7:
+
+- [x] 36. Prompt de foto em toda peça visível (aparências novas para as que faltavam).
+- [x] 37. Jogador sem número de Humanidade; mestre vê custo e perigo na compra.
+- [x] 38. Painel de sanidade do mestre na aba Jogo, com ajuste por motivo e histórico.
+- [x] 39. EMP 0 ou cyberpsicose trava o mercado para o jogador (narrativo); o mestre é avisado.
+- [x] 40. SP explicada ("vale a maior"); a implantada recupera 1 por dia de descanso.
+- [x] 41. Busca do mercado com plural, sinônimos e grupo; Borgware encontrável.
+- [x] 42. Dados em 1,8 s sem travar; histórico na ficha; Sorte separada; rolagem secreta pela ficha.
+- [x] 43. Lesão avulsa aplica os 5 PV; "Gravemente ferido" como termo único.
+- [x] 44. Liberar NPC de ficha completa na Biblioteca (migração `20261220100000`).
+- [x] 45. (a) Os tokens repetidos eram dados de teste que não existem mais (0 tokens na campanha de
+      teste e nenhum "Gangue"/"Vex" no banco); o mapa agora pede confirmação para pôr um segundo token
+      do mesmo personagem ou NPC. (b) Selo "Só você" em cada anotação (site e app). (c) Faixas da frase
+      explicadas ao mestre no painel de sanidade.
+- [ ] 46. Visão do jogador com segunda conta **na tela**: não clicada (sem navegador aqui). Conferido
+      por teste no banco e na API com conta de jogador: só os trechos liberados, Biblioteca sem
+      segredo, sem editar o que é do mestre. Falta ver na tela: mapa com névoa e tokens, rolagem
+      secreta do mestre oculta, rolagens da ficha no mural, token só do próprio jogador, painel de
+      sanidade invisível.
+
 ## 2026-12-20 — Rodada de jogabilidade (Cyberpunk RED, app e correções)
 
 Parte 1, ficha do Cyberpunk (site e app):

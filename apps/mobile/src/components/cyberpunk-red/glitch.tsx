@@ -4,7 +4,7 @@ import { useEffectsLevel } from '@/lib/effects';
 import { neon } from './ui';
 
 /** Intervalo entre falhas e deslocamento por faixa (1 a 5); a faixa 0 não falha. */
-const BANDS = [null, [9000, 1], [7000, 2], [5000, 2], [3500, 3], [2200, 4]] as const;
+const BANDS = [null, [7000, 2], [3600, 4], [2800, 6], [2200, 8], [1500, 11]] as const;
 
 /**
  * Falha visual do card fixo da ficha conforme a frase de Humanidade piora (igual ao site, 2026-12-20).
@@ -14,29 +14,45 @@ const BANDS = [null, [9000, 1], [7000, 2], [5000, 2], [3500, 3], [2200, 4]] as c
 export function GlitchFrame({ band, children }: { band: number; children: ReactNode }) {
   const level = useEffectsLevel();
   const [shift] = useState(() => new Animated.Value(0));
+  const [fade] = useState(() => new Animated.Value(1));
   const config = BANDS[Math.max(0, Math.min(5, band))] ?? null;
   const moving = level === 'full' && config !== null;
 
   useEffect(() => {
     if (!moving || !config) return;
     const [every, distance] = config;
+    // Faixas 2+ tremem duas vezes; 4 e 5 também piscam (a opacidade nunca cai abaixo de 0,7).
+    const jolt = (size: number) => [
+      Animated.timing(shift, { toValue: size, duration: 50, useNativeDriver: true }),
+      Animated.timing(shift, { toValue: -size, duration: 60, useNativeDriver: true }),
+      Animated.timing(shift, { toValue: 0, duration: 40, useNativeDriver: true }),
+    ];
+    const heavy = band >= 4;
     const burst = Animated.sequence([
       Animated.delay(every),
-      Animated.timing(shift, { toValue: distance, duration: 50, useNativeDriver: true }),
-      Animated.timing(shift, { toValue: -distance, duration: 60, useNativeDriver: true }),
-      Animated.timing(shift, { toValue: 0, duration: 40, useNativeDriver: true }),
+      ...(heavy
+        ? [Animated.timing(fade, { toValue: 0.7, duration: 40, useNativeDriver: true })]
+        : []),
+      ...jolt(distance),
+      ...(band >= 2 ? jolt(Math.ceil(distance / 2)) : []),
+      ...(heavy
+        ? [Animated.timing(fade, { toValue: 1, duration: 60, useNativeDriver: true })]
+        : []),
     ]);
     const loop = Animated.loop(burst);
     loop.start();
     return () => {
       loop.stop();
       shift.setValue(0);
+      fade.setValue(1);
     };
-  }, [moving, config, shift]);
+  }, [moving, config, shift, fade, band]);
 
-  const scan = level !== 'off' && band >= 3;
+  const scan = level !== 'off' && band >= 2;
   return (
-    <Animated.View style={moving ? { transform: [{ translateX: shift }] } : undefined}>
+    <Animated.View
+      style={moving ? { transform: [{ translateX: shift }], opacity: fade } : undefined}
+    >
       {children}
       {scan ? (
         <View
@@ -48,9 +64,9 @@ export function GlitchFrame({ band, children }: { band: number; children: ReactN
             right: 0,
             bottom: 0,
             borderRadius: 12,
-            borderWidth: 1,
-            borderColor: band >= 5 ? neon.red : neon.cyan,
-            opacity: band >= 5 ? 0.6 : 0.35,
+            borderWidth: band >= 4 ? 2 : 1,
+            borderColor: band >= 4 ? neon.red : neon.cyan,
+            opacity: band >= 4 ? 0.7 : 0.35,
           }}
         />
       ) : null}

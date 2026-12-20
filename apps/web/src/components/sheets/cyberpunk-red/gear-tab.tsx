@@ -366,15 +366,30 @@ export function GearTab({ api }: { api: CpSheetApi }) {
                 disabled={locked}
                 showHumanity={api.showHumanity}
                 limit={sheet.money}
-                onAdd={(line, item) =>
+                sheet={sheet}
+                gm={api.showHumanity}
+                onAdd={(line, item, check) =>
                   void api.run(async () => {
                     if (
                       line.kind === 'cp_cyberware' &&
-                      !api.showHumanity &&
                       !(await confirm({
                         title: `Instalar ${item.name}?`,
-                        description: CP_CHROME_WARNING,
-                        confirmLabel: 'Instalar',
+                        description: (
+                          <div className="flex flex-col gap-2">
+                            {check?.danger ? (
+                              <p className="font-medium text-fg-brand">{check.danger}</p>
+                            ) : null}
+                            {check?.lines.length ? (
+                              <ul className="list-disc pl-5">
+                                {check.lines.map((text) => (
+                                  <li key={text}>{text}</li>
+                                ))}
+                              </ul>
+                            ) : null}
+                            {api.showHumanity ? null : <p>{CP_CHROME_WARNING}</p>}
+                          </div>
+                        ),
+                        confirmLabel: check?.danger ? 'Instalar mesmo assim' : 'Instalar',
                       }))
                     )
                       return;

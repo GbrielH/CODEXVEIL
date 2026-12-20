@@ -11,7 +11,7 @@ import {
 import type { ContentVisibility } from '@codexveil/domain';
 import { fieldErrorsFrom, noteSchema, type FieldErrors } from '@codexveil/validation';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Pencil, Pin, PinOff, Plus, Trash2 } from 'lucide-react-native';
+import { Lock, Pencil, Pin, PinOff, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { Button, IconButton } from '@/components/ui/button';
@@ -193,6 +193,11 @@ export default function NotesScreen() {
               {note.isPinned ? <Pin size={14} color={colors.fgAccent} /> : null}
               <AppText variant="heading" style={{ flex: 1 }}>
                 {note.title}
+              </AppText>
+              {/* Selo de privacidade: anotação é sempre individual (só quem escreveu lê). */}
+              <Lock size={12} color={colors.fgMuted} accessibilityLabel="Só você lê" />
+              <AppText variant="small" style={{ color: colors.fgMuted }}>
+                Só você
               </AppText>
               {mine && canWrite ? (
                 <IconButton

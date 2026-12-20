@@ -23,12 +23,19 @@ import {
   reloadWeapon,
   restDay,
   rollAttackDamage,
+  describeCheck,
   rollCheck,
   rollInjury,
+  skillRollParts,
   rollTherapy,
   signed,
   soloEffect,
   speedwareOf,
+  CRITICAL_INJURY_DAMAGE,
+  type CpBook,
+  chromeInUse,
+  toggleChromeUse,
+  CP_SP_RULE,
   therapyBlock,
   toggleSandevistan,
   woundState,
@@ -36,6 +43,7 @@ import {
   type CpAttackOption,
   type CpCheck,
   type CpDamageRoll,
+  type CpRollPart,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { Brain, Crosshair, Dices, HeartPulse, Minus, Plus, Shield, Skull, Zap } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -54,6 +62,16 @@ export interface CpSituation {
   luck: number;
   /** Desconta a penalidade atual de ferimento e lesões. */
   penalty: boolean;
+  /** Próxima rolagem secreta: só quem rolou e o mestre veem no mural. Volta a pública depois. */
+  secret: boolean;
+}
+
+/** Um teste rolado na ficha, com a conta aberta (para o histórico da sessão). */
+export interface CpCheckEntry {
+  check: CpCheck;
+  parts: CpRollPart[];
+  secret: boolean;
+  at: string;
 }
 interface TabProps {
   api: CpSheetApi;
@@ -63,22 +81,38 @@ interface TabProps {
 export const penaltyOf = (api: CpSheetApi, situation: CpSituation): number =>
   situation.penalty ? actionPenaltyFor(api.sheet, api.hp, api.derived.maxHp) : 0;
 
-/** Rola um teste com a situação atual, gasta a Sorte e devolve o resultado. */
+/**
+ * Rola um teste com a situação atual, gasta a Sorte e devolve o resultado. `parts` abre a conta
+ * do bônus (STAT, perícia, bônus); Sorte, modificador e ferimentos entram separados.
+ */
 export function useCheck({ api, situation, onSituation }: TabProps) {
-  const [last, setLast] = useState<CpCheck | null>(null);
+  const [last, setLast] = useState<CpCheckEntry | null>(null);
   const luck = Math.min(situation.luck, api.luck?.current ?? 0);
-  const extra = situation.modifier + luck - penaltyOf(api, situation);
-  const test = (label: string, base: number) =>
+  const penalty = penaltyOf(api, situation);
+  const extra = situation.modifier + luck - penalty;
+  const test = (label: string, base: number, parts?: CpRollPart[]) =>
     void api.run(async () => {
       const check = await rollCheck(api.roll, {
-        label,
+        label: situation.secret ? `${label} (secreta)` : label,
         bonus: base + extra,
         target: situation.dv || null,
       });
       if (!check) return;
-      setLast(check);
+      const entry: CpCheckEntry = {
+        check: { ...check, label },
+        parts: [
+          ...(parts ?? [{ label, value: base }]),
+          ...(luck ? [{ label: 'Sorte', value: luck }] : []),
+          ...(situation.modifier ? [{ label: 'Modificador', value: situation.modifier }] : []),
+          ...(penalty ? [{ label: 'Ferimentos', value: -penalty }] : []),
+        ],
+        secret: situation.secret,
+        at: new Date().toISOString(),
+      };
+      setLast(entry);
+      api.record(entry);
       if (luck) await api.adjust('sorte', 'spend', luck);
-      onSituation({ ...situation, luck: 0 });
+      onSituation({ ...situation, luck: 0, secret: false });
     });
   return { last, test, extra };
 }
@@ -123,7 +157,12 @@ export function SituationCard({
         title="Próximo teste"
         description="STAT + perícia + 1d10 precisa passar da DV; empate falha. A DV (dificuldade) quem diz é o mestre. A Sorte escolhida é gasta ao rolar."
       />
-      <div className="grid items-end gap-3 sm:grid-cols-4">
+      <p className="mb-3 text-xs text-fg-muted">
+        <strong className="text-fg-secondary">Modificador:</strong> bônus ou penalidade que o mestre
+        der (cobertura, pressa, ajuda). <strong className="text-fg-secondary">Sorte:</strong> pontos
+        somados ao teste, gastos ao rolar; enchem a cada sessão.
+      </p>
+      <div className="grid items-end gap-3 sm:grid-cols-3">
         {withDv ? (
           <SelectField
             id={`${id}-dv`}
@@ -142,7 +181,6 @@ export function SituationCard({
         <TextField
           id={`${id}-modifier`}
           label="Modificador"
-          hint="Bônus ou penalidade que o mestre der (cobertura, pressa, ajuda)."
           type="number"
           min={-20}
           max={20}
@@ -162,6 +200,8 @@ export function SituationCard({
             onSituation({ ...situation, luck: whole(event.target.value, 0, luck) })
           }
         />
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
         <CheckboxField
           id={`${id}-penalty`}
           label={
@@ -173,22 +213,40 @@ export function SituationCard({
           disabled={!wound}
           onChange={(event) => onSituation({ ...situation, penalty: event.target.checked })}
         />
+        <CheckboxField
+          id={`${id}-secret`}
+          label="Próxima rolagem secreta (só você e o mestre veem no mural)"
+          checked={situation.secret}
+          onChange={(event) => onSituation({ ...situation, secret: event.target.checked })}
+        />
       </div>
     </Card>
   );
 }
 
-/** Resultado de um teste com o crítico e o alvo. */
-export function CheckResult({ check }: { check: CpCheck }) {
+/** Resultado de um teste com a conta aberta, o crítico e o alvo. */
+export function CheckResult({
+  check,
+  parts,
+  secret = false,
+}: {
+  check: CpCheck;
+  parts?: readonly CpRollPart[];
+  secret?: boolean;
+}) {
   return (
     <div aria-live="polite" className="flex flex-wrap items-center gap-3">
       <span className="tabular text-3xl font-semibold text-fg-accent">{check.total}</span>
-      <div className="text-sm">
-        <p className="font-medium text-fg">{check.label}</p>
+      <div className="min-w-0 text-sm">
+        <p className="font-medium text-fg">
+          {check.label}
+          {secret ? <span className="ml-2 text-xs text-fg-muted">(secreta)</span> : null}
+        </p>
         <p className="text-fg-muted">
-          d10: {check.dice.join(check.critical === 'falha' ? ' − ' : ' + ')} · bônus{' '}
-          {signed(check.bonus)}
-          {check.target !== null ? ` · alvo ${check.target}` : ''}
+          {parts?.length
+            ? describeCheck(check, parts)
+            : `d10: ${check.dice.join(check.critical === 'falha' ? ' − ' : ' + ')} · bônus ${signed(check.bonus)}`}
+          {check.target !== null ? ` · alvo (DV) ${check.target}` : ''}
         </p>
       </div>
       {check.critical ? (
@@ -210,8 +268,10 @@ export function PlayTab(props: TabProps) {
     <div className="flex flex-col gap-6">
       <SituationCard {...props} />
       <QuickTestsCard {...props} />
+      <HistoryCard api={props.api} />
       <VitalsCard api={props.api} />
       <SpeedwareCard api={props.api} />
+      <ChromeUseCard api={props.api} />
       <AttackCard {...props} />
       <TherapyCard api={props.api} />
       <InjuriesCard api={props.api} />
@@ -262,7 +322,7 @@ function QuickTestsCard(props: TabProps) {
             size="sm"
             variant="secondary"
             disabled={!api.canPlay || api.busy}
-            onClick={() => test(item.label, item.total)}
+            onClick={() => test(item.label, item.total, skillRollParts(item))}
           >
             {item.label} {signed(item.total + extra)}
           </Button>
@@ -270,9 +330,30 @@ function QuickTestsCard(props: TabProps) {
       </div>
       {last ? (
         <div className="mt-4">
-          <CheckResult check={last} />
+          <CheckResult check={last.check} parts={last.parts} secret={last.secret} />
         </div>
       ) : null}
+    </Card>
+  );
+}
+
+/** Rolagens feitas nesta ficha durante a sessão (fica guardado até fechar a aba do navegador). */
+function HistoryCard({ api }: { api: CpSheetApi }) {
+  if (!api.checks.length) return null;
+  return (
+    <Card>
+      <CardHeader
+        icon={<Dices className="h-5 w-5" aria-hidden="true" />}
+        title={`Rolagens desta sessão (${api.checks.length})`}
+        description="A conta inteira de cada teste, do mais novo para o mais antigo. Fica até você fechar esta aba do navegador."
+      />
+      <ol className="flex max-h-80 flex-col gap-2 overflow-y-auto pr-1">
+        {api.checks.map((entry) => (
+          <li key={entry.at} className="rounded-md border border-line px-3 py-2">
+            <CheckResult check={entry.check} parts={entry.parts} secret={entry.secret} />
+          </li>
+        ))}
+      </ol>
     </Card>
   );
 }
@@ -404,6 +485,59 @@ function SpeedwareCard({ api }: { api: CpSheetApi }) {
   );
 }
 
+/** Cromo com uso na cena (além do speedware): mostrar/esconder, disparo único, tempo de uso. */
+function ChromeUseCard({ api }: { api: CpSheetApi }) {
+  const { sheet, canPlay, busy } = api;
+  const pieces = chromeInUse(sheet);
+  if (!pieces.length) return null;
+  return (
+    <Card>
+      <CardHeader
+        icon={<Zap className="h-5 w-5" aria-hidden="true" />}
+        title="Cromo em uso"
+        description="Peças instaladas que você usa na cena. O estado fica salvo na ficha para a mesa ver. As peças que só funcionam sozinhas ficam na aba Cromo."
+      />
+      <ul className="flex flex-col gap-2">
+        {pieces.map(({ piece, use }) => (
+          <li
+            key={piece.id}
+            className="flex flex-wrap items-center gap-3 rounded-md border border-line px-3 py-2"
+          >
+            <div className="min-w-0 flex-1 basis-60">
+              <p className="flex flex-wrap items-center gap-2 font-medium">
+                {piece.name}
+                {use.states ? (
+                  <Badge tone={piece.active ? 'warning' : 'neutral'}>
+                    {piece.active ? use.states.on : use.states.off}
+                  </Badge>
+                ) : (
+                  <Badge tone="info">Gasta uma Ação</Badge>
+                )}
+              </p>
+              <p className="text-xs text-fg-muted">{use.help}</p>
+            </div>
+            {use.states ? (
+              <Button
+                size="sm"
+                variant={piece.active ? 'ghost' : 'secondary'}
+                disabled={!canPlay || busy}
+                onClick={() =>
+                  void api.run(
+                    async () =>
+                      void (await api.update((current) => toggleChromeUse(current, piece.id))),
+                  )
+                }
+              >
+                {piece.active ? use.states.turnOff : use.states.turnOn}
+              </Button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 function VitalsCard({ api }: { api: CpSheetApi }) {
   const id = useId();
   const { sheet, derived, hp, canPlay, busy } = api;
@@ -418,6 +552,7 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
   const wound = cpWoundLabels[state];
   const deflection = soloEffect(sheet, 'deflection');
   const luck = api.luck?.current ?? 0;
+  const implantWorn = sheet.cyberware.some((piece) => piece.sp < piece.maxSp);
 
   const damage = () =>
     api.run(async () => {
@@ -451,9 +586,16 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
   const rest = () =>
     api.run(async () => {
       const rested = restDay(sheet, hp);
+      // PV só voltam depois de estabilizado; a blindagem implantada recupera 1 SP por dia sempre.
+      const healed = sheet.stabilized ? rested.hp - hp : 0;
+      const sp = rested.sheet.cyberware.filter(
+        (piece, index) => piece.sp > (sheet.cyberware[index]?.sp ?? piece.sp),
+      ).length;
       if (!(await api.update(() => rested.sheet))) return;
-      await api.adjust('pv', 'heal', rested.hp - hp);
-      setReport(`Um dia de descanso: ${rested.hp - hp} PV recuperados.`);
+      if (healed) await api.adjust('pv', 'heal', healed);
+      setReport(
+        `Um dia de descanso: ${healed} PV recuperados${sp ? ` e +1 de SP na blindagem implantada` : ''}.`,
+      );
     });
   const save = () =>
     api.run(async () => {
@@ -581,7 +723,9 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
         </Button>
         <Button
           variant="ghost"
-          disabled={!canPlay || busy || !sheet.stabilized || hp >= derived.maxHp}
+          disabled={
+            !canPlay || busy || ((!sheet.stabilized || hp >= derived.maxHp) && !implantWorn)
+          }
           onClick={() => void rest()}
         >
           Descansar um dia
@@ -603,6 +747,7 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
                 : hp >= derived.maxHp
                   ? 'Descansar: os PV já estão cheios.'
                   : 'Descansar: um dia recupera PV iguais ao CORPO.',
+              implantWorn ? CP_SP_RULE : '',
               luck >= derived.stats.luck
                 ? 'Nova sessão: a Sorte já está cheia.'
                 : 'Nova sessão: use no começo de cada sessão para encher a Sorte.',
@@ -878,6 +1023,16 @@ function InjuriesCard({ api }: { api: CpSheetApi }) {
   const id = useId();
   const { sheet, book, canPlay, busy } = api;
   const [key, setKey] = useState('');
+  // Lesão anotada aqui (fora do dano da aba Jogo) também tira os 5 PV diretos do livro.
+  const record = async (found: CpBook['injuries'][number]) => {
+    if (!(await api.update((current) => addInjury(current, found)))) return;
+    await api.adjust('pv', 'damage', CRITICAL_INJURY_DAMAGE);
+    api.notify(
+      'warning',
+      `${found.name}: −${CRITICAL_INJURY_DAMAGE} PV direto`,
+      'Toda lesão crítica tira 5 PV que a armadura não segura. Não marque "Lesão crítica" no dano para não contar duas vezes.',
+    );
+  };
   const injury = (location: 'body' | 'head') =>
     void api.run(async () => {
       const found = await rollInjury(api.roll, book, location);
@@ -887,13 +1042,13 @@ function InjuriesCard({ api }: { api: CpSheetApi }) {
           'Sem a tabela de lesões',
           'O livro do Cyberpunk RED não está disponível nesta ficha: anote a lesão à mão.',
         );
-      else if (found) await api.update((current) => addInjury(current, found));
+      else if (found) await record(found);
     });
   return (
     <Card>
       <CardHeader
         title="Lesões críticas"
-        description="Quando os dados de dano tiram dois 6 ou mais, além do dano vem uma lesão: um efeito que fica (braço quebrado, olho perdido, costela trincada) até ser tratado. Role na tabela do seu livro ou escolha a que o mestre disser."
+        description="Quando os dados de dano tiram dois 6 ou mais, além do dano vem uma lesão: um efeito que fica (braço quebrado, olho perdido, costela trincada) até ser tratado. Role na tabela do seu livro ou escolha a que o mestre disser. Anotar uma lesão aqui já tira os 5 PV diretos dela."
       />
       <div className="flex flex-wrap items-end gap-2">
         <Button
@@ -935,7 +1090,7 @@ function InjuriesCard({ api }: { api: CpSheetApi }) {
               icon={<Plus className="h-4 w-4" aria-hidden="true" />}
               onClick={() => {
                 const found = book.injuries.find((item) => item.key === key);
-                if (found) void api.update((current) => addInjury(current, found));
+                if (found) void api.run(() => record(found));
                 setKey('');
               }}
             >

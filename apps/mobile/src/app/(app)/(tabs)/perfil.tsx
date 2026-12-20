@@ -13,7 +13,7 @@ import {
 } from '@codexveil/validation';
 import { LogOut } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Linking, Platform, Pressable, View } from 'react-native';
 import { AppVersion } from '@/components/app-version';
 import { NewPasswordForm } from '@/components/change-password';
 import { FriendsCard } from '@/components/friends-card';
@@ -31,7 +31,7 @@ import { failureMessage } from '@/lib/errors';
 import { useAsyncData } from '@/lib/hooks';
 import { isPushEnabled, setPushEnabled, type PushSetupResult } from '@/lib/notifications';
 import { useSession, useUserId } from '@/lib/session';
-import { getSupabase } from '@/lib/supabase';
+import { getSupabase, siteUrl } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
 import type { Profile } from '@codexveil/database';
 
@@ -187,6 +187,25 @@ function PushCard() {
   );
 }
 
+/** As chaves do Muse são geradas e revogadas só no site (aqui fica o aviso e o atalho). */
+function MuseCard() {
+  return (
+    <Card>
+      <AppText variant="heading">Conectar o Muse</AppText>
+      <AppText variant="small" style={{ color: colors.fgMuted }}>
+        O Muse é o seu assistente de IA: com uma chave só sua, ele monta campanhas, sessões, NPCs e
+        mapas na sua conta. Gerar, ver o uso e revogar chaves é feito no site, em Perfil → Conectar
+        o Muse.
+      </AppText>
+      <Button
+        label="Abrir no site"
+        variant="secondary"
+        onPress={() => void Linking.openURL(`${siteUrl}/perfil/muse`)}
+      />
+    </Card>
+  );
+}
+
 export default function ProfileScreen() {
   const userId = useUserId();
   const { email, signOut } = useSession();
@@ -206,6 +225,7 @@ export default function ProfileScreen() {
       ) : null}
       <FriendsCard />
       <PushCard />
+      <MuseCard />
       <Card>
         <AppText variant="heading">Alterar senha</AppText>
         <NewPasswordForm />

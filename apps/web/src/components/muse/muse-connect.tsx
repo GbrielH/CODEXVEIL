@@ -1,0 +1,481 @@
+'use client';
+
+import type { ApiAuditEntry, ApiKeySummary, ApiScope } from '@codexveil/database';
+import { KeyRound, ListChecks, PlugZap, ShieldCheck } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { createMuseKeyAction, revokeMuseKeyAction } from '@/app/(app)/perfil/muse/actions';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { CopyButton } from '@/components/ui/copy-button';
+import { CheckboxField, SelectField, TextField } from '@/components/ui/field';
+import { formatDateTime } from '@/lib/format';
+
+type WritableScope = Exclude<ApiScope, 'imagens'>;
+
+/** O que cada permissão deixa o Muse fazer — e o que continua fora do alcance dele. */
+const SCOPES: { id: ApiScope; label: string; can: string; cannot: string }[] = [
+  {
+    id: 'ler',
+    label: 'Ler (sempre ligado)',
+    can: 'Ver as suas campanhas, sessões, biblioteca, mapas, personagens e anotações.',
+    cannot: 'Não vê nada que você não veja na tela, e não muda nada.',
+  },
+  {
+    id: 'campanhas',
+    label: 'Criar e editar campanhas',
+    can: 'Criar, editar e apagar campanhas que você mestra; criar e revogar convites; mexer nas suas anotações.',
+    cannot: 'Não mexe em campanha alheia nem age como mestre onde você é jogador.',
+  },
+  {
+    id: 'sessoes',
+    label: 'Criar e editar sessões',
+    can: 'Sessões, roteiro em blocos, quadros, revelações e liberar ou ocultar trechos para os jogadores.',
+    cannot: 'Não libera trecho não marcado sem confirmar, como a tela.',
+  },
+  {
+    id: 'biblioteca',
+    label: 'Criar e editar a biblioteca',
+    can: 'NPCs e monstros: criar, editar, apagar, liberar e ocultar para os jogadores.',
+    cannot: 'O segredo do mestre continua só com mestres.',
+  },
+  {
+    id: 'mapas',
+    label: 'Criar e editar mapas',
+    can: 'Mapas, grade, tokens, névoa de guerra e o mapa ativo da mesa.',
+    cannot: 'Não mexe em mapa de campanha onde você é jogador além do que a tela deixa.',
+  },
+  {
+    id: 'personagens',
+    label: 'Criar e editar personagens',
+    can: 'Criar ficha completa com as mesmas regras do assistente, editar e apagar os seus personagens.',
+    cannot: 'Não cria personagem para outra pessoa.',
+  },
+  {
+    id: 'imagens',
+    label: 'Enviar imagens (em breve)',
+    can: 'Ainda não disponível pela API.',
+    cannot: 'Por enquanto, envie capas, retratos e fundos de mapa pela tela.',
+  },
+];
+const SCOPE_LABEL = Object.fromEntries(SCOPES.map((scope) => [scope.id, scope.label])) as Record<
+  ApiScope,
+  string
+>;
+const CREATE_ALL: WritableScope[] = [
+  'ler',
+  'campanhas',
+  'sessoes',
+  'biblioteca',
+  'mapas',
+  'personagens',
+];
+
+const EXPIRY_OPTIONS = [
+  { value: '90', label: '90 dias (recomendado)' },
+  { value: '30', label: '30 dias' },
+  { value: '365', label: '1 ano' },
+  { value: 'never', label: 'Nunca (até você revogar)' },
+] as const;
+
+const STEPS = ['Permissões', 'Gerar a chave', 'Colar no Muse', 'Testar a conexão', 'Pronto'];
+
+interface WhoAmI {
+  dono: { id: string; nome: string };
+  chave: { nome: string; permissoes: string[]; expira_em: string | null; primeiro_uso_em: string };
+}
+
+function keyStatus(key: ApiKeySummary): { label: string; tone: 'success' | 'danger' | 'neutral' } {
+  if (key.revokedAt) return { label: 'Revogada', tone: 'danger' };
+  if (key.expiresAt && new Date(key.expiresAt) <= new Date())
+    return { label: 'Expirada', tone: 'neutral' };
+  return { label: 'Ativa', tone: 'success' };
+}
+
+export function MuseConnect({
+  keys,
+  audit,
+  apiBase,
+}: {
+  keys: ApiKeySummary[];
+  audit: ApiAuditEntry[];
+  apiBase: string;
+}) {
+  const router = useRouter();
+  const [step, setStep] = useState<number | null>(null);
+  const [name, setName] = useState('Muse');
+  const [scopes, setScopes] = useState<WritableScope[]>(CREATE_ALL);
+  const [expiry, setExpiry] = useState<string>('90');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState<{ id: string; key: string; prefix: string } | null>(null);
+  const [test, setTest] = useState<
+    { ok: true; who: WhoAmI } | { ok: false; message: string } | null
+  >(null);
+
+  const start = () => {
+    setStep(0);
+    setCreated(null);
+    setTest(null);
+    setError(null);
+  };
+  const toggle = (scope: WritableScope, on: boolean) =>
+    setScopes((current) =>
+      on ? [...new Set([...current, scope])] : current.filter((entry) => entry !== scope),
+    );
+
+  const generate = async () => {
+    setBusy(true);
+    setError(null);
+    const result = await createMuseKeyAction({
+      name,
+      scopes,
+      expiresInDays: expiry === 'never' ? null : Number(expiry),
+    });
+    setBusy(false);
+    if (!result.ok) return setError(result.message);
+    setCreated({ id: result.id, key: result.key, prefix: result.prefix });
+    setStep(1);
+  };
+
+  const replace = async () => {
+    if (!created) return;
+    setBusy(true);
+    await revokeMuseKeyAction(created.id);
+    setBusy(false);
+    setCreated(null);
+    setTest(null);
+    setStep(0);
+    router.refresh();
+  };
+
+  const runTest = async () => {
+    if (!created) return;
+    setBusy(true);
+    setTest(null);
+    try {
+      // Mesmo site: o teste não depende do endereço público configurado.
+      const response = await fetch('/api/v1/whoami', {
+        headers: { authorization: `Bearer ${created.key}` },
+        cache: 'no-store',
+      });
+      const body = (await response.json()) as WhoAmI & { erro?: { mensagem: string } };
+      setTest(
+        response.ok
+          ? { ok: true, who: body }
+          : { ok: false, message: body.erro?.mensagem ?? 'A chave não respondeu.' },
+      );
+    } catch {
+      setTest({ ok: false, message: 'Não foi possível falar com o Codexveil. Tente de novo.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const finish = () => {
+    setStep(null);
+    setCreated(null);
+    setTest(null);
+    router.refresh();
+  };
+
+  const museText = created
+    ? [
+        'Integração Codexveil (API do Muse)',
+        `Endereço base: ${apiBase}`,
+        `Chave: ${created.key}`,
+        'Envie em cada chamada o cabeçalho: Authorization: Bearer <chave>',
+        `Teste de conexão: GET ${apiBase}/whoami`,
+        'Erros vêm como { "erro": { "codigo", "mensagem", "campo" } }.',
+        'Em criações, mande Idempotency-Key para poder repetir sem duplicar.',
+      ].join('\n')
+    : '';
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_24rem]">
+      <div className="flex flex-col gap-6">
+        <Card ornate>
+          <CardHeader
+            icon={<PlugZap className="h-5 w-5" aria-hidden="true" />}
+            title="Nova conexão"
+          />
+          {step === null ? (
+            <div className="flex flex-col gap-3 text-sm text-fg-secondary">
+              <p>
+                Uma <strong>chave</strong> é uma senha só para o Muse: com ela, ele age na sua conta
+                como se fosse você clicando, mas só no que você permitir. Cada pessoa gera a própria
+                chave; ela nunca dá acesso à conta de outra pessoa.
+              </p>
+              <p>São 5 passos curtos. A chave aparece uma vez só, então tenha o Muse aberto.</p>
+              <div>
+                <Button onClick={start} icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}>
+                  Gerar chave para o Muse
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-5">
+              <ol className="flex flex-wrap gap-2 text-xs" aria-label="Passos">
+                {STEPS.map((label, index) => (
+                  <li key={label}>
+                    <Badge tone={index === step ? 'brand' : index < step ? 'success' : 'neutral'}>
+                      {index + 1}. {label}
+                    </Badge>
+                  </li>
+                ))}
+              </ol>
+
+              {step === 0 ? (
+                <div className="flex flex-col gap-4">
+                  <TextField
+                    id="muse-key-name"
+                    label="Nome da conexão"
+                    hint="Para você reconhecer depois (ex.: Muse do notebook)."
+                    value={name}
+                    maxLength={60}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                  <fieldset className="flex flex-col gap-3">
+                    <legend className="mb-1 text-sm font-medium">O que o Muse pode fazer</legend>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="secondary" onClick={() => setScopes(CREATE_ALL)}>
+                        Criar conteúdo (tudo)
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setScopes(['ler'])}>
+                        Só ler
+                      </Button>
+                    </div>
+                    {SCOPES.map((scope) => (
+                      <CheckboxField
+                        key={scope.id}
+                        id={`muse-scope-${scope.id}`}
+                        label={scope.label}
+                        checked={scope.id === 'ler' || scopes.includes(scope.id as WritableScope)}
+                        disabled={scope.id === 'ler' || scope.id === 'imagens'}
+                        onChange={(event) =>
+                          toggle(scope.id as WritableScope, event.target.checked)
+                        }
+                        description={
+                          <>
+                            {scope.can} <span className="text-fg-muted">{scope.cannot}</span>
+                          </>
+                        }
+                      />
+                    ))}
+                  </fieldset>
+                  <SelectField
+                    id="muse-key-expiry"
+                    label="Validade"
+                    hint="Depois disso a chave para de funcionar sozinha. Você pode revogar antes."
+                    value={expiry}
+                    onChange={(event) => setExpiry(event.target.value)}
+                  >
+                    {EXPIRY_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </SelectField>
+                  {error ? <Alert tone="danger">{error}</Alert> : null}
+                  <div className="flex gap-2">
+                    <Button onClick={generate} disabled={busy || !name.trim()}>
+                      {busy ? 'Gerando…' : 'Gerar a chave'}
+                    </Button>
+                    <Button variant="ghost" onClick={() => setStep(null)}>
+                      Cancelar
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
+              {step === 1 && created ? (
+                <div className="flex flex-col gap-4">
+                  <Alert tone="warning" title="Copie agora: ela não aparece de novo">
+                    O Codexveil guarda só uma impressão da chave, não a chave. Se você fechar esta
+                    tela sem copiar, revogue e gere outra. Não mande a chave para ninguém.
+                  </Alert>
+                  <code className="block break-all rounded-lg border border-border bg-card p-3 text-sm">
+                    {created.key}
+                  </code>
+                  <div className="flex flex-wrap gap-2">
+                    <CopyButton value={created.key} label="Copiar a chave" />
+                    <Button variant="ghost" size="sm" onClick={replace} disabled={busy}>
+                      Perdi a chave: revogar e gerar outra
+                    </Button>
+                  </div>
+                  <div>
+                    <Button onClick={() => setStep(2)}>Já copiei</Button>
+                  </div>
+                </div>
+              ) : null}
+
+              {step === 2 && created ? (
+                <div className="flex flex-col gap-4 text-sm">
+                  <p>
+                    No Muse, abra as integrações (ou ferramentas) e cole o texto abaixo. Ele diz ao
+                    Muse onde fica o Codexveil e qual chave usar.
+                  </p>
+                  <pre className="whitespace-pre-wrap break-all rounded-lg border border-border bg-card p-3 text-xs">
+                    {museText}
+                  </pre>
+                  <div className="flex flex-wrap gap-2">
+                    <CopyButton value={museText} label="Copiar o texto para o Muse" />
+                    <Button onClick={() => setStep(3)}>Já colei</Button>
+                  </div>
+                </div>
+              ) : null}
+
+              {step === 3 && created ? (
+                <div className="flex flex-col gap-4 text-sm">
+                  <p>
+                    O teste faz a mesma chamada que o Muse faz primeiro (<code>GET /whoami</code>).
+                    Se der certo, a chave conta o primeiro uso agora.
+                  </p>
+                  <div>
+                    <Button onClick={runTest} disabled={busy}>
+                      {busy ? 'Testando…' : 'Testar conexão'}
+                    </Button>
+                  </div>
+                  {test?.ok ? (
+                    <Alert tone="success" title="Conectado">
+                      A chave “{test.who.chave.nome}” responde como {test.who.dono.nome || 'você'}.
+                      Primeiro uso: {formatDateTime(test.who.chave.primeiro_uso_em)}. Permissões:{' '}
+                      {test.who.chave.permissoes
+                        .map((scope) => SCOPE_LABEL[scope as ApiScope] ?? scope)
+                        .join(', ')}
+                      .
+                    </Alert>
+                  ) : null}
+                  {test && !test.ok ? <Alert tone="danger">{test.message}</Alert> : null}
+                  {test?.ok ? (
+                    <div>
+                      <Button onClick={() => setStep(4)}>Continuar</Button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {step === 4 ? (
+                <div className="flex flex-col gap-3 text-sm">
+                  <p>
+                    Pronto: o Muse já pode trabalhar na sua conta. Tudo o que ele criar, editar,
+                    apagar ou liberar aparece em <strong>O que o Muse fez</strong>, nesta página.
+                  </p>
+                  <p>
+                    Para cortar o acesso, use <strong>Revogar</strong> na lista de chaves: vale na
+                    hora, a próxima chamada já é recusada.
+                  </p>
+                  <div>
+                    <Button onClick={finish}>Concluir</Button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader
+            icon={<ListChecks className="h-5 w-5" aria-hidden="true" />}
+            title="O que o Muse fez"
+          />
+          {audit.length === 0 ? (
+            <p className="text-sm text-fg-muted">
+              Nada ainda. Cada criação, edição, exclusão ou liberação feita pela chave aparece aqui
+              (só a ação e o alvo, nunca o conteúdo).
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2 text-sm">
+              {audit.map((entry) => (
+                <li key={entry.id} className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span>
+                    <strong>{entry.action}</strong>{' '}
+                    <span className="text-fg-muted">
+                      {entry.targetType} {entry.targetId ? entry.targetId.slice(0, 8) : ''}
+                    </span>
+                  </span>
+                  <span className="text-xs text-fg-muted">
+                    {entry.keyName} · {formatDateTime(entry.createdAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader
+          icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
+          title="Suas chaves"
+        />
+        {keys.length === 0 ? (
+          <p className="text-sm text-fg-muted">Nenhuma chave gerada.</p>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {keys.map((key) => {
+              const status = keyStatus(key);
+              return (
+                <li
+                  key={key.id}
+                  className="flex flex-col gap-1 border-b border-border pb-3 text-sm"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <strong>{key.name}</strong>
+                    <Badge tone={status.tone}>{status.label}</Badge>
+                  </div>
+                  <code className="text-xs text-fg-muted">{key.prefix}…</code>
+                  <p className="text-xs text-fg-muted">
+                    {key.scopes.map((scope) => SCOPE_LABEL[scope]).join(' · ')}
+                  </p>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-xs">
+                    <dt className="text-fg-muted">Criada</dt>
+                    <dd>{formatDateTime(key.createdAt)}</dd>
+                    <dt className="text-fg-muted">Último uso</dt>
+                    <dd>
+                      {key.lastUsedAt
+                        ? `${formatDateTime(key.lastUsedAt)}${key.lastUsedIp ? ` · IP ${key.lastUsedIp}` : ''}`
+                        : 'Nunca'}
+                    </dd>
+                    <dt className="text-fg-muted">Chamadas hoje</dt>
+                    <dd>{key.callsToday}</dd>
+                    <dt className="text-fg-muted">Validade</dt>
+                    <dd>{key.expiresAt ? formatDateTime(key.expiresAt) : 'Até revogar'}</dd>
+                  </dl>
+                  {status.label === 'Ativa' ? (
+                    <ConfirmDialog
+                      trigger={(open) => (
+                        <div>
+                          <Button size="sm" variant="danger" onClick={open}>
+                            Revogar
+                          </Button>
+                        </div>
+                      )}
+                      title={`Revogar “${key.name}”?`}
+                      description="A chave para de funcionar na hora: o Muse que a usa perde o acesso. Não dá para desfazer; se precisar, gere outra."
+                      confirmLabel="Revogar a chave"
+                      tone="danger"
+                      onConfirm={async () => {
+                        const result = await revokeMuseKeyAction(key.id);
+                        if (!result.ok) throw new Error(result.message);
+                        router.refresh();
+                      }}
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div className="mt-4">
+          <Button variant="secondary" size="sm" onClick={start}>
+            Gerar outra chave
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+}

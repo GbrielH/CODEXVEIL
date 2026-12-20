@@ -179,7 +179,7 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
       <CollapsibleCard
         title="STATs de base"
         description={`Valores de base; armadura, cyberware e ferimentos mudam o valor atual sozinhos (o atual fica no topo da ficha). ${CP_STAT_SCALE} Mudar um STAT de base é decisão da mesa.`}
-        preview={CP_STATS.map((stat) => `${cpStatLabels[stat].short} ${sheet.stats[stat]}`).join(
+        preview={CP_STATS.map((stat) => `${cpStatLabels[stat].name} ${sheet.stats[stat]}`).join(
           ' · ',
         )}
         {...fold('stats')}

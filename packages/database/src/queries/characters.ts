@@ -357,7 +357,7 @@ export async function getCharacter(
   const { data, error } = await client
     .from('characters')
     .select(
-      'id, owner_id, campaign_id, system_id, name, portrait_path, token_path, share_portrait, dice_id, sheet, version, updated_at, live_updated_at, granted_level, owner:profiles!characters_owner_id_fkey(display_name), campaign:campaigns!characters_campaign_id_fkey(id, name, status, owner_id, party_sheets_visible, players_can_edit_sheets)',
+      'id, owner_id, campaign_id, system_id, name, portrait_path, token_path, share_portrait, dice_id, sheet, version, updated_at, live_updated_at, granted_level, npc_campaign_id, owner:profiles!characters_owner_id_fkey(display_name), campaign:campaigns!characters_campaign_id_fkey(id, name, status, owner_id, party_sheets_visible, players_can_edit_sheets)',
     )
     .eq('id', characterId)
     .maybeSingle();
@@ -374,6 +374,18 @@ export async function getCharacter(
       .maybeSingle();
     if (memberError) throw toAppError(memberError);
     if (member) membership = { role: member.role, isOwner: data.campaign.owner_id === userId };
+  } else if (data.npc_campaign_id && data.owner_id === userId) {
+    // NPC de ficha completa guardado numa campanha: o dono é o mestre dela, e a ficha abre na
+    // vista do mestre (Humanidade e afins), não na do jogador.
+    const { data: member, error: memberError } = await client
+      .from('campaign_members')
+      .select('role, campaign:campaigns!campaign_members_campaign_id_fkey(owner_id)')
+      .eq('campaign_id', data.npc_campaign_id)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (memberError) throw toAppError(memberError);
+    if (member?.role === 'gm')
+      membership = { role: 'gm', isOwner: member.campaign?.owner_id === userId };
   }
 
   return {
@@ -601,6 +613,38 @@ export async function listCampaignCharacters(
     ownerName: row.owner?.display_name ?? 'Jogador',
     systemId: row.system_id,
     portraitPath: row.portrait_path,
+    sharePortrait: row.share_portrait,
+    sheet: row.sheet,
+    liveUpdatedAt: row.live_updated_at,
+    resources: row.resources.map(toCharacterResource).sort(byResourceOrder),
+    conditions: row.conditions.map(toCharacterCondition),
+  }));
+}
+
+/**
+ * NPCs de ficha completa guardados nesta campanha (`npc_campaign_id`), com ficha e recursos,
+ * no mesmo formato do grupo. Só o dono (o mestre que criou) os vê: o RLS devolve os dele.
+ */
+export async function listCampaignNpcSheets(
+  client: CodexveilClient,
+  campaignId: string,
+): Promise<PartyCharacter[]> {
+  const { data, error } = await client
+    .from('characters')
+    .select(
+      `id, name, owner_id, system_id, portrait_path, token_path, share_portrait, sheet, live_updated_at, owner:profiles!characters_owner_id_fkey(display_name), resources:character_resources(${RESOURCE_COLUMNS}), conditions:character_conditions(${CONDITION_COLUMNS})`,
+    )
+    .eq('npc_campaign_id', campaignId)
+    .is('campaign_id', null)
+    .order('name', { ascending: true });
+  if (error) throw toAppError(error);
+  return data.map((row) => ({
+    id: row.id,
+    name: row.name,
+    ownerId: row.owner_id,
+    ownerName: row.owner?.display_name ?? 'Mestre',
+    systemId: row.system_id,
+    portraitPath: row.token_path ?? row.portrait_path,
     sharePortrait: row.share_portrait,
     sheet: row.sheet,
     liveUpdatedAt: row.live_updated_at,

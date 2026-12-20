@@ -26,7 +26,7 @@ import {
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { rollDiceLocally } from '@codexveil/domain';
 import { useRef, useState, type ReactNode } from 'react';
-import { Image, ScrollView, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
 import { DiceProvider, useDice } from '@/components/dice/dice';
 import { Chip, ChipRow } from '@/components/ui/controls';
 import { ImageUploadButtons } from '@/components/ui/image-upload';
@@ -41,7 +41,7 @@ import { CharacterTab, EvolutionTab } from './character-tab';
 import { CromoTab } from './cromo-tab';
 import { GearTab } from './gear-tab';
 import { GlitchFrame } from './glitch';
-import { PlayTab, type CpSituation } from './play-tab';
+import { CheckResult, PlayTab, useCheck, type CpCheckEntry, type CpSituation } from './play-tab';
 import { NeonCard, Row, neon, type CpMobileApi } from './ui';
 
 interface Props {
@@ -99,7 +99,9 @@ function Body({
     modifier: 0,
     luck: 0,
     penalty: true,
+    secret: false,
   });
+  const [checks, setChecks] = useState<CpCheckEntry[]>([]);
   // Toques seguidos gravam em fila, sempre sobre a última versão salva.
   const saved = useRef({ sheet: initial, version: character.version, resources: tracks });
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -174,7 +176,7 @@ function Body({
     canEdit: canEditSheet,
     busy,
     roll: async (expression, label) => {
-      const shown = await dice?.roll({ expression, label });
+      const shown = await dice?.roll({ expression, label, secret: situation.secret });
       return shown ? shown.dice.flatMap((group) => [...group.values]) : null;
     },
     showHumanity: isGm,
@@ -199,6 +201,8 @@ function Body({
     },
     notify: (tone, title, description) =>
       toast({ tone, title, ...(description ? { description } : {}) }),
+    checks,
+    record: (entry) => setChecks((current) => [entry, ...current].slice(0, 30)),
     goTo: (next) => {
       setTab(next);
       scroll.current?.scrollTo({ y: 0, animated: true });
@@ -207,6 +211,7 @@ function Body({
   const tabs = cpSheetTabs(usesNet(sheet));
   const current = tabs.find((item) => item.value === tab) ?? tabs[0]!;
   const shared = { api, situation, onSituation: setSituation };
+  const statCheck = useCheck(shared);
   const wound = cpWoundLabels[woundState(hp, derived.maxHp)];
   const sign = humanitySign(sheet);
   const band = derived.cyberpsycho ? 5 : humanityBand(sheet);
@@ -282,11 +287,18 @@ function Body({
           >
             {CP_STATS.map((stat) => {
               const changed = derived.stats[stat] !== sheet.stats[stat];
+              const name = cpStatLabels[stat].name;
               return (
-                <View
+                <Pressable
                   key={stat}
-                  accessible
-                  accessibilityLabel={`${cpStatLabels[stat].name}: ${derived.stats[stat]}${changed ? `, base ${sheet.stats[stat]}` : ''}`}
+                  disabled={!canEditPlay || busy}
+                  onPress={() =>
+                    statCheck.test(name, derived.stats[stat], [
+                      { label: name, value: derived.stats[stat] },
+                    ])
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={`Rolar ${name}: ${derived.stats[stat]}${changed ? `, base ${sheet.stats[stat]}` : ''}`}
                   style={{
                     flexBasis: '18%',
                     flexGrow: 1,
@@ -298,7 +310,9 @@ function Body({
                     backgroundColor: neon.sunken,
                   }}
                 >
-                  <AppText variant="small">{cpStatLabels[stat].short}</AppText>
+                  <AppText variant="small" numberOfLines={1} adjustsFontSizeToFit>
+                    {name}
+                  </AppText>
                   <AppText
                     style={{
                       fontFamily: fonts.sansSemiBold,
@@ -307,10 +321,20 @@ function Body({
                   >
                     {derived.stats[stat]}
                   </AppText>
-                </View>
+                </Pressable>
               );
             })}
           </View>
+          <AppText variant="small">
+            Toque num STAT para rolar STAT + 1d10 (sem perícia), com o próximo teste da aba Jogo.
+          </AppText>
+          {statCheck.last ? (
+            <CheckResult
+              check={statCheck.last.check}
+              parts={statCheck.last.parts}
+              secret={statCheck.last.secret}
+            />
+          ) : null}
           {isGm ? (
             <Badge
               label={`Mestre: Humanidade ${derived.humanity}/${derived.humanityMax}`}

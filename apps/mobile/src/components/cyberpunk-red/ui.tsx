@@ -9,6 +9,7 @@ import type {
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
+import type { CpCheckEntry } from './play-tab';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { AppText, Card } from '@/components/ui/primitives';
@@ -47,6 +48,9 @@ export interface CpMobileApi {
   adjust: (key: 'pv' | 'sorte', operation: TrackOperation, value: number) => Promise<void>;
   run: (action: () => Promise<void>) => Promise<void>;
   notify: (tone: 'success' | 'warning', title: string, description?: string) => void;
+  /** Rolagens feitas nesta ficha enquanto ela está aberta (mais nova primeiro). */
+  checks: CpCheckEntry[];
+  record: (entry: CpCheckEntry) => void;
   /** Leva para outra aba da ficha (cada informação tem uma aba dona). */
   goTo: (tab: CpSheetTab) => void;
 }

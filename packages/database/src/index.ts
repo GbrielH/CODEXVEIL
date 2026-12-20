@@ -49,5 +49,6 @@ export * from './queries/dice';
 export * from './queries/maps';
 export * from './queries/turns';
 export * from './queries/notifications';
+export * from './queries/api-keys';
 export * from './realtime';
 export * from './autosave';

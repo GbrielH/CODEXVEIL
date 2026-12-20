@@ -3,25 +3,26 @@
 import {
   CP_ITEM_TERMS,
   buildCpCatalog,
+  catalogKindLabel,
+  catalogMatches,
   chromeImagePath,
+  chromePurchaseCheck,
   catalogGroupHelp,
   purchaseDetail,
   type CpBook,
   type CpCartLine,
   type CpCatalogItem,
+  type CpChromeCheck,
+  type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { Plus } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { SelectField, TextField } from '@/components/ui/field';
+import { Badge } from '@/components/ui/badge';
 import { chromeItemSrc } from '@/components/sheets/cyberpunk-red/body-map';
 
 const PAGE = 24;
-const plain = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
 
 /** Loja do livro: busca, grupo e a escolha que a compra exige (local, calibre ou perícia). */
 export function CyberpunkCatalog({
@@ -33,11 +34,20 @@ export function CyberpunkCatalog({
   limit,
   fashionLimit = 0,
   showHumanity = false,
+  sheet,
+  gm = false,
+  sections,
 }: {
+  /** Passos guiados da loja (a criação usa `CP_SHOP_SECTIONS`): botões por seção, em ordem. */
+  sections?: readonly { title: string; groups: readonly string[] }[];
   book: CpBook;
+  /** Ficha (ou prévia da criação): barra cromo duplicado, sem base ou sem espaço antes de gastar. */
+  sheet?: CyberpunkSheet | null;
+  /** Mestre: pode instalar mesmo com o personagem em cyberpsicose (com aviso). */
+  gm?: boolean;
   /** Grupos que não aparecem (na criação: serviços, moradia e estilo de vida). */
   skip?: readonly string[];
-  onAdd: (line: CpCartLine, item: CpCatalogItem) => void;
+  onAdd: (line: CpCartLine, item: CpCatalogItem, check: CpChromeCheck | null) => void;
   disabled?: boolean;
   addLabel?: string;
   /** Dinheiro disponível: itens mais caros ficam desligados. */
@@ -56,13 +66,18 @@ export function CyberpunkCatalog({
     () => [...new Map(catalog.map((item) => [item.group, item.groupLabel]))],
     [catalog],
   );
-  const [group, setGroup] = useState('weapon');
+  const [group, setGroup] = useState(sections?.[0]?.groups[0] ?? 'weapon');
+  const pick = (value: string) => {
+    setGroup(value);
+    setQuery('');
+    setShown(PAGE);
+  };
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
   const [details, setDetails] = useState<Record<string, string>>({});
-  const search = plain(query.trim());
+  const search = query.trim();
   const found = catalog.filter((item) =>
-    search ? plain(item.name).includes(search) : item.group === group,
+    search ? catalogMatches(item, search) : item.group === group,
   );
   const groupHelp = search ? '' : catalogGroupHelp(group);
   return (
@@ -75,23 +90,45 @@ export function CyberpunkCatalog({
           ))}
         </ul>
       </details>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField
-          id={`${id}-group`}
-          label="Grupo"
-          value={group}
-          onChange={(event) => {
-            setGroup(event.target.value);
-            setQuery('');
-            setShown(PAGE);
-          }}
-        >
-          {groups.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
+      {sections ? (
+        <nav aria-label="Passos da loja" className="flex flex-col gap-2">
+          {sections.map((section) => (
+            <div key={section.title} className="flex flex-col gap-1">
+              <p className="text-xs font-medium text-fg-secondary">{section.title}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {section.groups
+                  .filter((value) => groups.some(([key]) => key === value))
+                  .map((value) => (
+                    <Button
+                      key={value}
+                      size="sm"
+                      variant={group === value && !search ? 'primary' : 'secondary'}
+                      aria-pressed={group === value && !search}
+                      onClick={() => pick(value)}
+                    >
+                      {groups.find(([key]) => key === value)![1].replace(/^Cyberware: /, '')}
+                    </Button>
+                  ))}
+              </div>
+            </div>
           ))}
-        </SelectField>
+        </nav>
+      ) : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {sections ? null : (
+          <SelectField
+            id={`${id}-group`}
+            label="Grupo"
+            value={group}
+            onChange={(event) => pick(event.target.value)}
+          >
+            {groups.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
+        )}
         <TextField
           id={`${id}-search`}
           label="Buscar em tudo"
@@ -111,7 +148,12 @@ export function CyberpunkCatalog({
           const need = purchaseDetail(book, item);
           const detail = details[itemId] ?? need?.options[0]?.value;
           const money = limit === undefined ? Infinity : limit + (item.fashion ? fashionLimit : 0);
-          const tooExpensive = item.cost > money;
+          const check =
+            sheet && item.kind === 'cp_cyberware'
+              ? chromePurchaseCheck(sheet, book, { key: item.key, detail }, { gm })
+              : null;
+          const pairCost = item.kind === 'cp_cyberware' && detail === 'par' ? 2 : 1;
+          const tooExpensive = item.cost * pairCost > money;
           const facts = [
             item.facts,
             item.skill && `usa ${item.skill}`,
@@ -144,7 +186,34 @@ export function CyberpunkCatalog({
                     {item.cost.toLocaleString('pt-BR')}eb
                   </span>
                 </p>
+                <div className="mt-0.5 flex flex-wrap gap-1">
+                  <Badge tone={item.kind === 'cp_cyberware' ? 'info' : 'neutral'}>
+                    {catalogKindLabel(item)}
+                  </Badge>
+                  {check?.installed ? (
+                    <Badge tone="success">
+                      Já instalado{check.installed > 1 ? ` (${check.installed})` : ''}
+                    </Badge>
+                  ) : null}
+                </div>
                 {facts ? <p className="text-xs text-fg-muted">{facts}</p> : null}
+                {check?.blocked ? (
+                  <p className="text-xs text-fg-brand">
+                    {check.blocked}{' '}
+                    {check.needs ? (
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => {
+                          setQuery(check.needs!.name);
+                          setShown(PAGE);
+                        }}
+                      >
+                        Ver {check.needs.name}
+                      </button>
+                    ) : null}
+                  </p>
+                ) : null}
                 {tooExpensive ? (
                   <p className="text-xs text-fg-brand">Acima do dinheiro que sobra.</p>
                 ) : null}
@@ -175,11 +244,12 @@ export function CyberpunkCatalog({
                 variant="secondary"
                 icon={<Plus className="h-4 w-4" aria-hidden="true" />}
                 aria-label={`${addLabel} ${item.name}`}
-                disabled={disabled || tooExpensive}
+                disabled={disabled || tooExpensive || Boolean(check?.blocked)}
                 onClick={() =>
                   onAdd(
                     { kind: item.kind, key: item.key, quantity: 1, ...(detail ? { detail } : {}) },
                     item,
+                    check,
                   )
                 }
               >

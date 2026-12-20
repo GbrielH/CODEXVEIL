@@ -36,6 +36,7 @@ export * from './chrome-looks';
 export * from './creation';
 export * from './data';
 export * from './help';
+export * from './market';
 export * from './play';
 export * from './rules';
 export * from './sheet';

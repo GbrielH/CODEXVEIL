@@ -310,15 +310,22 @@ export function GearTab({ api }: { api: CpMobileApi }) {
                 disabled={locked}
                 showHumanity={api.showHumanity}
                 limit={sheet.money}
-                onAdd={(line, item) =>
+                sheet={sheet}
+                gm={api.showHumanity}
+                onAdd={(line, item, check) =>
                   void api.run(async () => {
                     if (
                       line.kind === 'cp_cyberware' &&
-                      !api.showHumanity &&
                       !(await confirm({
                         title: `Instalar ${item.name}?`,
-                        message: CP_CHROME_WARNING,
-                        confirmLabel: 'Instalar',
+                        message: [
+                          check?.danger ?? '',
+                          ...(check?.lines ?? []).map((text) => `• ${text}`),
+                          api.showHumanity ? '' : CP_CHROME_WARNING,
+                        ]
+                          .filter(Boolean)
+                          .join('\n'),
+                        confirmLabel: check?.danger ? 'Instalar mesmo assim' : 'Instalar',
                       }))
                     )
                       return;

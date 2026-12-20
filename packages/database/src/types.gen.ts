@@ -15,6 +15,98 @@ export type Database = {
   };
   public: {
     Tables: {
+      api_audit: {
+        Row: {
+          action: string;
+          created_at: string;
+          id: number;
+          key_id: string | null;
+          key_name: string;
+          target_id: string;
+          target_type: string;
+          user_id: string;
+        };
+        Insert: {
+          action: string;
+          created_at?: string;
+          id?: number;
+          key_id?: string | null;
+          key_name?: string;
+          target_id?: string;
+          target_type?: string;
+          user_id: string;
+        };
+        Update: {
+          action?: string;
+          created_at?: string;
+          id?: number;
+          key_id?: string | null;
+          key_name?: string;
+          target_id?: string;
+          target_type?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'api_audit_key_id_fkey';
+            columns: ['key_id'];
+            isOneToOne: false;
+            referencedRelation: 'api_keys';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      api_keys: {
+        Row: {
+          calls_day: string | null;
+          calls_today: number;
+          created_at: string;
+          expires_at: string | null;
+          first_used_at: string | null;
+          id: string;
+          key_hash: string;
+          last_used_at: string | null;
+          last_used_ip: string | null;
+          name: string;
+          prefix: string;
+          revoked_at: string | null;
+          scopes: string[];
+          user_id: string;
+        };
+        Insert: {
+          calls_day?: string | null;
+          calls_today?: number;
+          created_at?: string;
+          expires_at?: string | null;
+          first_used_at?: string | null;
+          id?: string;
+          key_hash: string;
+          last_used_at?: string | null;
+          last_used_ip?: string | null;
+          name: string;
+          prefix: string;
+          revoked_at?: string | null;
+          scopes: string[];
+          user_id?: string;
+        };
+        Update: {
+          calls_day?: string | null;
+          calls_today?: number;
+          created_at?: string;
+          expires_at?: string | null;
+          first_used_at?: string | null;
+          id?: string;
+          key_hash?: string;
+          last_used_at?: string | null;
+          last_used_ip?: string | null;
+          name?: string;
+          prefix?: string;
+          revoked_at?: string | null;
+          scopes?: string[];
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       assimilacao_master: {
         Row: {
           campaign_id: string;
@@ -1717,6 +1809,7 @@ export type Database = {
           image_path: string | null;
           kind: Database['public']['Enums']['creature_kind'];
           name: string;
+          npc_character_id: string | null;
           revealed_stats: string[];
           size: string;
           subtitle: string;
@@ -1732,6 +1825,7 @@ export type Database = {
           image_path?: string | null;
           kind: Database['public']['Enums']['creature_kind'];
           name: string;
+          npc_character_id?: string | null;
           revealed_stats?: string[];
           size?: string;
           subtitle?: string;
@@ -1747,6 +1841,7 @@ export type Database = {
           image_path?: string | null;
           kind?: Database['public']['Enums']['creature_kind'];
           name?: string;
+          npc_character_id?: string | null;
           revealed_stats?: string[];
           size?: string;
           subtitle?: string;
@@ -1766,6 +1861,13 @@ export type Database = {
             columns: ['created_by'];
             isOneToOne: false;
             referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'creatures_npc_character_id_fkey';
+            columns: ['npc_character_id'];
+            isOneToOne: false;
+            referencedRelation: 'characters';
             referencedColumns: ['id'];
           },
         ];
@@ -3677,6 +3779,56 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      api_audit_log: {
+        Args: {
+          p_action: string;
+          p_target_type: string;
+          p_target_id: string;
+        };
+        Returns: undefined;
+      };
+      api_idem_get: {
+        Args: {
+          p_idem: string;
+          p_method: string;
+          p_path: string;
+        };
+        Returns: Json;
+      };
+      api_idem_put: {
+        Args: {
+          p_idem: string;
+          p_method: string;
+          p_path: string;
+          p_status: number;
+          p_body: Json;
+        };
+        Returns: undefined;
+      };
+      api_key_begin: {
+        Args: {
+          p_key: string;
+          p_ip?: string;
+        };
+        Returns: Json;
+      };
+      api_pre_request: {
+        Args: never;
+        Returns: undefined;
+      };
+      api_scope_for: {
+        Args: {
+          p_method: string;
+          p_path: string;
+        };
+        Returns: string;
+      };
+      api_ticket_owner: {
+        Args: {
+          p_ticket: string;
+        };
+        Returns: unknown[];
       };
       apply_book_patches_to: {
         Args: {

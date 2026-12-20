@@ -7,6 +7,9 @@
 create role anon nologin noinherit;
 create role authenticated nologin noinherit;
 create role service_role nologin noinherit bypassrls;
+-- Papel com que o PostgREST conecta (a migração da API do Muse configura o gancho nele).
+create role authenticator noinherit login;
+grant anon, authenticated, service_role to authenticator;
 
 grant usage on schema public to anon, authenticated, service_role;
 

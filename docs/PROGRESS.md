@@ -1,5 +1,78 @@
 # Progresso do Codexveil
 
+## 2026-12-20 (noite) — API do Muse
+
+- **O que é:** chave pessoal para o Muse (ou outro agente) agir na conta do dono pela HTTP em
+  `/api/v1`. A chave faz o que o dono faria clicando, nada além. Guia em [`API.md`](API.md);
+  segurança em [`SECURITY.md`](SECURITY.md#api-do-muse-2026-12-20).
+- **Tela:** Perfil → "Conectar o Muse" (`/perfil/muse`): assistente de 5 passos (permissões, nome e
+  validade, chave mostrada uma vez, texto pronto para o Muse, testar conexão) e lista de chaves com
+  uso, validade, revogar com confirmação e o registro das ações. App: cartão no Perfil que abre a
+  página no site (gerar e revogar ficam só no site).
+- **Banco:** migração `20261220120000_muse_api.sql` (aplicada): `api_keys` e `api_audit` com RLS só do
+  dono pela sessão normal; uso, bilhetes e idempotência em `private`; o gancho `api_pre_request`
+  troca a requisição com bilhete para o papel do dono e confere a permissão por tabela e método.
+- **Site:** `apps/web/src/lib/api/` (erros, paginação, autenticação, tabela de rotas, idempotência,
+  auditoria) e `app/api/v1/[...rota]/route.ts`. A criação de personagem saiu das ações de cada
+  sistema para `lib/character-create/` e é usada pela tela e pela API (mesma validação, mesmos livros
+  exigidos).
+- **Decisões:** sem OpenAPI nesta rodada (o `API.md` traz cada rota com exemplo; gerar OpenAPI pediria
+  descrever os 7 formatos de ficha à mão e mantê-los em dia). Imagens respondem 501 (o Storage não
+  passa pelo gancho). Combate só leitura. Ficha de outro jogador sem a Humanidade do Cyberpunk; a do
+  próprio dono vem inteira (item 14 do pedido; ver o ponto em aberto em PENDENCIAS).
+- **Testes:** chave e tradução de erros (`api-keys.test.ts`, 4); rotas, erros e paginação no site
+  (`api.test.ts`, 13); gancho no PGlite (`test/rls/muse-api.test.ts`, 6: bilhete, troca de papel,
+  anônimo sem cabeçalho, permissão por chave, hash ilegível, revogação na hora, auditoria);
+  invariante de funções públicas com as 4 exceções da API.
+- **Teste ao vivo do banco** (Supabase real): 36/36 em 4 arquivos, 11 deles da API (`muse-api`):
+  chaves, bilhete, fluxo completo, chave só de leitura recusada ao escrever, chave sem acesso às
+  chaves, jogador, isolamento com 404, auditoria, idempotência, chave vencida e revogada, limite.
+- **Teste ao vivo pela HTTP** (`apps/web/src/lib/api/api.live.test.ts`, site local `next dev` com o
+  Supabase real): 6/6 — campanha, roteiro (liberar e ocultar), NPC liberado, mapa com token e névoa,
+  combate vazio, personagem criado pelo miolo do assistente, editado e apagado (ficha com tipo errado
+  recusada com 422), auditoria, revogação valendo na hora. Na primeira execução o caso "ficha
+  inválida" usava `{ lixo: true }` e foi aceito: o esquema da ficha de Assimilação ignora campo
+  desconhecido e completa com o padrão, como na tela; a expectativa do teste é que estava errada.
+- **Limpeza conferida no banco** depois dos dois: 0 contas `codexveil-*@example.com`, 0 campanhas
+  `[TESTE] Muse`, 0 personagens de teste, 0 chaves, 0 linhas de auditoria, 0 bilhetes, 0 respostas
+  guardadas. Dados reais conferidos (Dilúvio Sangrento, O Trem para Lugar Nenhum, Gambiarra, ASTOLFO).
+  O personagem `TESTE-VERIFICACAO-20261220-CYBERPUNK` e a campanha
+  `TESTE Cyberpunk — campanha com 3 jogadores` **já não existem** no banco: os testes só apagam pelo
+  id do que criaram ou pelas contas temporárias, então foram removidos fora deles (provavelmente pela
+  tela, já que a conta tem um personagem e uma campanha de Cyberpunk novos desta tarde). Nada foi
+  recriado.
+- **Não verificado:** a tela `/perfil/muse` e o cartão do app não foram clicados (sem navegador nem
+  Android aqui); o "Testar conexão" do assistente foi coberto só pela rota `whoami` no teste HTTP.
+
+## 2026-12-20 (tarde) — Teste completo: ficha, abas fundidas e mercado de cromo
+
+- **Ficha do Cyberpunk:** STATs clicáveis e com nome em português no card fixo; perícias com a conta
+  parte a parte; "Próximo teste" alinhado; cartão para toda cibernética com uso; rolagem secreta do
+  mestre pela ficha; histórico de rolagens; Sorte separada; dados em 1,8 s; lesão avulsa com os 5 PV.
+- **Mercado e cirurgia:** checagem na compra (base, espaço, repetidas, uma speedware por vez, EMP 0),
+  instalação incluída e remoção com DV, tempo e membro clonado; lado do membro; busca com plural,
+  sinônimos e grupo; prompt de foto em toda peça visível. Lógica em `cyberpunk-red/market.ts`.
+- **Mestre:** painel de sanidade na aba Jogo com ajuste por motivo e histórico; vê custo e perigo na
+  compra. Jogador continua sem número de Humanidade.
+- **Campanha:** Jogo + Mesa do mestre e Sessão + Sessões fundidas (os endereços antigos redirecionam);
+  Revelações dentro de Sessão; nova ordem de abas no site e no app; NPC de ficha completa liberável na
+  Biblioteca (migração `20261220100000_npc_sheet_release.sql`, aplicada); confirmação antes de pôr um
+  segundo token do mesmo personagem; selo "Só você" nas anotações.
+- **Outros:** busca em Meus livros; "Voltar à versão" fora da tela.
+- **Fora desta rodada:** sidebar, símbolos, auras, Taverna, Tomo, Call, Som das Seis, abas dos outros
+  sistemas, D&D no app, exemplo do Ordem 2 (itens 19–22, 24–27, 31–34 em PENDENCIAS).
+
+## Verificações das duas rodadas da noite (2026-12-20)
+
+- `pnpm check`: 20/20 — rpg-systems 471, banco 294 (+36 ao vivo pulados), domain 116, web 65 (+6 ao vivo pulados), ui 37,
+  validation 19; lint e tipos sem erro. `pnpm build`: 2/2 (web e Android/Hermes).
+- `supabase db push --dry-run` mostrou só `20261220100000` e `20261220120000`, no projeto
+  `ityfhobhpjzhlkgvjhfb`; antes de aplicar, a migração da API rodou numa transação desfeita com
+  conferências; depois de aplicar, o `authenticator` tem `pgrst.db_pre_request=public.api_pre_request`.
+- Durante o teste, o `next dev` parou uma vez para recomendar atualizar o Next.js (aviso de
+  vulnerabilidade) e gerou um `apps/web/AGENTS.md`; o arquivo foi apagado e a atualização não foi
+  feita nesta rodada (ver PROXIMOS_PASSOS).
+
 ## 2026-12-20 — Rodada de jogabilidade (Cyberpunk RED, app e correções)
 
 - **Ficha do Cyberpunk (site e app):** card fixo com STATs atuais, dinheiro, PV, SP, Sorte,

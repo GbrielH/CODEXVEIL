@@ -31,33 +31,29 @@ export default async function CampaignLayout({
     : {};
   const coverUrl = campaign.coverPath ? (covers[campaign.coverPath] ?? null) : null;
 
-  const tabs: SectionTab[] = [{ href: base as Route, label: 'Visão geral', exact: true }];
-  tabs.push({
-    href: `${base}/jogo` as Route,
-    label: 'Jogo',
-    sessionAlertCampaignId: campaign.id,
-  });
-  if (!isGm) tabs.push({ href: `${base}/personagem` as Route, label: 'Meu personagem' });
+  // Ordem: Visão geral, Jogo (mapa, combate e mesa do mestre juntos), Sessão (roteiro, sessões e
+  // revelações juntos), Mapa, Dados, Biblioteca e o resto.
   const sds = campaign.systemId === 'som-das-seis';
-  if (isGm)
-    tabs.push({ href: `${base}/mesa` as Route, label: sds ? 'Mesa da Juíza' : 'Mesa do mestre' });
+  const tabs: SectionTab[] = [
+    { href: base as Route, label: 'Visão geral', exact: true },
+    { href: `${base}/jogo` as Route, label: 'Jogo', sessionAlertCampaignId: campaign.id },
+    {
+      href: `${base}/sessao` as Route,
+      label: 'Sessão',
+      ...(isGm ? {} : { sessionAlertCampaignId: campaign.id }),
+    },
+    { href: `${base}/mapa` as Route, label: 'Mapa' },
+    { href: `${base}/dados` as Route, label: 'Dados' },
+    { href: `${base}/biblioteca` as Route, label: 'Biblioteca' },
+  ];
+  if (!isGm) tabs.push({ href: `${base}/personagem` as Route, label: 'Meu personagem' });
   // WORLD: construção de mundo do Assimilador (Conflitos e Refúgios), só no Assimilação.
   if (isGm && campaign.systemId === 'assimilacao')
     tabs.push({ href: `${base}/master` as Route, label: 'WORLD' });
   // Fronteira: geradores da Juíza (paisagens, cidades, gangues, procurados, viagem), só no Som das Seis.
   if (isGm && sds) tabs.push({ href: `${base}/fronteira` as Route, label: 'Fronteira' });
   tabs.push(
-    { href: `${base}/mapa` as Route, label: 'Mapa' },
-    {
-      href: `${base}/sessao` as Route,
-      label: 'Sessão',
-      ...(isGm ? {} : { sessionAlertCampaignId: campaign.id }),
-    },
-    { href: `${base}/sessoes` as Route, label: isGm ? 'Sessões' : 'Roteiros' },
-    { href: `${base}/dados` as Route, label: 'Dados' },
-    { href: `${base}/biblioteca` as Route, label: 'Biblioteca' },
     { href: `${base}/livros` as Route, label: 'Livros' },
-    { href: `${base}/revelacoes` as Route, label: 'Revelações' },
     { href: `${base}/anotacoes` as Route, label: 'Anotações' },
     ...(callsEnabled() ? [{ href: `${base}/momentos` as Route, label: 'Momentos' }] : []),
     { href: `${base}/links` as Route, label: 'Links' },

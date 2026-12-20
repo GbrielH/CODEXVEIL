@@ -18,6 +18,7 @@ import {
   type FieldErrors,
 } from '@codexveil/validation';
 import {
+  Lock,
   NotebookPen,
   Pencil,
   Pin,
@@ -137,6 +138,11 @@ export function NotesBoard({
                       <Pin className="mr-1 inline h-4 w-4 text-wine-700" aria-label="Fixada" />
                     ) : null}
                     {note.title}
+                    {/* Selo de privacidade: anotação é sempre individual (só quem escreveu lê). */}
+                    <span className="ml-2 inline-flex items-center gap-1 align-middle font-sans text-xs text-ink/60">
+                      <Lock className="h-3 w-3" aria-hidden="true" />
+                      Só você
+                    </span>
                   </h3>
                   {canWrite && (mine || canDelete) ? (
                     <MenuButton

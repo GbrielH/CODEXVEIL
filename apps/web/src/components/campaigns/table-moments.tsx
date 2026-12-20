@@ -300,7 +300,7 @@ function MomentView({
         ) : null}
         <div className="flex flex-wrap gap-2">
           <Link
-            href={campaignPath(campaignId, '/revelacoes') as Route}
+            href={`${campaignPath(campaignId, '/sessao')}#revelacoes` as Route}
             onClick={close}
             className="rounded-md bg-fg-brand px-3 py-1.5 text-sm font-medium text-bg"
           >

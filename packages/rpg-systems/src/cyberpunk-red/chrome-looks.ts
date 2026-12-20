@@ -137,6 +137,15 @@ export const CP_CHROME_LOOKS: Readonly<Record<string, string>> = {
   vampiros: 'presas afiadas no lugar dos caninos',
   'enxerto-muscular-e-malha-ossea': 'corpo visivelmente mais musculoso e denso',
   'armadura-subdermica': 'placas rígidas sob a pele do tronco, com contornos aparentes',
+  // Peças visíveis que faltavam no prompt (rodada de 20/12, noite).
+  'malha-subdermica': 'uma trama fina de malha metálica aparecendo sob a pele',
+  'conjunto-de-cyberaudio': 'uma pequena placa metálica com grade de som atrás da orelha',
+  'link-neural': 'uma fileira de conectores metálicos na nuca, ao longo da coluna',
+  'plugs-de-interface': 'plugues de interface metálicos no pulso, com cabos enroláveis',
+  'soquete-para-chipware': 'uma entrada de chip metálica atrás da orelha',
+  'mao-padrao': 'uma mão cibernética mecânica, com dedos articulados de metal',
+  'pe-padrao': 'um pé cibernético mecânico, de metal articulado',
+  'encaixe-de-troca-rapida': 'um anel de encaixe metálico no punho do membro cibernético',
   cyberbraco: 'um braço cibernético inteiro, mecânico, com juntas e placas de metal',
   cyberperna: 'uma perna cibernética mecânica, com juntas e placas de metal',
   'soqueira-grande': 'nós dos dedos reforçados com metal pesado',
@@ -155,9 +164,29 @@ export const CP_CHROME_LOOKS: Readonly<Record<string, string>> = {
   'matriz-de-sensores': 'uma matriz de sensores montada na cabeça e nos ombros',
 };
 
-/** Aparência da peça, ou `null` quando ela não muda a foto. */
-export function chromeLook(piece: Pick<CpCyberware, 'key'>): string | null {
-  return CP_CHROME_LOOKS[piece.key] ?? null;
+/** Aparência da peça, ou `null` quando ela não muda a foto. Membros e olhos dizem o lado. */
+export function chromeLook(
+  piece: Pick<CpCyberware, 'key'> & { side?: CpCyberware['side'] },
+): string | null {
+  const look = CP_CHROME_LOOKS[piece.key];
+  if (!look) return null;
+  return piece.side ? `${look}, no lado ${piece.side}` : look;
+}
+
+/** Aparências do corpo inteiro, juntando os dois lados ("nos dois lados") e sem repetir. */
+function bodyLooks(pieces: readonly CpCyberware[]): string[] {
+  const out: string[] = [];
+  for (const piece of pieces) {
+    const look = CP_CHROME_LOOKS[piece.key];
+    if (!look) continue;
+    const sides = new Set(pieces.filter((p) => p.key === piece.key).map((p) => p.side));
+    out.push(
+      sides.has('esquerdo') && sides.has('direito')
+        ? `${look}, nos dois lados`
+        : (chromeLook(piece) ?? look),
+    );
+  }
+  return [...new Set(out)];
 }
 
 const clip = (text: string, max: number) =>
@@ -179,7 +208,7 @@ export function cyberpunkImagePrompt(
   name: string,
 ): string {
   const role = sheet.roles[0] ? cpRoleLabels[sheet.roles[0].role].name : '';
-  const looks = [...new Set(sheet.cyberware.map(chromeLook).filter((look) => look !== null))];
+  const looks = bodyLooks(sheet.cyberware);
   const { identity } = sheet;
   return [
     `Retrato de personagem de RPG cyberpunk, num futuro sombrio de cidade grande, neon e alta tecnologia${name.trim() ? `: ${clip(name.trim(), 80)}` : ''}${role ? `, ${role}` : ''}.`,

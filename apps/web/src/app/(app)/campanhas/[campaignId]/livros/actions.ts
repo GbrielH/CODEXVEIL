@@ -207,7 +207,7 @@ export async function startOrdem2MissionAction(campaignId: string, packId: strin
   } catch (error) {
     return { ok: false, message: failureMessage(error) };
   }
-  revalidatePath(campaignPath(campaignId, '/sessoes'));
+  revalidatePath(campaignPath(campaignId, '/sessao'));
   revalidatePath(campaignPath(campaignId, '/biblioteca'));
   redirect(campaignPath(campaignId, `/sessoes/${sessionId}/editar`) as Route);
 }

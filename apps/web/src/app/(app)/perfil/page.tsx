@@ -1,6 +1,6 @@
 import { getProfile, listMyCampaigns } from '@codexveil/database';
 import { campaignRoleLabels } from '@codexveil/domain';
-import { ScrollText, ShieldCheck, Trash2, UserRound } from 'lucide-react';
+import { PlugZap, ScrollText, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
@@ -68,6 +68,23 @@ export default async function ProfilePage() {
               <dd>{formatDate(profile.createdAt)}</dd>
             </dl>
             <PasswordReset />
+          </Card>
+
+          <Card>
+            <CardHeader
+              icon={<PlugZap className="h-5 w-5" aria-hidden="true" />}
+              title="Conectar o Muse"
+            />
+            <p className="mb-3 text-sm text-fg-muted">
+              Deixe o seu assistente de IA montar campanhas, sessões, NPCs e mapas na sua conta, com
+              uma chave só sua.
+            </p>
+            <Link
+              href={routes.muse}
+              className="text-sm font-medium text-fg-accent underline underline-offset-4"
+            >
+              Gerar ou revogar chaves
+            </Link>
           </Card>
 
           <Card>
