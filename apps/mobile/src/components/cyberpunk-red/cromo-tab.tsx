@@ -10,6 +10,8 @@ import {
   cpCyberwareGroupHelp,
   cyberwareIssues,
   findCpSkill,
+  fixCpItemText,
+  gmAdjustHumanity,
   humanityGmLine,
   removeCyberware,
   type CpBodyRegion,
@@ -25,7 +27,8 @@ import { Notice } from '@/components/ui/states';
 import { fonts, spacing } from '@/lib/theme';
 import { BodyMap } from './body-map';
 import { ChromePromptCard, PieceImage } from './chrome-image';
-import { NeonCard, Row, Stepper, neon, type CpMobileApi } from './ui';
+import { Field } from '@/components/ui/field';
+import { NeonCard, Row, SavedNumberField, Stepper, neon, type CpMobileApi } from './ui';
 
 /**
  * Cromo no app: o mesmo corpo do site, com cada implante no lugar dele. O jogador vê o que
@@ -35,6 +38,7 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
   const confirm = useConfirm();
   const { sheet, derived, canPlay, busy, showHumanity } = api;
   const [amount, setAmount] = useState(1);
+  const [reason, setReason] = useState('');
   const [region, setRegion] = useState<CpBodyRegion | 'all'>('all');
   const [open, setOpen] = useState<string | null>(null);
   const [photo, setPhoto] = useState<{ piece: CpCyberware; mode: 'add' | 'remove' } | null>(null);
@@ -47,11 +51,12 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
     region === 'all'
       ? sheet.cyberware
       : sheet.cyberware.filter((piece) => chromeRegion(sheet, piece) === region);
-  const setHumanity = (value: number) =>
-    void api.update((current) => ({
-      ...current,
-      humanity: { ...current.humanity, current: value },
-    }));
+  // Todo ajuste do mestre passa pelo registro (motivo opcional), igual ao site.
+  const adjustHumanity = (change: { current?: number; max?: number }) =>
+    void api.run(async () => {
+      if (await api.update((current) => gmAdjustHumanity(current, { ...change, reason })))
+        setReason('');
+    });
 
   return (
     <>
@@ -148,7 +153,8 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
                     ) : null}
                   </Row>
                   <AppText variant="muted">
-                    {piece.text || cpCyberwareGroupHelp[piece.group]}
+                    {(piece.text && fixCpItemText(piece.key, piece.text)) ||
+                      cpCyberwareGroupHelp[piece.group]}
                   </AppText>
                   <Row>
                     {chromeLook(piece) ? (
@@ -224,14 +230,18 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
               variant="secondary"
               label="Perder"
               disabled={locked}
-              onPress={() => setHumanity(Math.max(-200, derived.humanity - amount))}
+              onPress={() => adjustHumanity({ current: Math.max(-200, derived.humanity - amount) })}
             />
             <Button
               compact
               variant="ghost"
               label="Recuperar"
               disabled={locked || derived.humanity >= derived.humanityMax}
-              onPress={() => setHumanity(Math.min(derived.humanityMax, derived.humanity + amount))}
+              onPress={() =>
+                adjustHumanity({
+                  current: Math.min(derived.humanityMax, derived.humanity + amount),
+                })
+              }
             />
           </Row>
           <AppText variant="small">
@@ -239,6 +249,48 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
             loja). Recuperar: correções do mestre; a terapia fica na aba Jogo. EMP atual{' '}
             {derived.stats.emp} de {sheet.stats.emp}.
           </AppText>
+          <Field
+            label="Motivo (vai para o registro)"
+            value={reason}
+            maxLength={200}
+            onChangeText={setReason}
+            editable={canPlay}
+          />
+          <SavedNumberField
+            label="Atual (valor exato)"
+            value={sheet.humanity.current}
+            min={-200}
+            max={derived.humanityMax}
+            disabled={locked}
+            onSave={(value) => adjustHumanity({ current: value })}
+          />
+          <SavedNumberField
+            label="Máxima"
+            value={derived.humanityMax}
+            max={derived.humanityMax + sheet.humanity.permanentLoss}
+            disabled={locked}
+            onSave={(value) => adjustHumanity({ max: value })}
+          />
+          <AppText variant="small">
+            A máxima vem da EMP e do cromo; aqui o mestre baixa (perda permanente) ou devolve o que
+            já tinha tirado, até {derived.humanityMax + sheet.humanity.permanentLoss}.
+          </AppText>
+          {sheet.humanity.log.length ? (
+            <View style={{ gap: 2 }}>
+              <AppText style={{ fontFamily: fonts.sansSemiBold }}>
+                Registro de ajustes ({sheet.humanity.log.length})
+              </AppText>
+              {sheet.humanity.log.slice(0, 10).map((entry, index) => (
+                <AppText key={`${entry.at}-${index}`} variant="small">
+                  {new Date(entry.at).toLocaleString('pt-BR', {
+                    dateStyle: 'short',
+                    timeStyle: 'short',
+                  })}{' '}
+                  · {entry.text}
+                </AppText>
+              ))}
+            </View>
+          ) : null}
         </NeonCard>
       ) : null}
     </>

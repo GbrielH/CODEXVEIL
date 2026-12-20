@@ -1,4 +1,4 @@
-import { CONTENT_VISIBILITIES, ITEM_CATEGORIES, SHARED_VISIBILITIES, TOKEN_SIZES } from '@codexveil/domain';
+import { ITEM_CATEGORIES, SHARED_VISIBILITIES, TOKEN_SIZES } from '@codexveil/domain';
 import { z } from 'zod';
 import { optionalText, requiredText } from './common';
 
@@ -34,7 +34,7 @@ export const noteSchema = z.object({
   title: requiredText('o título', 1, 120),
   body: optionalText(20000),
   /** Anotações são individuais (só o autor lê); o banco recusa outros valores. */
-  visibility: z.enum(CONTENT_VISIBILITIES).default('author'),
+  visibility: z.literal('author').default('author'),
   isPinned: z.boolean().default(false),
 });
 export type NoteInput = z.input<typeof noteSchema>;

@@ -24,6 +24,8 @@ import {
   skillValue,
   soloEffect,
 } from './rules';
+import { fixCpItemText } from './books/pack';
+import { chromeImagePath } from './chrome-looks';
 import type { CpWeapon, CyberpunkSheet } from './sheet';
 
 // --- Glossário -------------------------------------------------------------------------------------
@@ -592,6 +594,13 @@ export const CP_ITEM_TERMS = [
  */
 export const CP_HUMANITY_GRACE = 20;
 /**
+ * Folga de quem começa com pouca Humanidade: no máximo metade do início. Com EMP 2 (20 de
+ * Humanidade) a folga de 20 engolia tudo e as frases só mudavam na cyberpsicose (20/12).
+ * Da EMP 4 para cima continua 20.
+ */
+export const humanityGrace = (start: number): number =>
+  Math.min(CP_HUMANITY_GRACE, Math.floor(start / 2));
+/**
  * Faixas pela fração do caminho até a cyberpsicose andada depois da folga:
  * (perda − folga) ÷ (EMP × 10 − folga). 0 = nada além da folga; 1 = Humanidade zerada.
  */
@@ -615,8 +624,9 @@ const HUMANITY_SIGNS = [
 export function humanityStrain(sheet: Pick<CyberpunkSheet, 'stats' | 'humanity'>): number {
   const start = Math.max(1, sheet.stats.emp * 10);
   const loss = start - sheet.humanity.current;
-  const path = Math.max(1, start - CP_HUMANITY_GRACE);
-  return Math.min(1, Math.max(0, loss - CP_HUMANITY_GRACE) / path);
+  const grace = humanityGrace(start);
+  const path = Math.max(1, start - grace);
+  return Math.min(1, Math.max(0, loss - grace) / path);
 }
 /** Índice da faixa (0 = você mesmo … 5 = por um fio). */
 export function humanityBand(sheet: Pick<CyberpunkSheet, 'stats' | 'humanity'>): number {
@@ -630,11 +640,10 @@ export function humanityBand(sheet: Pick<CyberpunkSheet, 'stats' | 'humanity'>):
 /** Perda mínima para entrar em cada faixa (1 a 5), pela EMP original. Para a doc e os testes. */
 export function humanityBandLosses(emp: number): number[] {
   const start = emp * 10;
-  const path = Math.max(1, start - CP_HUMANITY_GRACE);
+  const grace = humanityGrace(start);
+  const path = Math.max(1, start - grace);
   return CP_HUMANITY_BANDS.map((fraction, index) =>
-    index === 0
-      ? CP_HUMANITY_GRACE + 1
-      : Math.min(start, CP_HUMANITY_GRACE + Math.ceil(fraction * path)),
+    index === 0 ? grace + 1 : Math.min(start, grace + Math.ceil(fraction * path)),
   );
 }
 
@@ -656,8 +665,14 @@ export function humanitySign(sheet: Pick<CyberpunkSheet, 'stats' | 'humanity'>):
 
 /** Linha para o mestre: números e a conta do máximo. */
 export function humanityGmLine(sheet: CyberpunkSheet): string {
-  const chrome = sheet.cyberware.filter((piece) => piece.humanityLost > 0).length;
-  return `Humanidade ${sheet.humanity.current} de ${humanityMax(sheet)} (EMP ${sheet.stats.emp} × 10 = ${sheet.stats.emp * 10}, −2 por implante com perda: ${chrome}${sheet.humanity.permanentLoss ? `, −${sheet.humanity.permanentLoss} permanente` : ''}).`;
+  const lost = sheet.cyberware.filter((piece) => piece.humanityLost > 0);
+  const borg = lost.filter((piece) => piece.group === 'borgware').length;
+  const plain = lost.length - borg;
+  const parts = [`EMP ${sheet.stats.emp} × 10 = ${sheet.stats.emp * 10}`];
+  if (plain) parts.push(`−2 por implante com perda: ${plain} (−${plain * 2})`);
+  if (borg) parts.push(`−4 por borgware: ${borg} (−${borg * 4})`);
+  if (sheet.humanity.permanentLoss) parts.push(`−${sheet.humanity.permanentLoss} permanente`);
+  return `Humanidade ${sheet.humanity.current} de ${humanityMax(sheet)} (${parts.join(', ')}).`;
 }
 
 export const CP_IMPROVEMENT_HELP =
@@ -789,13 +804,48 @@ export function initiativeBreakdown(sheet: CyberpunkSheet): string {
   const derived = computeCyberpunkDerived(sheet);
   const reaction = soloEffect(sheet, 'initiative');
   const rest = derived.initiative - derived.stats.ref - reaction;
+  const speed = speedwareOf(sheet);
   return [
     `Reflexos ${derived.stats.ref}`,
     reaction ? `${reaction} (Reação de iniciativa)` : '',
-    rest ? `${rest} (implantes)` : '',
+    rest
+      ? `${rest} (${speed ? `${speed.name}${speed.key === 'sandevistan' ? ' ligado' : ''}` : 'implantes'})`
+      : '',
   ]
     .filter(Boolean)
     .join(' + ');
+}
+
+/**
+ * Speedware, pelo texto do livro importado: só uma peça por vez. O Kerenzikov fica sempre ligado;
+ * o Sandevistan se liga com uma Ação, vale 1 minuto e depois recarrega por 1 hora.
+ */
+export const CP_SPEEDWARE_HELP = {
+  kerenzikov: 'Kerenzikov: sempre ligado, soma +2 na Iniciativa.',
+  sandevistan:
+    'Sandevistan: ligar gasta uma Ação. Soma +3 na Iniciativa por 1 minuto (cerca de 20 rodadas de 3 segundos) e depois precisa de 1 hora para recarregar. Usar não custa Humanidade: o preço foi na instalação.',
+} as const;
+
+/** A peça de speedware instalada (Kerenzikov ou Sandevistan) e se está ligada. */
+export function speedwareOf(
+  sheet: Pick<CyberpunkSheet, 'cyberware'>,
+): { id: string; key: 'kerenzikov' | 'sandevistan'; name: string; active: boolean } | null {
+  const piece = sheet.cyberware.find(
+    (item) => item.key === 'kerenzikov' || item.key === 'sandevistan',
+  );
+  if (!piece) return null;
+  const key = piece.key as 'kerenzikov' | 'sandevistan';
+  return { id: piece.id, key, name: piece.name, active: key === 'kerenzikov' || piece.active };
+}
+
+/** Liga ou desliga o Sandevistan (o Kerenzikov não desliga). */
+export function toggleSandevistan(sheet: CyberpunkSheet): CyberpunkSheet {
+  return {
+    ...sheet,
+    cyberware: sheet.cyberware.map((item) =>
+      item.key === 'sandevistan' ? { ...item, active: !item.active } : item,
+    ),
+  };
 }
 
 // --- Mapa do corpo (aba de cromo) -----------------------------------------------------------------
@@ -843,7 +893,8 @@ export const CP_BODY_SPOTS: Record<
   arms: { anchors: [onImage(0.29, 0.42), onImage(0.71, 0.42)], side: 'left', labelY: 0.5 },
   legs: { anchors: [onImage(0.41, 0.68), onImage(0.59, 0.68)], side: 'left', labelY: 0.72 },
   borg: { anchors: [onImage(0.5, 0.46)], side: 'right', labelY: 0.56 },
-  other: { anchors: [], side: 'right', labelY: 0.9 },
+  // Sem lugar certo: a linha vai para o chão, ao lado dos pés (antes ficava sem linha nem ponto).
+  other: { anchors: [onImage(0.62, 0.95)], side: 'right', labelY: 0.9 },
 };
 
 /** Peças que ficam nas pernas (o resto dos cybermembros fica nos braços). */
@@ -907,10 +958,18 @@ export function chromeRegion(
     root = host;
   }
   if (root !== piece) return chromeKeyRegion(root.key, root.group);
-  // Peça solta que pede uma base: o lugar é o da base (o "limb" vale braço ou perna).
+  // Peça solta que pede uma base: o lugar é o da base.
   if (piece.base && piece.base !== 'limb') {
     const base = chromeKeyRegion(piece.base, piece.group);
     if (base !== 'other') return base;
+  }
+  // Cobertura ou proteção de membro ("limb") ainda sem membro escolhido: vai para o membro que a
+  // ficha tem; só com cyberpernas, nas pernas (antes caía sempre em Braços até instalar).
+  if (piece.base === 'limb') {
+    const limbs = sheet.cyberware.filter((item) => item.group === 'cyberlimbs' && !item.host);
+    const legs = limbs.some((item) => LEG_KEYS.has(item.key));
+    const arms = limbs.some((item) => item.key === 'cyberbraco');
+    if (legs && !arms) return 'legs';
   }
   return chromeKeyRegion(piece.key, piece.group);
 }
@@ -967,6 +1026,29 @@ export function chromeThumb(
   if (KEY_THUMBS[piece.key]) return KEY_THUMBS[piece.key]!;
   if (piece.group === 'fashionware') return 'moda';
   return REGION_THUMBS[chromeRegion(sheet, piece)];
+}
+
+/**
+ * Imagem própria que representa a região quando a peça não tem a sua (item da casa, fora do
+ * livro). Ouvidos usavam a miniatura de implante interno; agora usam a do Conjunto de Cyberáudio.
+ */
+const REGION_IMAGES: Partial<Record<CpBodyRegion, string>> = { ears: 'conjunto-de-cyberaudio' };
+/** Caminho da imagem da peça instalada: a dela, a da região ou `null` (use a miniatura). */
+export function chromePieceImagePath(
+  sheet: Pick<CyberpunkSheet, 'cyberware'>,
+  piece: CyberpunkSheet['cyberware'][number],
+): string | null {
+  const own = chromeImagePath(piece.key);
+  if (own) return own;
+  const region = REGION_IMAGES[chromeRegion(sheet, piece)];
+  return region ? chromeImagePath(region) : null;
+}
+/** Caminho da imagem de um item da loja: a dele, a da região ou `null` (use a miniatura). */
+export function chromeItemImagePath(key: string, group: string): string | null {
+  const own = chromeImagePath(key);
+  if (own) return own;
+  const region = REGION_IMAGES[chromeKeyRegion(key, group)];
+  return region ? chromeImagePath(region) : null;
 }
 
 /** Miniatura de um item da loja (ainda não instalado), pela chave e pelo grupo. */
@@ -1073,7 +1155,7 @@ export function quickSkills<
 /** O que a peça faz, em uma linha: a primeira frase do texto dela, ou a explicação do grupo. */
 export function chromeSummary(piece: CyberpunkSheet['cyberware'][number]): string {
   const first =
-    piece.text
+    fixCpItemText(piece.key, piece.text)
       .replace(/\s+/g, ' ')
       .trim()
       .split(/(?<=[.!?])\s/)[0] ?? '';

@@ -13,7 +13,11 @@ import {
   cyberpunkImagePrompt,
   CP_TECH_OPTIONS,
   answerLifepath,
+  changeOrigin,
   cpCultures,
+  cultureLanguages,
+  nativeLanguage,
+  originIssues,
   cpRoleHelp,
   cpRoleLabels,
   cpSoloHelp,
@@ -42,6 +46,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { SelectField, TextField } from '@/components/ui/field';
 import { SavedNumber, SavedText, type CpSheetApi } from './api';
+import { CollapsibleCard, useCollapsed } from './collapsible';
 
 type PointField = 'solo' | 'tech' | 'medtech';
 
@@ -52,10 +57,19 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
   const cultures = cpCultures(book.lifepath);
   const origin = sheet.identity.origin;
   const legacyOrigin = origin && !cultures.some((item) => item.region === origin);
+  const spoken = cultureLanguages(cultures, origin);
+  const native = nativeLanguage(sheet, cultures);
+  const originProblems = origin ? originIssues(sheet, cultures) : [];
   const languages = sheet.skills
     .filter((item) => item.skill === 'language' && item.specialty)
     .map((item) => `${item.specialty} ${item.level}`);
   const missing = missingLifepath(sheet, book);
+  const [closed, setClosed] = useCollapsed(api.characterId);
+  const fold = (key: string) => ({
+    closed: Boolean(closed[key]),
+    onToggle: (value: boolean) => setClosed(key, value),
+  });
+  const firstLine = (text: string) => text.trim().split('\n')[0] ?? '';
   const issues = roleAbilityIssues(sheet);
   const setPoints = (field: PointField, key: string, value: number) =>
     void api.update((current) => ({
@@ -102,11 +116,18 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader
-          title="Habilidade do papel"
-          description="O posto é a força da habilidade: sobe com Pontos de Melhoria, na aba Evolução. O Solo pode redistribuir os pontos em jogo, com uma Ação fora de combate."
-        />
+      <CollapsibleCard
+        title="Habilidade do papel"
+        description="O posto é a força da habilidade: sobe com Pontos de Melhoria, na aba Evolução. O Solo pode redistribuir os pontos em jogo, com uma Ação fora de combate."
+        preview={sheet.roles
+          .map(
+            (item) =>
+              `${cpRoleLabels[item.role].name}: ${cpRoleLabels[item.role].ability}, posto ${item.rank}`,
+          )
+          .join(' · ')}
+        incomplete={issues.length > 0}
+        {...fold('papel')}
+      >
         <div className="flex flex-col gap-2">
           {sheet.roles.map((item) => (
             <div key={item.role}>
@@ -153,13 +174,16 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
             }
           />
         </div>
-      </Card>
+      </CollapsibleCard>
 
-      <Card>
-        <CardHeader
-          title="STATs"
-          description={`Valores de base; armadura, cyberware e ferimentos mudam o valor atual sozinhos. ${CP_STAT_SCALE} Mudar um STAT de base é decisão da mesa.`}
-        />
+      <CollapsibleCard
+        title="STATs de base"
+        description={`Valores de base; armadura, cyberware e ferimentos mudam o valor atual sozinhos (o atual fica no topo da ficha). ${CP_STAT_SCALE} Mudar um STAT de base é decisão da mesa.`}
+        preview={CP_STATS.map((stat) => `${cpStatLabels[stat].short} ${sheet.stats[stat]}`).join(
+          ' · ',
+        )}
+        {...fold('stats')}
+      >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {CP_STATS.map((stat) => (
             <SavedNumber
@@ -183,13 +207,22 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
             />
           ))}
         </div>
-      </Card>
+      </CollapsibleCard>
 
-      <Card>
-        <CardHeader
-          title="Quem é"
-          description="Origem, aparência, personalidade e a vida em Night City, a cidade onde a campanha acontece."
-        />
+      <CollapsibleCard
+        title="Origem e vida"
+        description="De onde vem, a idade e como vive em Night City, a cidade onde a campanha acontece."
+        preview={[
+          origin,
+          sheet.identity.age && `${sheet.identity.age} anos`,
+          sheet.lifestyle,
+          sheet.housing,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        incomplete={!origin}
+        {...fold('origem')}
+      >
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
             <SelectField
@@ -198,7 +231,10 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
               value={origin}
               disabled={!canEdit}
               hint={languages.length ? `Idiomas: ${languages.join(', ')}.` : undefined}
-              onChange={(event) => identity('origin', event.target.value)}
+              // Troca o idioma nativo e a resposta da história junto (changeOrigin).
+              onChange={(event) =>
+                void api.update((current) => changeOrigin(current, cultures, event.target.value))
+              }
             >
               <option value="" disabled>
                 Escolha uma região
@@ -212,6 +248,31 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
                 </option>
               ))}
             </SelectField>
+            {spoken.length ? (
+              <SelectField
+                id={`${id}-native`}
+                label="Idioma da origem (4 níveis de graça)"
+                value={native}
+                disabled={!canEdit}
+                onChange={(event) =>
+                  void api.update((current) =>
+                    changeOrigin(current, cultures, origin, event.target.value),
+                  )
+                }
+              >
+                <option value="" disabled>
+                  Escolha um idioma
+                </option>
+                {spoken.map((language) => (
+                  <option key={language} value={language}>
+                    {language}
+                  </option>
+                ))}
+              </SelectField>
+            ) : null}
+            {originProblems.length ? (
+              <Alert tone="warning">{originProblems.join(' ')}</Alert>
+            ) : null}
           </div>
           <SavedText
             id={`${id}-lifestyle`}
@@ -229,41 +290,52 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
             disabled={!canPlay}
             onSave={(housing) => void api.update((current) => ({ ...current, housing }))}
           />
-          {(
-            [
-              ['age', 'Idade', 40, false],
-              ['appearance', 'Aparência', 8000, true],
-              ['personality', 'Personalidade', 8000, true],
-              ['backstory', 'História', 20000, true],
-            ] as const
-          ).map(([key, label, max, area]) => (
-            <SavedText
-              key={key}
-              id={`${id}-${key}`}
-              label={label}
-              value={sheet.identity[key]}
-              max={max}
-              area={area}
-              disabled={!canEdit}
-              onSave={(value) => identity(key, value)}
-            />
-          ))}
           <SavedText
-            id={`${id}-notes`}
-            label="Anotações"
-            area
-            value={sheet.notes}
-            max={20000}
-            disabled={!canPlay}
-            onSave={(notes) => void api.update((current) => ({ ...current, notes }))}
+            id={`${id}-age`}
+            label="Idade"
+            value={sheet.identity.age}
+            max={40}
+            disabled={!canEdit}
+            onSave={(value) => identity('age', value)}
           />
         </div>
-        {sheet.lifepath.length || missing.length ? (
+      </CollapsibleCard>
+
+      {(
+        [
+          ['appearance', 'Aparência', 'Rosto, corpo, roupa, cabelo, cromo à mostra.', 8000],
+          ['personality', 'Personalidade', 'Jeito, manias, o que valoriza e o que odeia.', 8000],
+          ['backstory', 'História', 'De onde veio e o que aconteceu até aqui.', 20000],
+        ] as const
+      ).map(([key, label, description, max]) => (
+        <CollapsibleCard
+          key={key}
+          title={label}
+          description={description}
+          preview={firstLine(sheet.identity[key]) || 'Em branco.'}
+          {...fold(key)}
+        >
+          <SavedText
+            id={`${id}-${key}`}
+            label={label}
+            value={sheet.identity[key]}
+            max={max}
+            area
+            disabled={!canEdit}
+            onSave={(value) => identity(key, value)}
+          />
+        </CollapsibleCard>
+      ))}
+
+      {sheet.lifepath.length || missing.length ? (
+        <CollapsibleCard
+          title="História (Lifepath)"
+          description={`${CP_LIFEPATH_INTRO} Cada resposta pode ser reescrita aqui.`}
+          preview={`${sheet.lifepath.length} respostas.`}
+          incomplete={missing.length > 0}
+          {...fold('lifepath')}
+        >
           <>
-            <h3 className="eyebrow mt-5 mb-2">História (Lifepath)</h3>
-            <p className="mb-3 text-xs text-fg-muted">
-              {CP_LIFEPATH_INTRO} Cada resposta pode ser reescrita aqui.
-            </p>
             {missing.length ? (
               <Alert
                 tone="warning"
@@ -319,8 +391,24 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
               ))}
             </div>
           </>
-        ) : null}
-      </Card>
+        </CollapsibleCard>
+      ) : null}
+
+      <CollapsibleCard
+        title="Anotações"
+        preview={firstLine(sheet.notes) || 'Em branco.'}
+        {...fold('notas')}
+      >
+        <SavedText
+          id={`${id}-notes`}
+          label="Anotações"
+          area
+          value={sheet.notes}
+          max={20000}
+          disabled={!canPlay}
+          onSave={(notes) => void api.update((current) => ({ ...current, notes }))}
+        />
+      </CollapsibleCard>
       <ImagePromptCard
         prompt={cyberpunkImagePrompt(sheet, api.name)}
         help="Cole numa IA de imagens para gerar a foto do zero. Já tem foto? Para pôr ou tirar um implante sem mudar o rosto, use o prompt rápido de cada peça na aba Cromo."
@@ -335,9 +423,6 @@ export function EvolutionTab({ api }: { api: CpSheetApi }) {
   const { sheet, canPlay } = api;
   return (
     <div className="flex flex-col gap-6">
-      <Alert tone="info" title="Não existe nível">
-        {CP_NO_LEVEL}
-      </Alert>
       <ImprovementCard api={api} />
       <Card>
         <CardHeader
@@ -354,6 +439,8 @@ export function EvolutionTab({ api }: { api: CpSheetApi }) {
           className="w-32"
         />
       </Card>
+      {/* A explicação de "não tem nível" fica como nota no fim, não como abertura da aba. */}
+      <p className="text-xs text-fg-muted">Nota: {CP_NO_LEVEL}</p>
     </div>
   );
 }

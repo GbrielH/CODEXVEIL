@@ -23,11 +23,14 @@ const piece = (key: string, name: string, group = 'cyberlimbs'): CpCyberware =>
 describe('imagens do cromo', () => {
   it('as chaves não se repetem', () => {
     expect(new Set(CP_CHROME_IMAGE_KEYS).size).toBe(CP_CHROME_IMAGE_KEYS.length);
+    // Os 96 cyberwares do livro importado (conferido no banco em 20/12): todos com imagem.
+    expect(CP_CHROME_IMAGE_KEYS).toHaveLength(96);
   });
 
-  it('item sem imagem própria cai na miniatura da categoria', () => {
+  it('item sem imagem própria (ex.: chave que não é do livro) cai na miniatura da categoria', () => {
     expect(chromeImagePath('cyberbraco')).toBe('/cyberpunk/cromos/cyberbraco.webp');
-    expect(chromeImagePath('chip-de-memoria')).toBeNull();
+    expect(chromeImagePath('chip-de-memoria')).toBe('/cyberpunk/cromos/chip-de-memoria.webp');
+    expect(chromeImagePath('item-da-casa')).toBeNull();
   });
 });
 

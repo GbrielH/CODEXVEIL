@@ -103,6 +103,13 @@ export const CP_CHROME_IMAGE_KEYS = [
   'frame-linear-implantado-sigma',
   'suporte-multi-optico',
   'matriz-de-sensores',
+  // As 6 que faltavam (rodada de 20/12): com elas, todo cyberware do livro tem imagem própria.
+  'analisador-quimico',
+  'chip-de-memoria',
+  'implante-contraceptivo',
+  'radar-sonar-implantado',
+  'slice-n-dice',
+  'cobertura-de-plastico',
 ] as const;
 
 const IMAGE_KEYS: ReadonlySet<string> = new Set(CP_CHROME_IMAGE_KEYS);

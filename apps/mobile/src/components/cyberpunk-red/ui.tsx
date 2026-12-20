@@ -29,6 +29,7 @@ export const eb = (value: number) => `${value.toLocaleString('pt-BR')}eb`;
 export interface CpMobileApi {
   /** Nome do personagem (para o prompt de imagem). */
   name: string;
+  characterId: string;
   sheet: CyberpunkSheet;
   derived: CpDerived;
   book: CpBook;

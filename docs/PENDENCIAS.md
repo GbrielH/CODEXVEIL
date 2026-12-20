@@ -1,14 +1,69 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-20 — Rodada de jogabilidade (Cyberpunk RED, app e correções)
+
+Parte 1, ficha do Cyberpunk (site e app):
+
+- [x] 1. Perícias em colunas sem vãos (site; o app já é uma coluna).
+- [x] 2. Aba Personagem em cartões recolhíveis, com o estado lembrado por personagem e aparelho;
+      cartão com pendência fica aberto.
+- [x] 3. Card fixo completo: STATs atuais, dinheiro, PV, SP, Sorte, Iniciativa e "como você se sente"
+      (número de Humanidade só para o mestre). O mesmo padrão nos outros sistemas: avaliado e não feito
+      (ver item 26).
+- [x] 4. Evolução abre pelos Pontos de Melhoria; "não existe nível" virou nota no fim.
+- [x] 5. Foto e token na ficha do Cyberpunk (site: retrato e token; app: foto). O app não tem tela de
+      token em nenhum sistema (o token é do site).
+- [x] 6. Iniciativa com a conta (REF + Reação + speedware); cartão do Sandevistan/Kerenzikov na aba Jogo
+      com ligar/desligar e contador de rodadas.
+- [x] 7. Terapia desconta 500/1.000eb na hora e recusa sem dinheiro; a rolagem segue oculta.
+- [x] 8. Glitch só no card fixo, por faixa, respeitando os efeitos do perfil e o movimento reduzido.
+- [x] 9. Mestre ajusta Humanidade atual e máxima com motivo e registro.
+
+Parte 2, app:
+
+- [x] 10/11. Avatar antigo e "Moda · 1": o aparelho estava com o pacote de 19/12 (a região "Moda" só
+      existiu em `7ee8073`). Os OTAs de 20/12 saíram no mesmo runtime; o app agora procura, baixa e
+      oferece reiniciar ao abrir e ao voltar ao primeiro plano (`UpdateCheck`).
+- [x] 12. Botão da Taverna só flutua nas abas principais; nas telas internas ele fica no topo.
+- [x] 13. Tema do Cyberpunk no app: `ListRow`, `Segmented` e textos body/muted/small/serif; sem flash
+      (o sistema da campanha fica salvo no aparelho e as listas gravam ao carregar).
+- [x] 14. Abertura só na primeira visita: já era assim no site desde `8fd0613`; o app não tem abertura
+      (só a tela de carregamento do Android).
+
+Parte 3:
+
+- [x] 15. Chip de Memória: o de equipamento vira "(avulso)", com a diferença e a mesma imagem.
+- [x] 16/17. Fio Metálico EMP em português e "FAmigável" corrigido (na leitura e no extrator).
+- [x] 18. Tormenta20: link para Meus livros no corpo da criação (também com livros já importados e na
+      campanha).
+- [x] 19. Novo personagem sem "nível" genérico (site); no app o texto de nível é só do D&D.
+- [x] 20. Origem × idioma × Lifepath coerentes na criação, na ficha e no servidor.
+- [x] 21. Bordas do mapa: cobertura de membro sem membro, "Outros" com ponto e Ouvidos com imagem certa.
+- [x] 22. Linha do mestre com −4 de borgware; faixas para EMP baixa; doc do par corrigida. Colossal:
+      nenhum livro importado traz o número de Furtividade, então segue sem ajuste (nada inventado).
+
+Parte 4:
+
+- [x] 23. 6 imagens que faltavam: 96 de 96 conferidas contra o livro importado, com teste.
+- [ ] 24. Lado do membro (esquerdo/direito) para o prompt: a ficha ainda não guarda o lado.
+- [ ] 25. Reorganizar a ficha do Som das Seis como a do Cyberpunk (card fixo e abas).
+- [ ] 26. Mesmas abas no site e no app nos outros 6 sistemas e pendência clicável que rola até o campo.
+- [ ] 27. D&D 5e: salvaguardas no app; CA, CD e proficiência no card da ficha.
+- [ ] 28. Ordem 2: exemplo preenchido.
+- [x] 29. Teste ao vivo "cena e anotações" corrigido (anotações só individuais; `gm`/`members`
+      recusados), limpeza que falha alto, apaga campanha antes das contas e confere no fim;
+      `noteSchema` só aceita `author`; texto do app "apagada para todos" corrigido.
+- [x] 30. PENDENCIAS e PROXIMOS_PASSOS espelhados.
+- [ ] Nada desta rodada foi clicado no navegador nem num Android (sem ferramenta de navegador aqui).
+
 ## 2026-12-20 — Imagens de cromo e foto do personagem (Cyberpunk RED)
 
 - [x] Imagem própria para 90 dos 96 cyberwares do livro, na aba Cromo e nas lojas (site e app).
 - [x] Prompt padrão de imagem do Cyberpunk com o cromo visível; prompt rápido para pôr ou tirar um
       cromo visível da foto atual, com botão de copiar (site e app).
-- [ ] 6 itens do livro sem imagem própria (usam a da categoria): Analisador Químico, Chip de Memória,
-      Implante Contraceptivo, Radar/Sonar Implantado, Slice'N Dice e Cobertura de Plástico.
+- [x] 6 itens do livro sem imagem própria: imagens adicionadas em 2026-12-20 (96 de 96).
 - [ ] O prompt não sabe o lado (braço esquerdo ou direito): a ficha não guarda o lado do membro.
-- [ ] Botão de enviar retrato pela ficha do Cyberpunk continua faltando (o prompt já existe).
+- [x] Botão de enviar retrato pela ficha do Cyberpunk (feito em 2026-12-20).
 - [ ] Nada desta rodada foi conferido no navegador nem num Android.
 
 ## 2026-12-20 — Refino do Cyberpunk e check-up dos sistemas

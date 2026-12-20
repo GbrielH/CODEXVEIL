@@ -49,7 +49,7 @@ import { ListRow } from '@/components/ui/list-row';
 import { NavGrid, NavTile } from '@/components/ui/nav-tile';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
-import { useCampaignTheme } from '@/components/ui/system-theme';
+import { rememberCampaignSystem, useCampaignTheme } from '@/components/ui/system-theme';
 import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
@@ -71,6 +71,7 @@ export default function CampaignScreen() {
     const supabase = getSupabase();
     const campaign = await getCampaign(supabase, id, userId);
     if (!campaign) return null;
+    rememberCampaignSystem(campaign.id, campaign.systemId);
     const [members, party, sessions] = await Promise.all([
       listCampaignMembers(supabase, campaign.id, campaign.ownerId),
       listCampaignCharacters(supabase, campaign.id),

@@ -182,6 +182,9 @@ export default function CharacterScreen() {
             version: data.character.version,
           }}
           campaignId={data.character.campaign?.id ?? null}
+          portraitPath={data.character.portraitPath}
+          portraitUrl={data.portraitUrl}
+          onReload={reload}
           sheet={cyberpunkSheet}
           resources={data.resources}
           book={data.cyberpunkBook}

@@ -138,15 +138,43 @@ describe.skipIf(!live)('Supabase real (integração)', () => {
     stranger = await createLiveUser(admin, 'estranho');
   });
 
+  /**
+   * Limpeza que não engole erro (20/12): mesmo com teste falhando, apaga a campanha antes das
+   * contas (a conta do mestre não sai com campanha dele), as contas na ordem inversa, varre
+   * contas `codexveil-live-*@example.com` que tenham sobrado desta execução e confere no fim.
+   */
   afterAll(async () => {
     if (!admin) return;
+    const problems: string[] = [];
     for (const bucket of new Set(uploaded.map((file) => file.bucket))) {
       const paths = uploaded.filter((file) => file.bucket === bucket).map((file) => file.path);
-      await admin.storage.from(bucket).remove(paths);
+      const { error } = await admin.storage.from(bucket).remove(paths);
+      if (error) problems.push(`arquivos em ${bucket}: ${error.message}`);
+    }
+    if (campaignId) {
+      const { error } = await admin.from('campaigns').delete().eq('id', campaignId);
+      if (error) problems.push(`campanha ${campaignId}: ${error.message}`);
     }
     for (const id of createdUserIds) {
-      await admin.auth.admin.deleteUser(id);
+      const { error } = await admin.from('campaigns').delete().eq('owner_id', id);
+      if (error) problems.push(`campanhas da conta ${id}: ${error.message}`);
     }
+    const { data: listed, error: listError } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    if (listError) problems.push(`listar contas: ${listError.message}`);
+    const leftovers = (listed?.users ?? [])
+      .filter((user) => user.email?.startsWith(`codexveil-live-${runId}-`))
+      .map((user) => user.id);
+    for (const id of [...new Set([...createdUserIds, ...leftovers])].reverse()) {
+      const { error } = await admin.auth.admin.deleteUser(id);
+      if (error) problems.push(`conta ${id}: ${error.message}`);
+    }
+    const { data: after } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    const still = (after?.users ?? []).filter((user) =>
+      user.email?.startsWith(`codexveil-live-${runId}-`),
+    );
+    if (still.length) problems.push(`${still.length} conta(s) de teste ainda existem`);
+    if (problems.length)
+      throw new Error(`Limpeza do teste ao vivo incompleta: ${problems.join('; ')}`);
   });
 
   it('usuário anônimo não lê dados privados', async () => {
@@ -432,10 +460,12 @@ describe.skipIf(!live)('Supabase real (integração)', () => {
     expect(await listSceneEntities(gm.client, sessionId)).toHaveLength(1);
     expect(await listSceneEntities(player.client, sessionId)).toEqual([]);
 
+    // Anotações são individuais (migração 20261030100000_notes_individual): cada um lê só as
+    // suas, e o banco recusa qualquer visibilidade que não seja 'author', mesmo vinda do mestre.
     await createCampaignNote(gm.client, campaignId, {
       title: '[TESTE] Plano do mestre',
       body: '',
-      visibility: 'gm',
+      visibility: 'author',
       isPinned: false,
     });
     await createCampaignNote(player.client, campaignId, {
@@ -450,6 +480,16 @@ describe.skipIf(!live)('Supabase real (integração)', () => {
     expect((await listCampaignNotes(gm.client, campaignId)).map((n) => n.title)).toEqual([
       '[TESTE] Plano do mestre',
     ]);
+    for (const visibility of ['gm', 'members'] as const) {
+      const { error } = await gm.client.from('campaign_notes').insert({
+        campaign_id: campaignId,
+        title: `[TESTE] Nota ${visibility}`,
+        body: '',
+        visibility,
+        is_pinned: false,
+      });
+      expect(error, `visibilidade ${visibility} deveria ser recusada`).not.toBeNull();
+    }
   });
 
   it('Storage: retratos, imagens ocultas e avatares desativados', async () => {

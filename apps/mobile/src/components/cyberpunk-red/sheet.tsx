@@ -1,11 +1,18 @@
 import {
   adjustCharacterResource,
+  characterPortraitPath,
   saveCharacterSheet,
+  setCharacterPortrait,
   type CharacterResource,
 } from '@codexveil/database';
 import {
+  CP_STATS,
   CYBERPUNK_RESOURCE_KEYS,
   computeCyberpunkDerived,
+  cpStatLabels,
+  humanityBand,
+  initiativeBreakdown,
+  speedwareOf,
   cpRoleHelp,
   cpRoleLabels,
   cpSheetTabs,
@@ -19,9 +26,10 @@ import {
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { rollDiceLocally } from '@codexveil/domain';
 import { useRef, useState, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Image, ScrollView, View } from 'react-native';
 import { DiceProvider, useDice } from '@/components/dice/dice';
 import { Chip, ChipRow } from '@/components/ui/controls';
+import { ImageUploadButtons } from '@/components/ui/image-upload';
 import { AppText, Badge } from '@/components/ui/primitives';
 import { Notice } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
@@ -32,12 +40,16 @@ import { NetTab, SkillsTab } from './ability-tabs';
 import { CharacterTab, EvolutionTab } from './character-tab';
 import { CromoTab } from './cromo-tab';
 import { GearTab } from './gear-tab';
+import { GlitchFrame } from './glitch';
 import { PlayTab, type CpSituation } from './play-tab';
 import { NeonCard, Row, neon, type CpMobileApi } from './ui';
 
 interface Props {
   character: { id: string; name: string; version: number };
   campaignId: string | null;
+  portraitPath?: string | null;
+  portraitUrl?: string | null;
+  onReload?: () => void;
   sheet: CyberpunkSheet;
   resources: CharacterResource[];
   /** Livro liberado na campanha ou importado pelo dono (vazio quando não há). */
@@ -71,6 +83,9 @@ function Body({
   canEditPlay,
   isGm = false,
   extras,
+  portraitPath = null,
+  portraitUrl = null,
+  onReload,
 }: Props) {
   const toast = useToast();
   const dice = useDice();
@@ -149,6 +164,7 @@ function Body({
   const luck = luckTrack?.current ?? 0;
   const api: CpMobileApi = {
     name: character.name,
+    characterId: character.id,
     sheet,
     derived,
     book,
@@ -193,6 +209,8 @@ function Body({
   const shared = { api, situation, onSituation: setSituation };
   const wound = cpWoundLabels[woundState(hp, derived.maxHp)];
   const sign = humanitySign(sheet);
+  const band = derived.cyberpsycho ? 5 : humanityBand(sheet);
+  const speed = speedwareOf(sheet);
 
   return (
     <ScrollView
@@ -201,52 +219,116 @@ function Body({
       contentContainerStyle={{ padding: spacing[4], gap: spacing[4], paddingBottom: spacing[10] }}
       keyboardShouldPersistTaps="handled"
     >
-      <NeonCard>
-        <AppText variant="eyebrow" style={{ color: neon.cyan }}>
-          {sheet.roles
-            .map(
-              (item) =>
-                `${cpRoleLabels[item.role].name} (${cpRoleHelp[item.role].term.split(': ')[1]}) · posto ${item.rank}`,
-            )
-            .join(' · ')}
-        </AppText>
-        <AppText variant="title">{character.name}</AppText>
-        <Row>
-          <HeaderStat
-            label="Pontos de Vida"
-            value={`${hp} / ${derived.maxHp}`}
-            note={wound.name}
-            alert={hp <= derived.seriousThreshold}
-          />
-          <HeaderStat
-            label="Proteção (SP)"
-            value={`${derived.sp.body} corpo · ${derived.sp.head} cabeça`}
-            note={derived.sp.head === 0 ? 'Cabeça sem proteção' : 'Armadura vestida'}
-            alert={derived.sp.head === 0}
-          />
-          <HeaderStat
-            label="Sorte"
-            value={`${luck} / ${derived.stats.luck}`}
-            note="Para somar nos testes; enche a cada sessão"
-          />
-        </Row>
-        {isGm ? (
-          <Badge
-            label={`Mestre: Humanidade ${derived.humanity}/${derived.humanityMax}`}
-            tone={derived.humanity < 10 ? 'danger' : 'neutral'}
-          />
-        ) : (
-          <View style={{ gap: 2 }}>
-            <AppText variant="small">Como você se sente</AppText>
-            <AppText style={{ color: sign.tone === 'calm' ? undefined : neon.red }}>
-              {sign.text}
-            </AppText>
+      <GlitchFrame band={band}>
+        <NeonCard>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[3] }}>
+            {portraitUrl ? (
+              <Image
+                source={{ uri: portraitUrl }}
+                accessibilityLabel={`Foto de ${character.name}`}
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: 32,
+                  borderWidth: 1,
+                  borderColor: neon.line,
+                }}
+              />
+            ) : null}
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="eyebrow" style={{ color: neon.cyan }}>
+                {sheet.roles
+                  .map(
+                    (item) =>
+                      `${cpRoleLabels[item.role].name} (${cpRoleHelp[item.role].term.split(': ')[1]}) · posto ${item.rank}`,
+                  )
+                  .join(' · ')}
+              </AppText>
+              <AppText variant="title">{character.name}</AppText>
+            </View>
           </View>
-        )}
-        {derived.armorPenalty ? (
-          <Badge tone="warning" label={`Armadura: −${derived.armorPenalty} em REF, DEX e MOVE`} />
-        ) : null}
-      </NeonCard>
+          <Row>
+            <HeaderStat
+              label="Pontos de Vida"
+              value={`${hp} / ${derived.maxHp}`}
+              note={wound.name}
+              alert={hp <= derived.seriousThreshold}
+            />
+            <HeaderStat
+              label="Proteção (SP)"
+              value={`${derived.sp.body} corpo · ${derived.sp.head} cabeça`}
+              note={derived.sp.head === 0 ? 'Cabeça sem proteção' : 'Armadura vestida'}
+              alert={derived.sp.head === 0}
+            />
+            <HeaderStat
+              label="Sorte"
+              value={`${luck} / ${derived.stats.luck}`}
+              note="Para somar nos testes; enche a cada sessão"
+            />
+            <HeaderStat
+              label="Iniciativa"
+              value={`1d10 ${derived.initiative >= 0 ? '+' : '−'} ${Math.abs(derived.initiative)}`}
+              note={`${initiativeBreakdown(sheet)}${speed?.key === 'sandevistan' ? (speed.active ? ' · Sandevistan ligado' : ' · Sandevistan desligado') : ''}`}
+            />
+            <HeaderStat
+              label="Dinheiro"
+              value={`${sheet.money.toLocaleString('pt-BR')}eb`}
+              note="Eurodólares"
+            />
+          </Row>
+          <View
+            accessibilityLabel="STATs atuais"
+            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[1] }}
+          >
+            {CP_STATS.map((stat) => {
+              const changed = derived.stats[stat] !== sheet.stats[stat];
+              return (
+                <View
+                  key={stat}
+                  accessible
+                  accessibilityLabel={`${cpStatLabels[stat].name}: ${derived.stats[stat]}${changed ? `, base ${sheet.stats[stat]}` : ''}`}
+                  style={{
+                    flexBasis: '18%',
+                    flexGrow: 1,
+                    alignItems: 'center',
+                    paddingVertical: 4,
+                    borderWidth: 1,
+                    borderColor: neon.line,
+                    borderRadius: 6,
+                    backgroundColor: neon.sunken,
+                  }}
+                >
+                  <AppText variant="small">{cpStatLabels[stat].short}</AppText>
+                  <AppText
+                    style={{
+                      fontFamily: fonts.sansSemiBold,
+                      color: changed ? neon.red : undefined,
+                    }}
+                  >
+                    {derived.stats[stat]}
+                  </AppText>
+                </View>
+              );
+            })}
+          </View>
+          {isGm ? (
+            <Badge
+              label={`Mestre: Humanidade ${derived.humanity}/${derived.humanityMax}`}
+              tone={derived.humanity < 10 ? 'danger' : 'neutral'}
+            />
+          ) : (
+            <View style={{ gap: 2 }}>
+              <AppText variant="small">Como você se sente</AppText>
+              <AppText style={{ color: sign.tone === 'calm' ? undefined : neon.red }}>
+                {sign.text}
+              </AppText>
+            </View>
+          )}
+          {derived.armorPenalty ? (
+            <Badge tone="warning" label={`Armadura: −${derived.armorPenalty} em REF, DEX e MOVE`} />
+          ) : null}
+        </NeonCard>
+      </GlitchFrame>
       {derived.cyberpsycho ? (
         <Notice
           tone="danger"
@@ -282,6 +364,30 @@ function Body({
       ) : current.value === 'personagem' ? (
         <>
           <CharacterTab api={api} />
+          {canEditSheet ? (
+            <NeonCard
+              title="Foto do personagem"
+              description="Aparece no topo da ficha, na lista de personagens e na mesa. Gere com o prompt de Personagem ou os da aba Cromo."
+            >
+              <ImageUploadButtons
+                preset="portrait"
+                label="Enviar foto"
+                currentPath={portraitPath}
+                pathFor={(fileName) => characterPortraitPath(character.id, fileName)}
+                apply={async (path) => {
+                  saved.current.version = await setCharacterPortrait(
+                    getSupabase(),
+                    character.id,
+                    path,
+                  );
+                }}
+                onDone={() => {
+                  toast({ tone: 'success', title: 'Foto atualizada.' });
+                  onReload?.();
+                }}
+              />
+            </NeonCard>
+          ) : null}
           {extras}
         </>
       ) : current.value === 'evolucao' ? (

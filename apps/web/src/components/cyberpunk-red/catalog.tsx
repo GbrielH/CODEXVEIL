@@ -3,6 +3,7 @@
 import {
   CP_ITEM_TERMS,
   buildCpCatalog,
+  chromeImagePath,
   catalogGroupHelp,
   purchaseDetail,
   type CpBook,
@@ -120,10 +121,14 @@ export function CyberpunkCatalog({
             .join(' · ');
           return (
             <li key={itemId} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3">
-              {item.kind === 'cp_cyberware' ? (
+              {item.kind === 'cp_cyberware' || chromeImagePath(item.key.replace(/^gear-/, '')) ? (
                 // eslint-disable-next-line @next/next/no-img-element -- imagem estática
                 <img
-                  src={chromeItemSrc(item.key, item.group.replace(/^cyber-/, ''))}
+                  src={
+                    item.kind === 'cp_cyberware'
+                      ? chromeItemSrc(item.key, item.group.replace(/^cyber-/, ''))
+                      : chromeImagePath(item.key.replace(/^gear-/, ''))!
+                  }
                   alt=""
                   aria-hidden="true"
                   width={48}

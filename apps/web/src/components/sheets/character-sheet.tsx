@@ -365,6 +365,8 @@ export async function CharacterSheet({
             campaign: character.campaign
               ? { id: character.campaign.id, name: character.campaign.name }
               : null,
+            portraitPath: character.portraitPath,
+            portraitUrl: character.portraitPath ? (portraits[character.portraitPath] ?? null) : null,
           }}
           sheet={sheet}
           resources={resources}

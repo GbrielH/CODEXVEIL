@@ -1,5 +1,7 @@
 import {
   CP_DIFFICULTIES,
+  CP_SPEEDWARE_HELP,
+  CP_THERAPY_COST,
   CP_THERAPY_HELP,
   actionPenaltyFor,
   addInjury,
@@ -24,6 +26,9 @@ import {
   rollTherapy,
   signed,
   soloEffect,
+  speedwareOf,
+  therapyBlock,
+  toggleSandevistan,
   woundState,
   type CpAttackMode,
   type CpAttackOption,
@@ -200,6 +205,7 @@ export function PlayTab(props: SituationProps) {
       <SituationCard {...props} />
       <QuickTestsCard {...props} />
       <VitalsCard api={props.api} />
+      <SpeedwareCard api={props.api} />
       <AttackCard {...props} />
       <TherapyCard api={props.api} />
       <InjuriesCard api={props.api} />
@@ -266,15 +272,22 @@ function TherapyCard({ api }: { api: CpMobileApi }) {
   const full = derived.humanity >= derived.humanityMax;
   const therapy = (kind: 'padrao' | 'extrema') =>
     void api.run(async () => {
+      const blocked = therapyBlock(sheet, kind);
+      if (blocked) {
+        setNote(blocked);
+        return;
+      }
       const before = sheet.humanity.current;
       const next = await rollTherapy(showHumanity ? api.roll : api.hiddenRoll, sheet, kind);
       if (!next || !(await api.update(() => next))) return;
+      const paid = `Pago: ${CP_THERAPY_COST[kind].toLocaleString('pt-BR')}eb. `;
       setNote(
         showHumanity
-          ? `Terapia ${kind === 'extrema' ? 'extrema' : 'padrão'}: Humanidade ${before} → ${next.humanity.current}.`
-          : next.humanity.current > before
-            ? 'Uma semana de terapia depois, o mundo parece um pouco mais perto. Você se reconhece melhor no espelho.'
-            : 'A semana de terapia passou, mas você não sente diferença. O que o metal levou não volta sem tirar implantes.',
+          ? `${paid}Terapia ${kind === 'extrema' ? 'extrema' : 'padrão'}: Humanidade ${before} → ${next.humanity.current}.`
+          : paid +
+              (next.humanity.current > before
+                ? 'Uma semana de terapia depois, o mundo parece um pouco mais perto. Você se reconhece melhor no espelho.'
+                : 'A semana de terapia passou, mas você não sente diferença. O que o metal levou não volta sem tirar implantes.'),
       );
     });
   return (
@@ -294,9 +307,64 @@ function TherapyCard({ api }: { api: CpMobileApi }) {
           ? 'Só o dono da ficha ou o mestre da campanha marcam a terapia.'
           : full
             ? 'A terapia não tem mais o que devolver agora: você está inteiro, ou o que falta só volta tirando implantes.'
-            : 'Desconte o dinheiro na aba Equipamento.'}
+            : `O preço sai do dinheiro da ficha na hora (você tem ${sheet.money.toLocaleString('pt-BR')}eb). Sem dinheiro, a terapia não é marcada.`}
       </AppText>
       {note ? <Notice title="Terapia" message={note} /> : null}
+    </NeonCard>
+  );
+}
+
+/**
+ * Speedware (Kerenzikov ou Sandevistan) no combate, igual ao site. O contador de rodadas é só da
+ * tela; usar não custa Humanidade.
+ */
+function SpeedwareCard({ api }: { api: CpMobileApi }) {
+  const { sheet, canPlay, busy } = api;
+  const speed = speedwareOf(sheet);
+  const [rounds, setRounds] = useState(0);
+  if (!speed) return null;
+  const sandevistan = speed.key === 'sandevistan';
+  return (
+    <NeonCard title={speed.name} description={CP_SPEEDWARE_HELP[speed.key]}>
+      {sandevistan ? (
+        <>
+          <Button
+            compact
+            variant={speed.active ? 'secondary' : 'primary'}
+            label={speed.active ? 'Desligar (acabou o minuto)' : 'Ligar (gasta uma Ação)'}
+            disabled={!canPlay || busy}
+            onPress={() =>
+              void api.run(async () => {
+                if (await api.update(toggleSandevistan)) setRounds(0);
+              })
+            }
+          />
+          {speed.active ? (
+            <>
+              <Badge tone="warning" label="Ligado: +3 na Iniciativa" />
+              <AppText>Rodada {rounds} de 20 (cerca de 1 minuto)</AppText>
+              <Button
+                compact
+                variant="ghost"
+                label="Passou uma rodada"
+                disabled={rounds >= 20}
+                onPress={() => setRounds((value) => Math.min(20, value + 1))}
+              />
+              {rounds >= 20 ? (
+                <AppText style={{ color: neon.red }}>
+                  O minuto acabou: desligue e conte 1 hora de recarga.
+                </AppText>
+              ) : null}
+            </>
+          ) : (
+            <AppText variant="small">
+              Desligado. Depois de usar, ele precisa de 1 hora parado antes de ligar de novo.
+            </AppText>
+          )}
+        </>
+      ) : (
+        <Badge tone="success" label="Sempre ligado" />
+      )}
     </NeonCard>
   );
 }

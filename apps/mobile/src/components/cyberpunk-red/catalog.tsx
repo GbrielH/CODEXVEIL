@@ -1,6 +1,7 @@
 import {
   CP_ITEM_TERMS,
   buildCpCatalog,
+  chromeImagePath,
   catalogGroupHelp,
   purchaseDetail,
   type CpBook,
@@ -116,6 +117,9 @@ export function CyberpunkCatalog({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
               {item.kind === 'cp_cyberware' ? (
                 <CatalogChromeImage itemKey={item.key} group={item.group} />
+              ) : chromeImagePath(item.key.replace(/^gear-/, '')) ? (
+                // Item avulso com o mesmo nome de um cromo (ex.: Chip de Memória): a mesma imagem.
+                <CatalogChromeImage itemKey={item.key.replace(/^gear-/, '')} group="neuralware" />
               ) : null}
               <AppText style={{ flex: 1 }}>
                 {item.name} · {eb(item.cost)}

@@ -1,12 +1,24 @@
 # Próximos passos
 
+## 2026-12-20 — Rodada de jogabilidade
+
+1. [x] Parte 1 inteira (card fixo, Personagem recolhível, Evolução, foto/token, Iniciativa e
+       speedware, terapia paga, glitch, ajuste do mestre) no site e no app.
+2. [x] Parte 2 (app): atualização que se oferece sozinha, Taverna no topo das telas internas, tema
+       Cyberpunk completo e sem flash.
+3. [x] Parte 3 e imagem 23 (96/96), teste ao vivo corrigido (item 29).
+4. [ ] Responsável: abrir o app, aceitar "Atualização pronta" e conferir a aba Cromo (avatar novo,
+       sem "Moda"), a Taverna no topo da ficha e o card fixo com glitch numa ficha de teste.
+5. [ ] Próxima rodada: lado do membro (24), Som das Seis no padrão do Cyberpunk (25), mesmas abas nos
+       outros sistemas e pendência clicável (26), salvaguardas do D&D no app (27), exemplo do Ordem 2 (28).
+
 ## 2026-12-20 — Imagens de cromo e foto do personagem
 
 1. [x] 90 imagens de cromo no site (o app busca do site) e na aba Cromo e nas lojas.
 2. [x] Prompt padrão do Cyberpunk e prompt rápido de pôr ou tirar cromo visível.
 3. [ ] Responsável: instalar um cromo visível numa ficha de teste no site e no app, copiar o prompt
        rápido e conferir as imagens. Imagens que incomodarem em miniatura: regenerar só elas.
-4. [ ] Botão de enviar retrato na ficha do Cyberpunk.
+4. [x] Botão de enviar retrato na ficha do Cyberpunk (2026-12-20).
 
 ## 2026-12-20 — Refino do Cyberpunk e check-up dos sistemas
 

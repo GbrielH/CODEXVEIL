@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { colors, fonts, radii, spacing } from '@/lib/theme';
 import { AppText } from './primitives';
+import { cyberpunkCard, cyberpunkSurface, useSystemTheme } from './system-theme';
 
 interface ListRowProps {
   title: string;
@@ -24,12 +25,19 @@ export function ListRow({
   onPress,
   accessibilityHint,
 }: ListRowProps) {
+  // Dentro de uma campanha de Cyberpunk, a linha vira painel neon como os cartões.
+  const cyberpunk = useSystemTheme() === 'cyberpunk';
   const content = (
     <>
       {leading}
       <View style={{ flex: 1, gap: 2 }}>
         <AppText
-          style={{ fontFamily: fonts.sansSemiBold, fontSize: 16, lineHeight: 21, color: colors.fg }}
+          style={{
+            fontFamily: fonts.sansSemiBold,
+            fontSize: 16,
+            lineHeight: 21,
+            color: cyberpunk ? '#EEF6F8' : colors.fg,
+          }}
           numberOfLines={1}
         >
           {title}
@@ -46,17 +54,23 @@ export function ListRow({
         ) : null}
       </View>
       {trailing}
-      {onPress ? <ChevronRight size={18} color={colors.fgSubtle} /> : null}
+      {onPress ? (
+        <ChevronRight size={18} color={cyberpunk ? cyberpunkSurface.cyan : colors.fgSubtle} />
+      ) : null}
     </>
   );
-  if (!onPress) return <View style={styles.row}>{content}</View>;
+  if (!onPress) return <View style={[styles.row, cyberpunk && cyberpunkCard]}>{content}</View>;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={[title, subtitle, meta].filter(Boolean).join(', ')}
       accessibilityHint={accessibilityHint}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.hover }]}
+      style={({ pressed }) => [
+        styles.row,
+        cyberpunk && cyberpunkCard,
+        pressed && { backgroundColor: cyberpunk ? '#221A2A' : colors.hover },
+      ]}
     >
       {content}
     </Pressable>

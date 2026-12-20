@@ -18,6 +18,7 @@ import { ListRow } from '@/components/ui/list-row';
 import { Screen } from '@/components/ui/screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { AttendanceCard } from '@/components/sessions/attendance';
+import { rememberCampaignSystem } from '@/components/ui/system-theme';
 import { useAsyncData } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
@@ -53,6 +54,7 @@ export default function DashboardScreen() {
       listMyCharacters(supabase, userId),
       listUpcomingSessions(supabase),
     ]);
+    for (const campaign of campaigns) rememberCampaignSystem(campaign.id, campaign.systemId);
     // Capas das mesas em andamento mostradas no painel.
     const covers = await signedMediaUrls(
       supabase,

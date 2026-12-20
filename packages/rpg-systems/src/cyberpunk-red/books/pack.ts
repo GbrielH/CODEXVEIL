@@ -336,6 +336,7 @@ export interface CpBook {
  */
 const BOOK_TEXT_FIXES: readonly (readonly [RegExp, string])[] = [
   [/Cybeolho/g, 'Cyberolho'],
+  [/\bSdispositivo\b/g, 'Dispositivo'],
   [/Guangue/g, 'Gangue'],
   [/Que Tpos/g, 'Que Tipos'],
   [
@@ -343,6 +344,7 @@ const BOOK_TEXT_FIXES: readonly (readonly [RegExp, string])[] = [
     'Mendigo Chique (sem-teto, esfarrapado, andarilho)',
   ],
   [/\bTattoos\b/g, 'Tatuagens'],
+  [/FAmigável/g, 'Amigável'],
   // Nomes das origens culturais: os mesmos da lista sem livro (CP_CULTURES).
   [/^America do Norte(?= ·)/g, 'América do Norte'],
   [/^Oeste Europeu(?= ·)/g, 'Europa Ocidental'],
@@ -404,7 +406,33 @@ export function fixCpBookText(text: string): string {
   for (const [wrong, right] of BOOK_TEXT_FIXES) out = out.replace(wrong, right);
   return out.replace(LANGUAGE_PATTERN, (name) => LANGUAGES[name] ?? name);
 }
-function fixEntryText(kind: CyberpunkBookEntryKind, data: unknown): unknown {
+/**
+ * Itens cuja descrição veio em inglês no exemplar: troca por uma descrição nossa, em português,
+ * só enquanto o texto do pacote continuar em inglês (um pacote corrigido passa a valer sozinho).
+ */
+const ENGLISH_TEXT_OVERRIDES: Readonly<Record<string, string>> = {
+  'fio-metalico-emp':
+    'Moda: fios de metal implantados logo abaixo da pele formam linhas prateadas pelo corpo, como um circuito.',
+  'weapon-micro-ondas':
+    'Pistola muito pesada que dispara micro-ondas: desliga o cyberware e os eletrônicos que o alvo carrega.',
+  'lifestyle-kibble':
+    'A comida mais barata que existe, ração de sabor horrível. Lazer quase nenhum: um filme ou uma braindance por mês.',
+  'lifestyle-generic-prepak':
+    'Comida pronta genérica, bem melhor que ração. Dá para sair num bar bom no fim de semana.',
+  'lifestyle-good-prepak':
+    'Comida pronta boa, do nível de um restaurante comum: ainda artificial, mas quase igual à de verdade.',
+  'lifestyle-fresh-food':
+    'Comida de verdade, fresca. Sobra para pequenos luxos, como um quarto de hotel quando estiver longe de casa.',
+};
+const LOOKS_ENGLISH = /\b(the|that|you|your|which|across)\b/i;
+
+/** Texto de um item (também o copiado numa peça já instalada), com as correções de leitura. */
+export function fixCpItemText(key: string, text: string): string {
+  const override = ENGLISH_TEXT_OVERRIDES[key];
+  return override && LOOKS_ENGLISH.test(text) ? override : fixCpBookText(text);
+}
+
+function fixEntryText(kind: CyberpunkBookEntryKind, data: unknown, key = ''): unknown {
   if (kind === 'cp_lifepath') {
     const table = data as { options?: { text: string }[] };
     return {
@@ -414,7 +442,8 @@ function fixEntryText(kind: CyberpunkBookEntryKind, data: unknown): unknown {
   }
   if (kind === 'cp_cyberware' || kind === 'cp_gear') {
     const item = data as { text?: string };
-    return typeof item.text === 'string' ? { ...item, text: fixCpBookText(item.text) } : data;
+    if (typeof item.text !== 'string') return data;
+    return { ...item, text: fixCpItemText(key, item.text) };
   }
   return data;
 }
@@ -434,7 +463,7 @@ export function buildCpBook(
         {
           key: entry.key,
           name: fixCpBookText(entry.name),
-          data: fixEntryText(kind, data) as typeof data,
+          data: fixEntryText(kind, data, entry.key) as typeof data,
         },
       ];
     });

@@ -4,7 +4,8 @@ import {
   CP_BODY_LAYOUT,
   CP_BODY_REGIONS,
   CP_BODY_SPOTS,
-  chromeImagePath,
+  chromeItemImagePath,
+  chromePieceImagePath,
   chromeThumb,
   chromeThumbFor,
   type CpBodyRegion,
@@ -20,11 +21,11 @@ export const chromeThumbSrc = (thumb: CpChromeThumb) => `/cyberpunk/cromo-${thum
 export const chromeImageSrc = (
   sheet: Pick<CyberpunkSheet, 'cyberware'>,
   piece: CyberpunkSheet['cyberware'][number],
-) => chromeImagePath(piece.key) ?? chromeThumbSrc(chromeThumb(sheet, piece));
+) => chromePieceImagePath(sheet, piece) ?? chromeThumbSrc(chromeThumb(sheet, piece));
 
 /** Imagem de um item da loja, antes de instalar. */
 export const chromeItemSrc = (key: string, group: string) =>
-  chromeImagePath(key) ?? chromeThumbSrc(chromeThumbFor(key, group));
+  chromeItemImagePath(key, group) ?? chromeThumbSrc(chromeThumbFor(key, group));
 
 const W = 1200;
 const H = W / CP_BODY_LAYOUT.aspect;

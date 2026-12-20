@@ -40,6 +40,10 @@ import {
   restDay,
   roleAbilityIssues,
   rollLifepath,
+  changeOrigin,
+  cpCultures,
+  nativeLanguage,
+  originIssues,
   missingLifepath,
   answerLifepath,
   skillPointsSpent,
@@ -208,7 +212,7 @@ describe('valores derivados', () => {
 
   it('a EMP acompanha a dezena da Humanidade', () => {
     const sheet = (current: number) =>
-      sheetWith({ stats: stats({ emp: 5 }), humanity: { current, permanentLoss: 0 } });
+      sheetWith({ stats: stats({ emp: 5 }), humanity: { current, permanentLoss: 0, log: [] } });
     expect(computeCyberpunkDerived(sheet(44)).stats.emp).toBe(4);
     expect(computeCyberpunkDerived(sheet(39)).stats.emp).toBe(3);
     expect(isCyberpsycho(0)).toBe(false);
@@ -397,7 +401,7 @@ describe('dano e armadura', () => {
 describe('cyberware e Humanidade', () => {
   const empty = sheetWith({
     stats: stats({ emp: 6 }),
-    humanity: { current: 60, permanentLoss: 0 },
+    humanity: { current: 60, permanentLoss: 0, log: [] },
   });
   const install = (sheet: CyberpunkSheet, key: string) =>
     acquireItem(sheet, book, { kind: 'cp_cyberware', key, quantity: 1 });
@@ -571,5 +575,74 @@ describe('criação', () => {
     expect(answerLifepath(answered, 'Origem', 'A').lifepath).toEqual([
       { title: 'Origem', text: 'A' },
     ]);
+  });
+});
+
+describe('origem, idioma e Lifepath coerentes', () => {
+  const culture = {
+    kind: 'cp_lifepath',
+    key: 'geral-46-origens-culturais',
+    name: 'Origens Culturais',
+    data: {
+      scope: 'geral',
+      order: 46,
+      die: 10,
+      options: [
+        { min: 1, max: 5, text: 'Leste da Ásia · Japonês, Coreano' },
+        { min: 6, max: 10, text: 'América do Norte · Inglês, Espanhol' },
+      ],
+    },
+  } as unknown as CpBook['lifepath'][number];
+  const cultured: CpBook = { ...book, lifepath: [...book.lifepath, culture] };
+  const cultures = cpCultures(cultured.lifepath);
+
+  it('"Limpar tudo" + "Rolar o que falta" mantém a origem escolhida', () => {
+    const creation = {
+      ...chooseBasis(createCpCreation('rato'), cultured, { role: 'solo' }),
+      origin: 'América do Norte',
+      language: 'Inglês',
+      lifepath: {},
+    };
+    // O dado daria Leste da Ásia (1), mas a origem já escolhida vale.
+    const rolled = rollLifepath(creation, cultured, () => 1);
+    expect(rolled.lifepath[culture.key]).toBe(1);
+    expect(rolled.origin).toBe('América do Norte');
+    expect(
+      creationIssues(rolled, cultured, parseCyberpunkCampaignRules({})).map((i) => i.message),
+    ).not.toEqual(expect.arrayContaining([expect.stringContaining('origem cultural da história')]));
+    // Sem origem, a sorteada vira a origem.
+    const fresh = rollLifepath({ ...creation, origin: '', language: '' }, cultured, () => 2);
+    expect(fresh.origin).toBe('Leste da Ásia');
+    // Resposta escolhida à mão diferente da origem: pendência.
+    const wrong = { ...creation, lifepath: { [culture.key]: 0 } };
+    expect(
+      creationIssues(wrong, cultured, parseCyberpunkCampaignRules({})).map((i) => i.message),
+    ).toEqual(expect.arrayContaining([expect.stringContaining('origem cultural da história')]));
+  });
+
+  it('trocar a origem na ficha troca o idioma nativo e a resposta da história', () => {
+    const creation = {
+      ...chooseBasis(createCpCreation('rato'), cultured, { role: 'solo' }),
+      origin: 'América do Norte',
+      language: 'Espanhol',
+      lifepath: { [culture.key]: 1 },
+    };
+    const sheet = buildCyberpunkSheet(creation, cultured);
+    expect(nativeLanguage(sheet, cultures)).toBe('Espanhol');
+    expect(originIssues(sheet, cultures)).toEqual([]);
+    const moved = changeOrigin(sheet, cultures, 'Leste da Ásia', 'Coreano');
+    expect(moved.identity.origin).toBe('Leste da Ásia');
+    expect(nativeLanguage(moved, cultures)).toBe('Coreano');
+    expect(moved.skills.find((item) => item.specialty === 'Espanhol')).toBeUndefined();
+    expect(moved.skills.find((item) => item.specialty === 'Coreano')?.level).toBe(4);
+    expect(moved.lifepath.find((item) => item.title === 'Origens Culturais')?.text).toBe(
+      'Leste da Ásia · Japonês, Coreano',
+    );
+    expect(originIssues(moved, cultures)).toEqual([]);
+    // O servidor recusa a ficha com a história contando outra origem.
+    const forged = { ...moved, identity: { ...moved.identity, origin: 'América do Norte' } };
+    expect(originIssues(forged, cultures).join(' ')).toContain(
+      'A história diz origem Leste da Ásia',
+    );
   });
 });

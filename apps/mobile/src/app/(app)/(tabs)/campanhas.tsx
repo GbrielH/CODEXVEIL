@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { AppText } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { rememberCampaignSystem } from '@/components/ui/system-theme';
 import { useAsyncData } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
@@ -18,6 +19,7 @@ export default function CampaignsScreen() {
   const { data, error, loading, refreshing, reload } = useAsyncData(async () => {
     const supabase = getSupabase();
     const campaigns = await listMyCampaigns(supabase, userId);
+    for (const campaign of campaigns) rememberCampaignSystem(campaign.id, campaign.systemId);
     const covers = await signedMediaUrls(
       supabase,
       campaigns.map((campaign) => campaign.coverPath),

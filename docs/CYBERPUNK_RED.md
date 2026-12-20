@@ -142,11 +142,16 @@ tremor, 4 = reflexo estranho, 5 = por um fio), calculada com `humanityBandLosses
 | 7   | 8/18/32/46/60     | 21/45/55/63/68    |
 | 8   | 9/21/37/53/69     | 21/50/62/71/77    |
 
+**EMP baixa (2026-12-20, mais tarde):** com EMP 2 (20 de Humanidade) a folga de 20 engolia tudo e a
+frase só mudava na cyberpsicose. A folga agora é `humanityGrace`: 20, ou metade da Humanidade inicial
+se for menos. Da EMP 4 para cima nada muda. EMP 2: 11/15/17/19/20; EMP 3: 16/23/26/28/30 (com teste).
+
 ### Peças em par e contagem
 
-Cada peça de um par (dois cyberolhos, dois cyberbraços) é uma entrada separada: cada uma rola a
-própria perda de Humanidade e tira 2 do máximo, como o livro manda por implante. A aba Cromo conta as
-duas ("2 peças") e explica a regra ao lado do total.
+Cada peça de um par (dois cyberolhos, dois cyberbraços) é uma entrada separada e tira 2 do máximo,
+como o livro manda por implante. A perda de Humanidade é **uma rolagem só** para o par, e o resultado
+vale para cada peça (na criação, o valor fixo do livro em cada uma). A aba Cromo conta as duas
+("2 peças") e explica a regra ao lado do total.
 
 ### Mapa do corpo
 
@@ -163,8 +168,8 @@ duas ("2 peças") e explica a regra ao lado do total.
 
 Site e app usam a mesma lista do pacote (`CP_SHEET_TABS`, `cpSheetTabs`): Jogo, Perícias, Cromo, Net
 (só para quem usa a NET), Equipamento, Personagem e Evolução, cada uma com uma linha de ajuda. O
-cabeçalho mostra só PV, SP do corpo e da cabeça, Sorte e a frase de Humanidade (números só para o
-mestre). Cada informação tem um dono: terapia e testes rápidos na aba Jogo, STATs e história em
+cabeçalho mostrava só PV, SP do corpo e da cabeça, Sorte e a frase de Humanidade (números só para o
+mestre); desde a rodada de jogabilidade ele virou o card fixo completo (ver abaixo). Cada informação tem um dono: terapia e testes rápidos na aba Jogo, STATs e história em
 Personagem, Pontos de Melhoria e Reputação em Evolução. O mercado noturno fica fechado até abrir.
 
 ### Outros
@@ -187,8 +192,9 @@ item>.webp`, 2,5 MB no total. A lista está em `CP_CHROME_IMAGE_KEYS` (`chrome-l
 - **O app busca as imagens do site** (mesmo endereço, com cache em disco do `expo-image`) em vez de
   levar outra cópia dos 90 arquivos; enquanto carrega, ou sem internet, mostra a miniatura da
   categoria, que já vem no app.
-- **Sem imagem própria** (usam a miniatura da categoria): Analisador Químico, Chip de Memória,
-  Implante Contraceptivo, Radar/Sonar Implantado, Slice'N Dice e Cobertura de Plástico.
+- **Sem imagem própria** até 2026-12-20 (usavam a miniatura da categoria): Analisador Químico, Chip
+  de Memória, Implante Contraceptivo, Radar/Sonar Implantado, Slice'N Dice e Cobertura de Plástico.
+  Ganharam imagem na rodada seguinte: agora são 96 de 96 (conferido contra o livro importado).
 - **Imagens do pacote sem item no livro importado** (não versionadas): compartimento escondido, dedos
   cibernéticos, olho extra, smartgun link, soquete de arma inteligente e unhas cromadas.
 - **Nomes diferentes entre o pacote de imagens e o livro** (casados pelo sentido): Fios EMP = Fio
@@ -217,6 +223,70 @@ item>.webp`, 2,5 MB no total. A lista está em `CP_CHROME_IMAGE_KEYS` (`chrome-l
   presas, músculos, armadura subdérmica, membros e o que fica à mostra neles, coberturas e borgware.
   Interno, neural, cyberáudio e armas que ficam escondidas até o uso não mudam a foto.
 - Nenhuma imagem nem prompt fala de Humanidade (há teste para isso).
+
+## Rodada de jogabilidade (2026-12-20)
+
+### Card fixo e glitch
+
+O topo da ficha (igual em todas as abas, site e app) mostra STATs atuais (com a base quando muda),
+dinheiro, PV, proteção (SP), Sorte, Iniciativa com a conta e o estado do Sandevistan, e a frase de
+como o personagem se sente. O número de Humanidade continua só na vista do mestre.
+
+O card falha visualmente conforme a frase piora (faixas 0 a 5; a cyberpsicose usa a 5): uma
+tremida rápida a cada 9 s na faixa 1 até a cada 2,2 s na 5, e uma trama de linhas da faixa 3 em
+diante. Só o card fixo, nunca as abas. Respeita os efeitos do perfil: "Leves" deixa só a trama
+parada; "Desligados" e o movimento reduzido do aparelho desligam tudo (`.cp-glitch` no
+`globals.css` do site, `GlitchFrame` no app).
+
+### Speedware
+
+Confirmado no livro importado: Kerenzikov soma +2 na Iniciativa e fica sempre ligado; o Sandevistan
+liga com uma Ação, soma +3 por um minuto e depois precisa de uma hora para recarregar. Na aba Jogo há
+um cartão com o botão de ligar/desligar (grava na ficha) e um contador de rodadas só da tela (20
+rodadas de 3 segundos ≈ 1 minuto). **Decisão do Gabriel:** usar o Sandevistan não custa Humanidade
+(o preço foi na instalação).
+
+### Terapia e ajuste do mestre
+
+- A terapia desconta o preço na hora (padrão 500eb, extrema 1.000eb, `CP_THERAPY_COST`). Sem
+  dinheiro, ela não é marcada e a tela diz quanto falta (`therapyBlock`). A rolagem continua oculta
+  para o jogador.
+- O mestre ajusta a Humanidade atual e a máxima à mão, com motivo opcional, na aba Cromo
+  (`gmAdjustHumanity`). A máxima vem da EMP e do cromo: o mestre só baixa (perda permanente) ou
+  devolve o que já tirou. Cada ajuste entra num registro na ficha (`humanity.log`, até 40), visto só
+  pelo mestre.
+- A linha do mestre (`humanityGmLine`) agora conta −4 por borgware, como o máximo já contava.
+
+### Origem, idioma e Lifepath
+
+A origem cultural, o idioma nativo e a resposta "Origens Culturais" do Lifepath andam juntos:
+
+- "Rolar o que falta" não sorteia a origem cultural quando ela já foi escolhida: usa a mesma
+  (`rollLifepath`). Escolher à mão uma resposta diferente vira pendência da criação.
+- Na ficha, trocar a origem troca o idioma nativo (mesmo nível) e a resposta da história
+  (`changeOrigin`); o idioma da origem é uma lista fechada da origem.
+- O servidor recusa ficha nova com a história contando outra origem ou sem o idioma da origem
+  (`originIssues` dentro de `cyberpunkNewSheetIssues`).
+
+### Mapa do corpo: bordas
+
+- Cobertura ou proteção de membro ainda sem membro escolhido vai para o membro que a ficha tem (só
+  cyberpernas → Pernas; antes caía sempre em Braços).
+- "Outros" ganhou ponto e linha no avatar (no chão, ao lado dos pés).
+- Item sem imagem própria nos Ouvidos usa a imagem do Conjunto de Cyberáudio (antes, a miniatura
+  de implante interno).
+
+### Mercado
+
+O Chip de Memória está duas vezes no livro: como chipware (Cyberware) e como equipamento geral. O
+de equipamento aparece como "Chip de Memória (avulso)", com a diferença explicada e a mesma imagem;
+o "Sdispositivo" do livro vira "Dispositivo" na leitura e no extrator.
+
+### Decisões do Gabriel registradas
+
+- O custo de Humanidade de cada peça continua visível no leitor do livro: a mesa resolve na
+  interpretação.
+- Usar Sandevistan não custa Humanidade.
 
 ## Regras da casa e leituras da regra
 

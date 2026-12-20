@@ -890,16 +890,8 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             label="Rolar o que falta"
             variant="secondary"
             compact
-            onPress={() => {
-              const next = rollLifepath(creation, book, roll);
-              const region =
-                cultureTable && next.lifepath[cultureTable.key] !== undefined
-                  ? splitCulture(
-                      cultureTable.data.options[next.lifepath[cultureTable.key]!]?.text ?? '',
-                    ).region
-                  : '';
-              setCreation(region && !creation.origin ? { ...next, origin: region } : next);
-            }}
+            // A origem escolhida vale para a pergunta da origem cultural (regra no pacote).
+            onPress={() => setCreation(rollLifepath(creation, book, roll))}
           />
           <Button
             label="Limpar tudo"

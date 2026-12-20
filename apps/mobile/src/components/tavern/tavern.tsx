@@ -15,6 +15,7 @@ import {
 } from '@codexveil/database';
 import { Beer, ImagePlus, PanelLeft, ScrollText, Send, UserRound, X } from 'lucide-react-native';
 import Storage from 'expo-sqlite/kv-store';
+import { useSegments } from 'expo-router';
 import { pickImage } from '@/lib/images';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -64,8 +65,54 @@ export function openTomo() {
   for (const listener of tomoListeners) listener();
 }
 
+/** Abre a Taverna de qualquer tela (ex.: o botão do topo das telas internas). */
+const tavernListeners = new Set<() => void>();
+export function openTavern() {
+  for (const listener of tavernListeners) listener();
+}
+
+/** Total de não lidas, para o botão do topo mostrar o mesmo número do flutuante. */
+let unreadTotal = 0;
+const unreadListeners = new Set<(total: number) => void>();
+
+/**
+ * Botão da Taverna no topo das telas internas (ficha, campanha, sessão...). Ali o botão flutuante
+ * cobria chips e botões do conteúdo (achado de 20/12: o chip "Corpo inteiro" do Cromo), então ele
+ * só flutua nas abas principais.
+ */
+export function TavernHeaderButton() {
+  const [total, setTotal] = useState(unreadTotal);
+  useEffect(() => {
+    unreadListeners.add(setTotal);
+    return () => {
+      unreadListeners.delete(setTotal);
+    };
+  }, []);
+  return (
+    <Pressable
+      onPress={openTavern}
+      accessibilityRole="button"
+      accessibilityLabel={
+        total ? `Abrir a Taverna (${total} mensagens não lidas)` : 'Abrir a Taverna'
+      }
+      hitSlop={8}
+      style={{ paddingHorizontal: 6, paddingVertical: 4 }}
+    >
+      <Beer size={20} color={colors.fgAccent} />
+      {total ? (
+        <View style={[styles.badge, { top: -4, right: -4 }]}>
+          <AppText style={styles.badgeText}>{total > 99 ? '99+' : total}</AppText>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
 export function TavernFloating({ userId }: { userId: string }) {
   const insets = useSafeAreaInsets();
+  const segments = useSegments() as string[];
+  // Flutua só nas abas principais; nas telas internas o botão fica no topo (TavernHeaderButton).
+  const floating = segments[0] === '(app)' && segments[1] === '(tabs)';
   const [open, setOpen] = useState(false);
   const [initialDraft, setInitialDraft] = useState('');
   useEffect(() => {
@@ -73,9 +120,12 @@ export function TavernFloating({ userId }: { userId: string }) {
       setInitialDraft('@tomo ');
       setOpen(true);
     };
+    const plain = () => setOpen(true);
     tomoListeners.add(listener);
+    tavernListeners.add(plain);
     return () => {
       tomoListeners.delete(listener);
+      tavernListeners.delete(plain);
     };
   }, []);
   const [unread, setUnread] = useState<Record<string, number>>({});
@@ -108,24 +158,30 @@ export function TavernFloating({ userId }: { userId: string }) {
     [userId],
   );
   const total = Object.values(unread).reduce((sum, value) => sum + value, 0);
+  useEffect(() => {
+    unreadTotal = total;
+    for (const listener of unreadListeners) listener(total);
+  }, [total]);
 
   return (
     <>
-      <Pressable
-        onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel={
-          total ? `Abrir a Taverna (${total} mensagens não lidas)` : 'Abrir a Taverna'
-        }
-        style={[styles.fab, { bottom: insets.bottom + 76 }]}
-      >
-        <Beer size={22} color={colors.fgAccent} />
-        {total ? (
-          <View style={styles.badge}>
-            <AppText style={styles.badgeText}>{total > 99 ? '99+' : total}</AppText>
-          </View>
-        ) : null}
-      </Pressable>
+      {floating ? (
+        <Pressable
+          onPress={() => setOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={
+            total ? `Abrir a Taverna (${total} mensagens não lidas)` : 'Abrir a Taverna'
+          }
+          style={[styles.fab, { bottom: insets.bottom + 76 }]}
+        >
+          <Beer size={22} color={colors.fgAccent} />
+          {total ? (
+            <View style={styles.badge}>
+              <AppText style={styles.badgeText}>{total > 99 ? '99+' : total}</AppText>
+            </View>
+          ) : null}
+        </Pressable>
+      ) : null}
       {open ? (
         <TavernModal
           userId={userId}

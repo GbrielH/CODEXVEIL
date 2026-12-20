@@ -1077,16 +1077,8 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         <Button
           variant="secondary"
           icon={<Dices className="h-4 w-4" aria-hidden="true" />}
-          onClick={() => {
-            const next = rollLifepath(creation, book, roll);
-            const region =
-              cultureTable && next.lifepath[cultureTable.key] !== undefined
-                ? splitCulture(
-                    cultureTable.data.options[next.lifepath[cultureTable.key]!]?.text ?? '',
-                  ).region
-                : '';
-            change(region && !creation.origin ? { ...next, origin: region } : next);
-          }}
+          // A origem escolhida vale para a pergunta da origem cultural (regra no pacote).
+          onClick={() => change(rollLifepath(creation, book, roll))}
         >
           Rolar o que falta
         </Button>

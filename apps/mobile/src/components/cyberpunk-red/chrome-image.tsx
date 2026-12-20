@@ -1,5 +1,7 @@
 import {
   chromeImagePath,
+  chromeItemImagePath,
+  chromePieceImagePath,
   chromeQuickPrompt,
   chromeThumb,
   chromeThumbFor,
@@ -25,15 +27,15 @@ import { CHROME_THUMBS } from './body-map';
  * categoria, que vem no app.
  */
 export function ChromeImage({
-  itemKey,
+  path,
   thumb,
   size = 52,
 }: {
-  itemKey: string;
+  /** Caminho no site (a imagem do item ou a da região), ou `null` para só a miniatura. */
+  path: string | null;
   thumb: CpChromeThumb;
   size?: number;
 }) {
-  const path = chromeImagePath(itemKey);
   return (
     <View
       style={{
@@ -65,14 +67,20 @@ export function PieceImage({
   piece: CpCyberware;
   size?: number;
 }) {
-  return <ChromeImage itemKey={piece.key} thumb={chromeThumb(sheet, piece)} size={size} />;
+  return (
+    <ChromeImage
+      path={chromePieceImagePath(sheet, piece)}
+      thumb={chromeThumb(sheet, piece)}
+      size={size}
+    />
+  );
 }
 
 /** Item da loja, antes de instalar (o grupo vem como "cyber-<grupo>" no catálogo). */
 export function CatalogChromeImage({ itemKey, group }: { itemKey: string; group: string }) {
   return (
     <ChromeImage
-      itemKey={itemKey}
+      path={chromeItemImagePath(itemKey, group.replace(/^cyber-/, ''))}
       thumb={chromeThumbFor(itemKey, group.replace(/^cyber-/, ''))}
       size={44}
     />

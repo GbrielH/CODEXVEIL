@@ -7,12 +7,15 @@ import {
   buildCpBook,
   buyItem,
   cyberpunkSheetSchema,
+  gmAdjustHumanity,
+  humanityGmLine,
   planAttack,
   reloadWeapon,
   rollAttackDamage,
   rollCheck,
   rollInjury,
   rollTherapy,
+  therapyBlock,
   type CpRoller,
 } from './index';
 
@@ -161,10 +164,53 @@ describe('munição e compras', () => {
   });
 
   it('a terapia devolve Humanidade até o máximo', async () => {
-    const hurt = { ...sheet, humanity: { current: 20, permanentLoss: 0 } };
-    expect((await rollTherapy(roller([3, 4]).roll, hurt, 'padrao'))!.humanity.current).toBe(27);
-    const near = { ...sheet, humanity: { current: 48, permanentLoss: 0 } };
+    const hurt = { ...sheet, money: 600, humanity: { current: 20, permanentLoss: 0, log: [] } };
+    const healed = await rollTherapy(roller([3, 4]).roll, hurt, 'padrao');
+    expect(healed!.humanity.current).toBe(27);
+    expect(healed!.money).toBe(100);
+    const near = { ...sheet, money: 600, humanity: { current: 48, permanentLoss: 0, log: [] } };
     expect((await rollTherapy(roller([6, 6]).roll, near, 'padrao'))!.humanity.current).toBe(50);
+  });
+
+  it('o mestre ajusta a Humanidade atual e a máxima, com registro', () => {
+    const base = cyberpunkSheetSchema.parse({ stats: { emp: 6 }, humanity: { current: 50 } });
+    expect(humanityGmLine(base)).toContain('Humanidade 50 de 60');
+    const lower = gmAdjustHumanity(base, { max: 55, reason: 'trauma' }, '2026-12-20T10:00:00Z');
+    expect(lower.humanity.permanentLoss).toBe(5);
+    expect(lower.humanity.current).toBe(50);
+    expect(lower.humanity.log[0]).toEqual({
+      at: '2026-12-20T10:00:00Z',
+      text: 'máxima 60 → 55 · trauma',
+    });
+    // Não passa do teto (EMP × 10 menos o cromo) e a atual acompanha o máximo.
+    const capped = gmAdjustHumanity(lower, { current: 99, max: 80 }, 'x');
+    expect(capped.humanity.permanentLoss).toBe(0);
+    expect(capped.humanity.current).toBe(60);
+    expect(capped.humanity.log).toHaveLength(2);
+    // Sem mudança real, nada é registrado.
+    expect(gmAdjustHumanity(capped, { current: 60 })).toBe(capped);
+  });
+
+  it('a linha do mestre conta −4 por borgware', () => {
+    const borg = cyberpunkSheetSchema.parse({
+      stats: { emp: 6 },
+      humanity: { current: 40 },
+      cyberware: [
+        { id: 'a', key: 'braco', name: 'Braço', group: 'borgware', humanityLost: 9 },
+        { id: 'b', key: 'olho', name: 'Olho', group: 'cyberoptics', humanityLost: 4 },
+      ],
+    });
+    expect(humanityGmLine(borg)).toBe(
+      'Humanidade 40 de 54 (EMP 6 × 10 = 60, −2 por implante com perda: 1 (−2), −4 por borgware: 1 (−4)).',
+    );
+  });
+
+  it('a terapia sem dinheiro é recusada antes de rolar', async () => {
+    const broke = { ...sheet, money: 999, humanity: { current: 20, permanentLoss: 0, log: [] } };
+    expect(therapyBlock(broke, 'padrao')).toBeNull();
+    expect(therapyBlock(broke, 'extrema')).toMatch('Dinheiro insuficiente');
+    const dice = roller([6, 6, 6, 6]);
+    expect(await rollTherapy(dice.roll, broke, 'extrema')).toBeNull();
   });
 
   it('cyberware comprado em jogo rola a Humanidade e arma de qualidade muda de preço', async () => {

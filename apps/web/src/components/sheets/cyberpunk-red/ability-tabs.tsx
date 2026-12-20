@@ -90,12 +90,13 @@ export function SkillsTab(props: TabProps) {
         {!skills.length ? (
           <p className="text-sm text-fg-muted">Nenhuma perícia com esse nome.</p>
         ) : null}
-        <div className="grid gap-5 lg:grid-cols-2">
+        {/* Colunas de jornal: cada grupo segue logo abaixo do anterior, sem o vão da grade. */}
+        <div className="gap-5 lg:columns-2">
           {CP_SKILL_GROUPS.map((group) => {
             const items = skills.filter((item) => findCpSkill(item.key)?.group === group);
             if (!items.length) return null;
             return (
-              <section key={group}>
+              <section key={group} className="mb-5 break-inside-avoid">
                 <h3 className="eyebrow mb-2">{cpSkillGroupLabels[group]}</h3>
                 <ul className="flex flex-col gap-1">
                   {items.map((item) => (

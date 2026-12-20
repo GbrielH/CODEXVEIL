@@ -134,6 +134,16 @@ export const cyberpunkSheetSchema = z.object({
     .object({
       current: z.number().int().min(-200).max(100).default(50),
       permanentLoss: count(100),
+      /** Ajustes manuais do mestre (o mais novo primeiro). Só a vista do mestre mostra. */
+      log: z
+        .array(
+          z.object({
+            at: z.string().max(40),
+            text: z.string().trim().max(300),
+          }),
+        )
+        .max(40)
+        .default([]),
     })
     .prefault({}),
   cyberware: z.array(cyberware).max(80).default([]),

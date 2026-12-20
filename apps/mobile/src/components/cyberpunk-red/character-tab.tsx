@@ -11,7 +11,11 @@ import {
   CP_STATS,
   CP_TECH_OPTIONS,
   answerLifepath,
+  changeOrigin,
   cpCultures,
+  cultureLanguages,
+  nativeLanguage,
+  originIssues,
   cpRoleHelp,
   cpRoleLabels,
   cpSoloHelp,
@@ -30,6 +34,7 @@ import {
   skillUpgradeCost,
   soloLevel,
   type CpRole,
+  type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState } from 'react';
 import { ImagePromptCard } from '@/components/creation/image-prompt-card';
@@ -38,6 +43,7 @@ import { Field } from '@/components/ui/field';
 import { PickerField } from '@/components/ui/picker';
 import { AppText, Badge } from '@/components/ui/primitives';
 import { Notice } from '@/components/ui/states';
+import { CollapsibleCard, useCollapsed } from './collapsible';
 import { Box, NeonCard, SavedField, SavedNumberField, Stepper, type CpMobileApi } from './ui';
 
 type PointField = 'solo' | 'tech' | 'medtech';
@@ -49,11 +55,25 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
   const cultures = cpCultures(book.lifepath);
   const origin = sheet.identity.origin;
   const legacyOrigin = origin && !cultures.some((item) => item.region === origin);
+  const spoken = cultureLanguages(cultures, origin);
+  const native = nativeLanguage(sheet, cultures);
+  const originProblems = origin ? originIssues(sheet, cultures) : [];
   const languages = sheet.skills
     .filter((item) => item.skill === 'language' && item.specialty)
     .map((item) => `${item.specialty} ${item.level}`);
   const missing = missingLifepath(sheet, book);
   const issues = roleAbilityIssues(sheet);
+  const [closed, setClosed] = useCollapsed(api.characterId);
+  const fold = (key: string) => ({
+    closed: Boolean(closed[key]),
+    onToggle: (value: boolean) => setClosed(key, value),
+  });
+  const firstLine = (text: string) => text.trim().split('\n')[0] ?? '';
+  const identity = (key: keyof CyberpunkSheet['identity'], value: string) =>
+    void api.update((current) => ({
+      ...current,
+      identity: { ...current.identity, [key]: value },
+    }));
   const points = (field: PointField, options: readonly string[], label: (key: string) => string) =>
     roleRank(sheet, field)
       ? options.map((key) => {
@@ -91,9 +111,17 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
 
   return (
     <>
-      <NeonCard
+      <CollapsibleCard
         title="Habilidade do papel"
         description="O posto é a força da habilidade: sobe com Pontos de Melhoria, na aba Evolução. O Solo pode redistribuir os pontos em jogo, com uma Ação fora de combate."
+        preview={sheet.roles
+          .map(
+            (item) =>
+              `${cpRoleLabels[item.role].name}: ${cpRoleLabels[item.role].ability}, posto ${item.rank}`,
+          )
+          .join(' · ')}
+        incomplete={issues.length > 0}
+        {...fold('papel')}
       >
         {sheet.roles.map((item) => (
           <Box key={item.role}>
@@ -125,11 +153,15 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
             }))
           }
         />
-      </NeonCard>
+      </CollapsibleCard>
 
-      <NeonCard
-        title="STATs"
-        description={`Valores de base; armadura, cyberware e ferimentos mudam o valor atual sozinhos. ${CP_STAT_SCALE} Mudar um STAT de base é decisão da mesa.`}
+      <CollapsibleCard
+        title="STATs de base"
+        description={`Valores de base; armadura, cyberware e ferimentos mudam o valor atual sozinhos (o atual fica no topo da ficha). ${CP_STAT_SCALE} Mudar um STAT de base é decisão da mesa.`}
+        preview={CP_STATS.map((stat) => `${cpStatLabels[stat].short} ${sheet.stats[stat]}`).join(
+          ' · ',
+        )}
+        {...fold('stats')}
       >
         {CP_STATS.map((stat) => (
           <Stepper
@@ -148,11 +180,21 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
             }
           />
         ))}
-      </NeonCard>
+      </CollapsibleCard>
 
-      <NeonCard
-        title="Quem é"
-        description="Origem, aparência, personalidade e a vida em Night City, a cidade onde a campanha acontece."
+      <CollapsibleCard
+        title="Origem e vida"
+        description="De onde vem, a idade e como vive em Night City, a cidade onde a campanha acontece."
+        preview={[
+          origin,
+          sheet.identity.age && `${sheet.identity.age} anos`,
+          sheet.lifestyle,
+          sheet.housing,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        incomplete={!origin}
+        {...fold('origem')}
       >
         <PickerField
           label="Origem cultural"
@@ -166,12 +208,25 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
           ]}
           onChange={(value) => {
             if (!canEdit) return;
-            void api.update((current) => ({
-              ...current,
-              identity: { ...current.identity, origin: value },
-            }));
+            // Troca o idioma nativo e a resposta da história junto (changeOrigin).
+            void api.update((current) => changeOrigin(current, cultures, value));
           }}
         />
+        {spoken.length ? (
+          <PickerField
+            label="Idioma da origem (4 níveis de graça)"
+            placeholder="Escolha um idioma"
+            value={native}
+            options={spoken.map((language) => ({ value: language, label: language }))}
+            onChange={(value) => {
+              if (!canEdit) return;
+              void api.update((current) => changeOrigin(current, cultures, origin, value));
+            }}
+          />
+        ) : null}
+        {originProblems.length ? (
+          <Notice tone="warning" message={originProblems.join(' ')} />
+        ) : null}
         {languages.length ? (
           <AppText variant="small">Idiomas: {languages.join(', ')}.</AppText>
         ) : null}
@@ -189,29 +244,98 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
           disabled={!canPlay}
           onSave={(housing) => void api.update((current) => ({ ...current, housing }))}
         />
-        {(
-          [
-            ['age', 'Idade', 40, false],
-            ['appearance', 'Aparência', 8000, true],
-            ['personality', 'Personalidade', 8000, true],
-            ['backstory', 'História', 20000, true],
-          ] as const
-        ).map(([key, label, max, multiline]) => (
+        <SavedField
+          label="Idade"
+          value={sheet.identity.age}
+          max={40}
+          disabled={!canEdit}
+          onSave={(value) => identity('age', value)}
+        />
+      </CollapsibleCard>
+
+      {(
+        [
+          ['appearance', 'Aparência', 'Rosto, corpo, roupa, cabelo, cromo à mostra.', 8000],
+          ['personality', 'Personalidade', 'Jeito, manias, o que valoriza e o que odeia.', 8000],
+          ['backstory', 'História', 'De onde veio e o que aconteceu até aqui.', 20000],
+        ] as const
+      ).map(([key, label, description, max]) => (
+        <CollapsibleCard
+          key={key}
+          title={label}
+          description={description}
+          preview={firstLine(sheet.identity[key]) || 'Em branco.'}
+          {...fold(key)}
+        >
           <SavedField
-            key={key}
             label={label}
             value={sheet.identity[key]}
             max={max}
-            multiline={multiline}
+            multiline
             disabled={!canEdit}
-            onSave={(value) =>
-              void api.update((current) => ({
-                ...current,
-                identity: { ...current.identity, [key]: value },
-              }))
-            }
+            onSave={(value) => identity(key, value)}
           />
-        ))}
+        </CollapsibleCard>
+      ))}
+
+      {sheet.lifepath.length || missing.length ? (
+        <CollapsibleCard
+          title="História (Lifepath)"
+          description={`${CP_LIFEPATH_INTRO} Cada resposta pode ser reescrita aqui.`}
+          preview={`${sheet.lifepath.length} respostas.`}
+          incomplete={missing.length > 0}
+          {...fold('lifepath')}
+        >
+          {missing.length ? (
+            <Notice
+              tone="warning"
+              title={`Faltam ${missing.length} pergunta(s) da história`}
+              message="Escolha uma resposta para cada uma abaixo."
+            />
+          ) : null}
+          {missing.map((table) => (
+            <PickerField
+              key={table.key}
+              label={`${lifepathLabel(table)} *`}
+              placeholder="Escolha uma resposta"
+              value=""
+              options={table.data.options.map((option, index) => ({
+                value: String(index),
+                label: option.text,
+              }))}
+              onChange={(value) => {
+                const text = table.data.options[Number(value)]?.text;
+                if (text && canEdit)
+                  void api.update((current) => answerLifepath(current, table.name, text));
+              }}
+            />
+          ))}
+          {sheet.lifepath.map((item, index) => (
+            <SavedField
+              key={index}
+              label={item.title}
+              multiline
+              value={item.text}
+              max={2000}
+              disabled={!canEdit}
+              onSave={(text) =>
+                void api.update((current) => ({
+                  ...current,
+                  lifepath: current.lifepath.map((entry, position) =>
+                    position === index ? { ...entry, text } : entry,
+                  ),
+                }))
+              }
+            />
+          ))}
+        </CollapsibleCard>
+      ) : null}
+
+      <CollapsibleCard
+        title="Anotações"
+        preview={firstLine(sheet.notes) || 'Em branco.'}
+        {...fold('notas')}
+      >
         <SavedField
           label="Anotações"
           multiline
@@ -220,57 +344,7 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
           disabled={!canPlay}
           onSave={(notes) => void api.update((current) => ({ ...current, notes }))}
         />
-        {sheet.lifepath.length || missing.length ? (
-          <>
-            <AppText variant="eyebrow">História (Lifepath)</AppText>
-            <AppText variant="small">
-              {CP_LIFEPATH_INTRO} Cada resposta pode ser reescrita aqui.
-            </AppText>
-          </>
-        ) : null}
-        {missing.length ? (
-          <Notice
-            tone="warning"
-            title={`Faltam ${missing.length} pergunta(s) da história`}
-            message="Escolha uma resposta para cada uma abaixo."
-          />
-        ) : null}
-        {missing.map((table) => (
-          <PickerField
-            key={table.key}
-            label={`${lifepathLabel(table)} *`}
-            placeholder="Escolha uma resposta"
-            value=""
-            options={table.data.options.map((option, index) => ({
-              value: String(index),
-              label: option.text,
-            }))}
-            onChange={(value) => {
-              const text = table.data.options[Number(value)]?.text;
-              if (text && canEdit)
-                void api.update((current) => answerLifepath(current, table.name, text));
-            }}
-          />
-        ))}
-        {sheet.lifepath.map((item, index) => (
-          <SavedField
-            key={index}
-            label={item.title}
-            multiline
-            value={item.text}
-            max={2000}
-            disabled={!canEdit}
-            onSave={(text) =>
-              void api.update((current) => ({
-                ...current,
-                lifepath: current.lifepath.map((entry, position) =>
-                  position === index ? { ...entry, text } : entry,
-                ),
-              }))
-            }
-          />
-        ))}
-      </NeonCard>
+      </CollapsibleCard>
       <ImagePromptCard prompt={cyberpunkImagePrompt(sheet, api.name)} />
       <AppText variant="small">
         Já tem foto? Para pôr ou tirar um implante sem mudar o rosto, use o prompt rápido de cada
@@ -285,7 +359,6 @@ export function EvolutionTab({ api }: { api: CpMobileApi }) {
   const { sheet, canPlay, busy } = api;
   return (
     <>
-      <Notice title="Não existe nível" message={CP_NO_LEVEL} />
       <ImprovementCard api={api} />
       <NeonCard
         title="Reputação"
@@ -299,6 +372,8 @@ export function EvolutionTab({ api }: { api: CpMobileApi }) {
           onChange={(reputation) => void api.update((current) => ({ ...current, reputation }))}
         />
       </NeonCard>
+      {/* A explicação de "não tem nível" fica como nota no fim, não como abertura da aba. */}
+      <AppText variant="small">Nota: {CP_NO_LEVEL}</AppText>
     </>
   );
 }

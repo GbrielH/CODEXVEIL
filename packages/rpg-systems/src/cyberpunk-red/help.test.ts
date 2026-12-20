@@ -7,6 +7,8 @@ import {
   cpSkillHelp,
   CP_CULTURES,
   chromeCounts,
+  CP_BODY_SPOTS,
+  chromeItemImagePath,
   chromeRegion,
   chromeThumb,
   cpCultures,
@@ -96,7 +98,7 @@ describe('Humanidade em sinais, sem número', () => {
     cyberpunkSheetSchema.parse({
       ...createDefaultCyberpunkSheet(),
       stats: { ...createDefaultCyberpunkSheet().stats, emp: 6 },
-      humanity: { current, permanentLoss: 0 },
+      humanity: { current, permanentLoss: 0, log: [] },
     });
   it('troca a frase conforme a faixa e nunca mostra número', () => {
     // EMP 6: folga de 20; depois, 40 pontos de caminho até zerar.
@@ -114,7 +116,7 @@ describe('Humanidade em sinais, sem número', () => {
       expect(
         humanityBand({
           stats: { emp } as never,
-          humanity: { current: start - 16, permanentLoss: 0 },
+          humanity: { current: start - 16, permanentLoss: 0, log: [] },
         }),
       ).toBe(0);
       const losses = humanityBandLosses(emp);
@@ -125,10 +127,27 @@ describe('Humanidade em sinais, sem número', () => {
     expect(humanityBandLosses(5)).toEqual([21, 35, 41, 46, 49]);
     expect(humanityBandLosses(8)).toEqual([21, 50, 62, 71, 77]);
   });
+  it('EMP baixa também passa pelas faixas antes da cyberpsicose', () => {
+    // EMP 2: 20 de Humanidade, folga de 10; antes a folga de 20 escondia todas as faixas.
+    expect(humanityBandLosses(2)).toEqual([11, 15, 17, 19, 20]);
+    expect(humanityBandLosses(3)).toEqual([16, 23, 26, 28, 30]);
+    const at = (current: number) =>
+      humanityBand({
+        stats: { emp: 2 } as never,
+        humanity: { current, permanentLoss: 0, log: [] },
+      });
+    expect(at(10)).toBe(0);
+    expect(at(8)).toBe(1);
+    expect(at(1)).toBe(4);
+    expect(at(0)).toBe(5);
+  });
   it('terapia devolve à faixa neutra quem tem até 10 peças com perda', () => {
     // Teto: EMP × 10 − 2 por peça; com 10 peças, a perda que fica é 20, dentro da folga.
     expect(
-      humanityBand({ stats: { emp: 5 } as never, humanity: { current: 30, permanentLoss: 0 } }),
+      humanityBand({
+        stats: { emp: 5 } as never,
+        humanity: { current: 30, permanentLoss: 0, log: [] },
+      }),
     ).toBe(0);
   });
 });
@@ -269,5 +288,25 @@ describe('cromo no corpo', () => {
     expect(counts.eyes).toBe(3);
     expect(counts.other).toBe(1);
     expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(cyberware.length);
+  });
+});
+
+describe('bordas do mapa do corpo', () => {
+  const limb = (key: string, extra: Record<string, unknown> = {}) =>
+    ({ id: key, key, name: key, group: 'cyberlimbs', ...extra }) as never;
+  it('cobertura de membro sem membro escolhido vai para o membro que a ficha tem', () => {
+    const cover = limb('cobertura-de-plastico', { base: 'limb' });
+    expect(chromeRegion({ cyberware: [limb('cyberperna'), cover] }, cover)).toBe('legs');
+    expect(chromeRegion({ cyberware: [limb('cyberbraco'), cover] }, cover)).toBe('arms');
+    // Opção de perna solta (base cyberperna) fica nas pernas antes de instalar.
+    const skates = limb('patins-embutidos', { base: 'cyberperna' });
+    expect(chromeRegion({ cyberware: [skates] }, skates)).toBe('legs');
+  });
+  it('"Outros" tem ponto no corpo e Ouvidos usam a imagem de cyberáudio', () => {
+    expect(CP_BODY_SPOTS.other.anchors.length).toBeGreaterThan(0);
+    expect(chromeItemImagePath('item-da-casa', 'cyberaudio')).toBe(
+      '/cyberpunk/cromos/conjunto-de-cyberaudio.webp',
+    );
+    expect(chromeItemImagePath('item-da-casa', 'internal')).toBeNull();
   });
 });

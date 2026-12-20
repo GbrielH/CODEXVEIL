@@ -16,6 +16,7 @@ import { TextareaField, TextField } from '@/components/ui/field';
 export interface CpSheetApi {
   /** Nome do personagem (para o prompt de imagem). */
   name: string;
+  characterId: string;
   sheet: CyberpunkSheet;
   derived: CpDerived;
   book: CpBook;

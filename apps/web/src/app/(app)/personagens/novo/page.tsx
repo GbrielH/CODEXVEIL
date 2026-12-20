@@ -272,7 +272,7 @@ function ChooseStart({
         <CardHeader
           icon={<ScrollText className="h-5 w-5" aria-hidden="true" />}
           title="Numa campanha"
-          description="O mestre define o sistema, o nível inicial e os livros liberados."
+          description="O mestre define o sistema, as regras de criação da mesa e os livros liberados."
         />
         {campaigns.length === 0 ? (
           <p className="text-sm text-fg-muted">
@@ -321,7 +321,7 @@ function ChooseStart({
         <CardHeader
           icon={<UserRound className="h-5 w-5" aria-hidden="true" />}
           title="Ficha pessoal"
-          description="Sem campanha: você escolhe o sistema, o nível e os seus livros importados. Dá para vincular a uma campanha depois."
+          description="Sem campanha: você escolhe o sistema, as regras de criação e os seus livros importados. Dá para vincular a uma campanha depois."
         />
         <div className="grid gap-3 sm:grid-cols-2">
           {SYSTEMS_WITH_WIZARD.map((id) => (

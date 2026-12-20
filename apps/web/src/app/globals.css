@@ -1585,3 +1585,117 @@ html[data-motion='reduce'] .screen-fx { display: none; }
   border-color: rgb(33 230 230 / 0.55);
   box-shadow: 0 24px 60px -30px rgb(224 45 80 / 0.95);
 }
+
+/* -------------------------------------------------------------------------- */
+/* Cyberpunk RED: falha visual do card fixo conforme a frase de Humanidade     */
+/* (2026-12-20). Faixa 0 = limpo; 1 a 5 = cada vez mais instável. Só o card do */
+/* topo da ficha; respeita o nível de efeitos do perfil e o movimento reduzido. */
+/* -------------------------------------------------------------------------- */
+.cp-glitch {
+  position: relative;
+  isolation: isolate;
+}
+.cp-glitch-1,
+.cp-glitch-2,
+.cp-glitch-3,
+.cp-glitch-4,
+.cp-glitch-5 {
+  --cp-glitch-shift: 1px;
+  --cp-glitch-speed: 9s;
+  animation: cp-glitch-frame var(--cp-glitch-speed) steps(1, end) infinite;
+}
+.cp-glitch-2 {
+  --cp-glitch-shift: 2px;
+  --cp-glitch-speed: 7s;
+}
+.cp-glitch-3 {
+  --cp-glitch-shift: 2px;
+  --cp-glitch-speed: 5s;
+}
+.cp-glitch-4 {
+  --cp-glitch-shift: 3px;
+  --cp-glitch-speed: 3.5s;
+}
+.cp-glitch-5 {
+  --cp-glitch-shift: 4px;
+  --cp-glitch-speed: 2.2s;
+}
+.cp-glitch-3::after,
+.cp-glitch-4::after,
+.cp-glitch-5::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(33, 230, 230, 0.05) 0 1px,
+    transparent 1px 3px
+  );
+  animation: cp-glitch-scan var(--cp-glitch-speed) steps(1, end) infinite;
+}
+.cp-glitch-5::after {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 92, 120, 0.09) 0 1px,
+    transparent 1px 3px
+  );
+}
+@keyframes cp-glitch-frame {
+  0%,
+  91%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  92% {
+    transform: translateX(var(--cp-glitch-shift));
+    filter: drop-shadow(calc(var(--cp-glitch-shift) * -1) 0 rgba(255, 92, 120, 0.7));
+  }
+  94% {
+    transform: translateX(calc(var(--cp-glitch-shift) * -1)) skewX(-0.6deg);
+    filter: drop-shadow(var(--cp-glitch-shift) 0 rgba(33, 230, 230, 0.7));
+  }
+  96% {
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes cp-glitch-scan {
+  0%,
+  90%,
+  100% {
+    opacity: 0;
+  }
+  91%,
+  97% {
+    opacity: 1;
+  }
+}
+/* Efeitos leves: sem tremor, só a trama fixa das faixas altas. */
+html[data-motion='light'] .cp-glitch,
+html[data-motion='light'] .cp-glitch::after {
+  animation: none;
+}
+html[data-motion='light'] .cp-glitch-3::after,
+html[data-motion='light'] .cp-glitch-4::after,
+html[data-motion='light'] .cp-glitch-5::after {
+  opacity: 0.5;
+}
+html[data-motion='reduce'] .cp-glitch,
+html[data-motion='reduce'] .cp-glitch::after {
+  animation: none;
+}
+html[data-motion='reduce'] .cp-glitch::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-motion='system'] .cp-glitch,
+  html[data-motion='system'] .cp-glitch::after,
+  html:not([data-motion]) .cp-glitch,
+  html:not([data-motion]) .cp-glitch::after {
+    animation: none;
+  }
+}

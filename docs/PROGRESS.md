@@ -1,5 +1,36 @@
 # Progresso do Codexveil
 
+## 2026-12-20 — Rodada de jogabilidade (Cyberpunk RED, app e correções)
+
+- **Ficha do Cyberpunk (site e app):** card fixo com STATs atuais, dinheiro, PV, SP, Sorte,
+  Iniciativa com a conta e "como você se sente" (Humanidade em número só para o mestre); glitch só no
+  card, por faixa, respeitando os efeitos do perfil; aba Personagem em cartões recolhíveis lembrados
+  por personagem; Evolução aberta pelos Pontos de Melhoria; foto (e token no site) na ficha; cartão de
+  speedware na aba Jogo (Sandevistan liga/desliga e conta rodadas; Kerenzikov sempre ligado); terapia
+  que desconta 500/1.000eb e recusa sem dinheiro; ajuste manual da Humanidade atual e máxima pelo
+  mestre, com motivo e registro. Perícias do site em colunas, sem vãos.
+- **App:** procura atualização ao abrir e ao voltar ao app e oferece reiniciar (o aparelho do teste
+  estava no pacote de 19/12: por isso o avatar antigo e a região "Moda"); Taverna no topo das telas
+  internas, flutuando só nas abas principais; tema do Cyberpunk em `ListRow`, `Segmented` e textos,
+  sem piscar em fantasia ao abrir a campanha.
+- **Correções:** Chip de Memória duplicado (o de equipamento vira "avulso"); "Sdispositivo"; link
+  para Meus livros no corpo da criação do Tormenta20; "nível" fora dos textos gerais de novo
+  personagem; origem, idioma e Lifepath coerentes na criação, na ficha e no servidor; bordas do mapa
+  do corpo; linha do mestre com −4 de borgware; faixas de Humanidade para EMP baixa; doc do par.
+  Furtividade do Colossal: nenhum livro importado traz o número (busca no banco), segue sem ajuste.
+- **Imagens:** as 6 que faltavam; 96 de 96 cyberwares do livro com imagem (conferido no banco).
+- **Teste ao vivo:** "cena e anotações" corrigido (anotações só individuais; o banco recusa `gm` e
+  `members`); limpeza que não engole erro, apaga a campanha antes das contas e confere no fim;
+  `noteSchema` só aceita `author`.
+- **Verificações:** `pnpm check` 20/20 (rpg-systems 460, banco 284 + 25 ao vivo pulados, domain 116,
+  web 52, ui 37, validation 19; lint sem erros), com o app sem `.expo/types`; `pnpm build` 2/2 (web e
+  Android/Hermes). Teste ao vivo: 25/25 em 3 arquivos contra o Supabase real; depois, 0 contas
+  `codexveil-live-*`, 0 campanhas `[TESTE]`, 0 salas de teste, e o personagem
+  `TESTE-VERIFICACAO-20261220-CYBERPUNK` mantido. Sem migração (o registro de ajustes da Humanidade
+  fica dentro da ficha).
+- **Não verificado:** nada foi clicado no navegador nem num Android; o glitch, o card fixo, a Taverna
+  no topo e a atualização automática do app precisam de conferência do responsável.
+
 ## 2026-12-20 — Imagens de cromo e foto do personagem (Cyberpunk RED)
 
 - **Imagens:** 90 dos 96 cyberwares do livro importado com arte própria (pacote

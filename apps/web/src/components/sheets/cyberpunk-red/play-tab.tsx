@@ -2,6 +2,8 @@
 
 import {
   CP_DIFFICULTIES,
+  CP_SPEEDWARE_HELP,
+  CP_THERAPY_COST,
   CP_THERAPY_HELP,
   actionPenaltyFor,
   addInjury,
@@ -26,13 +28,16 @@ import {
   rollTherapy,
   signed,
   soloEffect,
+  speedwareOf,
+  therapyBlock,
+  toggleSandevistan,
   woundState,
   type CpAttackMode,
   type CpAttackOption,
   type CpCheck,
   type CpDamageRoll,
 } from '@codexveil/rpg-systems/cyberpunk-red';
-import { Brain, Crosshair, Dices, HeartPulse, Minus, Plus, Shield, Skull } from 'lucide-react';
+import { Brain, Crosshair, Dices, HeartPulse, Minus, Plus, Shield, Skull, Zap } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -206,6 +211,7 @@ export function PlayTab(props: TabProps) {
       <SituationCard {...props} />
       <QuickTestsCard {...props} />
       <VitalsCard api={props.api} />
+      <SpeedwareCard api={props.api} />
       <AttackCard {...props} />
       <TherapyCard api={props.api} />
       <InjuriesCard api={props.api} />
@@ -277,15 +283,22 @@ function TherapyCard({ api }: { api: CpSheetApi }) {
   const [note, setNote] = useState<string | null>(null);
   const therapy = (kind: 'padrao' | 'extrema') =>
     void api.run(async () => {
+      const blocked = therapyBlock(sheet, kind);
+      if (blocked) {
+        setNote(blocked);
+        return;
+      }
       const before = sheet.humanity.current;
       const next = await rollTherapy(showHumanity ? api.roll : api.hiddenRoll, sheet, kind);
       if (!next || !(await api.update(() => next))) return;
+      const paid = `Pago: ${CP_THERAPY_COST[kind].toLocaleString('pt-BR')}eb. `;
       setNote(
         showHumanity
-          ? `Terapia ${kind === 'extrema' ? 'extrema' : 'padrão'}: Humanidade ${before} → ${next.humanity.current}.`
-          : next.humanity.current > before
-            ? 'Uma semana de terapia depois, o mundo parece um pouco mais perto. Você se reconhece melhor no espelho.'
-            : 'A semana de terapia passou, mas você não sente diferença. O que o metal levou não volta sem tirar implantes.',
+          ? `${paid}Terapia ${kind === 'extrema' ? 'extrema' : 'padrão'}: Humanidade ${before} → ${next.humanity.current}.`
+          : paid +
+              (next.humanity.current > before
+                ? 'Uma semana de terapia depois, o mundo parece um pouco mais perto. Você se reconhece melhor no espelho.'
+                : 'A semana de terapia passou, mas você não sente diferença. O que o metal levou não volta sem tirar implantes.'),
       );
     });
   const full = derived.humanity >= derived.humanityMax;
@@ -302,6 +315,7 @@ function TherapyCard({ api }: { api: CpSheetApi }) {
             key={kind}
             variant="ghost"
             disabled={!canPlay || busy || full}
+            title={therapyBlock(sheet, kind) ?? undefined}
             onClick={() => therapy(kind)}
           >
             Terapia{' '}
@@ -314,12 +328,77 @@ function TherapyCard({ api }: { api: CpSheetApi }) {
           ? 'Só o dono da ficha ou o mestre da campanha marcam a terapia.'
           : full
             ? 'A terapia não tem mais o que devolver agora: você está inteiro, ou o que falta só volta tirando implantes.'
-            : 'Desconte o dinheiro na aba Equipamento.'}
+            : `O preço sai do dinheiro da ficha na hora (você tem ${sheet.money.toLocaleString('pt-BR')}eb). Sem dinheiro, a terapia não é marcada.`}
       </p>
       {note ? (
         <Alert tone="info" className="mt-3">
           {note}
         </Alert>
+      ) : null}
+    </Card>
+  );
+}
+
+/**
+ * Speedware (Kerenzikov ou Sandevistan) no combate. O Kerenzikov está sempre ligado; o Sandevistan
+ * liga com uma Ação, dura 1 minuto e recarrega por 1 hora (regras do livro, ver docs/CYBERPUNK_RED.md).
+ * O contador de rodadas é só da tela (não vai para a ficha). Usar não custa Humanidade.
+ */
+function SpeedwareCard({ api }: { api: CpSheetApi }) {
+  const { sheet, canPlay, busy } = api;
+  const speed = speedwareOf(sheet);
+  const [rounds, setRounds] = useState(0);
+  if (!speed) return null;
+  const sandevistan = speed.key === 'sandevistan';
+  const toggle = () =>
+    void api.run(async () => {
+      if (await api.update(toggleSandevistan)) setRounds(0);
+    });
+  return (
+    <Card>
+      <CardHeader
+        icon={<Zap className="h-5 w-5" aria-hidden="true" />}
+        title={speed.name}
+        description={CP_SPEEDWARE_HELP[speed.key]}
+        action={
+          sandevistan ? (
+            <Button
+              size="sm"
+              variant={speed.active ? 'secondary' : 'primary'}
+              disabled={!canPlay || busy}
+              onClick={toggle}
+            >
+              {speed.active ? 'Desligar (acabou o minuto)' : 'Ligar (gasta uma Ação)'}
+            </Button>
+          ) : (
+            <Badge tone="success">Sempre ligado</Badge>
+          )
+        }
+      />
+      {sandevistan && speed.active ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge tone="warning">Ligado: +3 na Iniciativa</Badge>
+          <span className="tabular text-sm text-fg-secondary">
+            Rodada {rounds} de 20 (cerca de 1 minuto)
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setRounds((value) => Math.min(20, value + 1))}
+            disabled={rounds >= 20}
+          >
+            Passou uma rodada
+          </Button>
+          {rounds >= 20 ? (
+            <span className="text-sm text-fg-brand">
+              O minuto acabou: desligue e conte 1 hora de recarga.
+            </span>
+          ) : null}
+        </div>
+      ) : sandevistan ? (
+        <p className="text-sm text-fg-muted">
+          Desligado. Depois de usar, ele precisa de 1 hora parado antes de ligar de novo.
+        </p>
       ) : null}
     </Card>
   );

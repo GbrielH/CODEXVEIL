@@ -12,6 +12,8 @@ import {
   cpCyberwareGroupHelp,
   cyberwareIssues,
   findCpSkill,
+  fixCpItemText,
+  gmAdjustHumanity,
   humanityGmLine,
   removeCyberware,
   type CpBodyRegion,
@@ -23,6 +25,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
+import { TextField } from '@/components/ui/field';
 import { useConfirm } from '@/components/ui/use-confirm';
 import { SavedNumber, type CpSheetApi } from './api';
 import { BodyMap, chromeImageSrc } from './body-map';
@@ -36,6 +39,7 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
   const id = useId();
   const { sheet, derived, canPlay, busy, showHumanity } = api;
   const [amount, setAmount] = useState(1);
+  const [reason, setReason] = useState('');
   const [region, setRegion] = useState<CpBodyRegion | 'all'>('all');
   const [photo, setPhoto] = useState<{ piece: CpCyberware; mode: 'add' | 'remove' } | null>(null);
   const [confirm, confirmDialog] = useConfirm();
@@ -47,11 +51,12 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
     region === 'all'
       ? sheet.cyberware
       : sheet.cyberware.filter((piece) => chromeRegion(sheet, piece) === region);
-  const setHumanity = (value: number) =>
-    void api.update((current) => ({
-      ...current,
-      humanity: { ...current.humanity, current: value },
-    }));
+  // Todo ajuste do mestre passa pelo registro (motivo opcional), para a mesa saber o que mudou.
+  const adjustHumanity = (change: { current?: number; max?: number }) =>
+    void api.run(async () => {
+      if (await api.update((current) => gmAdjustHumanity(current, { ...change, reason })))
+        setReason('');
+    });
 
   return (
     <div className="flex flex-col gap-6">
@@ -207,7 +212,8 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
                           </span>
                         </div>
                         <p className="whitespace-pre-wrap text-fg-secondary">
-                          {piece.text || cpCyberwareGroupHelp[piece.group]}
+                          {(piece.text && fixCpItemText(piece.key, piece.text)) ||
+                            cpCyberwareGroupHelp[piece.group]}
                         </p>
                       </div>
                     </details>
@@ -238,14 +244,18 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
             <Button
               variant="secondary"
               disabled={!canPlay || busy}
-              onClick={() => setHumanity(Math.max(-200, derived.humanity - amount))}
+              onClick={() => adjustHumanity({ current: Math.max(-200, derived.humanity - amount) })}
             >
               Perder
             </Button>
             <Button
               variant="ghost"
               disabled={!canPlay || busy || derived.humanity >= derived.humanityMax}
-              onClick={() => setHumanity(Math.min(derived.humanityMax, derived.humanity + amount))}
+              onClick={() =>
+                adjustHumanity({
+                  current: Math.min(derived.humanityMax, derived.humanity + amount),
+                })
+              }
             >
               Recuperar
             </Button>
@@ -255,6 +265,62 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
               {derived.stats.emp} de {sheet.stats.emp}.
             </p>
           </div>
+          <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4">
+            <SavedNumber
+              id={`${id}-current`}
+              label="Atual (valor exato)"
+              value={sheet.humanity.current}
+              min={-200}
+              max={derived.humanityMax}
+              disabled={!canPlay || busy}
+              onSave={(value) => adjustHumanity({ current: value })}
+              className="w-36"
+            />
+            <SavedNumber
+              id={`${id}-max`}
+              label="Máxima"
+              value={derived.humanityMax}
+              min={0}
+              max={derived.humanityMax + sheet.humanity.permanentLoss}
+              disabled={!canPlay || busy}
+              onSave={(value) => adjustHumanity({ max: value })}
+              className="w-36"
+            />
+            <TextField
+              id={`${id}-reason`}
+              label="Motivo (vai para o registro)"
+              value={reason}
+              maxLength={200}
+              onChange={(event) => setReason(event.target.value)}
+              disabled={!canPlay}
+              fieldClassName="min-w-48 flex-1"
+            />
+            <p className="basis-full text-xs text-fg-muted">
+              A máxima vem da EMP e do cromo; aqui o mestre baixa (perda permanente) ou devolve o
+              que já tinha tirado, até {derived.humanityMax + sheet.humanity.permanentLoss}.
+            </p>
+          </div>
+          {sheet.humanity.log.length ? (
+            <details className="mt-3">
+              <summary className="cursor-pointer text-sm text-fg-secondary">
+                Registro de ajustes ({sheet.humanity.log.length})
+              </summary>
+              <ul className="mt-2 flex flex-col gap-1 text-xs text-fg-muted">
+                {sheet.humanity.log.map((entry, index) => (
+                  <li key={`${entry.at}-${index}`}>
+                    <span className="tabular">
+                      {new Date(entry.at).toLocaleString('pt-BR', {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      })}
+                    </span>
+                    {' · '}
+                    {entry.text}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
         </Card>
       ) : null}
     </div>

@@ -114,7 +114,7 @@ export default function NotesScreen() {
   const remove = async (note: CampaignNote) => {
     const ok = await confirm({
       title: `Excluir “${note.title}”?`,
-      message: 'A anotação será apagada para todos.',
+      message: 'A anotação será apagada. Ela é só sua: ninguém mais a via.',
       confirmLabel: 'Excluir',
       tone: 'danger',
     });

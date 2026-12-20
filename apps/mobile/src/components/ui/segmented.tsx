@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { colors, fonts, spacing } from '@/lib/theme';
 import { AppText } from './primitives';
+import { cyberpunkSurface, useSystemTheme } from './system-theme';
 
 interface SegmentedProps<T extends string> {
   value: T;
@@ -16,13 +17,17 @@ export function Segmented<T extends string>({
   onChange,
   accessibilityLabel,
 }: SegmentedProps<T>) {
+  const cyberpunk = useSystemTheme() === 'cyberpunk';
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
-      contentContainerStyle={styles.list}
+      contentContainerStyle={[
+        styles.list,
+        cyberpunk && { borderBottomColor: cyberpunkSurface.line },
+      ]}
     >
       {options.map((option) => {
         const selected = option.value === value;
@@ -32,13 +37,23 @@ export function Segmented<T extends string>({
             onPress={() => onChange(option.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
-            style={[styles.tab, selected && styles.selected]}
+            style={[
+              styles.tab,
+              selected && styles.selected,
+              selected && cyberpunk && { borderBottomColor: cyberpunkSurface.red },
+            ]}
           >
             <AppText
               style={{
                 fontFamily: fonts.sansMedium,
                 fontSize: 14,
-                color: selected ? colors.fgAccent : colors.fgMuted,
+                color: selected
+                  ? cyberpunk
+                    ? cyberpunkSurface.cyan
+                    : colors.fgAccent
+                  : cyberpunk
+                    ? '#93A8B3'
+                    : colors.fgMuted,
               }}
             >
               {option.label}

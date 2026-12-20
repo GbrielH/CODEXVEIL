@@ -24,7 +24,17 @@ import {
   roleRank,
   weaponFromBook,
 } from './rules';
-import { abilityBudget, cpCultures, cultureIssues, lifepathLabel, roleNotesText } from './help';
+import {
+  CP_CULTURES,
+  abilityBudget,
+  cpCultures,
+  cultureIssues,
+  cultureLanguages,
+  isCultureTable,
+  lifepathLabel,
+  roleNotesText,
+  splitCulture,
+} from './help';
 import { createDefaultCyberpunkSheet, type CyberpunkSheet } from './sheet';
 
 /** Pontos de STAT por categoria de personagem (p. 78). */
@@ -414,7 +424,7 @@ export function buildCyberpunkSheet(creation: CpCreation, book: CpBook): Cyberpu
     roles: [{ role: creation.role ?? 'solo', rank: CP_CREATION.roleRank }],
     stats,
     skills,
-    humanity: { current: stats.emp * 10, permanentLoss: 0 },
+    humanity: { current: stats.emp * 10, permanentLoss: 0, log: [] },
     money: creationBudget(creation, book).left,
   };
   sheet = {
@@ -524,6 +534,17 @@ export function creationIssues(
     creation.language.trim(),
   ))
     add('pericias', message);
+  const cultureTable = lifepathTables(creation, book).find((table) => isCultureTable(table.key));
+  const told =
+    cultureTable && creation.lifepath[cultureTable.key] !== undefined
+      ? splitCulture(cultureTable.data.options[creation.lifepath[cultureTable.key]!]?.text ?? '')
+          .region
+      : '';
+  if (told && creation.origin.trim() && told !== creation.origin.trim())
+    add(
+      'lifepath',
+      `A origem cultural da história (${told}) precisa ser a mesma escolhida em Perícias (${creation.origin.trim()}).`,
+    );
   const missing = lifepathTables(creation, book).filter(
     (table) => creation.lifepath[table.key] === undefined,
   );
@@ -573,6 +594,7 @@ export function cyberpunkNewSheetIssues(
   if (sheet.roles.length !== 1 || sheet.roles[0]!.rank !== CP_CREATION.roleRank)
     issues.push('O personagem começa com um papel no posto 4.');
   issues.push(...roleAbilityIssues(sheet));
+  issues.push(...originIssues(sheet));
   if (sheet.money > CP_CREATION.completeMoney) issues.push('O dinheiro passa do valor inicial.');
   return issues;
 }
@@ -584,7 +606,15 @@ export function rollLifepath(
   roll: (sides: number) => number,
 ): CpCreation {
   const lifepath = { ...creation.lifepath };
-  for (const table of lifepathTables(creation, book))
+  const tables = lifepathTables(creation, book);
+  const culture = tables.find((table) => isCultureTable(table.key));
+  // Com a origem já escolhida, a pergunta da origem cultural não é sorteada: é a mesma origem
+  // (antes, "Limpar tudo" + "Rolar o que falta" podia terminar com duas origens diferentes).
+  if (culture && lifepath[culture.key] === undefined && creation.origin.trim()) {
+    const index = cultureOptionIndex(culture, creation.origin.trim());
+    if (index >= 0) lifepath[culture.key] = index;
+  }
+  for (const table of tables)
     if (lifepath[table.key] === undefined) {
       const value = roll(table.data.die);
       const index = table.data.options.findIndex(
@@ -592,7 +622,105 @@ export function rollLifepath(
       );
       if (index >= 0) lifepath[table.key] = index;
     }
+  // Sem origem escolhida, a sorteada vira a origem (o idioma fica para escolher).
+  const rolled =
+    culture && lifepath[culture.key] !== undefined
+      ? splitCulture(culture.data.options[lifepath[culture.key]!]?.text ?? '').region
+      : '';
+  if (rolled && !creation.origin.trim())
+    return { ...creation, lifepath, origin: rolled, language: '' };
   return { ...creation, lifepath };
+}
+
+/** Índice da opção da tabela de origens culturais que é a região dada (−1 se não houver). */
+export const cultureOptionIndex = (
+  table: { data: { options: readonly { text: string }[] } },
+  region: string,
+): number => table.data.options.findIndex((option) => splitCulture(option.text).region === region);
+
+/** A resposta da origem cultural no Lifepath da ficha, se houver. */
+const cultureEntryIndex = (sheet: Pick<CyberpunkSheet, 'lifepath'>): number =>
+  sheet.lifepath.findIndex(
+    (entry) => /origens?\s+culturais?/i.test(entry.title) || isCultureTable(plainKey(entry.title)),
+  );
+const plainKey = (title: string) =>
+  title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-');
+
+/** Idioma nativo da ficha: o primeiro idioma (fora a Linguagem de Rua) falado na origem. */
+export function nativeLanguage(
+  sheet: Pick<CyberpunkSheet, 'identity' | 'skills'>,
+  cultures: readonly { region: string; languages: readonly string[] }[] = CP_CULTURES,
+): string {
+  const spoken = cultureLanguages(cultures, sheet.identity.origin);
+  return (
+    sheet.skills.find(
+      (item) =>
+        item.skill === 'language' &&
+        item.specialty !== CP_STREET_LANGUAGE &&
+        spoken.includes(item.specialty),
+    )?.specialty ?? ''
+  );
+}
+
+/**
+ * Troca a origem e/ou o idioma nativo na ficha pronta e mantém tudo coerente: o idioma nativo
+ * (mesmo nível) passa a ser um da nova origem e a resposta da origem cultural no Lifepath acompanha.
+ */
+export function changeOrigin(
+  sheet: CyberpunkSheet,
+  list: readonly { region: string; languages: readonly string[] }[],
+  origin: string,
+  language?: string,
+): CyberpunkSheet {
+  const spoken = cultureLanguages(list, origin);
+  if (!spoken.length) return { ...sheet, identity: { ...sheet.identity, origin } };
+  const old = nativeLanguage(sheet, list);
+  const wanted =
+    language && spoken.includes(language)
+      ? language
+      : old && spoken.includes(old)
+        ? old
+        : spoken[0]!;
+  let skills = sheet.skills;
+  if (wanted !== old) {
+    const current = skills.find((item) => item.skill === 'language' && item.specialty === old);
+    const level = Math.max(CP_CREATION.culturalLanguageLevel, current?.level ?? 0);
+    skills = skills.filter(
+      (item) =>
+        !(item.skill === 'language' && (item.specialty === old || item.specialty === wanted)),
+    );
+    skills = [...skills, { skill: 'language', specialty: wanted, level }];
+  }
+  const entry = cultureEntryIndex(sheet);
+  const lifepath =
+    entry < 0
+      ? sheet.lifepath
+      : sheet.lifepath.map((item, index) =>
+          index === entry ? { ...item, text: `${origin} · ${spoken.join(', ')}` } : item,
+        );
+  return { ...sheet, identity: { ...sheet.identity, origin }, skills, lifepath };
+}
+
+/** Origem, idioma e Lifepath fora de acordo na ficha pronta (o servidor também confere). */
+export function originIssues(
+  sheet: Pick<CyberpunkSheet, 'identity' | 'skills' | 'lifepath'>,
+  cultures: readonly { region: string; languages: readonly string[] }[] = CP_CULTURES,
+): string[] {
+  const origin = sheet.identity.origin.trim();
+  if (!origin) return ['Escolha a origem cultural.'];
+  const issues: string[] = [];
+  const known = cultures.some((item) => item.region === origin);
+  if (known && !nativeLanguage(sheet, cultures))
+    issues.push(`Falta o idioma da origem: um dos falados em ${origin}.`);
+  const entry = sheet.lifepath[cultureEntryIndex(sheet)];
+  const told = entry ? splitCulture(entry.text).region : '';
+  if (told && told !== origin)
+    issues.push(`A história diz origem ${told}, mas a origem escolhida é ${origin}.`);
+  return issues;
 }
 export const lifepathTables = (creation: Pick<CpCreation, 'role'>, book: CpBook) =>
   book.lifepath.filter(
@@ -634,14 +762,22 @@ export interface CpCatalogItem extends CpOffer {
 /** Todo item à venda no livro, com o grupo em que aparece na loja. */
 export function buildCpCatalog(book: CpBook): CpCatalogItem[] {
   const offer = (kind: CpCartLine['kind'], key: string) => findOffer(book, { kind, key })!;
+  // O livro lista alguns itens nos dois lugares (ex.: o Chip de Memória é equipamento e chipware).
+  // Na busca os dois apareciam iguais; o de equipamento ganha "(avulso)" e diz a diferença.
+  const chromeNames = new Set(book.cyberware.map((item) => item.name));
   return [
     ...book.gear.map((item) => {
       const { weapon, armor } = item.data;
+      const twin = chromeNames.has(item.name);
+      const base = offer('cp_gear', item.key);
       return {
-        ...offer('cp_gear', item.key),
+        ...base,
+        ...(twin ? { name: `${base.name} (avulso)` } : {}),
         group: item.data.type,
         groupLabel: cpGearTypeLabels[item.data.type],
-        text: item.data.text,
+        text: twin
+          ? `${item.data.text} Avulso: fica no bolso ou num aparelho, sem instalar. O mesmo item instalado no corpo está em Cyberware.`.trim()
+          : item.data.text,
         humanity: '',
         skill: weapon ? (findCpSkill(weapon.skill)?.label ?? '') : '',
         facts: [

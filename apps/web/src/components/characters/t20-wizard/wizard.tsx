@@ -349,7 +349,12 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
               {campaign ? (
                 <p className="text-sm text-fg-muted">
                   Livros liberados pelo mestre:{' '}
-                  {content.books.map((book) => book.name).join(', ') || 'nenhum'}.
+                  {content.books.map((book) => book.name).join(', ') || 'nenhum'}. Para liberar
+                  outro, o mestre importa em{' '}
+                  <Link href={routes.books} className="text-fg-accent underline">
+                    Meus livros
+                  </Link>
+                  .
                 </p>
               ) : (
                 <div className="flex flex-col gap-2 rounded-md border border-line bg-card/60 p-4">
@@ -381,6 +386,14 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
                       />
                     ))
                   )}
+                  {sources.length ? (
+                    <p className="text-xs text-fg-muted">
+                      Falta algum livro?{' '}
+                      <Link href={routes.books} className="text-fg-accent underline">
+                        Importar em Meus livros
+                      </Link>
+                    </p>
+                  ) : null}
                 </div>
               )}
             </div>

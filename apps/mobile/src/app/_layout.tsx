@@ -16,10 +16,11 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApkCheck } from '@/components/apk-check';
+import { UpdateCheck } from '@/components/update-check';
 import { TableMomentsHost } from '@/components/campaign/table-moments';
 import { BookUpdater } from '@/components/book-updater';
 import { PushBridge } from '@/components/push-bridge';
-import { TavernFloating } from '@/components/tavern/tavern';
+import { TavernFloating, TavernHeaderButton } from '@/components/tavern/tavern';
 import { DialogProvider } from '@/components/ui/dialog';
 import { ToastProvider } from '@/components/ui/toast';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -51,6 +52,8 @@ function RootNavigator() {
           headerTitleStyle: { fontFamily: fonts.display },
           contentStyle: { backgroundColor: colors.canvas },
           headerBackButtonDisplayMode: 'minimal',
+          // Nas telas internas a Taverna fica no topo, sem cobrir o conteúdo.
+          ...(signedIn ? { headerRight: () => <TavernHeaderButton /> } : {}),
         }}
       >
         <Stack.Protected guard={signedIn}>
@@ -87,6 +90,7 @@ function RootNavigator() {
         </Stack.Protected>
       </Stack>
       <ApkCheck />
+      <UpdateCheck />
       {signedIn && userId ? <TableMomentsHost userId={userId} /> : null}
       {signedIn && userId ? <BookUpdater userId={userId} /> : null}
       {signedIn && userId ? <TavernFloating userId={userId} /> : null}

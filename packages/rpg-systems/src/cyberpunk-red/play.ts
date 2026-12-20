@@ -423,16 +423,65 @@ export async function buyItem(
 }
 
 /** Terapia bem-sucedida (p. 230): 2d6 na padrão, 4d6 na extrema, sem passar do máximo atual. */
+/**
+ * Ajuste manual do mestre: Humanidade atual e/ou máxima, com motivo no registro. O máximo vem
+ * da EMP e do cromo; o mestre só consegue baixá-lo (perda permanente) ou devolver o que já tirou.
+ */
+export function gmAdjustHumanity(
+  sheet: CyberpunkSheet,
+  change: { current?: number; max?: number; reason?: string },
+  at: string = new Date().toISOString(),
+): CyberpunkSheet {
+  const before = { current: sheet.humanity.current, max: humanityMax(sheet) };
+  const ceiling = before.max + sheet.humanity.permanentLoss;
+  const max = change.max === undefined ? before.max : Math.max(0, Math.min(ceiling, change.max));
+  const permanentLoss = Math.min(100, ceiling - max);
+  const wanted = change.current ?? sheet.humanity.current;
+  const current = Math.max(-200, Math.min(max, wanted));
+  const pieces: string[] = [];
+  if (current !== before.current) pieces.push(`atual ${before.current} → ${current}`);
+  if (max !== before.max) pieces.push(`máxima ${before.max} → ${max}`);
+  if (!pieces.length) return sheet;
+  const reason = change.reason?.trim();
+  const text = `${pieces.join('; ')}${reason ? ` · ${reason}` : ''}`.slice(0, 300);
+  return {
+    ...sheet,
+    humanity: {
+      ...sheet.humanity,
+      current,
+      permanentLoss,
+      log: [{ at, text }, ...sheet.humanity.log].slice(0, 40),
+    },
+  };
+}
+
+/** Preço de uma semana de terapia, descontado na hora em que ela é marcada. */
+export const CP_THERAPY_COST = { padrao: 500, extrema: 1000 } as const;
+
+/** Por que a terapia não pode ser marcada agora (null = pode). Sem número de Humanidade. */
+export function therapyBlock(sheet: CyberpunkSheet, kind: 'padrao' | 'extrema'): string | null {
+  const cost = CP_THERAPY_COST[kind];
+  if (sheet.money < cost)
+    return `Dinheiro insuficiente: a terapia ${kind === 'extrema' ? 'extrema' : 'padrão'} custa ${cost.toLocaleString('pt-BR')}eb e você tem ${sheet.money.toLocaleString('pt-BR')}eb.`;
+  return null;
+}
+
+/** Rola a terapia e já desconta o preço. Sem dinheiro, não rola (devolve null). */
 export async function rollTherapy(
   roll: CpRoller,
   sheet: CyberpunkSheet,
   kind: 'padrao' | 'extrema',
 ): Promise<CyberpunkSheet | null> {
+  if (therapyBlock(sheet, kind)) return null;
   const dice = await roll(kind === 'extrema' ? '4d6' : '2d6', `Terapia ${kind}`);
   if (!dice?.length) return null;
   const healed = sheet.humanity.current + dice.reduce((total, value) => total + value, 0);
   const current = Math.max(sheet.humanity.current, Math.min(humanityMax(sheet), healed));
-  return { ...sheet, humanity: { ...sheet.humanity, current } };
+  return {
+    ...sheet,
+    money: sheet.money - CP_THERAPY_COST[kind],
+    humanity: { ...sheet.humanity, current },
+  };
 }
 
 /** A aba de netrunning aparece para Netrunners e para quem tem um cyberdeck. */

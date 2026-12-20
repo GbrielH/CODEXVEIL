@@ -6,8 +6,13 @@ import {
   type CharacterResource,
 } from '@codexveil/database';
 import {
+  CP_STATS,
   CYBERPUNK_RESOURCE_KEYS,
   computeCyberpunkDerived,
+  cpStatLabels,
+  humanityBand,
+  initiativeBreakdown,
+  speedwareOf,
   cpRoleHelp,
   cpRoleLabels,
   cpSheetTabs,
@@ -21,6 +26,9 @@ import {
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { rollDiceLocally } from '@codexveil/domain';
 import { useRef, useState, type ReactNode } from 'react';
+import { Portrait } from '@/components/characters/portrait';
+import { PortraitCard } from '@/components/characters/portrait-card';
+import { TokenImageCard } from '@/components/characters/token-image-card';
 import { DiceProvider, useDice } from '@/components/dice/dice-roller';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -41,6 +49,8 @@ interface Props {
     name: string;
     version: number;
     campaign: { id: string; name: string } | null;
+    portraitPath: string | null;
+    portraitUrl: string | null;
   };
   sheet: CyberpunkSheet;
   resources: CharacterResource[];
@@ -150,6 +160,7 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
   const luck = luckTrack?.current ?? 0;
   const api: CpSheetApi = {
     name: character.name,
+    characterId: character.id,
     sheet,
     derived,
     book,
@@ -191,6 +202,8 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
   };
   const wound = cpWoundLabels[woundState(hp, derived.maxHp)];
   const sign = humanitySign(sheet);
+  const band = humanityBand(sheet);
+  const speed = speedwareOf(sheet);
   const tabProps = { api, situation, onSituation: setSituation };
   const content: Record<CpSheetTab, ReactNode> = {
     jogo: <PlayTab {...tabProps} />,
@@ -198,13 +211,44 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
     cromo: <CromoTab api={api} />,
     net: <NetTab {...tabProps} />,
     equipamento: <GearTab api={api} />,
-    personagem: <CharacterTab api={api} />,
+    personagem: (
+      <>
+        <CharacterTab api={api} />
+        {permissions.canEditSheet ? (
+          <div className="grid gap-5 lg:grid-cols-2">
+            <PortraitCard
+              characterId={character.id}
+              name={character.name}
+              portraitPath={character.portraitPath}
+              portraitUrl={character.portraitUrl}
+              onVersion={(version) => {
+                saved.current.version = version;
+              }}
+              description="A foto do personagem: aparece no topo da ficha, na lista de personagens e na mesa. Gere com o prompt acima (Personagem) ou os da aba Cromo. PNG, JPEG ou WebP, até 5 MB."
+            />
+            <TokenImageCard characterId={character.id} portraitUrl={character.portraitUrl} />
+          </div>
+        ) : null}
+      </>
+    ),
     evolucao: <EvolutionTab api={api} />,
   };
 
   return (
     <div className="cp-theme flex flex-col gap-6">
-      <header className="cp-grid rounded-lg border border-line p-5">
+      {/* O card fixo falha mais conforme a frase de Humanidade piora (só ele; as abas ficam limpas). */}
+      <header
+        className={`cp-grid cp-glitch cp-glitch-${derived.cyberpsycho ? 5 : band} rounded-lg border border-line p-5`}
+      >
+        {character.portraitUrl ? (
+          <Portrait
+            name={character.name}
+            url={character.portraitUrl}
+            size="lg"
+            zoomable
+            className="float-right ml-4"
+          />
+        ) : null}
         <p className="eyebrow">
           {sheet.roles
             .map(
@@ -214,7 +258,7 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
             .join(' · ')}
         </p>
         <h2 className="mt-1 text-3xl">{character.name}</h2>
-        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <HeaderStat
             label="Pontos de Vida"
             value={`${hp} / ${derived.maxHp}`}
@@ -230,7 +274,17 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
           <HeaderStat
             label="Sorte"
             value={`${luck} / ${derived.stats.luck}`}
-            note="Pontos para somar nos testes; enchem a cada sessão"
+            note="Somam nos testes; enchem a cada sessão"
+          />
+          <HeaderStat
+            label="Iniciativa"
+            value={`1d10 ${derived.initiative >= 0 ? '+' : '−'} ${Math.abs(derived.initiative)}`}
+            note={`${initiativeBreakdown(sheet)}${speed?.key === 'sandevistan' ? (speed.active ? ' · Sandevistan ligado' : ' · Sandevistan desligado') : ''}`}
+          />
+          <HeaderStat
+            label="Dinheiro"
+            value={`${sheet.money.toLocaleString('pt-BR')}eb`}
+            note="Eurodólares"
           />
           <HeaderStat
             label={permissions.isGm ? 'Humanidade (mestre)' : 'Como você se sente'}
@@ -247,6 +301,28 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
             small={!permissions.isGm}
           />
         </dl>
+        <ul className="mt-2 grid grid-cols-5 gap-1.5 lg:grid-cols-10" aria-label="STATs atuais">
+          {CP_STATS.map((stat) => (
+            <li
+              key={stat}
+              title={`${cpStatLabels[stat].name}: ${cpStatLabels[stat].hint}`}
+              className="rounded-md border border-line bg-sunken px-2 py-1.5 text-center"
+            >
+              <span className="block text-[0.65rem] tracking-wider text-fg-muted">
+                {cpStatLabels[stat].short}
+              </span>
+              <span
+                className={`tabular block text-base leading-tight ${derived.stats[stat] !== sheet.stats[stat] ? 'text-fg-brand' : 'text-fg'}`}
+              >
+                {derived.stats[stat]}
+              </span>
+              <span className="sr-only">{cpStatLabels[stat].name}</span>
+              {derived.stats[stat] !== sheet.stats[stat] ? (
+                <span className="block text-[0.65rem] text-fg-muted">base {sheet.stats[stat]}</span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
         {derived.armorPenalty ? (
           <div className="mt-3">
             <Badge tone="warning">Armadura: −{derived.armorPenalty} em REF, DEX e MOVE</Badge>
