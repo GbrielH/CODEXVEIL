@@ -19,6 +19,7 @@ import { StatBlockView } from '@/components/library/stat-block';
 import { ImageUploadButtons } from '@/components/ui/image-upload';
 import { AppText, Card } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
+import { useCampaignTheme } from '@/components/ui/system-theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { useAsyncData } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
@@ -28,6 +29,7 @@ import { radii } from '@/lib/theme';
 /** NPC ou monstro revelado, para consulta durante o jogo; o mestre também troca a imagem aqui. */
 export default function CreatureScreen() {
   const { id, creatureId } = useLocalSearchParams<{ id: string; creatureId: string }>();
+  const theme = useCampaignTheme(id);
   const userId = useUserId();
   const { data, error, loading, refreshing, reload } = useAsyncData(async () => {
     const supabase = getSupabase();
@@ -47,7 +49,7 @@ export default function CreatureScreen() {
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   if (!data) {
     return (
-      <Screen>
+      <Screen theme={theme}>
         <EmptyState
           title="Registro não encontrado"
           description="Ele não existe ou ainda não foi revelado."
@@ -66,7 +68,7 @@ export default function CreatureScreen() {
   }
 
   return (
-    <Screen
+    <Screen theme={theme}
       eyebrow={creatureKindLabels[creature.kind]}
       title={creature.name}
       subtitle={creature.subtitle || undefined}

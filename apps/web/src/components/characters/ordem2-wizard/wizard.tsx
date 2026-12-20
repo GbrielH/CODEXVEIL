@@ -2,6 +2,8 @@
 
 import {
   createDefaultOrdem2Sheet,
+  ORDEM2_GUIDE,
+  ORDEM2_TERMS,
   ordem2CreationIssues,
   ordem2VitalsAreDefaults,
   type Ordem2Setting,
@@ -81,6 +83,19 @@ export function Ordem2CreationWizard({ campaign }: { campaign: CampaignInfo | nu
           O playtest traz personagens prontos: copie aqui a ficha escolhida (perfil, vocação, dados
           de atributos e perícias, PV, PD, habilidades e equipamento) ou monte uma com o mestre.
         </p>
+        <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-fg-muted">
+          {ORDEM2_GUIDE.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <details className="mt-3 rounded-lg border border-line bg-raised/40 p-3 text-sm">
+          <summary className="cursor-pointer font-medium">Como funcionam os dados e o dano</summary>
+          <ul className="mt-2 space-y-1.5 text-fg-muted">
+            {Object.values(ORDEM2_TERMS).map((term) => (
+              <li key={term}>{term}</li>
+            ))}
+          </ul>
+        </details>
       </header>
       <TextField
         id="ordem2-name"

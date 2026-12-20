@@ -6,19 +6,21 @@ import {
   type CharacterResource,
 } from '@codexveil/database';
 import {
-  CP_STATS,
   CYBERPUNK_RESOURCE_KEYS,
   computeCyberpunkDerived,
   cpRoleHelp,
   cpRoleLabels,
-  cpStatLabels,
+  cpSheetTabs,
+  cpWoundLabels,
   humanitySign,
   usesNet,
+  woundState,
   type CpBook,
+  type CpSheetTab,
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { rollDiceLocally } from '@codexveil/domain';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { DiceProvider, useDice } from '@/components/dice/dice-roller';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -26,11 +28,12 @@ import { Tabs } from '@/components/ui/tabs';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/client-errors';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
-import { ChromeTab, NetTab, SkillsTab } from './ability-tabs';
+import { NetTab, SkillsTab } from './ability-tabs';
 import type { CpSheetApi } from './api';
+import { CharacterTab, EvolutionTab } from './character-tab';
+import { CromoTab } from './cromo-tab';
 import { GearTab } from './gear-tab';
 import { PlayTab, type CpSituation } from './play-tab';
-import { ProfileTab } from './profile-tab';
 
 interface Props {
   character: {
@@ -47,7 +50,7 @@ interface Props {
   variant?: 'full' | 'campaign';
 }
 
-/** Ficha do Cyberpunk RED: jogo, perícias, chrome, NET, equipamento e evolução. */
+/** Ficha do Cyberpunk RED: as abas de `CP_SHEET_TABS`, iguais no site e no app. */
 export function CyberpunkSheetScreen(props: Props) {
   return (
     <DiceProvider
@@ -66,7 +69,7 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
   const dice = useDice();
   const [sheet, setSheet] = useState(initial);
   const [resources, setResources] = useState(tracks);
-  const [tab, setTab] = useState('jogo');
+  const [tab, setTab] = useState<CpSheetTab>('jogo');
   const [busy, setBusy] = useState(false);
   const [situation, setSituation] = useState<CpSituation>({
     dv: 13,
@@ -142,12 +145,15 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
 
   const derived = computeCyberpunkDerived(sheet);
   const track = (key: string) => resources.find((item) => item.key === key) ?? null;
+  const hp = track(CYBERPUNK_RESOURCE_KEYS.health)?.current ?? derived.maxHp;
+  const luckTrack = track(CYBERPUNK_RESOURCE_KEYS.luck);
+  const luck = luckTrack?.current ?? 0;
   const api: CpSheetApi = {
     sheet,
     derived,
     book,
-    hp: track(CYBERPUNK_RESOURCE_KEYS.health)?.current ?? derived.maxHp,
-    luck: track(CYBERPUNK_RESOURCE_KEYS.luck),
+    hp,
+    luck: luckTrack,
     canPlay: permissions.canEditPlay,
     canEdit: permissions.canEditSheet,
     busy,
@@ -177,6 +183,22 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
     },
     notify: (tone, title, description) =>
       toast({ tone, title, ...(description ? { description } : {}) }),
+    goTo: (next) => {
+      setTab(next);
+      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+  };
+  const wound = cpWoundLabels[woundState(hp, derived.maxHp)];
+  const sign = humanitySign(sheet);
+  const tabProps = { api, situation, onSituation: setSituation };
+  const content: Record<CpSheetTab, ReactNode> = {
+    jogo: <PlayTab {...tabProps} />,
+    pericias: <SkillsTab {...tabProps} />,
+    cromo: <CromoTab api={api} />,
+    net: <NetTab {...tabProps} />,
+    equipamento: <GearTab api={api} />,
+    personagem: <CharacterTab api={api} />,
+    evolucao: <EvolutionTab api={api} />,
   };
 
   return (
@@ -191,44 +213,44 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
             .join(' · ')}
         </p>
         <h2 className="mt-1 text-3xl">{character.name}</h2>
-        <dl className="mt-4 grid grid-cols-5 gap-2 sm:grid-cols-10">
-          {CP_STATS.map((stat) => {
-            const value = derived.stats[stat];
-            const base = sheet.stats[stat];
-            return (
-              <div
-                key={stat}
-                className="rounded-md border border-line bg-sunken p-2 text-center"
-                title={cpStatLabels[stat].name}
-              >
-                <dt className="text-xs text-fg-muted">
-                  {cpStatLabels[stat].short}
-                  <span className="block truncate text-[0.65rem]">{cpStatLabels[stat].name}</span>
-                </dt>
-                <dd className="tabular text-lg text-fg">
-                  {value}
-                  {value !== base ? (
-                    <span className="block text-xs text-fg-muted">base {base}</span>
-                  ) : null}
-                </dd>
-              </div>
-            );
-          })}
+        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <HeaderStat
+            label="Pontos de Vida"
+            value={`${hp} / ${derived.maxHp}`}
+            note={wound.name}
+            tone={hp <= derived.seriousThreshold ? 'danger' : 'neutral'}
+          />
+          <HeaderStat
+            label="Proteção (SP)"
+            value={`${derived.sp.body} corpo · ${derived.sp.head} cabeça`}
+            note={derived.sp.head === 0 ? 'Cabeça sem proteção' : 'Armadura vestida'}
+            tone={derived.sp.head === 0 ? 'warning' : 'neutral'}
+          />
+          <HeaderStat
+            label="Sorte"
+            value={`${luck} / ${derived.stats.luck}`}
+            note="Pontos para somar nos testes; enchem a cada sessão"
+          />
+          <HeaderStat
+            label={permissions.isGm ? 'Humanidade (mestre)' : 'Como você se sente'}
+            value={permissions.isGm ? `${derived.humanity} / ${derived.humanityMax}` : sign.text}
+            tone={
+              permissions.isGm
+                ? derived.humanity < 10
+                  ? 'danger'
+                  : 'neutral'
+                : sign.tone === 'calm'
+                  ? 'neutral'
+                  : 'warning'
+            }
+            small={!permissions.isGm}
+          />
         </dl>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {permissions.isGm ? (
-            <Badge tone={derived.humanity < 10 ? 'danger' : 'neutral'}>
-              Mestre: Humanidade {derived.humanity}/{derived.humanityMax}
-            </Badge>
-          ) : (
-            <Badge tone={humanitySign(sheet).tone === 'calm' ? 'neutral' : 'warning'}>
-              {humanitySign(sheet).text}
-            </Badge>
-          )}
-          {derived.armorPenalty ? (
+        {derived.armorPenalty ? (
+          <div className="mt-3">
             <Badge tone="warning">Armadura: −{derived.armorPenalty} em REF, DEX e MOVE</Badge>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </header>
       {derived.cyberpsycho ? (
         <Alert tone="danger" title="Cyberpsicose">
@@ -244,32 +266,48 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
       <Tabs
         label="Seções da ficha"
         value={tab}
-        onValueChange={setTab}
-        items={[
-          {
-            value: 'jogo',
-            label: 'Jogo',
-            content: <PlayTab api={api} situation={situation} onSituation={setSituation} />,
-          },
-          {
-            value: 'pericias',
-            label: 'Perícias',
-            content: <SkillsTab api={api} situation={situation} onSituation={setSituation} />,
-          },
-          { value: 'chrome', label: 'Chrome', content: <ChromeTab api={api} /> },
-          ...(usesNet(sheet)
-            ? [
-                {
-                  value: 'net',
-                  label: 'NET',
-                  content: <NetTab api={api} situation={situation} onSituation={setSituation} />,
-                },
-              ]
-            : []),
-          { value: 'itens', label: 'Equipamento', content: <GearTab api={api} /> },
-          { value: 'ficha', label: 'Ficha e evolução', content: <ProfileTab api={api} /> },
-        ]}
+        onValueChange={(value) => setTab(value as CpSheetTab)}
+        items={cpSheetTabs(usesNet(sheet)).map((item) => ({
+          value: item.value,
+          label: item.label,
+          content: (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-fg-muted">{item.hint}</p>
+              {content[item.value]}
+            </div>
+          ),
+        }))}
       />
+    </div>
+  );
+}
+
+/** Número do topo da ficha: só leitura, para olhar de relance durante o jogo. */
+function HeaderStat({
+  label,
+  value,
+  note,
+  tone = 'neutral',
+  small = false,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+  tone?: 'neutral' | 'warning' | 'danger';
+  small?: boolean;
+}) {
+  return (
+    <div className="rounded-md border border-line bg-sunken p-3">
+      <dt className="text-xs text-fg-muted">{label}</dt>
+      <dd
+        className={
+          (small ? 'text-sm leading-snug ' : 'tabular text-lg ') +
+          (tone === 'neutral' ? 'text-fg' : 'text-fg-brand')
+        }
+      >
+        {value}
+        {note ? <span className="block text-xs text-fg-muted">{note}</span> : null}
+      </dd>
     </div>
   );
 }

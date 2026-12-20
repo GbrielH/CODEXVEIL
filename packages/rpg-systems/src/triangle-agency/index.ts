@@ -26,6 +26,7 @@ import {
 } from './system';
 
 export * from './books/pack';
+export * from './help';
 export * from './rules';
 export * from './sheet';
 export * from './system';

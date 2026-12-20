@@ -9,6 +9,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { colors, fonts, radii, spacing } from '@/lib/theme';
+import { cyberpunkCard, cyberpunkText, useSystemTheme } from './system-theme';
 
 type Variant =
   'display' | 'title' | 'heading' | 'body' | 'serif' | 'muted' | 'small' | 'eyebrow' | 'number';
@@ -51,7 +52,9 @@ interface AppTextProps extends TextProps {
 
 /** Texto com a tipografia da identidade (Cinzel nos títulos, Inter na interface, Alegreya na leitura). */
 export function AppText({ variant = 'body', style, ...props }: AppTextProps) {
-  return <Text {...props} style={[variants[variant], style]} />;
+  const theme = useSystemTheme();
+  const themed = theme === 'cyberpunk' ? cyberpunkText[variant] : undefined;
+  return <Text {...props} style={[variants[variant], themed, style]} />;
 }
 
 export function Card({
@@ -63,10 +66,13 @@ export function Card({
   style?: StyleProp<ViewStyle>;
   ornate?: boolean;
 }) {
+  // No tema Cyberpunk, o cartão vira painel neon e perde os cantos ornamentados de fantasia.
+  const cyberpunk = useSystemTheme() === 'cyberpunk';
+  const fancy = ornate && !cyberpunk;
   return (
-    <View style={[styles.card, ornate && styles.ornate, style]}>
-      {ornate ? <View pointerEvents="none" style={styles.cornerTop} /> : null}
-      {ornate ? <View pointerEvents="none" style={styles.cornerBottom} /> : null}
+    <View style={[styles.card, fancy && styles.ornate, cyberpunk && cyberpunkCard, style]}>
+      {fancy ? <View pointerEvents="none" style={styles.cornerTop} /> : null}
+      {fancy ? <View pointerEvents="none" style={styles.cornerBottom} /> : null}
       {children}
     </View>
   );

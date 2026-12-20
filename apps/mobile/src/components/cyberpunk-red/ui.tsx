@@ -4,6 +4,7 @@ import type {
   CpBook,
   CpDerived,
   CpRoller,
+  CpSheetTab,
   CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState, type ReactNode } from 'react';
@@ -43,6 +44,8 @@ export interface CpMobileApi {
   adjust: (key: 'pv' | 'sorte', operation: TrackOperation, value: number) => Promise<void>;
   run: (action: () => Promise<void>) => Promise<void>;
   notify: (tone: 'success' | 'warning', title: string, description?: string) => void;
+  /** Leva para outra aba da ficha (cada informação tem uma aba dona). */
+  goTo: (tab: CpSheetTab) => void;
 }
 
 export function NeonCard({

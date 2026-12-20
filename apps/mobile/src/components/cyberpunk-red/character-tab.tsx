@@ -2,11 +2,15 @@ import {
   CP_IMPROVEMENT_HELP,
   CP_LIFEPATH_INTRO,
   CP_MEDTECH_OPTIONS,
+  CP_NO_LEVEL,
+  CP_STAT_SCALE,
   CP_ROLES,
   CP_SKILLS,
   CP_SOLO_OPTIONS,
   CP_STATS,
   CP_TECH_OPTIONS,
+  answerLifepath,
+  cpCultures,
   cpRoleHelp,
   cpRoleLabels,
   cpSoloHelp,
@@ -17,6 +21,8 @@ import {
   findCpSkill,
   improveRole,
   improveSkill,
+  lifepathLabel,
+  missingLifepath,
   roleAbilityIssues,
   roleRank,
   roleUpgradeCost,
@@ -35,8 +41,16 @@ import { Box, NeonCard, SavedField, SavedNumberField, Stepper, type CpMobileApi 
 type PointField = 'solo' | 'tech' | 'medtech';
 const specialtyName = (key: string) => cpSpecialtyLabels[key as keyof typeof cpSpecialtyLabels];
 
-export function ProfileTab({ api }: { api: CpMobileApi }) {
-  const { sheet, canPlay, canEdit, busy } = api;
+/** Personagem: quem é (STATs de base, origem, história, aparência) e a habilidade do papel. */
+export function CharacterTab({ api }: { api: CpMobileApi }) {
+  const { sheet, derived, book, canPlay, canEdit, busy } = api;
+  const cultures = cpCultures(book.lifepath);
+  const origin = sheet.identity.origin;
+  const legacyOrigin = origin && !cultures.some((item) => item.region === origin);
+  const languages = sheet.skills
+    .filter((item) => item.skill === 'language' && item.specialty)
+    .map((item) => `${item.specialty} ${item.level}`);
+  const missing = missingLifepath(sheet, book);
   const issues = roleAbilityIssues(sheet);
   const points = (field: PointField, options: readonly string[], label: (key: string) => string) =>
     roleRank(sheet, field)
@@ -47,7 +61,7 @@ export function ProfileTab({ api }: { api: CpMobileApi }) {
               <Stepper
                 label={
                   field === 'solo'
-                    ? `${label(key)}: pontos (nível ${soloLevel(key as keyof typeof cpSoloHelp, value)})`
+                    ? `${label(key)}: pontos (grau ${soloLevel(key as keyof typeof cpSoloHelp, value)})`
                     : label(key)
                 }
                 value={value}
@@ -76,8 +90,8 @@ export function ProfileTab({ api }: { api: CpMobileApi }) {
   return (
     <>
       <NeonCard
-        title="Habilidades de papel"
-        description="Posto é o nível da habilidade: sobe com Pontos de Melhoria. O Solo pode redistribuir os pontos em jogo, com uma Ação fora de combate."
+        title="Habilidade do papel"
+        description="O posto é a força da habilidade: sobe com Pontos de Melhoria, na aba Evolução. O Solo pode redistribuir os pontos em jogo, com uma Ação fora de combate."
       >
         {sheet.roles.map((item) => (
           <Box key={item.role}>
@@ -111,16 +125,16 @@ export function ProfileTab({ api }: { api: CpMobileApi }) {
         />
       </NeonCard>
 
-      <ImprovementCard api={api} />
-
       <NeonCard
-        title="STATs e reputação"
-        description="Valores de base; armadura, cyberware e Humanidade entram sozinhos. Mudar um STAT é decisão da mesa."
+        title="STATs"
+        description={`Valores de base; armadura, cyberware e ferimentos mudam o valor atual sozinhos. ${CP_STAT_SCALE} Mudar um STAT de base é decisão da mesa.`}
       >
         {CP_STATS.map((stat) => (
           <Stepper
             key={stat}
-            label={cpStatLabels[stat].name}
+            label={`${cpStatLabels[stat].name} (${cpStatLabels[stat].short})${
+              derived.stats[stat] !== sheet.stats[stat] ? `, agora ${derived.stats[stat]}` : ''
+            }`}
             value={sheet.stats[stat]}
             max={14}
             disabled={!canEdit || busy}
@@ -132,16 +146,33 @@ export function ProfileTab({ api }: { api: CpMobileApi }) {
             }
           />
         ))}
-        <Stepper
-          label="Reputação"
-          value={sheet.reputation}
-          max={10}
-          disabled={!canPlay || busy}
-          onChange={(reputation) => void api.update((current) => ({ ...current, reputation }))}
-        />
       </NeonCard>
 
-      <NeonCard title="Vida em Night City">
+      <NeonCard
+        title="Quem é"
+        description="Origem, aparência, personalidade e a vida em Night City, a cidade onde a campanha acontece."
+      >
+        <PickerField
+          label="Origem cultural"
+          placeholder="Escolha uma região"
+          value={origin}
+          options={[
+            ...(legacyOrigin
+              ? [{ value: origin, label: `${origin} (escrita antes da lista)` }]
+              : []),
+            ...cultures.map((item) => ({ value: item.region, label: item.region })),
+          ]}
+          onChange={(value) => {
+            if (!canEdit) return;
+            void api.update((current) => ({
+              ...current,
+              identity: { ...current.identity, origin: value },
+            }));
+          }}
+        />
+        {languages.length ? (
+          <AppText variant="small">Idiomas: {languages.join(', ')}.</AppText>
+        ) : null}
         <SavedField
           label="Estilo de vida"
           value={sheet.lifestyle}
@@ -158,7 +189,6 @@ export function ProfileTab({ api }: { api: CpMobileApi }) {
         />
         {(
           [
-            ['origin', 'Origem cultural', 200, false],
             ['age', 'Idade', 40, false],
             ['appearance', 'Aparência', 8000, true],
             ['personality', 'Personalidade', 8000, true],
@@ -188,7 +218,7 @@ export function ProfileTab({ api }: { api: CpMobileApi }) {
           disabled={!canPlay}
           onSave={(notes) => void api.update((current) => ({ ...current, notes }))}
         />
-        {sheet.lifepath.length ? (
+        {sheet.lifepath.length || missing.length ? (
           <>
             <AppText variant="eyebrow">História (Lifepath)</AppText>
             <AppText variant="small">
@@ -196,6 +226,30 @@ export function ProfileTab({ api }: { api: CpMobileApi }) {
             </AppText>
           </>
         ) : null}
+        {missing.length ? (
+          <Notice
+            tone="warning"
+            title={`Faltam ${missing.length} pergunta(s) da história`}
+            message="Escolha uma resposta para cada uma abaixo."
+          />
+        ) : null}
+        {missing.map((table) => (
+          <PickerField
+            key={table.key}
+            label={`${lifepathLabel(table)} *`}
+            placeholder="Escolha uma resposta"
+            value=""
+            options={table.data.options.map((option, index) => ({
+              value: String(index),
+              label: option.text,
+            }))}
+            onChange={(value) => {
+              const text = table.data.options[Number(value)]?.text;
+              if (text && canEdit)
+                void api.update((current) => answerLifepath(current, table.name, text));
+            }}
+          />
+        ))}
         {sheet.lifepath.map((item, index) => (
           <SavedField
             key={index}
@@ -214,6 +268,29 @@ export function ProfileTab({ api }: { api: CpMobileApi }) {
             }
           />
         ))}
+      </NeonCard>
+    </>
+  );
+}
+
+/** Evolução: Pontos de Melhoria, posto, perícias e reputação. */
+export function EvolutionTab({ api }: { api: CpMobileApi }) {
+  const { sheet, canPlay, busy } = api;
+  return (
+    <>
+      <Notice title="Não existe nível" message={CP_NO_LEVEL} />
+      <ImprovementCard api={api} />
+      <NeonCard
+        title="Reputação"
+        description="De 0 a 10: o quanto as ruas conhecem você. O mestre diz quando sobe ou cai."
+      >
+        <Stepper
+          label="Reputação"
+          value={sheet.reputation}
+          max={10}
+          disabled={!canPlay || busy}
+          onChange={(reputation) => void api.update((current) => ({ ...current, reputation }))}
+        />
       </NeonCard>
     </>
   );
@@ -269,7 +346,7 @@ function ImprovementCard({ api }: { api: CpMobileApi }) {
       <Button
         compact
         variant="secondary"
-        label={definition ? `Nível ${level + 1} por ${skillCost}` : 'Melhorar perícia'}
+        label={definition ? `Perícia para ${level + 1} por ${skillCost} PM` : 'Melhorar perícia'}
         disabled={
           !canEdit || busy || !definition || level >= 10 || skillCost > sheet.improvementPoints
         }
@@ -289,7 +366,9 @@ function ImprovementCard({ api }: { api: CpMobileApi }) {
       <Button
         compact
         variant="secondary"
-        label={rank >= 10 ? 'Posto máximo' : `Posto ${rank + 1} por ${roleUpgradeCost(rank + 1)}`}
+        label={
+          rank >= 10 ? 'Posto máximo' : `Posto ${rank + 1} por ${roleUpgradeCost(rank + 1)} PM`
+        }
         disabled={!canEdit || busy || !improveRole(sheet, role)}
         onPress={() => void api.update((current) => improveRole(current, role) ?? current)}
       />

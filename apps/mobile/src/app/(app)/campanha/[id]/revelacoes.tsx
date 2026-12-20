@@ -4,6 +4,7 @@ import { ScrollText } from 'lucide-react-native';
 import { Image, View } from 'react-native';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
+import { useCampaignTheme } from '@/components/ui/system-theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { useAsyncData, useRealtimeRefresh } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
@@ -15,6 +16,7 @@ const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeSt
 /** Revelações do mestre: cartas, pistas e imagens entregues fora do roteiro. Atualiza ao vivo. */
 export default function HandoutsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const theme = useCampaignTheme(id);
   const userId = useUserId();
   const { data, error, loading, refreshing, reload } = useAsyncData(async () => {
     const supabase = getSupabase();
@@ -35,7 +37,7 @@ export default function HandoutsScreen() {
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   if (!data) {
     return (
-      <Screen>
+      <Screen theme={theme}>
         <EmptyState title="Campanha não encontrada" description="Ela não existe ou você não participa dela." />
       </Screen>
     );
@@ -43,7 +45,7 @@ export default function HandoutsScreen() {
   const { campaign, handouts, images } = data;
 
   return (
-    <Screen eyebrow={campaign.name} title="Revelações" refreshing={refreshing} onRefresh={reload}>
+    <Screen theme={theme} eyebrow={campaign.name} title="Revelações" refreshing={refreshing} onRefresh={reload}>
       <Stack.Screen options={{ title: 'Revelações' }} />
       {handouts.length === 0 ? (
         <EmptyState

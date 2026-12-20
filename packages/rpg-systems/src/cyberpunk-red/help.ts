@@ -28,6 +28,10 @@ import type { CpWeapon, CyberpunkSheet } from './sheet';
 
 // --- Glossário -------------------------------------------------------------------------------------
 
+/** Cyberpunk RED não tem nível de personagem: dito na criação e na ficha. */
+export const CP_NO_LEVEL =
+  'Cyberpunk RED não tem nível de personagem: você evolui subindo o posto do papel e as perícias com PM (os IP do livro).';
+
 export const CP_GLOSSARY = {
   edgerunner:
     'Edgerunner: quem vive "no limite" — mercenário de rua que aceita trabalhos perigosos por dinheiro. É o que os personagens são.',
@@ -37,13 +41,13 @@ export const CP_GLOSSARY = {
   papel:
     'Papel: a profissão do personagem na equipe (o hacker, o médico, o combatente…). Cada papel tem uma habilidade só dele.',
   posto:
-    'Posto: o nível da habilidade do papel. Todo personagem começa no posto 4 e sobe gastando Pontos de Melhoria.',
+    'Posto: a força da habilidade do papel. Todo personagem começa no posto 4 e sobe gastando Pontos de Melhoria (PM).',
   dice: 'Dados: "1d10" é um dado de 10 faces; "2d6" são dois dados de 6 faces somados. Todo teste rola 1d10.',
   test: 'Teste: STAT + perícia + 1d10. Se o total passar da Dificuldade (DV), deu certo; empate falha.',
   cyberware:
     'Cyberware (ou "cromo"): implantes de máquina no corpo — olhos, braços, chips no cérebro. Dão poderes, mas custam Humanidade.',
   eurodollar: 'eb: eurodólares, a moeda do jogo.',
-  ip: 'Pontos de Melhoria (PM): o mestre dá ao fim das sessões; servem para subir perícias e o posto do papel.',
+  ip: 'PM (Pontos de Melhoria; no livro, IP): o mestre dá ao fim das sessões; servem para subir as perícias e o posto do papel. Não existe nível de personagem.',
   dv: 'DV (Dificuldade): o número que o teste precisa passar. Quem define é o mestre; no tiro, vem da distância até o alvo.',
   sp: 'SP (proteção): quanto a armadura segura. O dano acima do SP passa; cada acerto que passa gasta 1 de SP.',
   head: 'Cabeça e corpo são duas peças de armadura separadas. Sem nada na cabeça, um tiro mirado na cabeça entra inteiro.',
@@ -236,15 +240,15 @@ export function roleNotesText(role: CpRole, values: Readonly<Record<string, stri
     .join('\n');
 }
 
-// --- Habilidade do Solo (nível = efeito; cada nível tem um custo em pontos) -----------------------
+// --- Habilidade do Solo (grau = efeito; cada grau tem um custo em pontos) ------------------------
 
 export const cpSoloHelp: Record<CpSoloOption, string> = {
-  deflection: 'Cada nível tira 1 do primeiro dano que você sofre na rodada. Nível: 2 pontos.',
-  fumble: 'Um nível só: quando tirar 1 no ataque, não sofre a falha crítica. Custa 4 pontos.',
-  initiative: 'Cada nível soma 1 na Iniciativa. Nível: 1 ponto.',
-  precision: 'Cada nível soma 1 em todos os ataques. Nível: 3 pontos.',
-  weakness: 'Cada nível soma 1 no primeiro dano que você causa na rodada. Nível: 1 ponto.',
-  threat: 'Cada nível soma 1 em Percepção (notar emboscadas e perigos). Nível: 1 ponto.',
+  deflection: 'Cada grau tira 1 do primeiro dano que você sofre na rodada. Grau: 2 pontos.',
+  fumble: 'Um grau só: quando tirar 1 no ataque, não sofre a falha crítica. Custa 4 pontos.',
+  initiative: 'Cada grau soma 1 na Iniciativa. Grau: 1 ponto.',
+  precision: 'Cada grau soma 1 em todos os ataques. Grau: 3 pontos.',
+  weakness: 'Cada grau soma 1 no primeiro dano que você causa na rodada. Grau: 1 ponto.',
+  threat: 'Cada grau soma 1 em Percepção (notar emboscadas e perigos). Grau: 1 ponto.',
 };
 /** Pontos que um nível custa em cada opção. */
 export const soloLevelCost = (option: CpSoloOption, level: number): number =>
@@ -347,34 +351,121 @@ export const CP_SKILL_POINTS_HELP = `Você tem ${CP_CREATION.skillPoints} pontos
 export const CP_LANGUAGE_HELP = `Você fala bem o idioma da sua origem: ele entra com ${CP_CREATION.culturalLanguageLevel} níveis de graça (fora dos pontos). "Linguagem de Rua" é a gíria misturada que todo mundo usa nas ruas de Night City; vem como básica.`;
 export const CP_HOME_HELP =
   '"Sua Casa" é o Especialista Local do bairro onde você mora: conhecer atalhos, gente e perigos de lá.';
-export const CP_ORIGIN_SUGGESTIONS = [
-  'Norte-americana',
-  'Sul-americana',
-  'Centro-americana',
-  'Europa Ocidental',
-  'Europa Oriental',
-  'Oriente Médio',
-  'África',
-  'Sul da Ásia',
-  'Sudeste Asiático',
-  'Leste Asiático',
-  'Oceania',
-] as const;
-export const CP_LANGUAGE_SUGGESTIONS = [
-  'Inglês',
-  'Espanhol',
-  'Português',
-  'Francês',
-  'Alemão',
-  'Russo',
-  'Árabe',
-  'Hindi',
-  'Mandarim',
-  'Cantonês',
-  'Japonês',
-  'Coreano',
-  'Vietnamita',
-] as const;
+/**
+ * Origens culturais e os idiomas de cada uma, quando o livro não está à mão. Mesmos nomes da
+ * tabela do livro (depois de `fixCpBookText`); com o livro, valem as opções dele.
+ */
+export const CP_CULTURES: readonly { region: string; languages: readonly string[] }[] = [
+  {
+    region: 'América do Norte',
+    languages: ['Chinês', 'Cree', 'Crioulo', 'Inglês', 'Francês', 'Navajo', 'Espanhol'],
+  },
+  {
+    region: 'América Central/Sul',
+    languages: [
+      'Crioulo',
+      'Inglês',
+      'Alemão',
+      'Guarani',
+      'Maia',
+      'Português',
+      'Quíchua',
+      'Espanhol',
+    ],
+  },
+  {
+    region: 'Europa Ocidental',
+    languages: [
+      'Holandês',
+      'Inglês',
+      'Francês',
+      'Alemão',
+      'Italiano',
+      'Norueguês',
+      'Português',
+      'Espanhol',
+    ],
+  },
+  {
+    region: 'Europa Oriental',
+    languages: ['Inglês', 'Finlandês', 'Polonês', 'Romeno', 'Russo', 'Ucraniano'],
+  },
+  {
+    region: 'Oriente Médio/Norte da África',
+    languages: ['Árabe', 'Berbere', 'Inglês', 'Persa', 'Francês', 'Hebraico', 'Turco'],
+  },
+  {
+    region: 'África Subsaariana',
+    languages: [
+      'Árabe',
+      'Inglês',
+      'Francês',
+      'Hauçá',
+      'Lingala',
+      'Oromo',
+      'Português',
+      'Suaíli',
+      'Twi',
+      'Iorubá',
+    ],
+  },
+  {
+    region: 'Sul da Ásia',
+    languages: ['Bengali', 'Dari', 'Inglês', 'Hindi', 'Nepalês', 'Cingalês', 'Tâmil', 'Urdu'],
+  },
+  {
+    region: 'Sudeste da Ásia',
+    languages: [
+      'Árabe',
+      'Birmanês',
+      'Inglês',
+      'Filipino',
+      'Hindi',
+      'Indonésio',
+      'Khmer',
+      'Malaio',
+      'Vietnamita',
+    ],
+  },
+  {
+    region: 'Leste da Ásia',
+    languages: ['Cantonês', 'Inglês', 'Japonês', 'Coreano', 'Mandarim', 'Mongol'],
+  },
+  {
+    region: 'Oceania/Ilhas do Pacífico',
+    languages: ['Inglês', 'Francês', 'Havaiano', 'Maori', 'Pama-Nyungan', 'Taitiano'],
+  },
+];
+
+/** Origens e idiomas válidos: os da tabela do livro, ou a lista acima sem livro. */
+export function cpCultures(
+  tables: readonly { key: string; data: { options: readonly { text: string }[] } }[],
+): { region: string; languages: readonly string[] }[] {
+  const table = tables.find((item) => isCultureTable(item.key));
+  const fromBook = (table?.data.options ?? [])
+    .map((option) => splitCulture(option.text))
+    .filter((item) => item.region);
+  return fromBook.length ? fromBook : [...CP_CULTURES];
+}
+/** Idiomas da origem escolhida (vazio quando a origem não está na lista). */
+export const cultureLanguages = (
+  cultures: readonly { region: string; languages: readonly string[] }[],
+  region: string,
+): readonly string[] => cultures.find((item) => item.region === region)?.languages ?? [];
+/** O que falta ou está fora da lista em origem e idioma. */
+export function cultureIssues(
+  cultures: readonly { region: string; languages: readonly string[] }[],
+  origin: string,
+  language: string,
+): string[] {
+  if (!origin) return ['Escolha a origem cultural.'];
+  if (!cultures.some((item) => item.region === origin))
+    return ['A origem cultural precisa ser uma da lista.'];
+  if (!language) return ['Escolha o idioma da sua origem (4 níveis de graça).'];
+  if (!cultureLanguages(cultures, origin).includes(language))
+    return [`O idioma precisa ser um dos falados em ${origin}.`];
+  return [];
+}
 
 export const cpSkillHelp: Record<string, string> = {
   concentration: 'Manter o foco sob pressão, dor ou distração.',
@@ -496,43 +587,72 @@ export const CP_ITEM_TERMS = [
 // --- Humanidade: sinais narrativos (o jogador sente, não mede) -----------------------------------
 
 /**
- * Faixas internas pela fração da Humanidade original que restou (EMP × 10). Documentadas em
- * docs/CYBERPUNK_RED.md para o mestre; na ficha do jogador só aparece a frase.
+ * Folga antes do primeiro sinal: cobre o cromo de qualquer pacote de papel (o mais pesado perde 16)
+ * e um pouco mais. Abaixo disso o personagem "se sente ele mesmo".
  */
-export function humanitySign(sheet: CyberpunkSheet): {
+export const CP_HUMANITY_GRACE = 20;
+/**
+ * Faixas pela fração do caminho até a cyberpsicose andada depois da folga:
+ * (perda − folga) ÷ (EMP × 10 − folga). 0 = nada além da folga; 1 = Humanidade zerada.
+ */
+export const CP_HUMANITY_BANDS = [0, 0.5, 0.7, 0.85, 0.95] as const;
+const HUMANITY_SIGNS = [
+  { tone: 'calm', text: 'Você se sente você mesmo.' },
+  { tone: 'calm', text: 'Às vezes o metal parece frio demais contra a pele.' },
+  { tone: 'uneasy', text: 'Rostos conhecidos parecem um pouco distantes. Você esquece de sorrir.' },
+  {
+    tone: 'uneasy',
+    text: 'Um tremor que não passa. O zumbido das máquinas soa mais natural que vozes.',
+  },
+  {
+    tone: 'danger',
+    text: 'Você mal reconhece o próprio reflexo. As pessoas parecem peças de um jogo.',
+  },
+  { tone: 'danger', text: 'Algo dentro de você está por um fio.' },
+] as const;
+
+/** Quanto do caminho até a cyberpsicose já foi andado depois da folga (0 a 1). */
+export function humanityStrain(sheet: Pick<CyberpunkSheet, 'stats' | 'humanity'>): number {
+  const start = Math.max(1, sheet.stats.emp * 10);
+  const loss = start - sheet.humanity.current;
+  const path = Math.max(1, start - CP_HUMANITY_GRACE);
+  return Math.min(1, Math.max(0, loss - CP_HUMANITY_GRACE) / path);
+}
+/** Índice da faixa (0 = você mesmo … 5 = por um fio). */
+export function humanityBand(sheet: Pick<CyberpunkSheet, 'stats' | 'humanity'>): number {
+  const strain = humanityStrain(sheet);
+  if (strain <= 0) return 0;
+  let band = 1;
+  for (let index = 1; index < CP_HUMANITY_BANDS.length; index += 1)
+    if (strain >= CP_HUMANITY_BANDS[index]!) band = index + 1;
+  return band;
+}
+/** Perda mínima para entrar em cada faixa (1 a 5), pela EMP original. Para a doc e os testes. */
+export function humanityBandLosses(emp: number): number[] {
+  const start = emp * 10;
+  const path = Math.max(1, start - CP_HUMANITY_GRACE);
+  return CP_HUMANITY_BANDS.map((fraction, index) =>
+    index === 0
+      ? CP_HUMANITY_GRACE + 1
+      : Math.min(start, CP_HUMANITY_GRACE + Math.ceil(fraction * path)),
+  );
+}
+
+/**
+ * Frase da faixa. Na ficha do jogador só aparece a frase; os números ficam com o mestre
+ * (docs/CYBERPUNK_RED.md tem a conta).
+ */
+export function humanitySign(sheet: Pick<CyberpunkSheet, 'stats' | 'humanity'>): {
   tone: 'calm' | 'uneasy' | 'danger';
   text: string;
 } {
-  const start = Math.max(1, sheet.stats.emp * 10);
-  const ratio = sheet.humanity.current / start;
   if (sheet.humanity.current < 0)
     return {
       tone: 'danger',
       text: 'Cyberpsicose. Você não está mais no controle: o mestre conduz o personagem até a recuperação.',
     };
-  if (ratio >= 0.9) return { tone: 'calm', text: 'Você se sente você mesmo.' };
-  if (ratio >= 0.75)
-    return { tone: 'calm', text: 'Às vezes o metal parece frio demais contra a pele.' };
-  if (ratio >= 0.55)
-    return {
-      tone: 'uneasy',
-      text: 'Rostos conhecidos parecem um pouco distantes. Você esquece de sorrir.',
-    };
-  if (ratio >= 0.35)
-    return {
-      tone: 'uneasy',
-      text: 'Um tremor que não passa. O zumbido das máquinas soa mais natural que vozes.',
-    };
-  if (ratio >= 0.15)
-    return {
-      tone: 'danger',
-      text: 'Você mal reconhece o próprio reflexo. As pessoas parecem peças de um jogo.',
-    };
-  return { tone: 'danger', text: 'Algo dentro de você está por um fio.' };
+  return HUMANITY_SIGNS[humanityBand(sheet)]!;
 }
-
-/** Faixas usadas em `humanitySign`, para a documentação e os testes. */
-export const CP_HUMANITY_BANDS = [0.9, 0.75, 0.55, 0.35, 0.15] as const;
 
 /** Linha para o mestre: números e a conta do máximo. */
 export function humanityGmLine(sheet: CyberpunkSheet): string {
@@ -678,51 +798,190 @@ export function initiativeBreakdown(sheet: CyberpunkSheet): string {
     .join(' + ');
 }
 
-// --- Mapa do corpo (aba de cibernéticas) -------------------------------------------------------------
+// --- Mapa do corpo (aba de cromo) -----------------------------------------------------------------
 
 export const CP_BODY_REGIONS = [
   {
     id: 'neural',
-    label: 'Cérebro e nervos',
-    hint: 'Neuralware: chips, Link Neural, reflexos turbinados.',
+    label: 'Cabeça',
+    hint: 'Cérebro e cabeça: Link Neural, chips, reflexos turbinados e o techcabelo.',
   },
-  { id: 'eyes', label: 'Olhos', hint: 'Cyberóptica: olhos de máquina e suas opções.' },
+  { id: 'eyes', label: 'Olhos', hint: 'Olhos de máquina, suas opções e lentes.' },
   { id: 'ears', label: 'Ouvidos', hint: 'Cyberáudio: audição ampliada, rádio, analisadores.' },
   { id: 'internal', label: 'Por dentro', hint: 'Implantes internos: órgãos, filtros, glândulas.' },
-  { id: 'skin', label: 'Pele', hint: 'Implantes externos: blindagem sob a pele, compartimentos.' },
-  { id: 'arms', label: 'Braços', hint: 'Cyberbraços e o que vai neles: armas, ferramentas.' },
-  { id: 'legs', label: 'Pernas', hint: 'Cyberpernas e o que vai nelas.' },
-  { id: 'fashion', label: 'Moda', hint: 'Fashionware: implantes de estilo.' },
+  {
+    id: 'skin',
+    label: 'Pele',
+    hint: 'Sob a pele e na pele: blindagem, compartimentos, tatuagens, pigmentação, relógio.',
+  },
+  { id: 'arms', label: 'Braços', hint: 'Cyberbraços, mãos e o que vai neles: armas, ferramentas.' },
+  { id: 'legs', label: 'Pernas', hint: 'Cyberpernas, pés e o que vai neles.' },
   { id: 'borg', label: 'Corpo inteiro', hint: 'Borgware: mudanças radicais no corpo.' },
+  { id: 'other', label: 'Outros', hint: 'Peças que o Codexveil ainda não sabe onde ficam.' },
 ] as const;
 export type CpBodyRegion = (typeof CP_BODY_REGIONS)[number]['id'];
 
-/** Região do corpo onde a peça fica (opções seguem a base em que estão instaladas). */
+/**
+ * Onde cada região aparece no avatar (`avatar-corpo.webp`, 1024 × 1536). O quadro do mapa tem
+ * proporção 6:5 (largura ÷ altura); o avatar ocupa a faixa do meio, e os rótulos ficam nas
+ * laterais, um por região, sem se sobrepor. Coordenadas em fração do quadro (0 a 1).
+ */
+export const CP_BODY_LAYOUT = { aspect: 1.2, imageLeft: 2 / 9, imageWidth: 5 / 9 } as const;
+const onImage = (x: number, y: number) => ({
+  x: CP_BODY_LAYOUT.imageLeft + x * CP_BODY_LAYOUT.imageWidth,
+  y,
+});
+export const CP_BODY_SPOTS: Record<
+  CpBodyRegion,
+  { anchors: { x: number; y: number }[]; side: 'left' | 'right'; labelY: number }
+> = {
+  neural: { anchors: [onImage(0.5, 0.055)], side: 'right', labelY: 0.06 },
+  eyes: { anchors: [onImage(0.47, 0.095), onImage(0.53, 0.095)], side: 'left', labelY: 0.1 },
+  ears: { anchors: [onImage(0.57, 0.11)], side: 'right', labelY: 0.22 },
+  internal: { anchors: [onImage(0.5, 0.3)], side: 'left', labelY: 0.3 },
+  skin: { anchors: [onImage(0.64, 0.27)], side: 'right', labelY: 0.38 },
+  arms: { anchors: [onImage(0.29, 0.42), onImage(0.71, 0.42)], side: 'left', labelY: 0.5 },
+  legs: { anchors: [onImage(0.41, 0.68), onImage(0.59, 0.68)], side: 'left', labelY: 0.72 },
+  borg: { anchors: [onImage(0.5, 0.46)], side: 'right', labelY: 0.56 },
+  other: { anchors: [], side: 'right', labelY: 0.9 },
+};
+
+/** Peças que ficam nas pernas (o resto dos cybermembros fica nos braços). */
+const LEG_KEYS = new Set([
+  'cyberperna',
+  'pe-padrao',
+  'lamina-embutida',
+  'aderencia-aprimorada',
+  'salto-aprimorado',
+  'patins-embutidos',
+  'nadadeiras-embutidas',
+]);
+/** Peças cujo lugar no corpo não segue a categoria. */
+const KEY_REGIONS: Readonly<Record<string, CpBodyRegion>> = {
+  // Fashionware vai para onde fica no corpo.
+  'lentes-de-contato-mutativas': 'eyes',
+  techcabelo: 'neural',
+  'pigmentacao-artificial': 'skin',
+  'tatuagem-luminosa': 'skin',
+  'fio-metalico-emp': 'skin',
+  'relogio-subdermico': 'skin',
+  biomonitor: 'skin',
+  // Na mão, apesar de pedir o Link Neural.
+  'empunhadura-subdermica': 'arms',
+  // Borgware que tem lugar certo.
+  'encaixe-de-ombro-artificial': 'arms',
+  'suporte-multi-optico': 'eyes',
+  'matriz-de-sensores': 'ears',
+};
+const GROUP_REGIONS: Readonly<Record<string, CpBodyRegion>> = {
+  neuralware: 'neural',
+  cyberoptics: 'eyes',
+  cyberaudio: 'ears',
+  internal: 'internal',
+  external: 'skin',
+  fashionware: 'skin',
+  borgware: 'borg',
+};
+
+/** Região de uma peça pela chave e categoria, sem olhar onde está instalada. */
+export function chromeKeyRegion(key: string, group: string): CpBodyRegion {
+  if (KEY_REGIONS[key]) return KEY_REGIONS[key];
+  if (group === 'cyberlimbs') return LEG_KEYS.has(key) ? 'legs' : 'arms';
+  return GROUP_REGIONS[group] ?? 'other';
+}
+
+/**
+ * Região do corpo onde a peça fica. Uma opção segue a base em que está instalada, subindo pela
+ * cadeia de bases (até 5 níveis); sem base instalada, vale a chave da base que ela pede e, por
+ * fim, a própria peça.
+ */
 export function chromeRegion(
   sheet: Pick<CyberpunkSheet, 'cyberware'>,
   piece: CyberpunkSheet['cyberware'][number],
 ): CpBodyRegion {
-  const host = sheet.cyberware.find((item) => item.id === piece.host);
-  const base = host && host.id !== piece.id ? host : null;
-  if (base && base.group === 'cyberlimbs') return /perna/.test(base.key) ? 'legs' : 'arms';
-  switch (piece.group) {
-    case 'neuralware':
-      return 'neural';
-    case 'cyberoptics':
-      return 'eyes';
-    case 'cyberaudio':
-      return 'ears';
-    case 'internal':
-      return 'internal';
-    case 'external':
-      return 'skin';
-    case 'cyberlimbs':
-      return /perna|pe-/.test(piece.key) ? 'legs' : 'arms';
-    case 'borgware':
-      return 'borg';
-    default:
-      return 'fashion';
+  if (KEY_REGIONS[piece.key]) return KEY_REGIONS[piece.key]!;
+  let root = piece;
+  for (let depth = 0; depth < 5; depth += 1) {
+    const host = sheet.cyberware.find((item) => item.id === root.host);
+    if (!host || host.id === root.id) break;
+    root = host;
   }
+  if (root !== piece) return chromeKeyRegion(root.key, root.group);
+  // Peça solta que pede uma base: o lugar é o da base (o "limb" vale braço ou perna).
+  if (piece.base && piece.base !== 'limb') {
+    const base = chromeKeyRegion(piece.base, piece.group);
+    if (base !== 'other') return base;
+  }
+  return chromeKeyRegion(piece.key, piece.group);
+}
+
+/** Blindagem implantada protege corpo e cabeça (uma SP só para os dois). */
+export const chromeCoversHead = (piece: CyberpunkSheet['cyberware'][number]) => piece.maxSp > 0;
+
+/** Miniaturas de cromo (arquivos `cromo-<nome>.webp` nos assets do site e do app). */
+export const CP_CHROME_THUMBS = [
+  'link-neural',
+  'plugs-interface',
+  'cyberolho',
+  'lentes-mutativas',
+  'blindagem-subdermica',
+  'cyberbraco',
+  'cyberperna',
+  'reflexos',
+  'cyberdeck',
+  'musculo-sintetico',
+  'interno',
+  'moda',
+] as const;
+export type CpChromeThumb = (typeof CP_CHROME_THUMBS)[number];
+const KEY_THUMBS: Readonly<Record<string, CpChromeThumb>> = {
+  'plugs-de-interface': 'plugs-interface',
+  kerenzikov: 'reflexos',
+  sandevistan: 'reflexos',
+  'lentes-de-contato-mutativas': 'lentes-mutativas',
+  'cor-mutativa': 'lentes-mutativas',
+  'enxerto-muscular-e-malha-ossea': 'musculo-sintetico',
+  'frame-linear-implantado-beta': 'musculo-sintetico',
+  'frame-linear-implantado-sigma': 'musculo-sintetico',
+  cyberdeck: 'cyberdeck',
+  'suporte-multi-optico': 'cyberolho',
+  'encaixe-de-ombro-artificial': 'cyberbraco',
+  techcabelo: 'moda',
+};
+const REGION_THUMBS: Readonly<Record<CpBodyRegion, CpChromeThumb>> = {
+  neural: 'link-neural',
+  eyes: 'cyberolho',
+  ears: 'interno',
+  internal: 'interno',
+  skin: 'blindagem-subdermica',
+  arms: 'cyberbraco',
+  legs: 'cyberperna',
+  borg: 'musculo-sintetico',
+  other: 'interno',
+};
+/** Miniatura da peça: a dela, quando tem; senão a da categoria ou da região. */
+export function chromeThumb(
+  sheet: Pick<CyberpunkSheet, 'cyberware'>,
+  piece: CyberpunkSheet['cyberware'][number],
+): CpChromeThumb {
+  if (KEY_THUMBS[piece.key]) return KEY_THUMBS[piece.key]!;
+  if (piece.group === 'fashionware') return 'moda';
+  return REGION_THUMBS[chromeRegion(sheet, piece)];
+}
+
+/**
+ * Contagem por região: cada peça instalada conta 1, opções incluídas. Item em par (um em cada olho,
+ * uma em cada perna) são duas peças na ficha, cada uma com a sua perda, e conta 2.
+ */
+export function chromeCounts(
+  sheet: Pick<CyberpunkSheet, 'cyberware'>,
+): Record<CpBodyRegion, number> {
+  const counts = Object.fromEntries(CP_BODY_REGIONS.map((item) => [item.id, 0])) as Record<
+    CpBodyRegion,
+    number
+  >;
+  for (const piece of sheet.cyberware) counts[chromeRegion(sheet, piece)] += 1;
+  return counts;
 }
 
 /** Estado da peça em uma linha, sem Humanidade (ela só aparece na vista do mestre). */
@@ -737,7 +996,8 @@ export function chromeState(
   return [
     host ? `instalado em ${host.name}` : '',
     piece.gives ? `${used} de ${piece.gives} espaços para opções usados` : '',
-    piece.maxSp ? `proteção ${piece.sp} de ${piece.maxSp}` : '',
+    piece.paired ? 'metade de um par (um de cada lado)' : '',
+    piece.maxSp ? `proteção ${piece.sp} de ${piece.maxSp}, no corpo e na cabeça` : '',
     piece.key === 'sandevistan' ? (piece.active ? 'ligado' : 'desligado') : '',
     piece.weapon ? `arma embutida, dano ${piece.weapon.damage}` : '',
   ]
@@ -747,3 +1007,69 @@ export function chromeState(
 
 export const CP_THERAPY_HELP =
   'Terapia com um especialista para recuperar parte do que o cromo levou. Leva uma semana inteira; a padrão custa 500eb e a extrema 1.000eb e ajuda mais. Ninguém volta a ser quem era sem tirar implantes.';
+
+// --- Abas da ficha (as mesmas no site e no app) ------------------------------------------------------
+
+/**
+ * Cada informação tem uma aba dona; as outras no máximo resumem. Jogo é a tela da mesa; Personagem e
+ * Evolução são o arquivo, fora da partida.
+ */
+export const CP_SHEET_TABS = [
+  { value: 'jogo', label: 'Jogo', hint: 'A tela da mesa: testes, armas, vida, ações e lesões.' },
+  { value: 'pericias', label: 'Perícias', hint: 'Todas as perícias, com o total e a busca.' },
+  {
+    value: 'cromo',
+    label: 'Cromo',
+    hint: 'Cromo é qualquer implante de máquina no corpo. Aqui ele aparece onde fica.',
+  },
+  { value: 'net', label: 'Net', hint: 'Interface, cyberdeck e programas do netrunner.' },
+  {
+    value: 'equipamento',
+    label: 'Equipamento',
+    hint: 'O que você carrega: armas, armadura, itens e dinheiro. A loja abre por um botão.',
+  },
+  {
+    value: 'personagem',
+    label: 'Personagem',
+    hint: 'Quem é: STATs de base, origem, história, aparência e a habilidade do papel.',
+  },
+  { value: 'evolucao', label: 'Evolução', hint: 'Pontos de Melhoria, perícias e posto.' },
+] as const;
+export type CpSheetTab = (typeof CP_SHEET_TABS)[number]['value'];
+/** Abas desta ficha (Net só para quem usa). */
+export const cpSheetTabs = (netrunning: boolean) =>
+  CP_SHEET_TABS.filter((tab) => tab.value !== 'net' || netrunning);
+
+/** Perícias que quase toda cena pede, sempre à mão na tela de Jogo. */
+const QUICK_SKILLS = [
+  'perception',
+  'evasion',
+  'athletics',
+  'stealth',
+  'concentration',
+  'human-perception',
+] as const;
+/** Testes rápidos: as de sempre e as 4 melhores treinadas do personagem. */
+export function quickSkills<
+  T extends { key: string; level: number; total: number; specialty: string },
+>(skills: readonly T[]): T[] {
+  const always = skills.filter(
+    (item) => (QUICK_SKILLS as readonly string[]).includes(item.key) && !item.specialty,
+  );
+  const best = skills
+    .filter((item) => item.level > 0 && !always.includes(item))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 4);
+  return [...always, ...best];
+}
+
+/** O que a peça faz, em uma linha: a primeira frase do texto dela, ou a explicação do grupo. */
+export function chromeSummary(piece: CyberpunkSheet['cyberware'][number]): string {
+  const first =
+    piece.text
+      .replace(/\s+/g, ' ')
+      .trim()
+      .split(/(?<=[.!?])\s/)[0] ?? '';
+  const line = first || cpCyberwareGroupHelp[piece.group] || '';
+  return line.length > 140 ? `${line.slice(0, 137).trimEnd()}…` : line;
+}

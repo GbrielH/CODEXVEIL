@@ -16,6 +16,8 @@ import {
   type AbilityScoreMethod,
   type ClassDefinition,
   type Dnd5eDraft,
+  DND_ABILITY_HELP,
+  DND_TERMS,
 } from '@codexveil/rpg-systems/dnd5e';
 import { Dices, Minus, Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -131,6 +133,14 @@ export function AbilityScoresField({
 
   return (
     <View style={{ gap: spacing[3] }}>
+      <View style={{ gap: spacing[1] }}>
+        {ABILITIES.map((ability) => (
+          <AppText key={ability} variant="small">
+            • {DND_ABILITY_HELP[ability]}
+          </AppText>
+        ))}
+        <AppText variant="small">{DND_TERMS.modifier}</AppText>
+      </View>
       {methods.map((entry) => (
         <OptionCard
           key={entry}

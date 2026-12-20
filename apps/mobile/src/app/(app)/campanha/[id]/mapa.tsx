@@ -12,6 +12,7 @@ import { MapBoard } from '@/components/map/map-board';
 import { IconButton } from '@/components/ui/button';
 import { AppText } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
+import { useCampaignTheme } from '@/components/ui/system-theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
@@ -25,6 +26,7 @@ type MapLayer = { path: string; x: number; y: number; width: number; rotation?: 
 /** Mapa ativo da sessão no app (só jogar): ver a grade e mover o próprio token. */
 export default function CampaignMapScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const theme = useCampaignTheme(id);
   const userId = useUserId();
   const toast = useToast();
   const palette = useDicePalette(id);
@@ -98,7 +100,7 @@ export default function CampaignMapScreen() {
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   if (!data) {
     return (
-      <Screen>
+      <Screen theme={theme}>
         <EmptyState title="Campanha não encontrada" description="Ela não existe ou você não participa dela." />
       </Screen>
     );
@@ -168,7 +170,7 @@ export default function CampaignMapScreen() {
   };
 
   return (
-    <Screen eyebrow={data.campaign.name} title={map?.name ?? 'Mapa'} refreshing={refreshing} onRefresh={reload}>
+    <Screen theme={theme} eyebrow={data.campaign.name} title={map?.name ?? 'Mapa'} refreshing={refreshing} onRefresh={reload}>
       <Stack.Screen options={{ title: 'Mapa' }} />
       {!map ? (
         <EmptyState title="Nenhum mapa ativo" description="Quando o mestre mostrar um mapa da sessão, ele aparece aqui na hora." />

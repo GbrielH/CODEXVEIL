@@ -3,6 +3,9 @@
 import { mirrorHealthResource, saveCharacterSheet, signedMediaUrls } from '@codexveil/database';
 import {
   FORTUNATE_SON_USE,
+  SDS_DRUNK_STATE,
+  SDS_DUEL_HELP,
+  SDS_HAND_RANKING,
   SDS_ABILITIES,
   SDS_ATTRIBUTES,
   SDS_BACKGROUNDS,
@@ -233,7 +236,7 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
       spec.kind === 'background'
         ? resolveTest({
             roll: values[0]!,
-            // Bêbada: −1 nos testes de Antecedente (como no app).
+            // Bêbada: −1 nos testes de Antecedente (SDS_DRUNK_STATE, igual no app).
             bonus: sheet.backgrounds[spec.key] + spec.situation - (sheet.drunk ? 1 : 0),
             target: spec.target,
             forced: spec.forced,
@@ -1082,8 +1085,9 @@ function CombatTab({
                 disabled={!canPlay}
                 onChange={(event) => void save({ ...sheet, drunk: event.target.checked })}
               />
-              Bêbada (+1 na Defesa, −1 nos ataques)
+              {SDS_DRUNK_STATE.label} ({SDS_DRUNK_STATE.effect})
             </label>
+            <p className="text-xs text-fg-muted">{SDS_DRUNK_STATE.note}</p>
             <Button
               size="sm"
               variant="secondary"
@@ -1987,6 +1991,17 @@ function DuelTab({ sheet, save, canPlay, toast }: Shared) {
         As apostas vão das partes menos vitais às mais importantes (cabeça ou coração). A primeira,
         por padrão, é um tiro de desarme no revólver do oponente.
       </p>
+      <details className="mt-3 rounded-lg border border-line p-3 text-sm">
+        <summary className="cursor-pointer font-medium">Como funciona o duelo (mãos do pôquer)</summary>
+        <p className="mt-2 text-fg-muted">{SDS_DUEL_HELP}</p>
+        <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-fg-muted">
+          {SDS_HAND_RANKING.map((hand) => (
+            <li key={hand.name}>
+              <span className="text-fg">{hand.name}</span>: {hand.example}
+            </li>
+          ))}
+        </ol>
+      </details>
 
       {!duel ? (
         <Button className="mt-4" disabled={!canPlay} onClick={start}>

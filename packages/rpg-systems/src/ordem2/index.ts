@@ -27,6 +27,7 @@ import {
   type Ordem2StatBlock,
 } from './system';
 
+export * from './help';
 export * from './books/mission';
 export * from './books/pack';
 export * from './roll';

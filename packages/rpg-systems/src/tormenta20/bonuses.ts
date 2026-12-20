@@ -161,6 +161,19 @@ export interface T20AutomaticBonus {
 const baseName = (name: string) => plainT20(name.replace(/\s*\(.*\)$/, ''));
 
 /** Bônus que valem sempre para esta ficha, cada um com a origem. */
+/**
+ * Furtividade pelo tamanho (livro básico, nas mudanças de tamanho: "Minúsculo (+5 em Furtividade,
+ * –5 em testes de manobra)", "Pequeno (+2…)", "Grande (–2…)", "Enorme (–5…)"). O Colossal não
+ * aparece no texto extraído e fica sem ajuste. Defesa não muda com o tamanho: o "Grande" do Golem
+ * desperto só tira 1 de Destreza (Ameaças de Arton), e isso já entra pela Destreza.
+ */
+const SIZE_STEALTH: Partial<Record<T20Sheet['identity']['size'], { label: string; value: number }>> = {
+  minusculo: { label: 'Minúsculo', value: 5 },
+  pequeno: { label: 'Pequeno', value: 2 },
+  grande: { label: 'Grande', value: -2 },
+  enorme: { label: 'Enorme', value: -5 },
+};
+
 export function t20AutomaticBonuses(sheet: T20Sheet, attributes: Record<T20Attribute, number> = sheet.attributes): T20AutomaticBonus[] {
   const classLevels: Record<string, number> = {};
   for (const entry of sheet.identity.classes) classLevels[plainT20(entry.name)] = (classLevels[plainT20(entry.name)] ?? 0) + entry.level;
@@ -196,6 +209,8 @@ export function t20AutomaticBonuses(sheet: T20Sheet, attributes: Record<T20Attri
     const rule = POWER_RULES[name];
     if (rule) push(sheet.powers.find((power) => baseName(power.name) === name)?.name ?? name, rule(context));
   }
+  const size = SIZE_STEALTH[sheet.identity.size];
+  if (size) push(`Tamanho ${size.label}`, { skills: { furtividade: size.value } });
   for (const power of sheet.powers) {
     const animal = /^familiar \((.+)\)$/.exec(plainT20(power.name))?.[1];
     const rule = animal ? FAMILIAR_RULES[animal] : undefined;

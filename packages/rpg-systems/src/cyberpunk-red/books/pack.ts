@@ -338,8 +338,20 @@ const BOOK_TEXT_FIXES: readonly (readonly [RegExp, string])[] = [
   [/Cybeolho/g, 'Cyberolho'],
   [/Guangue/g, 'Gangue'],
   [/Que Tpos/g, 'Que Tipos'],
-  [/Bolsa feminina Elegante \(sem-teto, irregular, Vagrant\)/g, 'Mendigo Chique (sem-teto, esfarrapado, andarilho)'],
+  [
+    /Bolsa feminina Elegante \(sem-teto, irregular, Vagrant\)/g,
+    'Mendigo Chique (sem-teto, esfarrapado, andarilho)',
+  ],
   [/\bTattoos\b/g, 'Tatuagens'],
+  // Nomes das origens culturais: os mesmos da lista sem livro (CP_CULTURES).
+  [/^America do Norte(?= ·)/g, 'América do Norte'],
+  [/^Oeste Europeu(?= ·)/g, 'Europa Ocidental'],
+  [/^Leste Europeu(?= ·)/g, 'Europa Oriental'],
+  [/^Médio Oriente\/Norte-Africano(?= ·)/g, 'Oriente Médio/Norte da África'],
+  [/^Africa Sub-Sahariana(?= ·)/g, 'África Subsaariana'],
+  [/^Sul da Asia(?= ·)/g, 'Sul da Ásia'],
+  [/^Sudeste da Asia(?= ·)/g, 'Sudeste da Ásia'],
+  [/^Leste da Asia(?= ·)/g, 'Leste da Ásia'],
 ];
 const LANGUAGES: Readonly<Record<string, string>> = {
   'Cantonese Chinese': 'Cantonês',
@@ -380,11 +392,13 @@ const LANGUAGES: Readonly<Record<string, string>> = {
   Mongolian: 'Mongol',
   Hawaiian: 'Havaiano',
   Tahitian: 'Taitiano',
+  Hausa: 'Hauçá',
+  Maori: 'Maori',
+  Filipino: 'Filipino',
+  Khmer: 'Khmer',
+  Bengali: 'Bengali',
 };
-const LANGUAGE_PATTERN = new RegExp(
-  `\\b(${Object.keys(LANGUAGES).join('|')})\\b`,
-  'g',
-);
+const LANGUAGE_PATTERN = new RegExp(`\\b(${Object.keys(LANGUAGES).join('|')})\\b`, 'g');
 export function fixCpBookText(text: string): string {
   let out = text;
   for (const [wrong, right] of BOOK_TEXT_FIXES) out = out.replace(wrong, right);

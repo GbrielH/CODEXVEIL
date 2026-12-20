@@ -32,6 +32,7 @@ export function GearTab({ api }: { api: CpMobileApi }) {
   const confirm = useConfirm();
   const [text, setText] = useState('');
   const [quality, setQuality] = useState<CpQuality>('padrao');
+  const [shopOpen, setShopOpen] = useState(false);
   const cash = Math.min(1_000_000, Math.max(0, Math.trunc(Number(text) || 0)));
   const locked = !canPlay || busy;
   const setWeapon = (index: number, values: Partial<Weapon>) =>
@@ -159,7 +160,7 @@ export function GearTab({ api }: { api: CpMobileApi }) {
 
       <NeonCard
         title="Armadura"
-        description="SP é a proteção: o dano acima dela passa, e cada acerto que fura a armadura tira 1 ponto da SP (ablação). Corpo e cabeça são peças separadas; vale a maior SP de cada local. Blindagem implantada fica em Chrome."
+        description="SP é a proteção: o dano acima dela passa, e cada acerto que fura a armadura tira 1 ponto da SP (ablação). Corpo e cabeça são peças separadas; vale a maior SP de cada local. Blindagem implantada fica na aba Cromo."
       >
         {(['body', 'head'] as const).map((location) => {
           const piece = sheet.armor[location];
@@ -284,55 +285,69 @@ export function GearTab({ api }: { api: CpMobileApi }) {
               : 'Compra descontando do dinheiro (eb = eurodólares). Implantes já ficam instalados; o preço na mente você sente, não vê.'
           }
         >
-          <PickerField
-            label="Qualidade das armas compradas"
-            value={quality}
-            options={qualityOptions}
-            onChange={(value) => setQuality(value as CpQuality)}
+          <Button
+            compact
+            variant={shopOpen ? 'ghost' : 'secondary'}
+            label={shopOpen ? 'Fechar o mercado' : 'Abrir o mercado'}
+            onPress={() => setShopOpen((open) => !open)}
           />
-          <CyberpunkCatalog
-            book={api.book}
-            addLabel="Comprar"
-            disabled={locked}
-            showHumanity={api.showHumanity}
-            limit={sheet.money}
-            onAdd={(line, item) =>
-              void api.run(async () => {
-                if (
-                  line.kind === 'cp_cyberware' &&
-                  !api.showHumanity &&
-                  !(await confirm({
-                    title: `Instalar ${item.name}?`,
-                    message: CP_CHROME_WARNING,
-                    confirmLabel: 'Instalar',
-                  }))
-                )
-                  return;
-                const cost = purchaseCost(api.book, line, quality);
-                if (cost > sheet.money) {
-                  api.notify('warning', 'Dinheiro insuficiente', `${item.name} custa ${eb(cost)}.`);
-                  return;
+          {shopOpen ? (
+            <>
+              <PickerField
+                label="Qualidade das armas compradas"
+                value={quality}
+                options={qualityOptions}
+                onChange={(value) => setQuality(value as CpQuality)}
+              />
+              <CyberpunkCatalog
+                book={api.book}
+                addLabel="Comprar"
+                disabled={locked}
+                showHumanity={api.showHumanity}
+                limit={sheet.money}
+                onAdd={(line, item) =>
+                  void api.run(async () => {
+                    if (
+                      line.kind === 'cp_cyberware' &&
+                      !api.showHumanity &&
+                      !(await confirm({
+                        title: `Instalar ${item.name}?`,
+                        message: CP_CHROME_WARNING,
+                        confirmLabel: 'Instalar',
+                      }))
+                    )
+                      return;
+                    const cost = purchaseCost(api.book, line, quality);
+                    if (cost > sheet.money) {
+                      api.notify(
+                        'warning',
+                        'Dinheiro insuficiente',
+                        `${item.name} custa ${eb(cost)}.`,
+                      );
+                      return;
+                    }
+                    const bought = await buyItem(
+                      line.kind === 'cp_cyberware' ? api.hiddenRoll : api.roll,
+                      sheet,
+                      api.book,
+                      line,
+                      quality,
+                    );
+                    if (!bought || !(await api.update(() => bought.sheet))) return;
+                    api.notify(
+                      'success',
+                      `${item.name}: −${eb(bought.cost)}`,
+                      !bought.humanity
+                        ? undefined
+                        : api.showHumanity
+                          ? `Humanidade −${bought.humanity}.`
+                          : humanitySign(bought.sheet).text,
+                    );
+                  })
                 }
-                const bought = await buyItem(
-                  line.kind === 'cp_cyberware' ? api.hiddenRoll : api.roll,
-                  sheet,
-                  api.book,
-                  line,
-                  quality,
-                );
-                if (!bought || !(await api.update(() => bought.sheet))) return;
-                api.notify(
-                  'success',
-                  `${item.name}: −${eb(bought.cost)}`,
-                  !bought.humanity
-                    ? undefined
-                    : api.showHumanity
-                      ? `Humanidade −${bought.humanity}.`
-                      : humanitySign(bought.sheet).text,
-                );
-              })
-            }
-          />
+              />
+            </>
+          ) : null}
         </NeonCard>
       ) : null}
     </>

@@ -56,6 +56,8 @@ import {
   type T20Skill,
   type T20Step,
   t20RaceOptionAttributeChoice,
+  T20_ATTRIBUTE_NOTE,
+  T20_NO_BOOK,
 } from '@codexveil/rpg-systems/tormenta20';
 import { characterCreateSchema } from '@codexveil/validation';
 import { useRouter } from 'expo-router';
@@ -72,6 +74,7 @@ import {
 import { Field } from '@/components/ui/field';
 import { PickerField } from '@/components/ui/picker';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
+import { MyBooksButton } from '@/components/ui/my-books-link';
 import { Notice } from '@/components/ui/states';
 import { CharacterIcon } from '@/components/creation/character-icon';
 import { ImagePromptCard } from '@/components/creation/image-prompt-card';
@@ -208,15 +211,18 @@ export function T20MobileWizard({
 
   if (available.races.length === 0 || available.classes.length === 0) {
     return (
-      <Notice
-        tone="warning"
-        title="Sem livros do Tormenta20"
-        message={
-          campaign
-            ? 'O mestre ainda não liberou um livro do Tormenta20 nesta campanha.'
-            : 'Importe o livro do Tormenta20 em Meus livros (no site) para criar um personagem.'
-        }
-      />
+      <View style={{ gap: spacing[3], padding: spacing[4] }}>
+        <Notice
+          tone="warning"
+          title="Sem livros do Tormenta20"
+          message={
+            campaign
+              ? 'O mestre ainda não liberou um livro do Tormenta20 nesta campanha.'
+              : `${T20_NO_BOOK} "Meus livros" fica no site.`
+          }
+        />
+        {campaign ? null : <MyBooksButton />}
+      </View>
     );
   }
 
@@ -343,7 +349,10 @@ export function T20MobileWizard({
                 Só o conteúdo dos livros marcados aparece na criação.
               </AppText>
               {sources.length === 0 ? (
-                <AppText variant="small">Nenhum livro de Tormenta20 importado.</AppText>
+                <>
+                  <AppText variant="small">Nenhum livro de Tormenta20 importado.</AppText>
+                  <MyBooksButton />
+                </>
               ) : null}
               {sources.map((source) => (
                 <CheckRow
@@ -366,6 +375,7 @@ export function T20MobileWizard({
 
       {step === 'atributos' ? (
         <View style={{ gap: spacing[3] }}>
+          <Notice title="Atributo = modificador" message={T20_ATTRIBUTE_NOTE} />
           {methods.length > 1 ? (
             <ChipRow>
               <Chip

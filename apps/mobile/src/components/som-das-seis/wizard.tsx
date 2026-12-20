@@ -10,20 +10,33 @@ import {
   SDS_BACKGROUNDS,
   SDS_CREATION_ABILITIES,
   SDS_CREATION_ATTRIBUTE_POINTS,
+  SDS_HOUSE_RULES,
   SDS_MANEUVERS,
   SDS_MAX_BACKGROUND_AT_LEVEL_1,
   SDS_MAX_SCORE,
+  SDS_MOUNT_POINTS,
+  SDS_SHOP,
+  SDS_START_MONEY_CENTS,
+  SDS_WEAPONS,
   createDefaultSdsSheet,
   creationIssues,
   defaultRandom,
   hpRollFromD6,
+  mountLifeRollFromD6,
+  sdsApplyCart,
   sdsAttributeHints,
   sdsAttributeLabels,
   sdsBackgroundLabels,
+  sdsCartCents,
+  sdsCartChangeAllowed,
   sdsDefaultResources,
   sdsDerived,
+  sdsShopCategoryLabels,
   tormentText,
+  type SdsCart,
+  type SdsShopCategory,
   type SdsSheet,
+  SDS_TERMS,
 } from '@codexveil/rpg-systems/som-das-seis';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -34,19 +47,24 @@ import {
   answersFor,
 } from '@/components/characters/creation-answers';
 import { Button } from '@/components/ui/button';
-import { Chip } from '@/components/ui/controls';
+import { Chip, CheckRow } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
 import { AppText, Card } from '@/components/ui/primitives';
+import { Segmented } from '@/components/ui/segmented';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
 import { pickImage, type PickedImage } from '@/lib/images';
 import { getSupabase } from '@/lib/supabase';
 import { colors, spacing } from '@/lib/theme';
 
+const SHOP_CATEGORIES = Object.keys(sdsShopCategoryLabels) as SdsShopCategory[];
+const money = (cents: number) =>
+  `$${(cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: cents % 100 ? 2 : 0 })}`;
+
 /**
- * Criação de personagem de O Som das Seis no app: atributos, PV (1d6+2 por Físico), Antecedentes,
- * 2 habilidades e o Tormento. Compras, montaria e armas ficam para a ficha (site ou app); o
- * dinheiro inicial ($150) entra intacto.
+ * Criação de personagem de O Som das Seis no app, na mesma ordem do site: atributos, PV (1d6+2 por
+ * Físico), Antecedentes, 2 habilidades, Tormento, compras com os $150 (armas e loja) e a montaria.
+ * A ficha final sai de `sdsApplyCart`, a mesma função do site.
  */
 export function SomDasSeisMobileWizard({
   campaign,
@@ -63,9 +81,27 @@ export function SomDasSeisMobileWizard({
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<Extract<PickedImage, { ok: true }> | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [cart, setCart] = useState<SdsCart>({ items: {}, weapons: {}, horse: 0 });
+  const [shopTab, setShopTab] = useState<SdsShopCategory>(SHOP_CATEGORIES[0]!);
+  const [shopError, setShopError] = useState<string | null>(null);
   const questions = campaign?.questions ?? [];
-  const derived = sdsDerived(sheet, backgroundPoints);
-  const issues = creationIssues(sheet, { backgroundPoints });
+  const currentCart: SdsCart = { ...cart, horse: sheet.mount.has ? cart.horse : 0 };
+  const spentCents = sdsCartCents(currentCart);
+  /** Só aceita a compra se couber nos $150; senão avisa na hora. */
+  const changeCart = (next: Partial<SdsCart>) => {
+    const after = { ...currentCart, ...next };
+    if (!sdsCartChangeAllowed(currentCart, after)) {
+      setShopError(
+        `Não dá: o total ficaria ${money(sdsCartCents(after))}, acima dos $150. Tire algo antes.`,
+      );
+      return;
+    }
+    setShopError(null);
+    setCart({ ...cart, ...next });
+  };
+  const finalSheet = sdsApplyCart(sheet, currentCart, backgroundPoints);
+  const derived = sdsDerived(finalSheet, backgroundPoints);
+  const issues = creationIssues(finalSheet, { backgroundPoints });
 
   const setAttribute = (key: (typeof SDS_ATTRIBUTES)[number], value: number) => {
     const attributes = { ...sheet.attributes, [key]: value };
@@ -104,8 +140,8 @@ export function SomDasSeisMobileWizard({
         name: name.trim(),
         systemId: 'som-das-seis',
         campaignId: campaign?.id ?? null,
-        sheet,
-        resources: sdsDefaultResources(sheet),
+        sheet: finalSheet,
+        resources: sdsDefaultResources(finalSheet),
         ...(campaign ? { answers: answersFor(questions, answers) } : {}),
       });
       if (photo) {
@@ -174,6 +210,14 @@ export function SomDasSeisMobileWizard({
         {campaign ? `Campanha: ${campaign.name}` : 'Ficha pessoal · O Som das Seis'}
       </AppText>
       <AppText variant="title">Nova personagem</AppText>
+      <AppText variant="small">
+        Todas começam com 6 PV, Defesa 5, Iniciativa 1, 1 ação em combate e $150 no bolso.
+      </AppText>
+      {Object.values(SDS_TERMS).map((term) => (
+        <AppText key={term} variant="small">
+          • {term}
+        </AppText>
+      ))}
       <Card>
         <Field label="Nome" value={name} onChangeText={setName} maxLength={80} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[3] }}>
@@ -291,23 +335,27 @@ export function SomDasSeisMobileWizard({
                 disabled={!entry && full}
                 onPress={() => toggleAbility(ability.key)}
               />
-              {entry ? <AppText variant="small">{ability.summary}</AppText> : null}
+              {/* A descrição aparece antes de escolher, como no site. */}
+              <AppText variant="small">{ability.summary}</AppText>
               {entry && ability.repeatable ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                <View style={{ gap: 6 }}>
+                  <AppText variant="small">Escolha a manobra:</AppText>
                   {SDS_MANEUVERS.map((maneuver) => (
-                    <Chip
-                      key={maneuver.key}
-                      label={maneuver.name}
-                      selected={entry.maneuver === maneuver.key}
-                      onPress={() =>
-                        setSheet({
-                          ...sheet,
-                          abilities: sheet.abilities.map((item) =>
-                            item.key === ability.key ? { ...item, maneuver: maneuver.key } : item,
-                          ),
-                        })
-                      }
-                    />
+                    <View key={maneuver.key} style={{ gap: 2 }}>
+                      <Chip
+                        label={maneuver.name}
+                        selected={entry.maneuver === maneuver.key}
+                        onPress={() =>
+                          setSheet({
+                            ...sheet,
+                            abilities: sheet.abilities.map((item) =>
+                              item.key === ability.key ? { ...item, maneuver: maneuver.key } : item,
+                            ),
+                          })
+                        }
+                      />
+                      <AppText variant="small">{maneuver.text}</AppText>
+                    </View>
                   ))}
                 </View>
               ) : null}
@@ -329,9 +377,197 @@ export function SomDasSeisMobileWizard({
       </Card>
 
       <Card>
-        <AppText variant="muted">
-          Dinheiro inicial: $150. Compras, armas e montaria você faz depois, na ficha.
+        <AppText variant="heading">
+          Equipamento · sobra {money(SDS_START_MONEY_CENTS - spentCents)} de $150
         </AppText>
+        <AppText variant="small">
+          Gaste os $150 iniciais aqui ou guarde. O que sobrar vira dinheiro na ficha.
+        </AppText>
+        {shopError ? (
+          <AppText style={{ color: colors.danger }} accessibilityLiveRegion="polite">
+            {shopError}
+          </AppText>
+        ) : null}
+        <AppText variant="eyebrow">Armas</AppText>
+        {SDS_WEAPONS.map((weapon) => (
+          <View key={weapon.key} style={{ gap: 2 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <AppText style={{ flex: 1 }}>
+                {weapon.name} · ${weapon.price}
+              </AppText>
+              {stepper(
+                cart.weapons[weapon.key] ?? 0,
+                (value) => changeCart({ weapons: { ...cart.weapons, [weapon.key]: value } }),
+                9,
+              )}
+            </View>
+            <AppText variant="small">
+              Dano {weapon.damage}
+              {weapon.farDamage ? ` perto / ${weapon.farDamage} longe` : ''}
+              {weapon.area ? ' / área' : ''} ·{' '}
+              {weapon.ammoText ?? (weapon.ammo ? `${weapon.ammo} balas` : 'sem munição')} · recarga{' '}
+              {weapon.reload === 'turn'
+                ? '1 turno'
+                : weapon.reload
+                  ? `${weapon.reload} ações`
+                  : '—'}
+              {weapon.notes ? ` (${weapon.notes})` : ''}
+            </AppText>
+          </View>
+        ))}
+        <AppText variant="eyebrow">Loja</AppText>
+        <Segmented
+          value={shopTab}
+          options={SHOP_CATEGORIES.map((category) => ({
+            value: category,
+            label: sdsShopCategoryLabels[category].split(' (')[0]!,
+          }))}
+          onChange={setShopTab}
+          accessibilityLabel="Seções da loja"
+        />
+        {SDS_SHOP.filter((item) => item.category === shopTab).map((item) => (
+          <View key={item.name} style={{ gap: 2 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <AppText style={{ flex: 1 }}>
+                {item.name} ·{' '}
+                {item.price !== null ? money(Math.round(item.price * 100)) : item.priceText}
+              </AppText>
+              {item.price !== null ? (
+                stepper(
+                  cart.items[item.name] ?? 0,
+                  (value) => changeCart({ items: { ...cart.items, [item.name]: value } }),
+                  20,
+                )
+              ) : (
+                <AppText variant="small">combine com a Juíza</AppText>
+              )}
+            </View>
+            {item.effect ? <AppText variant="small">{item.effect}</AppText> : null}
+          </View>
+        ))}
+      </Card>
+
+      <Card>
+        <CheckRow
+          label="Montaria (opcional)"
+          checked={sheet.mount.has}
+          onChange={(has) => setSheet({ ...sheet, mount: { ...sheet.mount, has } })}
+        />
+        {sheet.mount.has ? (
+          <>
+            <AppText variant="small">
+              A foto do cavalo você envia depois de criar, na ficha, aba Montaria e bolsa.
+            </AppText>
+            <Field
+              label="Nome (Fidelidade 1: ele sabe quando você fala com ele)"
+              value={sheet.mount.name}
+              maxLength={80}
+              onChangeText={(mountName) =>
+                setSheet({ ...sheet, mount: { ...sheet.mount, name: mountName } })
+              }
+            />
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <AppText style={{ flex: 1 }}>Preço pago ($10 a $500, combine com a Juíza)</AppText>
+              {stepper(cart.horse, (value) => changeCart({ horse: value }), 500)}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+              {[10, 50, 100].map((step) => (
+                <Button
+                  key={step}
+                  compact
+                  variant="ghost"
+                  label={`+$${step}`}
+                  onPress={() => changeCart({ horse: Math.min(500, cart.horse + step) })}
+                />
+              ))}
+              <Button
+                compact
+                variant="ghost"
+                label="Zerar"
+                onPress={() => changeCart({ horse: 0 })}
+              />
+            </View>
+            <AppText>
+              Distribua {SDS_MOUNT_POINTS} pontos ({sheet.mount.potencia + sheet.mount.vigor}/
+              {SDS_MOUNT_POINTS})
+            </AppText>
+            {(['potencia', 'vigor'] as const).map((key) => (
+              <View
+                key={key}
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <AppText>{key === 'potencia' ? 'Potência' : 'Vigor'}</AppText>
+                {stepper(
+                  sheet.mount[key],
+                  (value) => {
+                    const other = key === 'potencia' ? sheet.mount.vigor : sheet.mount.potencia;
+                    if (value + other > SDS_MOUNT_POINTS) return;
+                    setSheet({
+                      ...sheet,
+                      mount: {
+                        ...sheet.mount,
+                        [key]: value,
+                        lifeRolls:
+                          key === 'vigor'
+                            ? sheet.mount.lifeRolls.slice(0, value)
+                            : sheet.mount.lifeRolls,
+                      },
+                    });
+                  },
+                  3,
+                )}
+              </View>
+            ))}
+            <AppText variant="small">
+              Vida (1d6+6 por Vigor):{' '}
+              {sheet.mount.lifeRolls.length
+                ? `${sheet.mount.lifeRolls.join(' + ')} = ${sheet.mount.lifeRolls.reduce((a, b) => a + b, 0)}`
+                : '—'}{' '}
+              · Defesa {5 + sheet.mount.vigor} · Dano {6 + sheet.mount.potencia}
+            </AppText>
+            {sheet.mount.vigor > 0 ? (
+              <Button
+                compact
+                variant="secondary"
+                label="Rolar vida"
+                onPress={() =>
+                  setSheet({
+                    ...sheet,
+                    mount: {
+                      ...sheet.mount,
+                      lifeRolls: Array.from({ length: sheet.mount.vigor }, () =>
+                        mountLifeRollFromD6(defaultRandom(6)),
+                      ),
+                    },
+                  })
+                }
+              />
+            ) : null}
+            <AppText variant="small">Regra da casa: {SDS_HOUSE_RULES.mount}</AppText>
+          </>
+        ) : null}
       </Card>
 
       <CreationAnswersCard questions={questions} values={answers} onChange={setAnswers} />

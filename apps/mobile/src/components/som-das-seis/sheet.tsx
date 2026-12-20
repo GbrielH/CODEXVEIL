@@ -76,6 +76,9 @@ import {
   type SdsCard,
   type SdsSheet,
   type SdsWeaponEntry,
+  SDS_DRUNK_STATE,
+  SDS_DUEL_HELP,
+  SDS_HAND_RANKING,
 } from '@codexveil/rpg-systems/som-das-seis';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image, ScrollView, View } from 'react-native';
@@ -516,7 +519,7 @@ function PlayTab({
           />
           <Chip
             role="checkbox"
-            label="Bêbado (−1 nos testes)"
+            label={`${SDS_DRUNK_STATE.label} (${SDS_DRUNK_STATE.effect})`}
             selected={sheet.drunk}
             disabled={!canEditPlay}
             onPress={() => void save({ ...sheet, drunk: !sheet.drunk })}
@@ -964,6 +967,13 @@ function DuelTab({ sheet, save, canEditPlay }: Shared) {
         Poker Texas Hold’em: 2 cartas para cada duelista e 5 na mesa. A Juíza decide o momento do
         duelo. As apostas vão das partes menos vitais às mais importantes.
       </AppText>
+      <AppText variant="small">{SDS_DUEL_HELP}</AppText>
+      <AppText variant="small">Da mão mais forte para a mais fraca:</AppText>
+      {SDS_HAND_RANKING.map((hand, index) => (
+        <AppText key={hand.name} variant="small">
+          {index + 1}. {hand.name}: {hand.example}
+        </AppText>
+      ))}
       {!duel ? (
         <>
           <Field label="Oponente" value={opponent} onChangeText={setOpponent} maxLength={120} />

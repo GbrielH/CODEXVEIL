@@ -13,6 +13,7 @@ export type {
 } from './types';
 export {
   DEFAULT_SYSTEM_ID,
+  SYSTEM_DESCRIPTIONS,
   SYSTEM_IDS,
   findSystem,
   getSystem,

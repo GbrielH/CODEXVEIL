@@ -7,6 +7,7 @@ import {
   ORDEM2_PROFILES,
   ORDEM2_SETTINGS,
   ORDEM2_TIERS,
+  ORDEM2_TERMS,
   ordem2AttributeDescriptions,
   ordem2AttributeLabels,
   ordem2EquipmentKindLabels,
@@ -200,6 +201,7 @@ export function Ordem2StatsEditor({
                   <span className="ml-1 text-xs text-fg-muted">
                     ({ordem2AttributeLabels[skill.attribute]})
                   </span>
+                  <span className="block text-xs text-fg-muted">{skill.description}</span>
                 </span>
                 <DieSelect
                   id={`${id}-skill-${skill.key}`}
@@ -435,6 +437,7 @@ export function Ordem2GearEditor({
               disabled={disabled}
               maxLength={80}
               placeholder="RA+3"
+              hint={ORDEM2_TERMS.ra}
               onChange={(event) =>
                 onChange({
                   ...sheet,

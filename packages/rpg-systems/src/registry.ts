@@ -24,6 +24,18 @@ export type SystemId = (typeof SYSTEM_IDS)[number];
 
 export const DEFAULT_SYSTEM_ID: SystemId = 'dnd5e';
 
+/** Uma linha sobre cada sistema, para o seletor (igual no site e no app). */
+export const SYSTEM_DESCRIPTIONS: Record<SystemId, string> = {
+  dnd5e: 'Dungeons & Dragons 5ª edição (SRD e os seus livros).',
+  tormenta20: 'O RPG de fantasia brasileiro, com os livros importados.',
+  assimilacao: 'Horror e sobrevivência num mundo tomado pela Assimilação.',
+  'triangle-agency': 'Agentes corporativos, Anomalias e alterações retrocausais da Realidade.',
+  ordem2: 'Agentes da Ordo Realitas contra o paranormal (playtests do Ordem Paranormal 2).',
+  'cyberpunk-red':
+    'Mercenários com implantes cibernéticos num futuro sombrio, com o livro importado.',
+  'som-das-seis': 'Faroeste com Cartas de Sina e duelos de pôquer (Ramon Mineiro, CC BY-SA 4.0).',
+};
+
 const systems: Record<SystemId, RpgSystem> = {
   dnd5e: dnd5eSystem,
   tormenta20: tormenta20System,

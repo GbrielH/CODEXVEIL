@@ -40,6 +40,8 @@ import {
   restDay,
   roleAbilityIssues,
   rollLifepath,
+  missingLifepath,
+  answerLifepath,
   skillPointsSpent,
   skillValue,
   soloEffect,
@@ -468,7 +470,9 @@ describe('criação', () => {
     creation = {
       ...creation,
       rows: creation.rows.map(() => 2),
+      origin: 'América Central/Sul',
       language: 'Português',
+      lifepath: { 'geral-1': 0 },
       picks: { ...creation.picks, weapons: [1] },
       skills: creation.skills.map((item) =>
         item.skill === 'science' ? { ...item, specialty: 'Química' } : item,
@@ -479,6 +483,14 @@ describe('criação', () => {
       },
     };
     expect(creationIssues(creation, book, rules)).toEqual([]);
+    // Origem e idioma só da lista, e a história inteira respondida.
+    const messages = (values: Partial<typeof creation>) =>
+      creationIssues({ ...creation, ...values }, book, rules).map((issue) => issue.message);
+    expect(messages({ origin: 'Marte' })).toContain('A origem cultural precisa ser uma da lista.');
+    expect(messages({ language: 'Japonês' })).toContain(
+      'O idioma precisa ser um dos falados em América Central/Sul.',
+    );
+    expect(messages({ lifepath: {} })).toContain('Faltam 1 pergunta da história: Origem.');
     const sheet = cyberpunkSheetSchema.parse(buildCyberpunkSheet(creation, book));
     expect(sheet.stats.emp).toBe(5);
     expect(sheet.humanity.current).toBe(41);
@@ -548,5 +560,16 @@ describe('criação', () => {
     expect(rolled.lifepath).toEqual({ 'geral-1': 1 });
     expect(rollLifepath(rolled, book, () => 1).lifepath).toEqual({ 'geral-1': 1 });
     expect(buildCyberpunkSheet(rolled, book).lifepath).toEqual([{ title: 'Origem', text: 'B' }]);
+  });
+
+  it('a ficha pronta mostra as perguntas sem resposta e deixa responder', () => {
+    const creation = chooseBasis(createCpCreation('rato'), book, { role: 'solo' });
+    const sheet = buildCyberpunkSheet(creation, book);
+    expect(missingLifepath(sheet, book).map((table) => table.name)).toEqual(['Origem']);
+    const answered = answerLifepath(sheet, 'Origem', 'B');
+    expect(missingLifepath(answered, book)).toEqual([]);
+    expect(answerLifepath(answered, 'Origem', 'A').lifepath).toEqual([
+      { title: 'Origem', text: 'A' },
+    ]);
   });
 });

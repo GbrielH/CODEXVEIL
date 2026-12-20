@@ -4,6 +4,7 @@ import {
   addAbility,
   fateReduceDamage,
   formatBreakdown,
+  sdsApplyCart,
   sdsCanAfford,
   sdsCartChangeAllowed,
   sdsCartCents,
@@ -432,6 +433,26 @@ describe('compras da criação', () => {
     expect(sdsCartChangeAllowed(empty, over)).toBe(false);
     expect(sdsCartChangeAllowed(empty, { ...empty, horse: 150 })).toBe(true);
     expect(sdsCartChangeAllowed(over, empty)).toBe(true);
+  });
+
+  it('a ficha final da criação junta as compras (mesma função no site e no app)', () => {
+    const revolver = SDS_WEAPONS.find((weapon) => weapon.key === 'revolver')!;
+    const base = parseSdsSheet({
+      mount: { has: true, name: 'Poeira', vigor: 2, lifeRolls: [8, 9] },
+    });
+    const sheet = sdsApplyCart(
+      base,
+      { items: { Corda: 1 }, weapons: { revolver: 1 }, horse: 40 },
+      4,
+    );
+    expect(sheet.weapons).toHaveLength(1);
+    expect(sheet.weapons[0]).toMatchObject({ key: 'revolver', loaded: revolver.ammo ?? 0 });
+    expect(sheet.mount).toMatchObject({ life: 17, loyalty: 1 });
+    expect(sheet.moneyCents).toBe(
+      15000 - sdsCartCents({ items: { Corda: 1 }, weapons: { revolver: 1 }, horse: 40 }),
+    );
+    const noHorse = sdsApplyCart({ ...base, mount: { ...base.mount, has: false } }, empty, 4);
+    expect(noHorse.mount).toMatchObject({ vigor: 0, life: 0, lifeRolls: [] });
   });
 
   it('compra na ficha só com dinheiro suficiente', () => {

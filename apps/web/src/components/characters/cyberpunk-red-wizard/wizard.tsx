@@ -8,12 +8,11 @@ import {
   CP_ESSENTIALS,
   CP_HOME_HELP,
   CP_LANGUAGE_HELP,
-  CP_LANGUAGE_SUGGESTIONS,
   CP_LIFEPATH_INTRO,
   CP_LIFEPATH_ROLL_WARNING,
   CP_METHODS,
+  CP_NO_LEVEL,
   CP_MEDTECH_OPTIONS,
-  CP_ORIGIN_SUGGESTIONS,
   CP_RECOMMENDED_METHOD,
   CP_RESET_NOTICE,
   CP_SKILLS,
@@ -30,6 +29,7 @@ import {
   buildCyberpunkSheet,
   chooseBasis,
   computeCyberpunkDerived,
+  cpCultures,
   cpMethodHelp,
   cpMethodLabels,
   cpRoleHelp,
@@ -45,6 +45,7 @@ import {
   creationBudget,
   creationIssues,
   creationStats,
+  cultureLanguages,
   findCpSkill,
   findOffer,
   findRole,
@@ -171,42 +172,6 @@ function Counter({ spent, total, unit }: { spent: number; total: number; unit: s
   );
 }
 
-/** Botões de sugestão que preenchem um campo de texto. */
-function Chips({
-  label,
-  items,
-  value,
-  onPick,
-}: {
-  label: string;
-  items: readonly string[];
-  value: string;
-  onPick: (value: string) => void;
-}) {
-  if (!items.length) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="text-xs text-fg-muted">{label}</span>
-      {items.map((item) => (
-        <button
-          key={item}
-          type="button"
-          aria-pressed={value === item}
-          onClick={() => onPick(item)}
-          className={cx(
-            'rounded-full border px-2.5 py-1 text-xs transition-colors',
-            value === item
-              ? 'border-wine-400 bg-hover text-fg'
-              : 'border-line text-fg-secondary hover:border-line-strong hover:text-fg',
-          )}
-        >
-          {item}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** Criação do Cyberpunk RED: os três métodos do livro, explicados para quem nunca jogou. */
 export function CyberpunkCreationWizard({
   campaign,
@@ -265,9 +230,8 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   const ready = issues.length === 0 && Boolean(name.trim()) && answersComplete(questions, answers);
   const tables = lifepathTables(creation, book);
   const cultureTable = tables.find((table) => isCultureTable(table.key));
-  const culture = cultureTable
-    ? splitCulture(cultureTable.data.options[creation.lifepath[cultureTable.key] ?? -1]?.text ?? '')
-    : null;
+  const cultures = cpCultures(tables);
+  const originLanguages = cultureLanguages(cultures, creation.origin);
   const lifepathText = (pattern: RegExp) => {
     const table = tables.find((item) => pattern.test(item.key));
     return table ? (table.data.options[creation.lifepath[table.key] ?? -1]?.text ?? '') : '';
@@ -555,51 +519,64 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         position === index ? { ...item, ...values } : item,
       ),
     });
+  /** Origem escolhida: o idioma só fica se for falado nela, e a pergunta da história acompanha. */
   const pickOrigin = (region: string) => {
     const lifepath = { ...creation.lifepath };
     const index = cultureTable?.data.options.findIndex(
       (option) => splitCulture(option.text).region === region,
     );
     if (cultureTable && index !== undefined && index >= 0) lifepath[cultureTable.key] = index;
-    patch({ origin: region, lifepath });
+    else if (cultureTable && !region) delete lifepath[cultureTable.key];
+    const keep = cultureLanguages(cultures, region).includes(creation.language);
+    patch({ origin: region, lifepath, language: keep ? creation.language : '' });
   };
-  const regions = cultureTable
-    ? cultureTable.data.options.map((option) => splitCulture(option.text).region)
-    : [...CP_ORIGIN_SUGGESTIONS];
   const extra = findCpSkill(extraSkill);
   const skillsStep = (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-fg-secondary">{CP_SKILL_HELP_INTRO}</p>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-2">
-          <TextField
+          <SelectField
             id={`${id}-origin`}
             label="Origem cultural"
-            value={creation.origin}
-            maxLength={200}
-            placeholder="Ex.: Sul-americana"
-            hint="De que parte do mundo vem você ou a sua família. Só história."
-            onChange={(event) => patch({ origin: event.target.value })}
-          />
-          <Chips label="Sugestões:" items={regions} value={creation.origin} onPick={pickOrigin} />
+            required
+            value={cultures.some((item) => item.region === creation.origin) ? creation.origin : ''}
+            hint="De que parte do mundo vem você ou a sua família. Define os idiomas que você pode escolher."
+            onChange={(event) => pickOrigin(event.target.value)}
+          >
+            <option value="" disabled>
+              Escolha uma região
+            </option>
+            {cultures.map((item) => (
+              <option key={item.region} value={item.region}>
+                {item.region}
+              </option>
+            ))}
+          </SelectField>
         </div>
         <div className="flex flex-col gap-2">
-          <TextField
+          <SelectField
             id={`${id}-language`}
             label="Idioma da sua origem"
             required
-            value={creation.language}
-            maxLength={80}
-            placeholder="Ex.: Português"
-            hint={CP_LANGUAGE_HELP}
+            disabled={!originLanguages.length}
+            value={originLanguages.includes(creation.language) ? creation.language : ''}
+            hint={
+              originLanguages.length
+                ? CP_LANGUAGE_HELP
+                : 'Escolha a origem primeiro: os idiomas vêm dela.'
+            }
             onChange={(event) => patch({ language: event.target.value })}
-          />
-          <Chips
-            label={culture?.languages.length ? 'Da sua origem:' : 'Comuns:'}
-            items={culture?.languages.length ? culture.languages : CP_LANGUAGE_SUGGESTIONS}
-            value={creation.language}
-            onPick={(language) => patch({ language })}
-          />
+          >
+            <option value="" disabled>
+              {originLanguages.length ? 'Escolha um idioma' : 'Escolha a origem antes'}
+            </option>
+            {originLanguages.map((language) => (
+              <option key={language} value={language}>
+                {language}
+              </option>
+            ))}
+          </SelectField>
         </div>
       </div>
       <p className="text-xs text-fg-muted">{CP_HOME_HELP}</p>
@@ -760,7 +737,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
               <span className="block text-xs text-fg-muted">{cpSoloHelp[option]}</span>
             </span>
             <span className="flex items-center gap-2">
-              <span className="text-xs text-fg-muted">nível</span>
+              <span className="text-xs text-fg-muted">grau</span>
               <Stepper
                 label={cpSoloLabels[option].name}
                 value={level}
@@ -806,8 +783,9 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     <div className="flex flex-col gap-4">
       <p className="text-sm text-fg-secondary">
         Todo papel tem uma habilidade só dele. Você começa no <strong>posto {rank}</strong>: o posto
-        é o nível da habilidade e sobe com Pontos de Melhoria ao longo da campanha.
+        é a força da habilidade e sobe com Pontos de Melhoria ao longo da campanha.
       </p>
+      <p className="text-xs text-fg-muted">{CP_NO_LEVEL}</p>
       <Alert tone="info" title={cpRoleLabels[creation.role].ability}>
         {cpRoleHelp[creation.role].ability}
       </Alert>
@@ -815,7 +793,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         <>
           <CpGlossary terms={['round', 'action', 'initiative', 'fumble']} />
           <p className="text-sm text-fg-secondary">
-            Escolha níveis nas opções abaixo. Cada opção diz quanto custa um nível; a soma não pode
+            Escolha graus nas opções abaixo. Cada opção diz quanto custa cada grau; a soma não pode
             passar de {rank} pontos.
           </p>
           {ability ? <Counter spent={ability.spent} total={ability.total} unit="pontos" /> : null}
@@ -1073,7 +1051,10 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       table && isCultureTable(key) && index >= 0
         ? splitCulture(table.data.options[index]?.text ?? '').region
         : null;
-    patch({ lifepath, ...(region ? { origin: region } : {}) });
+    if (region) {
+      const keep = cultureLanguages(cultures, region).includes(creation.language);
+      patch({ lifepath, origin: region, language: keep ? creation.language : '' });
+    } else patch({ lifepath });
   };
   const rollOne = (key: string) => {
     const table = tables.find((item) => item.key === key);
@@ -1087,7 +1068,9 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   const lifepathStep = (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-fg-secondary">{CP_LIFEPATH_INTRO}</p>
-      <p className="text-xs text-fg-muted">{CP_LIFEPATH_ROLL_WARNING}</p>
+      <p className="text-xs text-fg-muted">
+        {CP_LIFEPATH_ROLL_WARNING} Todas as perguntas são obrigatórias (*): escolha ou sorteie.
+      </p>
       <div className="flex flex-wrap gap-2">
         <Button
           variant="secondary"
@@ -1103,7 +1086,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             change(region && !creation.origin ? { ...next, origin: region } : next);
           }}
         >
-          Sortear as perguntas vazias
+          Rolar o que falta
         </Button>
         <Button
           variant="ghost"
@@ -1132,11 +1115,14 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                       <SelectField
                         id={`${id}-life-${table.key}`}
                         label={lifepathLabel(table)}
+                        required
                         value={String(creation.lifepath[table.key] ?? -1)}
                         fieldClassName="min-w-0 flex-1"
                         onChange={(event) => setLife(table.key, Number(event.target.value))}
                       >
-                        <option value="-1">Em branco</option>
+                        <option value="-1" disabled>
+                          Escolha ou sorteie
+                        </option>
                         {table.data.options.map((option, index) => (
                           <option key={index} value={index}>
                             {option.text.length > 70 ? `${option.text.slice(0, 68)}…` : option.text}

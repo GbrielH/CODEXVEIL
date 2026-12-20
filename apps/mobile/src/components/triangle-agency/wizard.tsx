@@ -4,10 +4,15 @@ import {
   TRIANGLE_COMPETENCIES,
   TRIANGLE_QUALITIES,
   TRIANGLE_REALITIES,
+  TRIANGLE_TERMS,
   creationIssues,
   createDefaultTriangleAgencySheet,
   triangleAgencyDefaultResources,
+  triangleAnomalyHelp,
+  triangleCompetencyHelp,
+  triangleQualityHelp,
   triangleQualityLabels,
+  triangleRealityHelp,
   type TriangleAgencySheet,
 } from '@codexveil/rpg-systems/triangle-agency';
 import { router } from 'expo-router';
@@ -98,6 +103,7 @@ export function TriangleAgencyMobileWizard({
         {campaign ? `Campanha: ${campaign.name}` : 'Ficha pessoal · Triangle Agency'}
       </AppText>
       <AppText variant="title">Integração do Agente</AppText>
+      <AppText variant="muted">{TRIANGLE_TERMS.arc}</AppText>
       <Card>
         <Field label="Nome do Agente" value={name} onChangeText={setName} maxLength={80} />
         <Field
@@ -110,23 +116,31 @@ export function TriangleAgencyMobileWizard({
       </Card>
       {(
         [
-          ['Anomalia', 'anomaly', TRIANGLE_ANOMALIES],
-          ['Realidade', 'reality', TRIANGLE_REALITIES],
-          ['Competência', 'competency', TRIANGLE_COMPETENCIES],
+          ['Anomalia', 'anomaly', TRIANGLE_ANOMALIES, triangleAnomalyHelp, TRIANGLE_TERMS.anomaly],
+          ['Realidade', 'reality', TRIANGLE_REALITIES, triangleRealityHelp, TRIANGLE_TERMS.reality],
+          [
+            'Competência',
+            'competency',
+            TRIANGLE_COMPETENCIES,
+            triangleCompetencyHelp,
+            TRIANGLE_TERMS.competency,
+          ],
         ] as const
-      ).map(([label, field, values]) => (
+      ).map(([label, field, values, help, intro]) => (
         <Card key={field}>
           <AppText variant="heading">{label}</AppText>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] }}>
-            {values.map((value) => (
+          <AppText variant="small">{intro}</AppText>
+          {/* A descrição de cada opção aparece antes de escolher, como no site. */}
+          {values.map((value) => (
+            <View key={value} style={{ gap: 2 }}>
               <Chip
-                key={value}
                 label={value}
                 selected={sheet.arc[field] === value}
                 onPress={() => choose(field, value)}
               />
-            ))}
-          </View>
+              <AppText variant="small">{(help as Record<string, string>)[value]}</AppText>
+            </View>
+          ))}
         </Card>
       ))}
       <Card>
@@ -169,6 +183,9 @@ export function TriangleAgencyMobileWizard({
       </Card>
       <Card>
         <AppText variant="heading">Garantias de Qualidade · 9 em 3 Qualidades</AppText>
+        <AppText variant="small">
+          {TRIANGLE_TERMS.gq} {TRIANGLE_TERMS.quality}
+        </AppText>
         {TRIANGLE_QUALITIES.map((quality) => {
           const value = sheet.qualityAssurances.maximum[quality];
           return (
@@ -180,7 +197,10 @@ export function TriangleAgencyMobileWizard({
                 alignItems: 'center',
               }}
             >
-              <AppText>{triangleQualityLabels[quality]}</AppText>
+              <View style={{ flex: 1 }}>
+                <AppText>{triangleQualityLabels[quality]}</AppText>
+                <AppText variant="small">{triangleQualityHelp[quality]}</AppText>
+              </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Button
                   label="−"

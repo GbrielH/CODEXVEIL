@@ -9,6 +9,7 @@ import { RollFeed } from '@/components/dice/roll-feed';
 import { Button } from '@/components/ui/button';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
+import { useCampaignTheme } from '@/components/ui/system-theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { useAsyncData, useRealtimeRefresh } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
@@ -18,6 +19,7 @@ import { colors } from '@/lib/theme';
 /** Central de jogo do app: somente a visão e as ações do jogador. */
 export default function CampaignGameScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const theme = useCampaignTheme(id);
   const userId = useUserId();
   const router = useRouter();
   const { data, error, loading, refreshing, reload } = useAsyncData(async () => {
@@ -44,7 +46,7 @@ export default function CampaignGameScreen() {
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   if (!data)
     return (
-      <Screen>
+      <Screen theme={theme}>
         <EmptyState
           title="Jogo indisponível"
           description="Esta tela é exclusiva dos jogadores da campanha."
@@ -54,7 +56,7 @@ export default function CampaignGameScreen() {
   const { campaign, session, own } = data;
 
   return (
-    <Screen eyebrow={campaign.name} title="Jogo" refreshing={refreshing} onRefresh={reload}>
+    <Screen theme={theme} eyebrow={campaign.name} title="Jogo" refreshing={refreshing} onRefresh={reload}>
       <Stack.Screen options={{ title: 'Jogo' }} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Button

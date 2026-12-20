@@ -4,6 +4,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { AppText, Badge } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
+import { useCampaignTheme } from '@/components/ui/system-theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { useAsyncData } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
@@ -12,6 +13,7 @@ import { getSupabase } from '@/lib/supabase';
 /** Item revelado pelo mestre, para consulta. */
 export default function ItemScreen() {
   const { id, itemId } = useLocalSearchParams<{ id: string; itemId: string }>();
+  const theme = useCampaignTheme(id);
   const userId = useUserId();
   const { data, error, loading, refreshing, reload } = useAsyncData(async () => {
     const supabase = getSupabase();
@@ -25,7 +27,7 @@ export default function ItemScreen() {
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   if (!data) {
     return (
-      <Screen>
+      <Screen theme={theme}>
         <EmptyState
           title="Item não encontrado"
           description="Ele não existe ou ainda não foi revelado."
@@ -35,7 +37,7 @@ export default function ItemScreen() {
   }
   const item = data;
   return (
-    <Screen
+    <Screen theme={theme}
       eyebrow={itemCategoryLabels[item.category]}
       title={item.name}
       subtitle={

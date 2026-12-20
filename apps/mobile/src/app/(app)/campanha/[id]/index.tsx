@@ -49,6 +49,7 @@ import { ListRow } from '@/components/ui/list-row';
 import { NavGrid, NavTile } from '@/components/ui/nav-tile';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
+import { useCampaignTheme } from '@/components/ui/system-theme';
 import { EmptyState, ErrorState, LoadingState, Notice } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
@@ -59,6 +60,7 @@ import { colors, fonts, radii, spacing } from '@/lib/theme';
 
 export default function CampaignScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const theme = useCampaignTheme(id);
   const userId = useUserId();
   const router = useRouter();
   const toast = useToast();
@@ -92,7 +94,7 @@ export default function CampaignScreen() {
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   if (!data) {
     return (
-      <Screen>
+      <Screen theme={theme}>
         <EmptyState
           title="Campanha não encontrada"
           description="Ela não existe ou você não participa dela."
@@ -150,7 +152,7 @@ export default function CampaignScreen() {
   };
 
   return (
-    <Screen
+    <Screen theme={theme}
       eyebrow={campaign.isOwner ? 'Mestre responsável' : campaignRoleLabels[campaign.role]}
       title={campaign.name}
       subtitle={`${findSystem(campaign.systemId)?.shortName ?? campaign.systemId} · Mestre: ${campaign.ownerName}`}

@@ -1035,3 +1035,42 @@ export function wantedBounty(
         : (d6Values[0] ?? 1);
   return dice * entry.times;
 }
+
+/**
+ * Ficha final da criação: junta as compras ao rascunho (dinheiro que sobrou, equipamento, armas e
+ * a montaria com a vida rolada). O site e o app usam esta mesma função.
+ */
+export function sdsApplyCart(sheet: SdsSheet, cart: SdsCart, backgroundPoints: number): SdsSheet {
+  const derived = sdsDerived(sheet, backgroundPoints);
+  const weapons = Object.entries(cart.weapons).flatMap(([key, quantity]) => {
+    const weapon = SDS_WEAPONS.find((entry) => entry.key === key);
+    if (!weapon) return [];
+    return Array.from({ length: Math.max(0, quantity) }, (_, index) => ({
+      id: `${key}-${index + 1}`,
+      key,
+      name: weapon.name,
+      damage: weapon.damage,
+      ammo: weapon.ammo,
+      loaded: weapon.ammo ?? 0,
+      mods: [],
+      broken: false,
+      notes: weapon.notes ?? '',
+    }));
+  });
+  return {
+    ...sheet,
+    hp: derived.hpMax,
+    moneyCents: SDS_START_MONEY_CENTS - sdsCartCents(cart),
+    equipment: Object.entries(cart.items)
+      .filter(([, quantity]) => quantity > 0)
+      .map(([itemName, quantity]) => ({ name: itemName, quantity, notes: '' })),
+    weapons,
+    mount: sheet.mount.has
+      ? {
+          ...sheet.mount,
+          life: sheet.mount.lifeRolls.reduce((sum, value) => sum + value, 0),
+          loyalty: sheet.mount.name.trim() ? Math.max(1, sheet.mount.loyalty) : 0,
+        }
+      : { ...sheet.mount, potencia: 0, vigor: 0, lifeRolls: [], life: 0, loyalty: 0 },
+  };
+}

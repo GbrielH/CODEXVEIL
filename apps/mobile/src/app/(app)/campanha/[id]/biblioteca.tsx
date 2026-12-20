@@ -6,6 +6,7 @@ import { Image, View } from 'react-native';
 import { ListRow } from '@/components/ui/list-row';
 import { AppText } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
+import { useCampaignTheme } from '@/components/ui/system-theme';
 import { Segmented } from '@/components/ui/segmented';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { useAsyncData } from '@/lib/hooks';
@@ -18,6 +19,7 @@ type Tab = 'npc' | 'monster' | 'items';
 /** Biblioteca para consulta durante o jogo: o que o mestre revelou (o cadastro fica no site). */
 export default function LibraryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const theme = useCampaignTheme(id);
   const userId = useUserId();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('npc');
@@ -41,7 +43,7 @@ export default function LibraryScreen() {
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   if (!data) {
     return (
-      <Screen>
+      <Screen theme={theme}>
         <EmptyState
           title="Campanha não encontrada"
           description="Ela não existe ou você não participa dela."
@@ -53,14 +55,14 @@ export default function LibraryScreen() {
   const shown = creatures.filter((creature) => creature.kind === tab);
 
   return (
-    <Screen eyebrow={campaign.name} title="Biblioteca" refreshing={refreshing} onRefresh={reload}>
+    <Screen theme={theme} eyebrow={campaign.name} title="Biblioteca" refreshing={refreshing} onRefresh={reload}>
       <Stack.Screen options={{ title: 'Biblioteca' }} />
       <Segmented
         value={tab}
         options={[
-          { value: 'npc', label: 'NPCs' },
-          { value: 'monster', label: 'Monstros' },
-          { value: 'items', label: 'Itens' },
+          { value: 'npc', label: theme === 'cyberpunk' ? 'Contatos' : 'NPCs' },
+          { value: 'monster', label: theme === 'cyberpunk' ? 'Inimigos' : 'Monstros' },
+          { value: 'items', label: theme === 'cyberpunk' ? 'Equipamento' : 'Itens' },
         ]}
         onChange={setTab}
         accessibilityLabel="Seções da biblioteca"
@@ -98,7 +100,11 @@ export default function LibraryScreen() {
       ) : shown.length === 0 ? (
         <EmptyState
           title="Nada revelado ainda"
-          description="Quando o mestre revelar NPCs ou criaturas, eles aparecerão aqui."
+          description={
+            theme === 'cyberpunk'
+              ? 'Quando o mestre revelar contatos ou inimigos, eles aparecerão aqui.'
+              : 'Quando o mestre revelar NPCs ou criaturas, eles aparecerão aqui.'
+          }
         />
       ) : (
         shown.map((creature) => (

@@ -5,6 +5,7 @@ import { DicePanel, DiceProvider } from '@/components/dice/dice';
 import { RollFeed } from '@/components/dice/roll-feed';
 import { AppText, Card } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
+import { useCampaignTheme } from '@/components/ui/system-theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { useAsyncData, useRealtimeRefresh } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
@@ -14,6 +15,7 @@ import { colors } from '@/lib/theme';
 /** Rolagens da campanha: rola no servidor e mostra o mural da mesa, ao vivo. */
 export default function CampaignDiceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const theme = useCampaignTheme(id);
   const userId = useUserId();
   const { data, error, loading, refreshing, reload } = useAsyncData(async () => {
     const supabase = getSupabase();
@@ -36,7 +38,7 @@ export default function CampaignDiceScreen() {
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   if (!data) {
     return (
-      <Screen>
+      <Screen theme={theme}>
         <EmptyState
           title="Campanha não encontrada"
           description="Ela não existe ou você não participa dela."
@@ -50,7 +52,7 @@ export default function CampaignDiceScreen() {
   const ownCharacter = isGm ? null : own;
 
   return (
-    <Screen eyebrow={campaign.name} title="Dados" refreshing={refreshing} onRefresh={reload}>
+    <Screen theme={theme} eyebrow={campaign.name} title="Dados" refreshing={refreshing} onRefresh={reload}>
       <Stack.Screen options={{ title: 'Dados' }} />
       {campaign.status === 'active' ? (
         <Card ornate>

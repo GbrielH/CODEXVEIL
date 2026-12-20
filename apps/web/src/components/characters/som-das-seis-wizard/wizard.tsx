@@ -20,6 +20,7 @@ import {
   hpRollFromD6,
   mountLifeRollFromD6,
   sdsAttributeHints,
+  sdsApplyCart,
   sdsAttributeLabels,
   sdsBackgroundHints,
   sdsBackgroundLabels,
@@ -31,6 +32,7 @@ import {
   tormentText,
   type SdsShopCategory,
   type SdsSheet,
+  SDS_TERMS,
 } from '@codexveil/rpg-systems/som-das-seis';
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -119,40 +121,8 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
     if (next.horse !== undefined) setHorsePrice(next.horse);
   };
 
-  // A ficha final junta as compras (dinheiro, equipamento, armas).
-  const finalSheet: SdsSheet = (() => {
-    const derived = sdsDerived(sheet, backgroundPoints);
-    const weapons = Object.entries(weaponCart).flatMap(([key, quantity]) => {
-      const weapon = SDS_WEAPONS.find((entry) => entry.key === key)!;
-      return Array.from({ length: quantity }, (_, index) => ({
-        id: `${key}-${index + 1}`,
-        key,
-        name: weapon.name,
-        damage: weapon.damage,
-        ammo: weapon.ammo,
-        loaded: weapon.ammo ?? 0,
-        mods: [],
-        broken: false,
-        notes: weapon.notes ?? '',
-      }));
-    });
-    return {
-      ...sheet,
-      hp: derived.hpMax,
-      moneyCents: SDS_START_MONEY_CENTS - spentCents,
-      equipment: Object.entries(cart)
-        .filter(([, quantity]) => quantity > 0)
-        .map(([itemName, quantity]) => ({ name: itemName, quantity, notes: '' })),
-      weapons,
-      mount: sheet.mount.has
-        ? {
-            ...sheet.mount,
-            life: sheet.mount.lifeRolls.reduce((sum, value) => sum + value, 0),
-            loyalty: sheet.mount.name.trim() ? Math.max(1, sheet.mount.loyalty) : 0,
-          }
-        : { ...sheet.mount, potencia: 0, vigor: 0, lifeRolls: [], life: 0, loyalty: 0 },
-    };
-  })();
+  // A ficha final junta as compras (dinheiro, equipamento, armas e montaria).
+  const finalSheet = sdsApplyCart(sheet, currentCart, backgroundPoints);
   const breakdown = sdsDerivedBreakdown(finalSheet);
 
   const derived = sdsDerived(finalSheet, backgroundPoints);
@@ -249,6 +219,11 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
         <p className="mt-2 text-sm text-fg-muted">
           Todas começam com 6 PV, Defesa 5, Iniciativa 1, 1 ação em combate e $150 no bolso.
         </p>
+        <ul className="mt-2 space-y-1 text-xs text-fg-muted">
+          {Object.values(SDS_TERMS).map((term) => (
+            <li key={term}>{term}</li>
+          ))}
+        </ul>
       </header>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <SdsConsentNotice compact />

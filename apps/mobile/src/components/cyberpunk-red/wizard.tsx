@@ -7,13 +7,12 @@ import {
   CP_ESSENTIALS,
   CP_HOME_HELP,
   CP_LANGUAGE_HELP,
-  CP_LANGUAGE_SUGGESTIONS,
   CP_LIFEPATH_INTRO,
   CP_LIFEPATH_ROLL_WARNING,
   CP_MEDTECH_OPTIONS,
   CP_METHODS,
+  CP_NO_LEVEL,
   CP_MONEY_HELP,
-  CP_ORIGIN_SUGGESTIONS,
   CP_RECOMMENDED_METHOD,
   CP_RESET_NOTICE,
   CP_SKILLS,
@@ -28,6 +27,8 @@ import {
   buildCyberpunkSheet,
   chooseBasis,
   computeCyberpunkDerived,
+  cpCultures,
+  cultureLanguages,
   cpMethodHelp,
   cpMethodLabels,
   cpRoleHelp,
@@ -88,6 +89,7 @@ import { useConfirm } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { PickerField } from '@/components/ui/picker';
 import { AppText, Badge } from '@/components/ui/primitives';
+import { MyBooksButton } from '@/components/ui/my-books-link';
 import { Notice } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
@@ -130,31 +132,6 @@ function Counter({ spent, total }: { spent: number; total: number }) {
   );
 }
 
-/** Sugestões tocáveis que preenchem um campo. */
-function Suggestions({
-  label,
-  items,
-  value,
-  onPick,
-}: {
-  label: string;
-  items: readonly string[];
-  value: string;
-  onPick: (value: string) => void;
-}) {
-  if (!items.length) return null;
-  return (
-    <View style={{ gap: spacing[1] }}>
-      <AppText variant="small">{label}</AppText>
-      <ChipRow>
-        {items.map((item) => (
-          <Chip key={item} label={item} selected={value === item} onPress={() => onPick(item)} />
-        ))}
-      </ChipRow>
-    </View>
-  );
-}
-
 /** Uma linha de explicação com rótulo e conta. */
 function Outcome({ label, value, formula }: { label: string; value: string; formula: string }) {
   return (
@@ -176,7 +153,9 @@ export function CyberpunkMobileWizard({
 }) {
   if (!isCpBookReady(book))
     return (
-      <View style={{ flex: 1, backgroundColor: colors.canvas, padding: spacing[4] }}>
+      <View
+        style={{ flex: 1, backgroundColor: colors.canvas, padding: spacing[4], gap: spacing[3] }}
+      >
         <Notice
           tone="warning"
           title="Sem o livro do Cyberpunk RED"
@@ -186,6 +165,7 @@ export function CyberpunkMobileWizard({
               : 'Importe o livro do Cyberpunk RED em Meus livros (no site) para criar um personagem.'
           }
         />
+        {campaign ? null : <MyBooksButton />}
       </View>
     );
   return <WizardSteps campaign={campaign} book={book} />;
@@ -228,9 +208,8 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   const ready = issues.length === 0 && Boolean(name.trim()) && answersComplete(questions, answers);
   const tables = lifepathTables(creation, book);
   const cultureTable = tables.find((table) => isCultureTable(table.key));
-  const culture = cultureTable
-    ? splitCulture(cultureTable.data.options[creation.lifepath[cultureTable.key] ?? -1]?.text ?? '')
-    : null;
+  const cultures = cpCultures(tables);
+  const originLanguages = cultureLanguages(cultures, creation.origin);
   const lifepathText = (pattern: RegExp) => {
     const table = tables.find((item) => pattern.test(item.key));
     return table ? (table.data.options[creation.lifepath[table.key] ?? -1]?.text ?? '') : '';
@@ -465,43 +444,37 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       (option) => splitCulture(option.text).region === region,
     );
     if (cultureTable && index !== undefined && index >= 0) lifepath[cultureTable.key] = index;
-    patch({ origin: region, lifepath });
+    const keep = cultureLanguages(cultures, region).includes(creation.language);
+    patch({ origin: region, lifepath, language: keep ? creation.language : '' });
   };
-  const regions = cultureTable
-    ? cultureTable.data.options.map((option) => splitCulture(option.text).region)
-    : [...CP_ORIGIN_SUGGESTIONS];
   const extra = findCpSkill(extraSkill);
   const skillsStep = (
     <>
       <NeonCard title="Origem" description={CP_SKILL_HELP_INTRO}>
-        <Field
-          label="Origem cultural"
+        <PickerField
+          label="Origem cultural *"
+          placeholder="Escolha uma região"
+          options={cultures.map((item) => ({ value: item.region, label: item.region }))}
           value={creation.origin}
-          maxLength={200}
-          placeholder="Ex.: Sul-americana"
-          hint="De que parte do mundo vem você ou a sua família. Só história."
-          onChangeText={(origin) => patch({ origin })}
+          onChange={pickOrigin}
         />
-        <Suggestions
-          label="Sugestões"
-          items={regions}
-          value={creation.origin}
-          onPick={pickOrigin}
-        />
-        <Field
-          label="Idioma da sua origem"
-          value={creation.language}
-          maxLength={80}
-          placeholder="Ex.: Português"
-          hint={CP_LANGUAGE_HELP}
-          onChangeText={(language) => patch({ language })}
-        />
-        <Suggestions
-          label={culture?.languages.length ? 'Da sua origem' : 'Comuns'}
-          items={culture?.languages.length ? culture.languages : CP_LANGUAGE_SUGGESTIONS}
-          value={creation.language}
-          onPick={(language) => patch({ language })}
-        />
+        <AppText variant="small">
+          De que parte do mundo vem você ou a sua família. Define os idiomas que você pode escolher.
+        </AppText>
+        {originLanguages.length ? (
+          <PickerField
+            label="Idioma da sua origem *"
+            placeholder="Escolha um idioma"
+            options={originLanguages.map((language) => ({ value: language, label: language }))}
+            value={creation.language}
+            onChange={(language) => patch({ language })}
+          />
+        ) : null}
+        <AppText variant="small">
+          {originLanguages.length
+            ? CP_LANGUAGE_HELP
+            : 'Idioma da sua origem *: escolha a origem primeiro, os idiomas vêm dela.'}
+        </AppText>
         <AppText variant="small">{CP_HOME_HELP}</AppText>
       </NeonCard>
       <NeonCard
@@ -627,14 +600,15 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     <>
       <NeonCard
         title={`${cpRoleLabels[creation.role].ability}, posto ${rank}`}
-        description={`Todo papel tem uma habilidade só dele. O posto é o nível dela: você começa no ${rank} e sobe com Pontos de Melhoria.`}
+        description={`Todo papel tem uma habilidade só dele. O posto é a força dela: você começa no ${rank} e sobe com Pontos de Melhoria.`}
       >
+        <AppText variant="small">{CP_NO_LEVEL}</AppText>
         <AppText>{cpRoleHelp[creation.role].ability}</AppText>
         {creation.role === 'solo' ? (
           <>
             <CpGlossary terms={['round', 'action', 'initiative', 'fumble']} />
             <AppText variant="small">
-              Escolha níveis nas opções. Cada opção diz quanto custa um nível; a soma não pode
+              Escolha graus nas opções. Cada opção diz quanto custa cada grau; a soma não pode
               passar de {rank} pontos.
             </AppText>
             {ability ? <Counter spent={ability.spent} total={ability.total} /> : null}
@@ -644,7 +618,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
               return (
                 <Box key={option}>
                   <Stepper
-                    label={`${cpSoloLabels[option].name}: nível`}
+                    label={`${cpSoloLabels[option].name}: grau`}
                     value={level}
                     max={(ability?.left ?? 0) >= nextCost ? soloMaxLevel(option) : level}
                     onChange={(value) => setPoints('solo', option, soloLevelCost(option, value))}
@@ -889,7 +863,10 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       table && isCultureTable(key) && index >= 0
         ? splitCulture(table.data.options[index]?.text ?? '').region
         : null;
-    patch({ lifepath, ...(region ? { origin: region } : {}) });
+    if (region) {
+      const keep = cultureLanguages(cultures, region).includes(creation.language);
+      patch({ lifepath, origin: region, language: keep ? creation.language : '' });
+    } else patch({ lifepath });
   };
   const rollOne = (key: string) => {
     const table = tables.find((item) => item.key === key);
@@ -903,10 +880,12 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   const lifepathStep = (
     <>
       <NeonCard title="História (Lifepath)" description={CP_LIFEPATH_INTRO}>
-        <AppText variant="small">{CP_LIFEPATH_ROLL_WARNING}</AppText>
+        <AppText variant="small">
+          {CP_LIFEPATH_ROLL_WARNING} Todas as perguntas são obrigatórias (*): escolha ou sorteie.
+        </AppText>
         <Row>
           <Button
-            label="Sortear as vazias"
+            label="Rolar o que falta"
             variant="secondary"
             compact
             onPress={() => {
@@ -941,14 +920,12 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
               return (
                 <Box key={table.key}>
                   <PickerField
-                    label={lifepathLabel(table)}
-                    options={[
-                      { value: '-1', label: 'Em branco' },
-                      ...table.data.options.map((option, index) => ({
-                        value: String(index),
-                        label: option.text,
-                      })),
-                    ]}
+                    label={`${lifepathLabel(table)} *`}
+                    placeholder="Escolha ou sorteie"
+                    options={table.data.options.map((option, index) => ({
+                      value: String(index),
+                      label: option.text,
+                    }))}
                     value={String(creation.lifepath[table.key] ?? -1)}
                     onChange={(value) => setLife(table.key, Number(value))}
                   />

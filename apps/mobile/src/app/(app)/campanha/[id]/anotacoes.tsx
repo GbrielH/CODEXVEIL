@@ -19,6 +19,7 @@ import { useConfirm } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { AppText, Card } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
+import { useCampaignTheme } from '@/components/ui/system-theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
@@ -48,6 +49,7 @@ const emptyForm: NoteForm = {
 /** Anotações da campanha: públicas, só para mestres ou pessoais. */
 export default function NotesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const theme = useCampaignTheme(id);
   const userId = useUserId();
   const toast = useToast();
   const confirm = useConfirm();
@@ -72,7 +74,7 @@ export default function NotesScreen() {
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   if (!data) {
     return (
-      <Screen>
+      <Screen theme={theme}>
         <EmptyState
           title="Campanha não encontrada"
           description="Ela não existe ou você não participa dela."
@@ -130,7 +132,7 @@ export default function NotesScreen() {
   };
 
   return (
-    <Screen eyebrow={campaign.name} title="Anotações" refreshing={refreshing} onRefresh={reload}>
+    <Screen theme={theme} eyebrow={campaign.name} title="Anotações" refreshing={refreshing} onRefresh={reload}>
       <Stack.Screen options={{ title: 'Anotações' }} />
       {canWrite ? (
         form ? (

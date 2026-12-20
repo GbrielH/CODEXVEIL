@@ -24,9 +24,8 @@ import {
   roleRank,
   weaponFromBook,
 } from './rules';
-import { abilityBudget, roleNotesText } from './help';
+import { abilityBudget, cpCultures, cultureIssues, lifepathLabel, roleNotesText } from './help';
 import { createDefaultCyberpunkSheet, type CyberpunkSheet } from './sheet';
-
 
 /** Pontos de STAT por categoria de personagem (p. 78). */
 export const CP_STAT_POINT_OPTIONS = [
@@ -519,8 +518,23 @@ export function creationIssues(
   for (const item of creation.skills)
     if (findCpSkill(item.skill)?.specialty && item.level > 0 && !item.specialty.trim())
       add('pericias', `Diga qual é a especialidade de ${findCpSkill(item.skill)!.label}.`);
-  if (!creation.language.trim())
-    add('pericias', 'Escolha o idioma da sua origem cultural (4 níveis de graça).');
+  for (const message of cultureIssues(
+    cpCultures(book.lifepath),
+    creation.origin.trim(),
+    creation.language.trim(),
+  ))
+    add('pericias', message);
+  const missing = lifepathTables(creation, book).filter(
+    (table) => creation.lifepath[table.key] === undefined,
+  );
+  if (missing.length)
+    add(
+      'lifepath',
+      `Faltam ${missing.length} pergunta${missing.length === 1 ? '' : 's'} da história: ${missing
+        .slice(0, 4)
+        .map((table) => lifepathLabel(table))
+        .join(', ')}${missing.length > 4 ? '…' : ''}.`,
+    );
   const sheet = buildCyberpunkSheet(creation, book);
   for (const message of roleAbilityIssues(sheet)) add('papel', message);
   // Mesma conta que o contador da tela: no Solo, cada nível custa o que está escrito na opção.
@@ -584,6 +598,25 @@ export const lifepathTables = (creation: Pick<CpCreation, 'role'>, book: CpBook)
   book.lifepath.filter(
     (table) => table.data.scope === 'geral' || table.data.scope === creation.role,
   );
+
+/** Perguntas da história ainda sem resposta numa ficha pronta (personagens antigos, criados com vazias). */
+export function missingLifepath(sheet: Pick<CyberpunkSheet, 'roles' | 'lifepath'>, book: CpBook) {
+  const answered = new Set(
+    sheet.lifepath.filter((entry) => entry.text.trim()).map((entry) => entry.title),
+  );
+  return lifepathTables({ role: sheet.roles[0]?.role ?? null }, book).filter(
+    (table) => !answered.has(table.name),
+  );
+}
+/** Responde uma pergunta da história na ficha (substitui a resposta vazia, se houver). */
+export function answerLifepath<T extends Pick<CyberpunkSheet, 'lifepath'>>(
+  sheet: T,
+  title: string,
+  text: string,
+): T {
+  const rest = sheet.lifepath.filter((entry) => entry.title !== title);
+  return { ...sheet, lifepath: [...rest, { title, text }] };
+}
 
 // --- Catálogo (compras na criação e em jogo) --------------------------------------------------------
 

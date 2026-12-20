@@ -1,28 +1,42 @@
-import { CP_BODY_REGIONS, type CpBodyRegion } from '@codexveil/rpg-systems/cyberpunk-red';
-import { View } from 'react-native';
-import Svg, { Circle, Ellipse, G, Path, Text as SvgText } from 'react-native-svg';
-import { Chip, ChipRow } from '@/components/ui/controls';
+import {
+  CP_BODY_LAYOUT,
+  CP_BODY_REGIONS,
+  CP_BODY_SPOTS,
+  type CpBodyRegion,
+  type CpChromeThumb,
+} from '@codexveil/rpg-systems/cyberpunk-red';
+import { useState } from 'react';
+import { Image, Pressable, View } from 'react-native';
+import Svg, { Circle, G, Line } from 'react-native-svg';
+import { AppText } from '@/components/ui/primitives';
+import { fonts } from '@/lib/theme';
 import { neon } from './ui';
 
-/** Onde cada região fica na silhueta (viewBox 200 × 360), igual ao site. */
-const SPOTS: Record<CpBodyRegion, { x: number; y: number }> = {
-  neural: { x: 100, y: 22 },
-  eyes: { x: 100, y: 44 },
-  ears: { x: 126, y: 46 },
-  internal: { x: 100, y: 128 },
-  skin: { x: 72, y: 104 },
-  arms: { x: 160, y: 150 },
-  legs: { x: 118, y: 282 },
-  fashion: { x: 40, y: 182 },
-  borg: { x: 100, y: 196 },
+/* Arte própria do Codexveil (as mesmas imagens do site, em `assets/cyberpunk`). */
+const AVATAR = require('../../../assets/cyberpunk/avatar-corpo.webp') as number;
+export const CHROME_THUMBS: Record<CpChromeThumb, number> = {
+  'link-neural': require('../../../assets/cyberpunk/cromo-link-neural.webp') as number,
+  'plugs-interface': require('../../../assets/cyberpunk/cromo-plugs-interface.webp') as number,
+  cyberolho: require('../../../assets/cyberpunk/cromo-cyberolho.webp') as number,
+  'lentes-mutativas': require('../../../assets/cyberpunk/cromo-lentes-mutativas.webp') as number,
+  'blindagem-subdermica':
+    require('../../../assets/cyberpunk/cromo-blindagem-subdermica.webp') as number,
+  cyberbraco: require('../../../assets/cyberpunk/cromo-cyberbraco.webp') as number,
+  cyberperna: require('../../../assets/cyberpunk/cromo-cyberperna.webp') as number,
+  reflexos: require('../../../assets/cyberpunk/cromo-reflexos.webp') as number,
+  cyberdeck: require('../../../assets/cyberpunk/cromo-cyberdeck.webp') as number,
+  'musculo-sintetico': require('../../../assets/cyberpunk/cromo-musculo-sintetico.webp') as number,
+  interno: require('../../../assets/cyberpunk/cromo-interno.webp') as number,
+  moda: require('../../../assets/cyberpunk/cromo-moda.webp') as number,
 };
+
 const MUTED = 'rgba(200, 196, 220, 0.45)';
-const BRAND = '#FF5CC8';
+const LABEL_HEIGHT = 40;
 
 /**
- * Silhueta própria do Codexveil (formas simples, traço neon). Cada região com cromo acende com a
- * contagem; tocar escolhe a região. Os chips abaixo repetem as regiões para leitores de tela e
- * para dedos grandes.
+ * Corpo holográfico com um rótulo por região nas laterais (a área de toque, com a contagem) e uma
+ * linha até o ponto do corpo. Mesmas posições do site (`CP_BODY_SPOTS`). O fundo preto da imagem
+ * some com `mixBlendMode: 'screen'` sobre o painel escuro.
  */
 export function BodyMap({
   counts,
@@ -30,73 +44,150 @@ export function BodyMap({
   onSelect,
 }: {
   counts: Record<CpBodyRegion, number>;
-  selected: CpBodyRegion | null;
+  selected: CpBodyRegion | 'all';
   onSelect: (region: CpBodyRegion) => void;
 }) {
+  const [width, setWidth] = useState(0);
+  const height = width / CP_BODY_LAYOUT.aspect;
+  const regions = CP_BODY_REGIONS.filter((region) => region.id !== 'other' || counts.other);
+  const labelWidth = width * (CP_BODY_LAYOUT.imageLeft - 0.01);
   return (
-    <View style={{ gap: 8 }}>
-      <View
-        style={{ alignItems: 'center' }}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        <Svg width={200} height={360} viewBox="0 0 200 360">
-          <G fill="none" stroke={MUTED} strokeWidth={2} strokeLinejoin="round">
-            <Ellipse cx={100} cy={38} rx={24} ry={28} />
-            <Path d="M88 64 L88 76 L112 76 L112 64" />
-            <Path d="M58 86 Q100 70 142 86 L136 196 Q100 208 64 196 Z" />
-            <Path d="M58 88 L36 170 L42 210 M142 88 L164 170 L158 210" />
-            <Path d="M70 198 L66 344 M96 204 L94 344 M104 204 L106 344 M130 198 L134 344" />
-            <Path d="M82 120 L118 120 M86 150 L114 150" strokeDasharray="4 5" />
-          </G>
-          {CP_BODY_REGIONS.map((region) => {
-            const spot = SPOTS[region.id];
+    <View
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      style={{
+        width: '100%',
+        aspectRatio: CP_BODY_LAYOUT.aspect,
+        borderRadius: 8,
+        backgroundColor: neon.sunken,
+        overflow: 'hidden',
+      }}
+    >
+      {width ? (
+        <>
+          {/* O blend fica na View (o RN não aceita `mixBlendMode` no estilo da Image). */}
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: width * CP_BODY_LAYOUT.imageLeft,
+              width: width * CP_BODY_LAYOUT.imageWidth,
+              height,
+              mixBlendMode: 'screen',
+            }}
+          >
+            <Image
+              source={AVATAR}
+              accessibilityIgnoresInvertColors
+              accessible={false}
+              resizeMode="contain"
+              style={{ width: '100%', height: '100%' }}
+            />
+          </View>
+          <Svg
+            width={width}
+            height={height}
+            style={{ position: 'absolute', top: 0, left: 0 }}
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {regions.map((region) => {
+              const spot = CP_BODY_SPOTS[region.id];
+              const count = counts[region.id];
+              const active = selected === region.id;
+              const color = active ? neon.red : count ? neon.cyan : MUTED;
+              const edge =
+                spot.side === 'left'
+                  ? CP_BODY_LAYOUT.imageLeft - 0.005
+                  : 1 - CP_BODY_LAYOUT.imageLeft + 0.005;
+              return (
+                <G key={region.id} opacity={active || count ? 1 : 0.6}>
+                  {spot.anchors.map((anchor, index) => (
+                    <G key={index}>
+                      <Line
+                        x1={edge * width}
+                        y1={spot.labelY * height}
+                        x2={anchor.x * width}
+                        y2={anchor.y * height}
+                        stroke={color}
+                        strokeWidth={active ? 2 : 1}
+                        strokeDasharray={count ? undefined : '3 4'}
+                      />
+                      <Circle
+                        cx={anchor.x * width}
+                        cy={anchor.y * height}
+                        r={count ? 6 : 4}
+                        fill={color}
+                        fillOpacity={count ? 0.4 : 0.12}
+                        stroke={color}
+                        strokeWidth={1.5}
+                      />
+                    </G>
+                  ))}
+                </G>
+              );
+            })}
+          </Svg>
+          {regions.map((region) => {
+            const spot = CP_BODY_SPOTS[region.id];
             const count = counts[region.id];
             const active = selected === region.id;
-            const color = active ? BRAND : count ? neon.cyan : MUTED;
+            const top = Math.min(
+              height - LABEL_HEIGHT,
+              Math.max(0, spot.labelY * height - LABEL_HEIGHT / 2),
+            );
             return (
-              <G key={region.id} onPress={() => onSelect(region.id)}>
-                {/* Área de toque maior que o desenho. */}
-                <Circle cx={spot.x} cy={spot.y} r={18} fill="transparent" />
-                {count ? (
-                  <Circle cx={spot.x} cy={spot.y} r={16} fill={color} fillOpacity={0.12} />
-                ) : null}
-                <Circle
-                  cx={spot.x}
-                  cy={spot.y}
-                  r={count ? 11 : 8}
-                  fill={color}
-                  fillOpacity={count ? 0.25 : 0.06}
-                  stroke={color}
-                  strokeWidth={active ? 3 : 1.5}
-                />
-                {count ? (
-                  <SvgText
-                    x={spot.x}
-                    y={spot.y + 4}
-                    textAnchor="middle"
-                    fontSize={11}
-                    fontWeight="700"
-                    fill={color}
-                  >
-                    {String(count)}
-                  </SvgText>
-                ) : null}
-              </G>
+              <Pressable
+                key={region.id}
+                onPress={() => onSelect(region.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`${region.label}: ${count ? `${count} ${count === 1 ? 'peça' : 'peças'}` : 'nada instalado'}`}
+                hitSlop={4}
+                style={({ pressed }) => ({
+                  position: 'absolute',
+                  top,
+                  width: labelWidth,
+                  height: LABEL_HEIGHT,
+                  ...(spot.side === 'left' ? { left: 2 } : { right: 2 }),
+                  justifyContent: 'center',
+                  paddingHorizontal: 4,
+                  borderWidth: 1,
+                  borderRadius: 6,
+                  borderColor: active ? neon.red : count ? neon.cyan : neon.line,
+                  backgroundColor: pressed ? 'rgba(33, 230, 230, 0.12)' : 'rgba(17, 15, 24, 0.85)',
+                })}
+              >
+                <AppText
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={{
+                    fontSize: 11,
+                    lineHeight: 14,
+                    textAlign: spot.side === 'left' ? 'right' : 'left',
+                    fontFamily: count ? fonts.sansSemiBold : undefined,
+                    color: count || active ? undefined : MUTED,
+                  }}
+                >
+                  {region.label}
+                </AppText>
+                <AppText
+                  numberOfLines={1}
+                  style={{
+                    fontSize: 10,
+                    lineHeight: 13,
+                    textAlign: spot.side === 'left' ? 'right' : 'left',
+                    color: count ? neon.cyan : MUTED,
+                  }}
+                >
+                  {count ? `${count} ${count === 1 ? 'peça' : 'peças'}` : 'vazio'}
+                </AppText>
+              </Pressable>
             );
           })}
-        </Svg>
-      </View>
-      <ChipRow>
-        {CP_BODY_REGIONS.map((region) => (
-          <Chip
-            key={region.id}
-            label={`${region.label}${counts[region.id] ? ` · ${counts[region.id]}` : ''}`}
-            selected={selected === region.id}
-            onPress={() => onSelect(region.id)}
-          />
-        ))}
-      </ChipRow>
+        </>
+      ) : null}
     </View>
   );
 }

@@ -1,24 +1,25 @@
 'use client';
 
-import { CP_BODY_REGIONS, type CpBodyRegion } from '@codexveil/rpg-systems/cyberpunk-red';
+import {
+  CP_BODY_LAYOUT,
+  CP_BODY_REGIONS,
+  CP_BODY_SPOTS,
+  type CpBodyRegion,
+  type CpChromeThumb,
+} from '@codexveil/rpg-systems/cyberpunk-red';
 import { cx } from '@/lib/cx';
 
-/** Onde cada região fica na silhueta (coordenadas do viewBox 200 × 360). */
-const SPOTS: Record<CpBodyRegion, { x: number; y: number }> = {
-  neural: { x: 100, y: 22 },
-  eyes: { x: 100, y: 44 },
-  ears: { x: 126, y: 46 },
-  internal: { x: 100, y: 128 },
-  skin: { x: 72, y: 104 },
-  arms: { x: 160, y: 150 },
-  legs: { x: 118, y: 282 },
-  fashion: { x: 40, y: 182 },
-  borg: { x: 100, y: 196 },
-};
+/** Imagem de cada categoria de cromo (arte própria do Codexveil, em `public/cyberpunk`). */
+export const chromeThumbSrc = (thumb: CpChromeThumb) => `/cyberpunk/cromo-${thumb}.webp`;
+
+const W = 1200;
+const H = W / CP_BODY_LAYOUT.aspect;
+const pct = (value: number) => `${(value * 100).toFixed(2)}%`;
 
 /**
- * Silhueta própria do Codexveil (formas simples, traço neon): cada região com cromo acende e mostra
- * quantas peças tem; tocar abre a lista ao lado.
+ * Corpo holográfico (arte própria) com um marcador por região: o rótulo na lateral diz quantas
+ * peças há ali e é a área de toque; uma linha liga o rótulo ao ponto do corpo. O fundo preto da
+ * imagem some no tema escuro com `mix-blend-mode: screen`.
  */
 export function BodyMap({
   counts,
@@ -26,88 +27,109 @@ export function BodyMap({
   onSelect,
 }: {
   counts: Record<CpBodyRegion, number>;
-  selected: CpBodyRegion | null;
+  selected: CpBodyRegion | 'all';
   onSelect: (region: CpBodyRegion) => void;
 }) {
+  const regions = CP_BODY_REGIONS.filter((region) => region.id !== 'other' || counts.other);
   return (
-    <svg
-      viewBox="0 0 200 360"
-      className="mx-auto h-auto w-full max-w-72"
+    <div
+      className="relative mx-auto w-full max-w-xl"
+      style={{ aspectRatio: String(CP_BODY_LAYOUT.aspect) }}
       role="group"
       aria-label="Mapa do corpo com os implantes"
     >
-      <defs>
-        <filter id="cp-glow" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="2.5" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-      <g
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-        className="text-fg-muted/60"
+      {/* eslint-disable-next-line @next/next/no-img-element -- imagem estática, já otimizada */}
+      <img
+        src="/cyberpunk/avatar-corpo.webp"
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="pointer-events-none absolute top-0 h-full mix-blend-screen select-none"
+        style={{ left: pct(CP_BODY_LAYOUT.imageLeft), width: pct(CP_BODY_LAYOUT.imageWidth) }}
+      />
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        aria-hidden="true"
       >
-        <ellipse cx="100" cy="38" rx="24" ry="28" />
-        <path d="M88 64 L88 76 L112 76 L112 64" />
-        <path d="M58 86 Q100 70 142 86 L136 196 Q100 208 64 196 Z" />
-        <path d="M58 88 L36 170 L42 210 M142 88 L164 170 L158 210" />
-        <path d="M70 198 L66 344 M96 204 L94 344 M104 204 L106 344 M130 198 L134 344" />
-        <path d="M82 120 L118 120 M86 150 L114 150" strokeDasharray="4 5" />
-      </g>
-      {CP_BODY_REGIONS.map((region) => {
-        const spot = SPOTS[region.id];
+        {regions.map((region) => {
+          const spot = CP_BODY_SPOTS[region.id];
+          const count = counts[region.id];
+          const active = selected === region.id;
+          const edge =
+            spot.side === 'left'
+              ? CP_BODY_LAYOUT.imageLeft - 0.005
+              : 1 - CP_BODY_LAYOUT.imageLeft + 0.005;
+          return (
+            <g
+              key={region.id}
+              className={cx(active ? 'text-fg-brand' : count ? 'text-fg-accent' : 'text-fg-muted')}
+              opacity={active || count ? 1 : 0.45}
+            >
+              {spot.anchors.map((anchor, index) => (
+                <g key={index}>
+                  <line
+                    x1={edge * W}
+                    y1={spot.labelY * H}
+                    x2={anchor.x * W}
+                    y2={anchor.y * H}
+                    stroke="currentColor"
+                    strokeWidth={active ? 3 : 1.5}
+                    strokeDasharray={count ? undefined : '6 8'}
+                  />
+                  <circle
+                    cx={anchor.x * W}
+                    cy={anchor.y * H}
+                    r={count ? 11 : 7}
+                    fill="currentColor"
+                    fillOpacity={count ? 0.35 : 0.1}
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  />
+                </g>
+              ))}
+            </g>
+          );
+        })}
+      </svg>
+      {regions.map((region) => {
+        const spot = CP_BODY_SPOTS[region.id];
         const count = counts[region.id];
         const active = selected === region.id;
         return (
-          <g
+          <button
             key={region.id}
-            role="button"
-            tabIndex={0}
+            type="button"
             aria-pressed={active}
-            aria-label={`${region.label}: ${count ? `${count} implante${count === 1 ? '' : 's'}` : 'nenhum implante'}`}
+            aria-label={`${region.label}: ${count ? `${count} ${count === 1 ? 'peça' : 'peças'}` : 'nada instalado'}`}
             onClick={() => onSelect(region.id)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                onSelect(region.id);
-              }
-            }}
             className={cx(
-              'cursor-pointer outline-none',
-              count ? 'text-fg-accent' : 'text-fg-muted/50',
-              active && 'text-fg-brand',
+              'absolute flex min-h-11 -translate-y-1/2 items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors sm:text-sm',
+              spot.side === 'left' ? 'flex-row-reverse text-right' : 'text-left',
+              active
+                ? 'border-fg-brand bg-hover text-fg'
+                : count
+                  ? 'border-line-strong bg-raised/80 text-fg hover:bg-hover'
+                  : 'border-line bg-raised/60 text-fg-muted hover:text-fg',
             )}
+            style={{
+              top: pct(spot.labelY),
+              width: pct(CP_BODY_LAYOUT.imageLeft - 0.01),
+              ...(spot.side === 'left' ? { left: 0 } : { right: 0 }),
+            }}
           >
-            <circle
-              cx={spot.x}
-              cy={spot.y}
-              r={count ? 11 : 8}
-              fill="currentColor"
-              fillOpacity={count ? 0.22 : 0.06}
-              stroke="currentColor"
-              strokeWidth={active ? 3 : 1.5}
-              filter={count ? 'url(#cp-glow)' : undefined}
-            />
-            {count ? (
-              <text
-                x={spot.x}
-                y={spot.y + 4}
-                textAnchor="middle"
-                fontSize="11"
-                fontWeight="700"
-                fill="currentColor"
-              >
-                {count}
-              </text>
-            ) : null}
-          </g>
+            <span
+              className={cx(
+                'tabular grid h-6 min-w-6 shrink-0 place-items-center rounded-full px-1 text-xs font-semibold',
+                count ? 'bg-sunken text-fg-accent' : 'bg-sunken text-fg-muted',
+              )}
+            >
+              {count || '–'}
+            </span>
+            <span className="min-w-0 flex-1 leading-tight">{region.label}</span>
+          </button>
         );
       })}
-    </svg>
+    </div>
   );
 }

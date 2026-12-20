@@ -1,7 +1,9 @@
 import { createCharacter } from '@codexveil/database';
 import {
   ORDEM2_ATTRIBUTES,
+  ORDEM2_GUIDE,
   ORDEM2_PROFILES,
+  ORDEM2_TERMS,
   createDefaultOrdem2Sheet,
   ordem2AttributeLabels,
   ordem2CreationIssues,
@@ -96,6 +98,20 @@ export function Ordem2MobileWizard({
         própria ficha depois.
       </AppText>
       <Card>
+        <AppText variant="heading">Passo a passo</AppText>
+        {ORDEM2_GUIDE.map((step, index) => (
+          <AppText key={step} variant="small">
+            {index + 1}. {step}
+          </AppText>
+        ))}
+        <AppText variant="heading">Como funcionam os dados e o dano</AppText>
+        {Object.values(ORDEM2_TERMS).map((term) => (
+          <AppText key={term} variant="small">
+            • {term}
+          </AppText>
+        ))}
+      </Card>
+      <Card>
         <Field label="Nome" value={name} onChangeText={setName} maxLength={80} />
         <AppText variant="small">Perfil</AppText>
         <ChipRow>
@@ -186,6 +202,7 @@ export function Ordem2MobileWizard({
         {ordem2SkillsFor(sheet.setting).map((skill) => (
           <View key={skill.key} style={{ gap: spacing[1] }}>
             <AppText>{skill.labels[sheet.setting]}</AppText>
+            <AppText variant="small">{skill.description}</AppText>
             <ChipRow>
               {DICE.map((die) => (
                 <Chip

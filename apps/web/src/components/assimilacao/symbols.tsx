@@ -115,6 +115,19 @@ export function withAssimSymbols(
     );
 }
 
+/** Legenda visível (no celular não há dica ao passar o mouse): símbolo + nome. */
+export function AssimSymbolLegend({ codes = 'ABCdes' }: { codes?: string }) {
+  return (
+    <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
+      {[...codes].map((code) => (
+        <span key={code}>
+          <AssimSymbol code={code} /> {SYMBOLS[code]?.label}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 export const assimSymbolLabels = Object.fromEntries(
   Object.entries(SYMBOLS).map(([code, value]) => [code, value.label]),
 );

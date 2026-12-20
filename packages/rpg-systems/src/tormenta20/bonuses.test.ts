@@ -90,5 +90,26 @@ describe('bônus automáticos (T20)', () => {
     expect(desperto('Chassi: Ferro').defense - desperto('Chassi: Barro').defense).toBe(2);
     expect(desperto('Chassi: Ferro').skills.acrobacia.total - desperto('Chassi: Barro').skills.acrobacia.total).toBe(-2);
   });
+
+  it('tamanho: Furtividade muda (Grande −2, Pequeno +2…), a Defesa não (só a Destreza do golem)', () => {
+    const golem = (size: 'medio' | 'grande' | 'pequeno' | 'minusculo' | 'enorme', des: number) =>
+      computeT20Derived(
+        parseT20Sheet({
+          attributes: { for: 1, des, con: 0, int: 0, sab: 0, car: -1 },
+          identity: { race: 'Golem desperto', raceVariant: 'Chassi: Ferro', size, classes: [{ key: 'guerreiro', name: 'Guerreiro', level: 1 }], speed: 6 },
+        }),
+      );
+    const medio = golem('medio', 0);
+    const grande = golem('grande', -1);
+    // A Defesa do Grande cai 1 só pela Destreza –1; o tamanho não tira mais nada.
+    expect(medio.defense - grande.defense).toBe(1);
+    expect(grande.defenseParts.join(' ')).not.toMatch(/Tamanho/);
+    // Furtividade: –1 da Destreza e –2 do tamanho.
+    expect(grande.skills.furtividade.total - medio.skills.furtividade.total).toBe(-3);
+    expect(grande.automaticBonuses).toContainEqual({ source: 'Tamanho Grande', effect: { skills: { furtividade: -2 } } });
+    expect(golem('pequeno', 0).skills.furtividade.total - medio.skills.furtividade.total).toBe(2);
+    expect(golem('minusculo', 0).skills.furtividade.total - medio.skills.furtividade.total).toBe(5);
+    expect(golem('enorme', 0).skills.furtividade.total - medio.skills.furtividade.total).toBe(-5);
+  });
 });
 

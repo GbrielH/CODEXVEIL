@@ -25,6 +25,7 @@ import {
   type Dnd5eDraft,
   type Skill,
   type SubclassDefinition,
+  DND_TERMS,
 } from '@codexveil/rpg-systems/dnd5e';
 import { ExternalLink } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
@@ -220,7 +221,10 @@ export function ClassDetails({
           {classDef.hitDie} por nível ({classDef.hitDie.slice(1)} + Constituição no 1º nível)
         </dd>
         <dt className="text-fg-muted">Salvaguardas</dt>
-        <dd>{classDef.savingThrows.map((ability) => abilityLabels[ability].name).join(' e ')}</dd>
+        <dd>
+          {classDef.savingThrows.map((ability) => abilityLabels[ability].name).join(' e ')}
+          <span className="block text-xs text-fg-muted">{DND_TERMS.save}</span>
+        </dd>
         <dt className="text-fg-muted">Perícias</dt>
         <dd>{skillText}</dd>
         <dt className="text-fg-muted">Armas</dt>

@@ -30,6 +30,7 @@ export function GearTab({ api }: { api: CpSheetApi }) {
   const { sheet, canPlay, busy } = api;
   const [cash, setCash] = useState(0);
   const [quality, setQuality] = useState<CpQuality>('padrao');
+  const [shopOpen, setShopOpen] = useState(false);
   const locked = !canPlay || busy;
   const [confirm, confirmDialog] = useConfirm();
   const setWeapon = (index: number, values: Partial<Weapon>) =>
@@ -181,7 +182,7 @@ export function GearTab({ api }: { api: CpSheetApi }) {
       <Card>
         <CardHeader
           title="Armadura"
-          description="SP é a proteção: o dano acima dela passa, e cada acerto que fura a armadura tira 1 ponto da SP (ablação). Corpo e cabeça são peças separadas; vale a maior SP de cada local. Blindagem implantada fica em Chrome."
+          description="SP é a proteção: o dano acima dela passa, e cada acerto que fura a armadura tira 1 ponto da SP (ablação). Corpo e cabeça são peças separadas; vale a maior SP de cada local. Blindagem implantada fica na aba Cromo."
         />
         <div className="grid gap-4 sm:grid-cols-2">
           {(['body', 'head'] as const).map((location) => {
@@ -328,67 +329,81 @@ export function GearTab({ api }: { api: CpSheetApi }) {
                 ? 'Compra descontando do dinheiro. Cyberware rola a perda de Humanidade (em segredo, só você vê) e já fica instalado.'
                 : 'Compra descontando do dinheiro (eb = eurodólares). Implantes já ficam instalados; o preço na mente você sente, não vê.'
             }
-          />
-          <SelectField
-            id={`${id}-buy-quality`}
-            label="Qualidade das armas compradas"
-            value={quality}
-            onChange={(event) => setQuality(event.target.value as CpQuality)}
-            fieldClassName="mb-4 w-60"
-          >
-            {CP_QUALITIES.map((item) => (
-              <option key={item} value={item}>
-                {cpQualityLabels[item]}
-              </option>
-            ))}
-          </SelectField>
-          <CyberpunkCatalog
-            book={api.book}
-            addLabel="Comprar"
-            disabled={locked}
-            showHumanity={api.showHumanity}
-            limit={sheet.money}
-            onAdd={(line, item) =>
-              void api.run(async () => {
-                if (
-                  line.kind === 'cp_cyberware' &&
-                  !api.showHumanity &&
-                  !(await confirm({
-                    title: `Instalar ${item.name}?`,
-                    description: CP_CHROME_WARNING,
-                    confirmLabel: 'Instalar',
-                  }))
-                )
-                  return;
-                const cost = purchaseCost(api.book, line, quality);
-                if (cost > sheet.money) {
-                  api.notify(
-                    'warning',
-                    'Dinheiro insuficiente',
-                    `${item.name} custa ${cost.toLocaleString('pt-BR')}eb.`,
-                  );
-                  return;
-                }
-                const bought = await buyItem(
-                  line.kind === 'cp_cyberware' ? api.hiddenRoll : api.roll,
-                  sheet,
-                  api.book,
-                  line,
-                  quality,
-                );
-                if (!bought || !(await api.update(() => bought.sheet))) return;
-                api.notify(
-                  'success',
-                  `${item.name}: −${bought.cost.toLocaleString('pt-BR')}eb`,
-                  !bought.humanity
-                    ? undefined
-                    : api.showHumanity
-                      ? `Humanidade −${bought.humanity}.`
-                      : humanitySign(bought.sheet).text,
-                );
-              })
+            action={
+              <Button
+                size="sm"
+                variant={shopOpen ? 'ghost' : 'secondary'}
+                aria-expanded={shopOpen}
+                onClick={() => setShopOpen((open) => !open)}
+              >
+                {shopOpen ? 'Fechar o mercado' : 'Abrir o mercado'}
+              </Button>
             }
           />
+          {shopOpen ? (
+            <>
+              <SelectField
+                id={`${id}-buy-quality`}
+                label="Qualidade das armas compradas"
+                value={quality}
+                onChange={(event) => setQuality(event.target.value as CpQuality)}
+                fieldClassName="mb-4 w-60"
+              >
+                {CP_QUALITIES.map((item) => (
+                  <option key={item} value={item}>
+                    {cpQualityLabels[item]}
+                  </option>
+                ))}
+              </SelectField>
+              <CyberpunkCatalog
+                book={api.book}
+                addLabel="Comprar"
+                disabled={locked}
+                showHumanity={api.showHumanity}
+                limit={sheet.money}
+                onAdd={(line, item) =>
+                  void api.run(async () => {
+                    if (
+                      line.kind === 'cp_cyberware' &&
+                      !api.showHumanity &&
+                      !(await confirm({
+                        title: `Instalar ${item.name}?`,
+                        description: CP_CHROME_WARNING,
+                        confirmLabel: 'Instalar',
+                      }))
+                    )
+                      return;
+                    const cost = purchaseCost(api.book, line, quality);
+                    if (cost > sheet.money) {
+                      api.notify(
+                        'warning',
+                        'Dinheiro insuficiente',
+                        `${item.name} custa ${cost.toLocaleString('pt-BR')}eb.`,
+                      );
+                      return;
+                    }
+                    const bought = await buyItem(
+                      line.kind === 'cp_cyberware' ? api.hiddenRoll : api.roll,
+                      sheet,
+                      api.book,
+                      line,
+                      quality,
+                    );
+                    if (!bought || !(await api.update(() => bought.sheet))) return;
+                    api.notify(
+                      'success',
+                      `${item.name}: −${bought.cost.toLocaleString('pt-BR')}eb`,
+                      !bought.humanity
+                        ? undefined
+                        : api.showHumanity
+                          ? `Humanidade −${bought.humanity}.`
+                          : humanitySign(bought.sheet).text,
+                    );
+                  })
+                }
+              />
+            </>
+          ) : null}
         </Card>
       ) : null}
     </div>

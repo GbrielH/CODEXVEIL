@@ -1,43 +1,27 @@
 'use client';
 
 import {
-  CP_BODY_REGIONS,
-  CP_CHROME_TERMS,
   CP_NET_ACTIONS,
-  CP_THERAPY_HELP,
   CP_SKILL_GROUPS,
-  chromeRegion,
-  chromeState,
-  cpCyberwareGroupHelp,
   cpSkillGroupLabels,
+  cpSkillHelp,
   cpStatLabels,
-  cyberwareIssues,
   deckSlotsUsed,
   findCpSkill,
-  humanityGmLine,
-  humanitySign,
   interfaceBonus,
   listSkills,
-  removeCyberware,
-  rollCheck,
-  rollTherapy,
   roleRank,
   signed,
-  type CpBodyRegion,
-  type CpCheck,
 } from '@codexveil/rpg-systems/cyberpunk-red';
-import { Cpu, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
-import { CheckboxField } from '@/components/ui/field';
-import { useConfirm } from '@/components/ui/use-confirm';
-import { cx } from '@/lib/cx';
+import { CheckboxField, TextField } from '@/components/ui/field';
 import { SavedNumber, SavedText, Stat, type CpSheetApi } from './api';
-import { BodyMap } from './body-map';
-import { CheckResult, SituationCard, penaltyOf, type CpSituation } from './play-tab';
+import { CheckResult, SituationSummary, useCheck, type CpSituation } from './play-tab';
 
 interface TabProps {
   api: CpSheetApi;
@@ -45,35 +29,32 @@ interface TabProps {
   onSituation: (value: CpSituation) => void;
 }
 
-/** Rola um teste com a situação atual, gasta a Sorte e devolve o resultado. */
-function useCheck({ api, situation, onSituation }: TabProps) {
-  const [last, setLast] = useState<CpCheck | null>(null);
-  const luck = Math.min(situation.luck, api.luck?.current ?? 0);
-  const extra = situation.modifier + luck - penaltyOf(api, situation);
-  const test = (label: string, base: number) =>
-    void api.run(async () => {
-      const check = await rollCheck(api.roll, {
-        label,
-        bonus: base + extra,
-        target: situation.dv || null,
-      });
-      if (!check) return;
-      setLast(check);
-      if (luck) await api.adjust('sorte', 'spend', luck);
-      onSituation({ ...situation, luck: 0 });
-    });
-  return { last, test, extra };
-}
-
 export function SkillsTab(props: TabProps) {
   const { api } = props;
   const { last, test, extra } = useCheck(props);
   const [learnedOnly, setLearnedOnly] = useState(false);
+  const [search, setSearch] = useState('');
   const id = useId();
-  const skills = listSkills(api.sheet).filter((item) => !learnedOnly || item.level > 0);
+  const query = search
+    .trim()
+    .toLocaleLowerCase('pt-BR')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '');
+  const plain = (text: string) =>
+    text
+      .toLocaleLowerCase('pt-BR')
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '');
+  const skills = listSkills(api.sheet).filter(
+    (item) =>
+      (!learnedOnly || item.level > 0) &&
+      (!query ||
+        plain(item.label).includes(query) ||
+        plain(cpSkillHelp[item.key] ?? '').includes(query)),
+  );
   return (
     <div className="flex flex-col gap-6">
-      <SituationCard {...props} />
+      <SituationSummary api={api} situation={props.situation} />
       {last ? (
         <Card ornate>
           <CheckResult check={last} />
@@ -82,16 +63,33 @@ export function SkillsTab(props: TabProps) {
       <Card>
         <CardHeader
           title="Perícias"
-          description="Clicar numa perícia rola o dado na hora, com a DV e o modificador acima. Sem treino, o teste usa só o STAT."
+          description="Clicar numa perícia rola o dado na hora (1d10 + o total), contra a DV acima. Sem treino, o teste usa só o STAT. Para subir uma perícia, use a aba Evolução."
           action={
-            <CheckboxField
-              id={`${id}-learned`}
-              label="Só as treinadas"
-              checked={learnedOnly}
-              onChange={(event) => setLearnedOnly(event.target.checked)}
-            />
+            <Button size="sm" variant="ghost" onClick={() => api.goTo('evolucao')}>
+              Melhorar perícias
+            </Button>
           }
         />
+        <div className="mb-4 flex flex-wrap items-end gap-4">
+          <TextField
+            id={`${id}-search`}
+            label="Buscar perícia"
+            type="search"
+            placeholder="Ex.: furtividade, carro, convencer"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            fieldClassName="min-w-60 flex-1"
+          />
+          <CheckboxField
+            id={`${id}-learned`}
+            label="Só as treinadas"
+            checked={learnedOnly}
+            onChange={(event) => setLearnedOnly(event.target.checked)}
+          />
+        </div>
+        {!skills.length ? (
+          <p className="text-sm text-fg-muted">Nenhuma perícia com esse nome.</p>
+        ) : null}
         <div className="grid gap-5 lg:grid-cols-2">
           {CP_SKILL_GROUPS.map((group) => {
             const items = skills.filter((item) => findCpSkill(item.key)?.group === group);
@@ -111,9 +109,16 @@ export function SkillsTab(props: TabProps) {
                           .join(', ')}
                         className="flex w-full items-center justify-between gap-3 rounded-md border border-line px-3 py-2 text-left text-sm transition-colors hover:border-line-strong hover:bg-hover disabled:opacity-60"
                       >
-                        <span className="text-fg">{item.label}</span>
+                        <span className="min-w-0">
+                          <span className="text-fg">{item.label}</span>
+                          {cpSkillHelp[item.key] ? (
+                            <span className="block truncate text-xs text-fg-muted">
+                              {cpSkillHelp[item.key]}
+                            </span>
+                          ) : null}
+                        </span>
                         <span className="tabular shrink-0 text-fg-muted">
-                          {cpStatLabels[item.stat].name} {api.derived.stats[item.stat]} + nível{' '}
+                          {cpStatLabels[item.stat].name} {api.derived.stats[item.stat]} + perícia{' '}
                           {item.level}
                           {item.bonuses.length ? ' + bônus' : ''}{' '}
                           <strong className="text-fg-accent">{signed(item.total + extra)}</strong>
@@ -125,217 +130,6 @@ export function SkillsTab(props: TabProps) {
               </section>
             );
           })}
-        </div>
-      </Card>
-    </div>
-  );
-}
-
-export function ChromeTab({ api }: { api: CpSheetApi }) {
-  const id = useId();
-  const { sheet, derived, canPlay, busy, showHumanity } = api;
-  const [amount, setAmount] = useState(1);
-  const [region, setRegion] = useState<CpBodyRegion | null>(null);
-  const [therapyNote, setTherapyNote] = useState<string | null>(null);
-  const [confirm, confirmDialog] = useConfirm();
-  const issues = cyberwareIssues(sheet);
-  const sign = humanitySign(sheet);
-  const counts = Object.fromEntries(
-    CP_BODY_REGIONS.map((item) => [
-      item.id,
-      sheet.cyberware.filter((piece) => chromeRegion(sheet, piece) === item.id).length,
-    ]),
-  ) as Record<CpBodyRegion, number>;
-  const shown = region ?? CP_BODY_REGIONS.find((item) => counts[item.id])?.id ?? null;
-  const regionInfo = CP_BODY_REGIONS.find((item) => item.id === shown);
-  const pieces = shown
-    ? sheet.cyberware.filter((piece) => chromeRegion(sheet, piece) === shown)
-    : [];
-  const setHumanity = (value: number) =>
-    void api.update((current) => ({
-      ...current,
-      humanity: { ...current.humanity, current: value },
-    }));
-  const therapy = (kind: 'padrao' | 'extrema') =>
-    void api.run(async () => {
-      const before = sheet.humanity.current;
-      const next = await rollTherapy(showHumanity ? api.roll : api.hiddenRoll, sheet, kind);
-      if (!next || !(await api.update(() => next))) return;
-      setTherapyNote(
-        showHumanity
-          ? `Terapia ${kind === 'extrema' ? 'extrema' : 'padrão'}: Humanidade ${before} → ${next.humanity.current}.`
-          : next.humanity.current > before
-            ? 'Uma semana de terapia depois, o mundo parece um pouco mais perto. Você se reconhece melhor no espelho.'
-            : 'A semana de terapia passou, mas você não sente diferença. O que o metal levou não volta sem tirar implantes.',
-      );
-    });
-
-  return (
-    <div className="flex flex-col gap-6">
-      {confirmDialog}
-      <Card ornate>
-        <CardHeader
-          icon={<Cpu className="h-5 w-5" aria-hidden="true" />}
-          title={showHumanity ? humanityGmLine(sheet) : 'Como você se sente'}
-          description={
-            showHumanity
-              ? 'Vista do mestre: o jogador vê só a frase abaixo, nunca os números.'
-              : CP_CHROME_TERMS
-          }
-        />
-        <p className={cx('text-sm', sign.tone === 'calm' ? 'text-fg-secondary' : 'text-fg-brand')}>
-          {sign.text}
-        </p>
-        {showHumanity ? (
-          <div className="mt-3 flex flex-wrap items-end gap-3">
-            <SavedNumber
-              id={`${id}-amount`}
-              label="Quantidade"
-              value={amount}
-              min={1}
-              max={100}
-              disabled={!canPlay}
-              onSave={setAmount}
-              className="w-28"
-            />
-            <Button
-              variant="secondary"
-              disabled={!canPlay || busy}
-              onClick={() => setHumanity(Math.max(-200, derived.humanity - amount))}
-            >
-              Perder
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={!canPlay || busy || derived.humanity >= derived.humanityMax}
-              onClick={() => setHumanity(Math.min(derived.humanityMax, derived.humanity + amount))}
-            >
-              Recuperar
-            </Button>
-            <p className="basis-full text-xs text-fg-muted">
-              Perder: quando a cena pedir (trauma, ver algo horrível, drogas, implante novo fora da
-              loja). Recuperar: correções do mestre. EMP atual {derived.stats.emp} de{' '}
-              {sheet.stats.emp}.
-            </p>
-          </div>
-        ) : null}
-        <div className="mt-4 flex flex-col gap-2">
-          <p className="text-sm text-fg-secondary">{CP_THERAPY_HELP}</p>
-          <div className="flex flex-wrap gap-2">
-            {(['padrao', 'extrema'] as const).map((kind) => (
-              <Button
-                key={kind}
-                variant="ghost"
-                disabled={!canPlay || busy || derived.humanity >= derived.humanityMax}
-                onClick={() => therapy(kind)}
-              >
-                Terapia{' '}
-                {kind === 'extrema' ? 'extrema (1.000eb, 1 semana)' : 'padrão (500eb, 1 semana)'}
-              </Button>
-            ))}
-          </div>
-          {!canPlay ? (
-            <p className="text-xs text-fg-muted">
-              Só o dono da ficha ou o mestre da campanha marcam a terapia.
-            </p>
-          ) : derived.humanity >= derived.humanityMax ? (
-            <p className="text-xs text-fg-muted">A terapia não tem mais o que devolver agora.</p>
-          ) : null}
-          {therapyNote ? <Alert tone="info">{therapyNote}</Alert> : null}
-        </div>
-      </Card>
-      {issues.length ? (
-        <Alert tone="warning" title="Instalação incompleta">
-          <ul className="list-disc pl-4">
-            {issues.map((issue) => (
-              <li key={issue}>{issue}</li>
-            ))}
-          </ul>
-        </Alert>
-      ) : null}
-      <Card>
-        <CardHeader
-          title="Seu cromo"
-          description="Toque numa região do corpo para ver o que está instalado ali. Compre e instale na aba Equipamento."
-        />
-        <div className="grid gap-6 md:grid-cols-[18rem_1fr]">
-          <BodyMap counts={counts} selected={shown} onSelect={setRegion} />
-          <section aria-live="polite">
-            {regionInfo ? (
-              <>
-                <h3 className="text-base">{regionInfo.label}</h3>
-                <p className="text-xs text-fg-muted">{regionInfo.hint}</p>
-              </>
-            ) : (
-              <p className="text-sm text-fg-muted">
-                Nenhum implante ainda. Seu corpo ainda é todo seu.
-              </p>
-            )}
-            {regionInfo && !pieces.length ? (
-              <p className="mt-3 text-sm text-fg-muted">Nada instalado aqui.</p>
-            ) : null}
-            <ul className="mt-3 flex flex-col gap-2">
-              {pieces.map((piece) => (
-                <li key={piece.id} className="rounded-md border border-line p-3 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-fg">{piece.name}</span>
-                    {piece.skill ? (
-                      <Badge tone="info">{findCpSkill(piece.skill)?.label}</Badge>
-                    ) : null}
-                    {showHumanity && piece.humanityLost ? (
-                      <Badge tone="danger">Humanidade −{piece.humanityLost}</Badge>
-                    ) : null}
-                    <span className="ml-auto flex items-center gap-1">
-                      {piece.key === 'sandevistan' ? (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={!canPlay || busy}
-                          onClick={() =>
-                            void api.update((current) => ({
-                              ...current,
-                              cyberware: current.cyberware.map((item) =>
-                                item.id === piece.id ? { ...item, active: !item.active } : item,
-                              ),
-                            }))
-                          }
-                        >
-                          {piece.active ? 'Desligar' : 'Ativar (+3 Iniciativa)'}
-                        </Button>
-                      ) : null}
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-9 w-9"
-                        aria-label={`Remover ${piece.name}`}
-                        disabled={!canPlay || busy}
-                        onClick={() =>
-                          void confirm({
-                            title: `Remover ${piece.name}?`,
-                            description:
-                              'O que estiver instalado nele sai junto. O que o cromo levou da sua mente não volta sozinho: só com terapia.',
-                            confirmLabel: 'Remover',
-                            tone: 'danger',
-                          }).then((ok) => {
-                            if (ok)
-                              void api.update((current) => removeCyberware(current, piece.id));
-                          })
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                    </span>
-                  </div>
-                  {chromeState(sheet, piece) ? (
-                    <p className="mt-1 text-xs text-fg-muted">{chromeState(sheet, piece)}</p>
-                  ) : null}
-                  <p className="mt-1 whitespace-pre-wrap text-fg-secondary">
-                    {piece.text || cpCyberwareGroupHelp[piece.group]}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
         </div>
       </Card>
     </div>
@@ -362,7 +156,7 @@ export function NetTab(props: TabProps) {
   const used = deckSlotsUsed(sheet);
   return (
     <div className="flex flex-col gap-6">
-      <SituationCard {...props} />
+      <SituationSummary api={api} situation={props.situation} />
       <Card ornate>
         <CardHeader
           title="Interface"

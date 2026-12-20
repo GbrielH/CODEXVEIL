@@ -1,15 +1,50 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-20 — Refino do Cyberpunk e check-up dos sistemas
+
+- [x] Cyberpunk: origem e idioma em listas fechadas; Lifepath obrigatório e respondível pela ficha;
+      aba Cromo com avatar, marcadores, miniaturas, "Tudo" e contagem; ficha nas mesmas 7 abas no site
+      e no app; "nível" fora do personagem; faixas de Humanidade recalibradas; mapa do corpo com testes.
+- [x] Tema próprio do Cyberpunk nas telas da campanha no app (tipografia, cartões, Biblioteca).
+- [x] Tormenta20: Furtividade por tamanho aplicada (Minúsculo +5, Pequeno +2, Grande −2, Enorme −5,
+      do texto de tamanho do livro importado). A Defesa do golem Grande está certa: o −1 vem da
+      Destreza −1 da raça, e tamanho não mexe na Defesa.
+- [x] Textos de ajuda por sistema (`help.ts`) em Tormenta20, Triangle Agency, Ordem 2, Som das Seis,
+      Assimilação e D&D 5e, lidos pelo site e pelo app; seletor de sistema com descrição nos dois.
+- [x] TRAVA: Som das Seis no app (descrições antes de escolher, loja, arma e montaria como no site);
+      Triangle (ARC, GQ e Qualidades explicadas); Tormenta20 (link para Meus livros nos dois,
+      atributo = modificador); Ordem 2 (passo a passo, descrição das perícias, RA explicado).
+- [x] Som das Seis: "Bêbada" com o mesmo texto e efeito no site e no app; Juíza, Antecedente e Alvo
+      definidos; ranking das mãos do pôquer no Duelo.
+- [x] Assimilação: aptidões com descrição, Cabo de Guerra e símbolos explicados, legenda dos símbolos
+      no teste do site.
+- [x] D&D 5e: o que cada atributo faz, modificador e salvaguarda explicados.
+- [ ] Som das Seis: reorganizar a ficha como a do Cyberpunk (Jogo na frente, Retrato junto de
+      Personagem, mesmas abas no site e no app); bolinhas e "Ajustes do teste" ainda salvam sem aviso;
+      bônus de ataque sem a conta ao lado.
+- [ ] Abas da ficha definidas no pacote só no Cyberpunk; os outros 6 sistemas ainda têm nomes e ordem
+      diferentes entre site e app.
+- [ ] Pendência clicável que rola até a etapa: só o Cyberpunk tem; falta nos assistentes de página
+      única (Ordem 2, Som das Seis, Triangle).
+- [ ] D&D 5e: intro por etapa e a mesma organização de ficha em campanha e pessoal; CA e CD
+      explicadas na ficha (hoje só no texto de ajuda do pacote).
+- [ ] Ordem 2: exemplo preenchido (hoje passo a passo e termos).
+- [ ] Teste ao vivo `supabase.live.test.ts`: "cena e anotações" está desatualizado (a nota fere
+      `campaign_notes_individual`; uma vez a inclusão na cena foi recusada pela RLS sem se repetir),
+      e o `afterAll` não apaga a campanha quando um teste falha, o que deixa o mestre de teste no
+      banco.
+- [ ] Nada desta rodada foi conferido no navegador nem num Android.
+
 ## 2026-12-19 — CI, Modo Festa, tema Cyberpunk e Golem
 
 - [x] CI da main: lint do app que só quebrava sem os tipos de rota gerados.
 - [x] Modo Festa: motivo do botão travado, apagar sala encerrada (site e app), cena guardada.
 - [x] Abertura só na primeira visita; aviso falso ao excluir campanha.
 - [x] Cyberpunk: tema nas telas da campanha no site e termos da Biblioteca.
-- [ ] Cyberpunk: tema próprio nas telas da campanha no app (hoje só as cores e a capa).
+- [x] Cyberpunk: tema próprio nas telas da campanha no app (feito em 2026-12-20).
 - [x] Golem desperto: sem etapa de Origem.
-- [ ] Furtividade por tamanho (Tormenta20): os números da tabela de tamanho não vieram na extração
-      do livro; não entra até o livro trazer o valor. Vale para todas as raças, não só o golem.
+- [x] Furtividade por tamanho (Tormenta20): feita em 2026-12-20 com os números do texto de tamanho
+      do livro importado.
 - [x] Cyberpunk para iniciantes (Parte 1): textos de ajuda num lugar só (`help.ts`), site e app;
       conta da habilidade do Solo corrigida (custo exibido = custo validado) com contador.
 - [x] Aba Chrome com o corpo como mapa e Humanidade oculta do jogador (Parte 4); o mestre vê os

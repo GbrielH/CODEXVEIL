@@ -89,6 +89,7 @@ export const dnd5eSystem: RpgSystem<Dnd5eSheet, Dnd5eDerived, Dnd5eStatBlock, Dn
   };
 
 export * from './abilities';
+export * from './help';
 export * from './skills';
 export * from './progression';
 export * from './conditions';

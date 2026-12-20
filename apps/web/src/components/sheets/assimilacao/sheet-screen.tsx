@@ -45,7 +45,11 @@ import {
   type AssimCard,
 } from '@/components/assimilacao/assim-cards';
 import { AssimDieFace, AssimMarkIcon } from '@/components/assimilacao/die-face';
-import { AssimSymbol, withAssimSymbols } from '@/components/assimilacao/symbols';
+import {
+  AssimSymbol,
+  AssimSymbolLegend,
+  withAssimSymbols,
+} from '@/components/assimilacao/symbols';
 import {
   CampaignLinkCard,
   type LinkCampaignOption,
@@ -805,6 +809,9 @@ function SheetBody({
             </option>
           ))}
         </SelectField>
+      </div>
+      <div className="mt-2">
+        <AssimSymbolLegend />
       </div>
       <div className="mt-3 flex flex-col gap-1.5 text-sm">
         <label className="flex items-center gap-2">

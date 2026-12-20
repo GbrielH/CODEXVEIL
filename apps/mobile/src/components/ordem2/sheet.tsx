@@ -8,6 +8,7 @@ import {
   ORDEM2_ATTRIBUTES,
   ORDEM2_CONTROL_FEAR_COST,
   ORDEM2_EQUIPMENT_KINDS,
+  ORDEM2_TERMS,
   ORDEM2_FUMBLE_TABLE,
   ORDEM2_INJURY_TABLE,
   ORDEM2_PROFILES,
@@ -813,6 +814,7 @@ function Body({
               </ChipRow>
               <Field
                 label="Dano (ex.: RA+3)"
+                hint={ORDEM2_TERMS.ra}
                 value={item.damage}
                 editable={canEditSheet}
                 maxLength={80}

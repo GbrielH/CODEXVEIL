@@ -6,9 +6,14 @@ import {
   TRIANGLE_COMPETENCIES,
   TRIANGLE_QUALITIES,
   TRIANGLE_REALITIES,
+  TRIANGLE_TERMS,
   creationIssues,
   createDefaultTriangleAgencySheet,
+  triangleAnomalyHelp,
+  triangleCompetencyHelp,
+  triangleQualityHelp,
   triangleQualityLabels,
+  triangleRealityHelp,
   type TriangleAgencySheet,
 } from '@codexveil/rpg-systems/triangle-agency';
 import type { Route } from 'next';
@@ -82,9 +87,9 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
       <header>
         <p className="eyebrow">Integração da Agência</p>
         <h2 className="mt-1 text-2xl">Construa o ARC do Agente</h2>
-        <p className="mt-2 text-sm text-fg-muted">
-          Anomalia, Realidade e Competência são escolhas próprias de Triangle Agency. O texto
-          integral das opções fica no livro importado.
+        <p className="mt-2 text-sm text-fg-secondary">{TRIANGLE_TERMS.arc}</p>
+        <p className="mt-1 text-xs text-fg-muted">
+          Cada opção tem um resumo nosso abaixo do campo; a regra completa fica no livro importado.
         </p>
       </header>
       {error ? <Alert tone="danger">{error}</Alert> : null}
@@ -109,6 +114,10 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
         <SelectField
           id="triangle-anomaly"
           label="Anomalia"
+          hint={
+            triangleAnomalyHelp[sheet.arc.anomaly as keyof typeof triangleAnomalyHelp] ??
+            TRIANGLE_TERMS.anomaly
+          }
           value={sheet.arc.anomaly}
           onChange={(event) =>
             setSheet({ ...sheet, arc: { ...sheet.arc, anomaly: event.target.value } })
@@ -116,12 +125,18 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
         >
           <option value="">Selecione</option>
           {TRIANGLE_ANOMALIES.map((value) => (
-            <option key={value}>{value}</option>
+            <option key={value} value={value}>
+              {value}: {triangleAnomalyHelp[value]}
+            </option>
           ))}
         </SelectField>
         <SelectField
           id="triangle-reality"
           label="Realidade"
+          hint={
+            triangleRealityHelp[sheet.arc.reality as keyof typeof triangleRealityHelp] ??
+            TRIANGLE_TERMS.reality
+          }
           value={sheet.arc.reality}
           onChange={(event) =>
             setSheet({ ...sheet, arc: { ...sheet.arc, reality: event.target.value } })
@@ -129,12 +144,18 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
         >
           <option value="">Selecione</option>
           {TRIANGLE_REALITIES.map((value) => (
-            <option key={value}>{value}</option>
+            <option key={value} value={value}>
+              {value}: {triangleRealityHelp[value]}
+            </option>
           ))}
         </SelectField>
         <SelectField
           id="triangle-competency"
           label="Competência"
+          hint={
+            triangleCompetencyHelp[sheet.arc.competency as keyof typeof triangleCompetencyHelp] ??
+            TRIANGLE_TERMS.competency
+          }
           value={sheet.arc.competency}
           onChange={(event) =>
             setSheet({
@@ -149,7 +170,9 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
         >
           <option value="">Selecione</option>
           {TRIANGLE_COMPETENCIES.map((value) => (
-            <option key={value}>{value}</option>
+            <option key={value} value={value}>
+              {value}: {triangleCompetencyHelp[value]}
+            </option>
           ))}
         </SelectField>
         <TextField
@@ -205,7 +228,7 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
             >
               {TRIANGLE_QUALITIES.map((quality) => (
                 <option key={quality} value={quality}>
-                  {triangleQualityLabels[quality]}
+                  {triangleQualityLabels[quality]}: {triangleQualityHelp[quality]}
                 </option>
               ))}
             </SelectField>
@@ -219,6 +242,9 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
           <p className="text-sm text-fg-muted">
             Distribua 9 GQs entre exatamente 3 Qualidades. Total: {gqTotal}/9.
           </p>
+          <p className="mt-1 text-xs text-fg-muted">
+            {TRIANGLE_TERMS.gq} {TRIANGLE_TERMS.quality}
+          </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           {TRIANGLE_QUALITIES.map((quality) => (
@@ -226,6 +252,7 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
               id={`triangle-gq-${quality}`}
               key={quality}
               label={triangleQualityLabels[quality]}
+              hint={triangleQualityHelp[quality]}
               value={String(sheet.qualityAssurances.maximum[quality])}
               onChange={(event) => {
                 const value = Number(event.target.value);

@@ -1,5 +1,19 @@
 # Próximos passos
 
+## 2026-12-20 — Refino do Cyberpunk e check-up dos sistemas
+
+1. [x] Cyberpunk: listas fechadas, Lifepath obrigatório, aba Cromo nova, ficha em 7 abas iguais,
+       Humanidade recalibrada, mapa do corpo com testes.
+2. [x] Check-up dos sistemas: `help.ts` em cada um, itens que travavam a criação corrigidos, seletor
+       de sistema com descrição.
+3. [x] Tema do Cyberpunk nas telas da campanha no app; Furtividade por tamanho no Tormenta20.
+4. [ ] Próxima rodada (pacote `codexveil-cromos-completo`): uma imagem por cromo (96), com a
+       miniatura da categoria como reserva, e o prompt rápido de imagem ao instalar ou remover cromo
+       visível.
+5. [ ] Som das Seis: ficha reorganizada como a do Cyberpunk; abas no pacote para os outros sistemas;
+       pendência que rola até a etapa nos assistentes de página única.
+6. [ ] Responsável: abrir no site e no app um personagem de cada sistema como iniciante.
+
 ## 2026-12-19 — Rodada única (CI, Festa, Cyberpunk para iniciantes, fotos)
 
 1. [x] Fase A: CI da main, ajustes do Modo Festa, abertura, excluir campanha, tema Cyberpunk e Golem.
@@ -11,7 +25,7 @@
        que nenhum número de Humanidade aparece para o jogador e que o mestre vê; enviar foto da
        personagem e do cavalo no Som das Seis. Apagar o que for de teste depois.
 5. [ ] Retrato pela ficha nos sistemas que ainda não têm (Cyberpunk, Ordem 2, Triangle; Assimilação
-       no app) e tema próprio do Cyberpunk nas telas da campanha no app.
+       no app). O tema do Cyberpunk no app foi feito em 2026-12-20.
 
 ## 2026-12-18 — Modo Festa
 

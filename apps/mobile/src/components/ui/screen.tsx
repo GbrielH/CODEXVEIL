@@ -11,6 +11,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { colors, palette, spacing } from '@/lib/theme';
 import { AppText } from './primitives';
+import { SystemThemeContext, cyberpunkSurface, type SystemTheme } from './system-theme';
 
 interface ScreenProps {
   children: ReactNode;
@@ -23,6 +24,8 @@ interface ScreenProps {
   /** Bordas protegidas pela área segura (o cabeçalho de navegação já cobre o topo). */
   edges?: Edge[];
   scroll?: boolean;
+  /** Tema do sistema da campanha (`useCampaignTheme`). */
+  theme?: SystemTheme;
 }
 
 /**
@@ -39,7 +42,9 @@ export function Screen({
   onRefresh,
   edges = ['bottom'],
   scroll = true,
+  theme = null,
 }: ScreenProps) {
+  const cyberpunk = theme === 'cyberpunk';
   const header =
     title || eyebrow ? (
       <View style={styles.header}>
@@ -55,42 +60,60 @@ export function Screen({
         {headerAction}
       </View>
     ) : null;
+  const themedHeader =
+    header && cyberpunk ? (
+      <View style={{ gap: spacing[2] }}>
+        {header}
+        {/* Linha de neon sob o título, no lugar dos ornamentos de fantasia. */}
+        <View style={{ height: 2, flexDirection: 'row' }}>
+          <View style={{ flex: 2, backgroundColor: cyberpunkSurface.red }} />
+          <View style={{ flex: 1, backgroundColor: cyberpunkSurface.cyan }} />
+        </View>
+      </View>
+    ) : (
+      header
+    );
 
   return (
-    <SafeAreaView style={styles.safe} edges={edges}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <SystemThemeContext.Provider value={theme}>
+      <SafeAreaView
+        style={[styles.safe, cyberpunk && { backgroundColor: cyberpunkSurface.canvas }]}
+        edges={edges}
       >
-        {scroll ? (
-          <ScrollView
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-            refreshControl={
-              onRefresh ? (
-                <RefreshControl
-                  refreshing={refreshing}
-                  onRefresh={onRefresh}
-                  tintColor={colors.fgAccent}
-                  colors={[palette.wine[500]]}
-                  progressBackgroundColor={colors.raised}
-                />
-              ) : undefined
-            }
-          >
-            <Animated.View entering={FadeInDown.duration(320)} style={{ gap: spacing[4] }}>
-              {header}
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          {scroll ? (
+            <ScrollView
+              contentContainerStyle={styles.content}
+              keyboardShouldPersistTaps="handled"
+              refreshControl={
+                onRefresh ? (
+                  <RefreshControl
+                    refreshing={refreshing}
+                    onRefresh={onRefresh}
+                    tintColor={colors.fgAccent}
+                    colors={[palette.wine[500]]}
+                    progressBackgroundColor={colors.raised}
+                  />
+                ) : undefined
+              }
+            >
+              <Animated.View entering={FadeInDown.duration(320)} style={{ gap: spacing[4] }}>
+                {themedHeader}
+                {children}
+              </Animated.View>
+            </ScrollView>
+          ) : (
+            <View style={[styles.content, { flex: 1 }]}>
+              {themedHeader}
               {children}
-            </Animated.View>
-          </ScrollView>
-        ) : (
-          <View style={[styles.content, { flex: 1 }]}>
-            {header}
-            {children}
-          </View>
-        )}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+            </View>
+          )}
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </SystemThemeContext.Provider>
   );
 }
 

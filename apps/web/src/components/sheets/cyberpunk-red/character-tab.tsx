@@ -8,7 +8,11 @@ import {
   CP_STATS,
   CP_IMPROVEMENT_HELP,
   CP_LIFEPATH_INTRO,
+  CP_NO_LEVEL,
+  CP_STAT_SCALE,
   CP_TECH_OPTIONS,
+  answerLifepath,
+  cpCultures,
   cpRoleHelp,
   cpRoleLabels,
   cpSoloHelp,
@@ -19,6 +23,8 @@ import {
   findCpSkill,
   improveRole,
   improveSkill,
+  lifepathLabel,
+  missingLifepath,
   roleAbilityIssues,
   roleRank,
   roleUpgradeCost,
@@ -37,9 +43,17 @@ import { SavedNumber, SavedText, type CpSheetApi } from './api';
 
 type PointField = 'solo' | 'tech' | 'medtech';
 
-export function ProfileTab({ api }: { api: CpSheetApi }) {
+/** Personagem: quem é (STATs de base, origem, história, aparência) e a habilidade do papel. */
+export function CharacterTab({ api }: { api: CpSheetApi }) {
   const id = useId();
-  const { sheet, canPlay, canEdit, busy } = api;
+  const { sheet, derived, book, canPlay, canEdit, busy } = api;
+  const cultures = cpCultures(book.lifepath);
+  const origin = sheet.identity.origin;
+  const legacyOrigin = origin && !cultures.some((item) => item.region === origin);
+  const languages = sheet.skills
+    .filter((item) => item.skill === 'language' && item.specialty)
+    .map((item) => `${item.specialty} ${item.level}`);
+  const missing = missingLifepath(sheet, book);
   const issues = roleAbilityIssues(sheet);
   const setPoints = (field: PointField, key: string, value: number) =>
     void api.update((current) => ({
@@ -60,7 +74,7 @@ export function ProfileTab({ api }: { api: CpSheetApi }) {
                 id={`${id}-${field}-${key}`}
                 label={
                   field === 'solo'
-                    ? `${label(key)}: pontos (nível ${soloLevel(key as keyof typeof cpSoloHelp, value)})`
+                    ? `${label(key)}: pontos (grau ${soloLevel(key as keyof typeof cpSoloHelp, value)})`
                     : label(key)
                 }
                 value={value}
@@ -88,8 +102,8 @@ export function ProfileTab({ api }: { api: CpSheetApi }) {
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader
-          title="Habilidades de papel"
-          description="Posto é o nível da habilidade: sobe com Pontos de Melhoria. O Solo pode redistribuir os pontos em jogo, com uma Ação fora de combate."
+          title="Habilidade do papel"
+          description="O posto é a força da habilidade: sobe com Pontos de Melhoria, na aba Evolução. O Solo pode redistribuir os pontos em jogo, com uma Ação fora de combate."
         />
         <div className="flex flex-col gap-2">
           {sheet.roles.map((item) => (
@@ -139,12 +153,10 @@ export function ProfileTab({ api }: { api: CpSheetApi }) {
         </div>
       </Card>
 
-      <ImprovementCard api={api} />
-
       <Card>
         <CardHeader
-          title="STATs e reputação"
-          description="Valores de base; armadura, cyberware e Humanidade entram sozinhos. Mudar um STAT é decisão da mesa."
+          title="STATs"
+          description={`Valores de base; armadura, cyberware e ferimentos mudam o valor atual sozinhos. ${CP_STAT_SCALE} Mudar um STAT de base é decisão da mesa.`}
         />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {CP_STATS.map((stat) => (
@@ -152,6 +164,11 @@ export function ProfileTab({ api }: { api: CpSheetApi }) {
               key={stat}
               id={`${id}-stat-${stat}`}
               label={`${cpStatLabels[stat].name} (${cpStatLabels[stat].short})`}
+              hint={
+                derived.stats[stat] !== sheet.stats[stat]
+                  ? `Agora: ${derived.stats[stat]}. ${cpStatLabels[stat].hint}`
+                  : cpStatLabels[stat].hint
+              }
               value={sheet.stats[stat]}
               max={14}
               disabled={!canEdit || busy}
@@ -163,20 +180,37 @@ export function ProfileTab({ api }: { api: CpSheetApi }) {
               }
             />
           ))}
-          <SavedNumber
-            id={`${id}-reputation`}
-            label="Reputação"
-            value={sheet.reputation}
-            max={10}
-            disabled={!canPlay}
-            onSave={(reputation) => void api.update((current) => ({ ...current, reputation }))}
-          />
         </div>
       </Card>
 
       <Card>
-        <CardHeader title="Vida em Night City" />
+        <CardHeader
+          title="Quem é"
+          description="Origem, aparência, personalidade e a vida em Night City, a cidade onde a campanha acontece."
+        />
         <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-1">
+            <SelectField
+              id={`${id}-origin`}
+              label="Origem cultural"
+              value={origin}
+              disabled={!canEdit}
+              hint={languages.length ? `Idiomas: ${languages.join(', ')}.` : undefined}
+              onChange={(event) => identity('origin', event.target.value)}
+            >
+              <option value="" disabled>
+                Escolha uma região
+              </option>
+              {legacyOrigin ? (
+                <option value={origin}>{origin} (escrita antes da lista)</option>
+              ) : null}
+              {cultures.map((item) => (
+                <option key={item.region} value={item.region}>
+                  {item.region}
+                </option>
+              ))}
+            </SelectField>
+          </div>
           <SavedText
             id={`${id}-lifestyle`}
             label="Estilo de vida"
@@ -195,7 +229,6 @@ export function ProfileTab({ api }: { api: CpSheetApi }) {
           />
           {(
             [
-              ['origin', 'Origem cultural', 200, false],
               ['age', 'Idade', 40, false],
               ['appearance', 'Aparência', 8000, true],
               ['personality', 'Personalidade', 8000, true],
@@ -223,12 +256,45 @@ export function ProfileTab({ api }: { api: CpSheetApi }) {
             onSave={(notes) => void api.update((current) => ({ ...current, notes }))}
           />
         </div>
-        {sheet.lifepath.length ? (
+        {sheet.lifepath.length || missing.length ? (
           <>
             <h3 className="eyebrow mt-5 mb-2">História (Lifepath)</h3>
             <p className="mb-3 text-xs text-fg-muted">
               {CP_LIFEPATH_INTRO} Cada resposta pode ser reescrita aqui.
             </p>
+            {missing.length ? (
+              <Alert
+                tone="warning"
+                title={`Faltam ${missing.length} pergunta(s) da história`}
+                className="mb-3"
+              >
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  {missing.map((table) => (
+                    <SelectField
+                      key={table.key}
+                      id={`${id}-missing-${table.key}`}
+                      label={`${lifepathLabel(table)} *`}
+                      value=""
+                      disabled={!canEdit}
+                      onChange={(event) => {
+                        const text = table.data.options[Number(event.target.value)]?.text;
+                        if (text)
+                          void api.update((current) => answerLifepath(current, table.name, text));
+                      }}
+                    >
+                      <option value="" disabled>
+                        Escolha uma resposta
+                      </option>
+                      {table.data.options.map((option, index) => (
+                        <option key={index} value={index}>
+                          {option.text.length > 70 ? `${option.text.slice(0, 68)}…` : option.text}
+                        </option>
+                      ))}
+                    </SelectField>
+                  ))}
+                </div>
+              </Alert>
+            ) : null}
             <div className="grid gap-3 sm:grid-cols-2">
               {sheet.lifepath.map((item, index) => (
                 <SavedText
@@ -252,6 +318,35 @@ export function ProfileTab({ api }: { api: CpSheetApi }) {
             </div>
           </>
         ) : null}
+      </Card>
+    </div>
+  );
+}
+
+/** Evolução: Pontos de Melhoria, posto, perícias e reputação. */
+export function EvolutionTab({ api }: { api: CpSheetApi }) {
+  const id = useId();
+  const { sheet, canPlay } = api;
+  return (
+    <div className="flex flex-col gap-6">
+      <Alert tone="info" title="Não existe nível">
+        {CP_NO_LEVEL}
+      </Alert>
+      <ImprovementCard api={api} />
+      <Card>
+        <CardHeader
+          title="Reputação"
+          description="De 0 a 10: o quanto as ruas conhecem você. O mestre diz quando sobe ou cai."
+        />
+        <SavedNumber
+          id={`${id}-reputation`}
+          label="Reputação"
+          value={sheet.reputation}
+          max={10}
+          disabled={!canPlay}
+          onSave={(reputation) => void api.update((current) => ({ ...current, reputation }))}
+          className="w-32"
+        />
       </Card>
     </div>
   );
@@ -333,7 +428,9 @@ function ImprovementCard({ api }: { api: CpSheetApi }) {
           }
           onClick={raiseSkill}
         >
-          {definition ? `Nível ${(learned?.level ?? 0) + 1} por ${skillCost}` : 'Melhorar'}
+          {definition
+            ? `Perícia para ${(learned?.level ?? 0) + 1} por ${skillCost} PM`
+            : 'Melhorar'}
         </Button>
       </div>
       <div className="mt-3 flex flex-wrap items-end gap-3">
@@ -356,7 +453,7 @@ function ImprovementCard({ api }: { api: CpSheetApi }) {
           disabled={!canEdit || busy || !improveRole(sheet, role)}
           onClick={() => void api.update((current) => improveRole(current, role) ?? current)}
         >
-          {rank >= 10 ? 'Posto máximo' : `Posto ${rank + 1} por ${roleUpgradeCost(rank + 1)}`}
+          {rank >= 10 ? 'Posto máximo' : `Posto ${rank + 1} por ${roleUpgradeCost(rank + 1)} PM`}
         </Button>
       </div>
     </Card>

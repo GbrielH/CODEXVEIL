@@ -156,7 +156,8 @@ export const sdsConditions: readonly ConditionDefinition[] = [
   {
     key: 'bebada',
     label: 'Bêbada',
-    summary: 'Bônus em Coragem e +1 na Defesa; −1 nos outros testes.',
+    summary:
+      '+1 na Defesa; −1 nos ataques e nos testes de Antecedente (a Juíza pode dar bônus em Coragem).',
   },
   {
     key: 'envenenada',

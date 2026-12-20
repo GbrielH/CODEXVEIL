@@ -2,6 +2,7 @@
 
 import {
   CP_DIFFICULTIES,
+  CP_THERAPY_HELP,
   actionPenaltyFor,
   addInjury,
   afterAttack,
@@ -14,12 +15,15 @@ import {
   cpWoundLabels,
   deathSave,
   initiativeBreakdown,
+  listSkills,
   planAttack,
+  quickSkills,
   reloadWeapon,
   restDay,
   rollAttackDamage,
   rollCheck,
   rollInjury,
+  rollTherapy,
   signed,
   soloEffect,
   woundState,
@@ -28,7 +32,7 @@ import {
   type CpCheck,
   type CpDamageRoll,
 } from '@codexveil/rpg-systems/cyberpunk-red';
-import { Crosshair, HeartPulse, Minus, Plus, Shield, Skull } from 'lucide-react';
+import { Brain, Crosshair, Dices, HeartPulse, Minus, Plus, Shield, Skull } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -53,6 +57,49 @@ interface TabProps {
 }
 export const penaltyOf = (api: CpSheetApi, situation: CpSituation): number =>
   situation.penalty ? actionPenaltyFor(api.sheet, api.hp, api.derived.maxHp) : 0;
+
+/** Rola um teste com a situação atual, gasta a Sorte e devolve o resultado. */
+export function useCheck({ api, situation, onSituation }: TabProps) {
+  const [last, setLast] = useState<CpCheck | null>(null);
+  const luck = Math.min(situation.luck, api.luck?.current ?? 0);
+  const extra = situation.modifier + luck - penaltyOf(api, situation);
+  const test = (label: string, base: number) =>
+    void api.run(async () => {
+      const check = await rollCheck(api.roll, {
+        label,
+        bonus: base + extra,
+        target: situation.dv || null,
+      });
+      if (!check) return;
+      setLast(check);
+      if (luck) await api.adjust('sorte', 'spend', luck);
+      onSituation({ ...situation, luck: 0 });
+    });
+  return { last, test, extra };
+}
+
+/** Resumo do próximo teste nas abas que rolam; os ajustes ficam na aba Jogo. */
+export function SituationSummary({ api, situation }: { api: CpSheetApi; situation: CpSituation }) {
+  const dv = CP_DIFFICULTIES.find((item) => item.dv === situation.dv);
+  const penalty = penaltyOf(api, situation);
+  const luck = Math.min(situation.luck, api.luck?.current ?? 0);
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-sunken px-4 py-3 text-sm">
+      <p className="min-w-0 flex-1 basis-60 text-fg-secondary">
+        Próximo teste:{' '}
+        <strong className="text-fg">
+          {situation.dv ? `DV ${situation.dv}${dv ? ` (${dv.label})` : ''}` : 'sem DV'}
+        </strong>
+        {situation.modifier ? ` · modificador ${signed(situation.modifier)}` : ''}
+        {luck ? ` · Sorte +${luck}` : ''}
+        {penalty ? ` · ferimentos −${penalty}` : ''}. A DV quem diz é o mestre.
+      </p>
+      <Button size="sm" variant="ghost" onClick={() => api.goTo('jogo')}>
+        Ajustar na aba Jogo
+      </Button>
+    </div>
+  );
+}
 const whole = (value: string, min: number, max: number) =>
   Math.min(max, Math.max(min, Math.trunc(Number(value) || 0)));
 
@@ -156,6 +203,12 @@ export function CheckResult({ check }: { check: CpCheck }) {
 export function PlayTab(props: TabProps) {
   return (
     <div className="flex flex-col gap-6">
+      <SituationCard {...props} />
+      <QuickTestsCard {...props} />
+      <VitalsCard api={props.api} />
+      <AttackCard {...props} />
+      <TherapyCard api={props.api} />
+      <InjuriesCard api={props.api} />
       <CpGlossary
         terms={[
           'dv',
@@ -175,11 +228,100 @@ export function PlayTab(props: TabProps) {
         ]}
         title="Termos do combate"
       />
-      <VitalsCard api={props.api} />
-      <SituationCard {...props} withDv={false} />
-      <AttackCard {...props} />
-      <InjuriesCard api={props.api} />
     </div>
+  );
+}
+
+/** As perícias de toda cena e as melhores do personagem, com o total já somado. */
+function QuickTestsCard(props: TabProps) {
+  const { api } = props;
+  const { last, test, extra } = useCheck(props);
+  const skills = quickSkills(listSkills(api.sheet));
+  return (
+    <Card>
+      <CardHeader
+        icon={<Dices className="h-5 w-5" aria-hidden="true" />}
+        title="Testes rápidos"
+        description="Clicar rola na hora: 1d10 + o número ao lado, contra a DV acima. A lista inteira está em Perícias."
+        action={
+          <Button size="sm" variant="ghost" onClick={() => api.goTo('pericias')}>
+            Todas as perícias
+          </Button>
+        }
+      />
+      <div className="flex flex-wrap gap-2">
+        {skills.map((item) => (
+          <Button
+            key={`${item.key}:${item.specialty}`}
+            size="sm"
+            variant="secondary"
+            disabled={!api.canPlay || api.busy}
+            onClick={() => test(item.label, item.total)}
+          >
+            {item.label} {signed(item.total + extra)}
+          </Button>
+        ))}
+      </div>
+      {last ? (
+        <div className="mt-4">
+          <CheckResult check={last} />
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Terapia: ação comum de entre sessões. O jogador vê só o efeito, nunca os pontos. */
+function TherapyCard({ api }: { api: CpSheetApi }) {
+  const { sheet, derived, canPlay, busy, showHumanity } = api;
+  const [note, setNote] = useState<string | null>(null);
+  const therapy = (kind: 'padrao' | 'extrema') =>
+    void api.run(async () => {
+      const before = sheet.humanity.current;
+      const next = await rollTherapy(showHumanity ? api.roll : api.hiddenRoll, sheet, kind);
+      if (!next || !(await api.update(() => next))) return;
+      setNote(
+        showHumanity
+          ? `Terapia ${kind === 'extrema' ? 'extrema' : 'padrão'}: Humanidade ${before} → ${next.humanity.current}.`
+          : next.humanity.current > before
+            ? 'Uma semana de terapia depois, o mundo parece um pouco mais perto. Você se reconhece melhor no espelho.'
+            : 'A semana de terapia passou, mas você não sente diferença. O que o metal levou não volta sem tirar implantes.',
+      );
+    });
+  const full = derived.humanity >= derived.humanityMax;
+  return (
+    <Card>
+      <CardHeader
+        icon={<Brain className="h-5 w-5" aria-hidden="true" />}
+        title="Terapia"
+        description={CP_THERAPY_HELP}
+      />
+      <div className="flex flex-wrap gap-2">
+        {(['padrao', 'extrema'] as const).map((kind) => (
+          <Button
+            key={kind}
+            variant="ghost"
+            disabled={!canPlay || busy || full}
+            onClick={() => therapy(kind)}
+          >
+            Terapia{' '}
+            {kind === 'extrema' ? 'extrema (1.000eb, 1 semana)' : 'padrão (500eb, 1 semana)'}
+          </Button>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-fg-muted">
+        {!canPlay
+          ? 'Só o dono da ficha ou o mestre da campanha marcam a terapia.'
+          : full
+            ? 'A terapia não tem mais o que devolver agora: você está inteiro, ou o que falta só volta tirando implantes.'
+            : 'Desconte o dinheiro na aba Equipamento.'}
+      </p>
+      {note ? (
+        <Alert tone="info" className="mt-3">
+          {note}
+        </Alert>
+      ) : null}
+    </Card>
   );
 }
 
@@ -284,13 +426,10 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
           </Button>
         }
       />
-      <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-        <Stat label="Proteção do corpo (SP)" value={derived.sp.body} />
-        <Stat label="Proteção da cabeça (SP)" value={derived.sp.head} />
+      <dl className="grid grid-cols-3 gap-2">
         <Stat label="Gravemente ferido abaixo de" value={`${derived.seriousThreshold} PV`} />
         <Stat label="Teste de Morte: tirar menos que" value={derived.deathSave} />
         <Stat label="Movimento por turno" value={`${derived.moveMeters} m`} />
-        <Stat label="Sorte para gastar" value={`${luck} de ${derived.stats.luck}`} />
       </dl>
       <p className="mt-2 text-xs text-fg-muted">
         Iniciativa: 1d10 + {initiativeBreakdown(sheet)}. Gravemente ferido: metade dos PV,

@@ -4,20 +4,22 @@ import {
   type CharacterResource,
 } from '@codexveil/database';
 import {
-  CP_STATS,
   CYBERPUNK_RESOURCE_KEYS,
   computeCyberpunkDerived,
-  cpStatLabels,
   cpRoleHelp,
   cpRoleLabels,
+  cpSheetTabs,
+  cpWoundLabels,
   humanitySign,
   usesNet,
+  woundState,
   type CpBook,
+  type CpSheetTab,
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { rollDiceLocally } from '@codexveil/domain';
 import { useRef, useState, type ReactNode } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { DiceProvider, useDice } from '@/components/dice/dice';
 import { Chip, ChipRow } from '@/components/ui/controls';
 import { AppText, Badge } from '@/components/ui/primitives';
@@ -25,14 +27,13 @@ import { Notice } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
-import { colors, spacing } from '@/lib/theme';
-import { ChromeTab, NetTab, SkillsTab } from './ability-tabs';
+import { colors, fonts, spacing } from '@/lib/theme';
+import { NetTab, SkillsTab } from './ability-tabs';
+import { CharacterTab, EvolutionTab } from './character-tab';
+import { CromoTab } from './cromo-tab';
 import { GearTab } from './gear-tab';
 import { PlayTab, type CpSituation } from './play-tab';
-import { ProfileTab } from './profile-tab';
-import { NeonCard, Row, Stat, neon, type CpMobileApi } from './ui';
-
-type Tab = 'jogo' | 'pericias' | 'chrome' | 'net' | 'itens' | 'ficha';
+import { NeonCard, Row, neon, type CpMobileApi } from './ui';
 
 interface Props {
   character: { id: string; name: string; version: number };
@@ -48,7 +49,7 @@ interface Props {
   extras?: ReactNode;
 }
 
-/** Ficha do Cyberpunk RED no app, com as mesmas seções e regras do site. */
+/** Ficha do Cyberpunk RED no app: as abas de `CP_SHEET_TABS`, iguais às do site. */
 export function CyberpunkMobileSheet(props: Props) {
   return (
     <DiceProvider
@@ -75,7 +76,8 @@ function Body({
   const dice = useDice();
   const [sheet, setSheet] = useState(initial);
   const [resources, setResources] = useState(tracks);
-  const [tab, setTab] = useState<Tab>('jogo');
+  const [tab, setTab] = useState<CpSheetTab>('jogo');
+  const scroll = useRef<ScrollView>(null);
   const [busy, setBusy] = useState(false);
   const [situation, setSituation] = useState<CpSituation>({
     dv: 13,
@@ -142,12 +144,15 @@ function Body({
 
   const derived = computeCyberpunkDerived(sheet);
   const track = (key: string) => resources.find((item) => item.key === key) ?? null;
+  const hp = track(CYBERPUNK_RESOURCE_KEYS.health)?.current ?? derived.maxHp;
+  const luckTrack = track(CYBERPUNK_RESOURCE_KEYS.luck);
+  const luck = luckTrack?.current ?? 0;
   const api: CpMobileApi = {
     sheet,
     derived,
     book,
-    hp: track(CYBERPUNK_RESOURCE_KEYS.health)?.current ?? derived.maxHp,
-    luck: track(CYBERPUNK_RESOURCE_KEYS.luck),
+    hp,
+    luck: luckTrack,
     canPlay: canEditPlay,
     canEdit: canEditSheet,
     busy,
@@ -177,19 +182,20 @@ function Body({
     },
     notify: (tone, title, description) =>
       toast({ tone, title, ...(description ? { description } : {}) }),
+    goTo: (next) => {
+      setTab(next);
+      scroll.current?.scrollTo({ y: 0, animated: true });
+    },
   };
-  const tabs: { value: Tab; label: string }[] = [
-    { value: 'jogo', label: 'Jogo' },
-    { value: 'pericias', label: 'Perícias' },
-    { value: 'chrome', label: 'Chrome' },
-    ...(usesNet(sheet) ? [{ value: 'net' as const, label: 'NET' }] : []),
-    { value: 'itens', label: 'Equipamento' },
-    { value: 'ficha', label: 'Ficha e evolução' },
-  ];
+  const tabs = cpSheetTabs(usesNet(sheet));
+  const current = tabs.find((item) => item.value === tab) ?? tabs[0]!;
   const shared = { api, situation, onSituation: setSituation };
+  const wound = cpWoundLabels[woundState(hp, derived.maxHp)];
+  const sign = humanitySign(sheet);
 
   return (
     <ScrollView
+      ref={scroll}
       style={{ flex: 1, backgroundColor: colors.canvas }}
       contentContainerStyle={{ padding: spacing[4], gap: spacing[4], paddingBottom: spacing[10] }}
       keyboardShouldPersistTaps="handled"
@@ -205,33 +211,40 @@ function Body({
         </AppText>
         <AppText variant="title">{character.name}</AppText>
         <Row>
-          {CP_STATS.map((stat) => {
-            const value = derived.stats[stat];
-            return (
-              <Stat
-                key={stat}
-                label={`${cpStatLabels[stat].short} · ${cpStatLabels[stat].name}`}
-                value={value === sheet.stats[stat] ? value : `${value} (${sheet.stats[stat]})`}
-              />
-            );
-          })}
+          <HeaderStat
+            label="Pontos de Vida"
+            value={`${hp} / ${derived.maxHp}`}
+            note={wound.name}
+            alert={hp <= derived.seriousThreshold}
+          />
+          <HeaderStat
+            label="Proteção (SP)"
+            value={`${derived.sp.body} corpo · ${derived.sp.head} cabeça`}
+            note={derived.sp.head === 0 ? 'Cabeça sem proteção' : 'Armadura vestida'}
+            alert={derived.sp.head === 0}
+          />
+          <HeaderStat
+            label="Sorte"
+            value={`${luck} / ${derived.stats.luck}`}
+            note="Para somar nos testes; enche a cada sessão"
+          />
         </Row>
-        <Row>
-          {isGm ? (
-            <Badge
-              label={`Mestre: Humanidade ${derived.humanity}/${derived.humanityMax}`}
-              tone={derived.humanity < 10 ? 'danger' : 'neutral'}
-            />
-          ) : (
-            <Badge
-              label={humanitySign(sheet).text}
-              tone={humanitySign(sheet).tone === 'calm' ? 'neutral' : 'warning'}
-            />
-          )}
-          {derived.armorPenalty ? (
-            <Badge tone="warning" label={`Armadura: −${derived.armorPenalty} em REF, DEX e MOVE`} />
-          ) : null}
-        </Row>
+        {isGm ? (
+          <Badge
+            label={`Mestre: Humanidade ${derived.humanity}/${derived.humanityMax}`}
+            tone={derived.humanity < 10 ? 'danger' : 'neutral'}
+          />
+        ) : (
+          <View style={{ gap: 2 }}>
+            <AppText variant="small">Como você se sente</AppText>
+            <AppText style={{ color: sign.tone === 'calm' ? undefined : neon.red }}>
+              {sign.text}
+            </AppText>
+          </View>
+        )}
+        {derived.armorPenalty ? (
+          <Badge tone="warning" label={`Armadura: −${derived.armorPenalty} em REF, DEX e MOVE`} />
+        ) : null}
       </NeonCard>
       {derived.cyberpsycho ? (
         <Notice
@@ -251,27 +264,66 @@ function Body({
           <Chip
             key={item.value}
             label={item.label}
-            selected={tab === item.value}
+            selected={current.value === item.value}
             onPress={() => setTab(item.value)}
           />
         ))}
       </ChipRow>
-      {tab === 'pericias' ? (
+      <AppText variant="small">{current.hint}</AppText>
+      {current.value === 'pericias' ? (
         <SkillsTab {...shared} />
-      ) : tab === 'chrome' ? (
-        <ChromeTab api={api} />
-      ) : tab === 'net' && usesNet(sheet) ? (
+      ) : current.value === 'cromo' ? (
+        <CromoTab api={api} />
+      ) : current.value === 'net' ? (
         <NetTab {...shared} />
-      ) : tab === 'itens' ? (
+      ) : current.value === 'equipamento' ? (
         <GearTab api={api} />
-      ) : tab === 'ficha' ? (
+      ) : current.value === 'personagem' ? (
         <>
-          <ProfileTab api={api} />
+          <CharacterTab api={api} />
           {extras}
         </>
+      ) : current.value === 'evolucao' ? (
+        <EvolutionTab api={api} />
       ) : (
         <PlayTab {...shared} />
       )}
     </ScrollView>
+  );
+}
+
+/** Número do topo da ficha: só leitura, para olhar de relance durante o jogo. */
+function HeaderStat({
+  label,
+  value,
+  note,
+  alert = false,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+  alert?: boolean;
+}) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${label}: ${value}${note ? `. ${note}` : ''}`}
+      style={{
+        minWidth: 96,
+        flexGrow: 1,
+        flexBasis: 96,
+        padding: spacing[2],
+        borderWidth: 1,
+        borderColor: neon.line,
+        borderRadius: 8,
+        backgroundColor: neon.sunken,
+      }}
+    >
+      <AppText variant="small">{label}</AppText>
+      <AppText style={{ fontFamily: fonts.sansSemiBold, color: alert ? neon.red : undefined }}>
+        {value}
+      </AppText>
+      {note ? <AppText variant="small">{note}</AppText> : null}
+    </View>
   );
 }

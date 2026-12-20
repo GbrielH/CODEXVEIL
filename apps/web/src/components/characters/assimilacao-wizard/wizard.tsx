@@ -17,6 +17,8 @@ import {
   type AssimilacaoCampaignRules,
   type AssimilacaoSheet,
   type Generation,
+  ASSIM_APTITUDE_HELP,
+  ASSIM_TERMS,
 } from '@codexveil/rpg-systems/assimilacao';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import type { Route } from 'next';
@@ -312,6 +314,9 @@ export function AssimilacaoCreationWizard({
         >
           <span className="text-sm text-fg">
             {aptitudeLabels[key as keyof typeof aptitudeLabels]}
+            <span className="block text-xs text-fg-muted">
+              {ASSIM_APTITUDE_HELP[key as keyof typeof ASSIM_APTITUDE_HELP]}
+            </span>
           </span>
           <span className="flex items-center gap-2">
             <button
@@ -339,6 +344,10 @@ export function AssimilacaoCreationWizard({
     };
     body = (
       <div className="grid gap-6 lg:grid-cols-3">
+        <div className="flex flex-col gap-1 text-sm text-fg-muted lg:col-span-3">
+          <p>{ASSIM_TERMS.aptitudes}</p>
+          <p>{ASSIM_TERMS.results}</p>
+        </div>
         <section className="flex flex-col gap-2">
           <h3 className="eyebrow">Instintos {withAssimSymbols('{6}')}</h3>
           <p className="text-xs text-fg-muted">
@@ -523,6 +532,7 @@ export function AssimilacaoCreationWizard({
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <dt className="text-fg-muted">Cabo de Guerra</dt>
           <dd className="text-fg">
+            <span className="block text-xs text-fg-muted">{ASSIM_TERMS.tug}</span>
             Determinação {finalSheet.tugOfWar.determinationLevel} · Assimilação{' '}
             {10 - finalSheet.tugOfWar.determinationLevel}
             {advanced

@@ -16,6 +16,8 @@ import {
   safeAssimilacaoBookEntryData,
   type AssimilacaoCampaignRules,
   type AssimilacaoSheet,
+  ASSIM_APTITUDE_HELP,
+  ASSIM_TERMS,
 } from '@codexveil/rpg-systems/assimilacao';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -150,7 +152,12 @@ export function AssimilacaoMobileWizard({
           paddingVertical: 4,
         }}
       >
-        <AppText>{aptitudeLabels[key as keyof typeof aptitudeLabels]}</AppText>
+        <View style={{ flex: 1 }}>
+          <AppText>{aptitudeLabels[key as keyof typeof aptitudeLabels]}</AppText>
+          <AppText variant="small">
+            {ASSIM_APTITUDE_HELP[key as keyof typeof ASSIM_APTITUDE_HELP]}
+          </AppText>
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
           <Button
             label="−"
@@ -272,6 +279,10 @@ export function AssimilacaoMobileWizard({
       {step === 'aptidoes' ? (
         <>
           <Card>
+            <AppText variant="small">{ASSIM_TERMS.aptitudes}</AppText>
+            <AppText variant="small">{ASSIM_TERMS.results}</AppText>
+          </Card>
+          <Card>
             <AppText variant="heading">Instintos (d6)</AppText>
             <AppText
               variant="small"
@@ -382,6 +393,7 @@ export function AssimilacaoMobileWizard({
             Cabo de Guerra: Determinação {finalSheet.tugOfWar.determinationLevel} · Assimilação{' '}
             {10 - finalSheet.tugOfWar.determinationLevel}
           </AppText>
+          <AppText variant="small">{ASSIM_TERMS.tug}</AppText>
           <AppText>Saúde: 6 Níveis de {healthPerLevel(sheet)} pontos</AppText>
           {(campaign?.questions ?? []).map((question, index) => (
             <Field

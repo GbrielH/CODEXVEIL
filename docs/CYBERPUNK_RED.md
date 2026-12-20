@@ -105,9 +105,8 @@ o site e o app leem dali e dizem a mesma coisa:
   tocar mostra o que está ali, o que faz e o estado (`chromeRegion`, `chromeState`). Opções seguem o
   membro onde estão instaladas.
 - **O jogador não vê números de Humanidade.** Nem na ficha, nem no cromo, na loja, na terapia, nas
-  pendências ou nos avisos. Em vez disso, frases por faixa: a razão Humanidade atual / (EMP × 10)
-  cai por 0,9, 0,75, 0,55, 0,35 e 0,15 (`CP_HUMANITY_BANDS`, `humanitySign`); abaixo de zero é
-  cyberpsicose, que segue valendo como regra.
+  pendências ou nos avisos. Em vez disso, frases por faixa (`CP_HUMANITY_BANDS`, `humanitySign`);
+  abaixo de zero é cyberpsicose, que segue valendo como regra.
 - Na criação, o aviso antes de instalar o primeiro implante é narrativo, sem custo nem total.
 - As rolagens de Humanidade do jogador (compra de cromo e terapia) são locais, sem ir para o mural;
   as do mestre são secretas.
@@ -117,6 +116,67 @@ o site e o app leem dali e dizem a mesma coisa:
 - Limites conhecidos: o EMP continua visível (é um STAT usado em testes, e cai de 1 em 1 a cada 10
   pontos de Humanidade); quem ler o JSON da própria ficha pela API vê o número; e o leitor do livro em
   Meus livros mostra o custo de cada implante, porque é o texto do livro.
+
+## Refino de 2026-12-20
+
+### Faixas de Humanidade recalibradas
+
+Antes, a frase mudava pela razão Humanidade atual ÷ (EMP × 10), com cortes em 0,9, 0,75, 0,55, 0,35
+e 0,15. Um personagem recém-criado com um pacote de cromo de papel (perde até 16) já saía da primeira
+faixa e "sentia o metal frio" sem ter feito nada. Agora:
+
+- **Folga de 20 pontos** (`CP_HUMANITY_GRACE`): até 20 de perda o personagem "se sente ele mesmo".
+  Cobre o pacote mais pesado da criação (16) e um pouco mais. Personagem novo não mostra sintoma.
+- Depois da folga, as faixas seguem a fração do caminho até a cyberpsicose: (perda − 20) ÷
+  (EMP × 10 − 20), com cortes em 0, 0,5, 0,7, 0,85 e 0,95 (`humanityStrain`, `humanityBand`).
+- A terapia devolve Humanidade e pode trazer o personagem de volta à frase neutra.
+- O jogador continua sem número; o mestre vê tudo.
+
+Perda mínima de Humanidade para entrar em cada sinal (1 = metal frio, 2 = rostos distantes, 3 =
+tremor, 4 = reflexo estranho, 5 = por um fio), calculada com `humanityBandLosses`:
+
+| EMP | Antes (1/2/3/4/5) | Agora (1/2/3/4/5) |
+| --- | ----------------- | ----------------- |
+| 5   | 6/13/23/33/43     | 21/35/41/46/49    |
+| 6   | 7/16/28/40/52     | 21/40/48/54/58    |
+| 7   | 8/18/32/46/60     | 21/45/55/63/68    |
+| 8   | 9/21/37/53/69     | 21/50/62/71/77    |
+
+### Peças em par e contagem
+
+Cada peça de um par (dois cyberolhos, dois cyberbraços) é uma entrada separada: cada uma rola a
+própria perda de Humanidade e tira 2 do máximo, como o livro manda por implante. A aba Cromo conta as
+duas ("2 peças") e explica a regra ao lado do total.
+
+### Mapa do corpo
+
+- Avatar original (`/cyberpunk/avatar-corpo.webp`, igual no site e em `apps/mobile/assets/cyberpunk/`),
+  com rótulos dos dois lados e linhas até cada região (`CP_BODY_SPOTS`, `CP_BODY_LAYOUT`).
+- Regiões: neural, olhos, ouvidos, interno, pele, braços, pernas, borgware e "outros" (só aparece
+  quando tem peça). Moda (fashionware) vai para a pele. Cada peça vai para a região certa pela chave do
+  item ou, na falta, pelo grupo (`chromeRegion`, com testes); blindagem que cobre a cabeça é
+  reconhecida (`chromeCoversHead`).
+- Miniatura por categoria (`chromeThumb`), botão "Tudo" com todas as peças e o resumo de uma linha de
+  cada (`chromeSummary`).
+
+### Ficha em abas iguais
+
+Site e app usam a mesma lista do pacote (`CP_SHEET_TABS`, `cpSheetTabs`): Jogo, Perícias, Cromo, Net
+(só para quem usa a NET), Equipamento, Personagem e Evolução, cada uma com uma linha de ajuda. O
+cabeçalho mostra só PV, SP do corpo e da cabeça, Sorte e a frase de Humanidade (números só para o
+mestre). Cada informação tem um dono: terapia e testes rápidos na aba Jogo, STATs e história em
+Personagem, Pontos de Melhoria e Reputação em Evolução. O mercado noturno fica fechado até abrir.
+
+### Outros
+
+- Origem cultural e idioma nativo são listas fechadas, tiradas do pacote do livro
+  (`cpCultures`, `cultureLanguages`); fichas antigas com texto livre mantêm o valor, marcado como
+  "escrita antes da lista".
+- O Lifepath não tem mais "Em branco": toda pergunta é obrigatória, "Rolar o que falta" sorteia o
+  resto, e a ficha pronta lista as perguntas sem resposta para responder ali (`missingLifepath`,
+  `answerLifepath`).
+- A palavra "nível" saiu do personagem: Cyberpunk RED não tem nível (`CP_NO_LEVEL`); perícias usam
+  "perícia N" e a habilidade de papel usa "posto" e "grau".
 
 ## Regras da casa e leituras da regra
 

@@ -1,6 +1,6 @@
 import { getCharacterDraft, listMyCampaigns, type CampaignSummary } from '@codexveil/database';
 import { splitStartCampaigns } from '@/lib/new-character-campaigns';
-import { findSystem } from '@codexveil/rpg-systems';
+import { SYSTEM_DESCRIPTIONS, findSystem } from '@codexveil/rpg-systems';
 import { parseDnd5eCampaignRules } from '@codexveil/rpg-systems/dnd5e';
 import { parseT20CampaignRules } from '@codexveil/rpg-systems/tormenta20';
 import { parseAssimilacaoCampaignRules } from '@codexveil/rpg-systems/assimilacao';
@@ -323,14 +323,17 @@ function ChooseStart({
           title="Ficha pessoal"
           description="Sem campanha: você escolhe o sistema, o nível e os seus livros importados. Dá para vincular a uma campanha depois."
         />
-        <div className="flex flex-wrap gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           {SYSTEMS_WITH_WIZARD.map((id) => (
             <Link
               key={id}
               href={`${routes.newCharacter}?sistema=${id}` as Route}
               className="rounded-md border border-line px-4 py-3 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-hover"
             >
-              {findSystem(id)?.name ?? id}
+              <span className="block">{findSystem(id)?.name ?? id}</span>
+              <span className="mt-0.5 block text-xs font-normal text-fg-muted">
+                {SYSTEM_DESCRIPTIONS[id]}
+              </span>
             </Link>
           ))}
         </div>

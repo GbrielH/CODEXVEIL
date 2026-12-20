@@ -6,6 +6,7 @@ import type {
   CpBook,
   CpDerived,
   CpRoller,
+  CpSheetTab,
   CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState, type ReactNode } from 'react';
@@ -35,6 +36,8 @@ export interface CpSheetApi {
   /** Evita dois testes ao mesmo tempo. */
   run: (action: () => Promise<void>) => Promise<void>;
   notify: (tone: 'success' | 'warning', title: string, description?: string) => void;
+  /** Leva para outra aba da ficha (cada informação tem uma aba dona). */
+  goTo: (tab: CpSheetTab) => void;
 }
 
 /** Campo de texto que grava ao sair dele, e só se mudou. */

@@ -1,5 +1,38 @@
 # Progresso do Codexveil
 
+## 2026-12-20 — Refino do Cyberpunk e check-up dos sistemas
+
+- **Cyberpunk RED:** origem e idioma em listas fechadas (fichas antigas mantêm o texto); Lifepath sem
+  "Em branco", com "Rolar o que falta" e perguntas sem resposta respondidas pela ficha; aba Cromo nova
+  (avatar original, rótulos com linhas até a região, miniaturas por categoria, "Tudo", contagem
+  explicada); ficha nas mesmas 7 abas no site e no app (`CP_SHEET_TABS`), cabeçalho enxuto, terapia e
+  testes rápidos na aba Jogo, mercado fechado até abrir; "nível" fora do personagem; faixas de
+  Humanidade recalibradas com folga de 20 (personagem novo sem sintoma; tabela antes e depois em
+  [`CYBERPUNK_RED.md`](CYBERPUNK_RED.md)); mapa do corpo corrigido, com testes.
+- **App:** tema próprio do Cyberpunk nas 9 telas da campanha (tipografia, cartões, linha neon,
+  Biblioteca com Contatos/Inimigos/Equipamento).
+- **Tormenta20:** Furtividade por tamanho (Minúsculo +5, Pequeno +2, Grande −2, Enorme −5), pelo texto
+  de tamanho do livro importado. A Defesa do golem Grande já estava certa: o −1 vem da Destreza da
+  raça; tamanho não muda a Defesa. Link para Meus livros e "atributo = modificador" nos dois.
+- **Check-up dos sistemas:** `help.ts` em Tormenta20, Triangle Agency, Ordem 2, Som das Seis,
+  Assimilação e D&D 5e, lido pelo site e pelo app. Som das Seis no app com a mesma criação do site
+  (descrições antes de escolher, loja, arma e montaria, `sdsApplyCart`); Triangle com ARC, GQ e
+  Qualidades explicadas; Ordem 2 com passo a passo, descrição das perícias e RA; Som das Seis com
+  Bêbada igual nos dois, Juíza definida e ranking das mãos no Duelo; Assimilação com aptidões, Cabo de
+  Guerra e legenda dos símbolos; D&D 5e com atributos, modificador e salvaguarda. Seletor de sistema
+  com descrição no site (`SYSTEM_DESCRIPTIONS`, a mesma do app).
+- **Verificações:** `pnpm check` 20/20 (rpg-systems 448, banco 284 + 25 ao vivo pulados, domain 116,
+  web 51, ui 37, validation 19), com lint e tipos do app sem `.expo/types`, como no CI; `pnpm build`
+  2/2 (web e Android/Hermes).
+- **Ao vivo:** 24/25. Passaram `party` e `character-images`. Em `supabase.live.test.ts` falhou 1 teste
+  que esta rodada não toca (o pacote do banco e as migrações não mudaram): "cena e anotações" está
+  desatualizado em relação ao esquema (a nota criada fere `campaign_notes_individual`) e numa das
+  execuções a inclusão na cena foi recusada pela RLS sem se repetir depois. Como o teste para no meio,
+  a campanha não é apagada e o mestre de teste ficava no banco: as 4 campanhas e 4 contas que sobraram
+  das minhas execuções foram apagadas à mão, e a contagem final deu 0 contas, campanhas, personagens,
+  arquivos e perfis de teste.
+- **Não verificado:** as telas no navegador e num Android.
+
 ## 2026-12-19 — Cyberpunk para iniciantes, cromo no corpo, Humanidade oculta e fotos no Som das Seis
 
 - **Cyberpunk RED para iniciantes:** textos de ajuda com palavras próprias num lugar só

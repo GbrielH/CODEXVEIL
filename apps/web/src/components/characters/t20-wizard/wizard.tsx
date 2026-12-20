@@ -37,6 +37,8 @@ import {
   t20DraftPowerNames,
   t20EligibleDeities,
   t20EquipmentOptions,
+  T20_ATTRIBUTE_NOTE,
+  T20_NO_BOOK,
   t20FinalAttributes,
   isT20AttributeIncrease,
   t20CreationFeatureChoices,
@@ -103,7 +105,8 @@ import { OriginItemsPicker } from './origin-items';
 import { CharacterIcon } from '@/components/characters/character-icon';
 import { ImagePromptCard } from '@/components/characters/image-prompt-card';
 import { cx } from '@/lib/cx';
-import { characterPath } from '@/lib/routes';
+import { characterPath, routes } from '@/lib/routes';
+import Link from 'next/link';
 
 export interface T20WizardCampaign {
   id: string;
@@ -251,9 +254,16 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
   if (available.races.length === 0 || available.classes.length === 0) {
     return (
       <Alert tone="warning" title="Sem livros do Tormenta20">
-        {campaign
-          ? 'O mestre ainda não liberou um livro do Tormenta20 com raças e classes nesta campanha.'
-          : 'Importe o livro básico do Tormenta20 em "Meus livros" e marque-o na ficha para criar um personagem.'}
+        {campaign ? (
+          'O mestre ainda não liberou um livro do Tormenta20 com raças e classes nesta campanha.'
+        ) : (
+          <>
+            {T20_NO_BOOK}{' '}
+            <Link href={routes.books} className="font-medium text-fg-accent underline">
+              Abrir Meus livros
+            </Link>
+          </>
+        )}
       </Alert>
     );
   }
@@ -349,7 +359,10 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
                   </p>
                   {sources.length === 0 ? (
                     <p className="text-sm text-fg-muted">
-                      Nenhum livro de Tormenta20 importado em Meus livros.
+                      Nenhum livro de Tormenta20 importado.{' '}
+                      <Link href={routes.books} className="text-fg-accent underline">
+                        Abrir Meus livros
+                      </Link>
                     </p>
                   ) : (
                     sources.map((source) => (
@@ -373,6 +386,11 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
             </div>
           ) : null}
 
+          {step === 'atributos' ? (
+            <Alert tone="info" title="Atributo = modificador">
+              {T20_ATTRIBUTE_NOTE}
+            </Alert>
+          ) : null}
           {step === 'atributos' ? (
             <AttributesStep
               draft={draft}

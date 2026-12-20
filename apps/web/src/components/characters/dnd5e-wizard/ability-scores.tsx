@@ -20,6 +20,8 @@ import {
   type AbilityScoreMethod,
   type ClassDefinition,
   type Dnd5eDraft,
+  DND_ABILITY_HELP,
+  DND_TERMS,
 } from '@codexveil/rpg-systems/dnd5e';
 import { Dices, Minus, Plus, Sparkles } from 'lucide-react';
 import { useId } from 'react';
@@ -86,6 +88,15 @@ export function AbilityScores({
 
   return (
     <div className="flex flex-col gap-5">
+      <details className="rounded-lg border border-line p-3 text-sm">
+        <summary className="cursor-pointer font-medium">O que cada atributo faz</summary>
+        <ul className="mt-2 space-y-1 text-fg-muted">
+          {ABILITIES.map((ability) => (
+            <li key={ability}>{DND_ABILITY_HELP[ability]}</li>
+          ))}
+          <li>{DND_TERMS.modifier}</li>
+        </ul>
+      </details>
       <div role="radiogroup" aria-label="Método de geração" className="grid gap-2 sm:grid-cols-3">
         {methods.map((entry) => (
           <button

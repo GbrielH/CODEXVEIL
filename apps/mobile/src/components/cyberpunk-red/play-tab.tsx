@@ -1,5 +1,6 @@
 import {
   CP_DIFFICULTIES,
+  CP_THERAPY_HELP,
   actionPenaltyFor,
   addInjury,
   afterAttack,
@@ -12,12 +13,15 @@ import {
   cpWoundLabels,
   deathSave,
   initiativeBreakdown,
+  listSkills,
   planAttack,
+  quickSkills,
   reloadWeapon,
   restDay,
   rollAttackDamage,
   rollCheck,
   rollInjury,
+  rollTherapy,
   signed,
   soloEffect,
   woundState,
@@ -56,6 +60,49 @@ export interface SituationProps {
 const woundPenalty = (api: CpMobileApi) => actionPenaltyFor(api.sheet, api.hp, api.derived.maxHp);
 export const penaltyOf = (api: CpMobileApi, situation: CpSituation): number =>
   situation.penalty ? woundPenalty(api) : 0;
+
+/** Rola um teste com a situação atual, gasta a Sorte e devolve o resultado. */
+export function useCheck({ api, situation, onSituation }: SituationProps) {
+  const [last, setLast] = useState<CpCheck | null>(null);
+  const luck = Math.min(situation.luck, api.luck?.current ?? 0);
+  const extra = situation.modifier + luck - penaltyOf(api, situation);
+  const test = (label: string, base: number) =>
+    void api.run(async () => {
+      const check = await rollCheck(api.roll, {
+        label,
+        bonus: base + extra,
+        target: situation.dv || null,
+      });
+      if (!check) return;
+      setLast(check);
+      if (luck) await api.adjust('sorte', 'spend', luck);
+      onSituation({ ...situation, luck: 0 });
+    });
+  return { last, test, extra };
+}
+
+/** Resumo do próximo teste nas abas que rolam; os ajustes ficam na aba Jogo. */
+export function SituationSummary({ api, situation }: Omit<SituationProps, 'onSituation'>) {
+  const dv = CP_DIFFICULTIES.find((item) => item.dv === situation.dv);
+  const penalty = penaltyOf(api, situation);
+  const luck = Math.min(situation.luck, api.luck?.current ?? 0);
+  return (
+    <Box>
+      <AppText variant="small">
+        Próximo teste: {situation.dv ? `DV ${situation.dv}${dv ? ` (${dv.label})` : ''}` : 'sem DV'}
+        {situation.modifier ? ` · modificador ${signed(situation.modifier)}` : ''}
+        {luck ? ` · Sorte +${luck}` : ''}
+        {penalty ? ` · ferimentos −${penalty}` : ''}. A DV quem diz é o mestre.
+      </AppText>
+      <Button
+        compact
+        variant="ghost"
+        label="Ajustar na aba Jogo"
+        onPress={() => api.goTo('jogo')}
+      />
+    </Box>
+  );
+}
 
 export function SituationCard({
   api,
@@ -150,6 +197,12 @@ export function CheckResult({ check }: { check: CpCheck }) {
 export function PlayTab(props: SituationProps) {
   return (
     <>
+      <SituationCard {...props} />
+      <QuickTestsCard {...props} />
+      <VitalsCard api={props.api} />
+      <AttackCard {...props} />
+      <TherapyCard api={props.api} />
+      <InjuriesCard api={props.api} />
       <CpGlossary
         title="Termos do combate"
         terms={[
@@ -169,11 +222,82 @@ export function PlayTab(props: SituationProps) {
           'fumble',
         ]}
       />
-      <VitalsCard api={props.api} />
-      <SituationCard {...props} withDv={false} />
-      <AttackCard {...props} />
-      <InjuriesCard api={props.api} />
     </>
+  );
+}
+
+/** As perícias de toda cena e as melhores do personagem, com o total já somado. */
+function QuickTestsCard(props: SituationProps) {
+  const { api } = props;
+  const { last, test, extra } = useCheck(props);
+  const skills = quickSkills(listSkills(api.sheet));
+  return (
+    <NeonCard
+      title="Testes rápidos"
+      description="Tocar rola na hora: 1d10 + o número ao lado, contra a DV acima. A lista inteira está em Perícias."
+    >
+      <Row>
+        {skills.map((item) => (
+          <Button
+            key={`${item.key}:${item.specialty}`}
+            compact
+            variant="secondary"
+            label={`${item.label} ${signed(item.total + extra)}`}
+            disabled={!api.canPlay || api.busy}
+            onPress={() => test(item.label, item.total)}
+          />
+        ))}
+      </Row>
+      <Button
+        compact
+        variant="ghost"
+        label="Todas as perícias"
+        onPress={() => api.goTo('pericias')}
+      />
+      {last ? <CheckResult check={last} /> : null}
+    </NeonCard>
+  );
+}
+
+/** Terapia: ação comum de entre sessões. O jogador vê só o efeito, nunca os pontos. */
+function TherapyCard({ api }: { api: CpMobileApi }) {
+  const { sheet, derived, canPlay, busy, showHumanity } = api;
+  const [note, setNote] = useState<string | null>(null);
+  const full = derived.humanity >= derived.humanityMax;
+  const therapy = (kind: 'padrao' | 'extrema') =>
+    void api.run(async () => {
+      const before = sheet.humanity.current;
+      const next = await rollTherapy(showHumanity ? api.roll : api.hiddenRoll, sheet, kind);
+      if (!next || !(await api.update(() => next))) return;
+      setNote(
+        showHumanity
+          ? `Terapia ${kind === 'extrema' ? 'extrema' : 'padrão'}: Humanidade ${before} → ${next.humanity.current}.`
+          : next.humanity.current > before
+            ? 'Uma semana de terapia depois, o mundo parece um pouco mais perto. Você se reconhece melhor no espelho.'
+            : 'A semana de terapia passou, mas você não sente diferença. O que o metal levou não volta sem tirar implantes.',
+      );
+    });
+  return (
+    <NeonCard title="Terapia" description={CP_THERAPY_HELP}>
+      {(['padrao', 'extrema'] as const).map((kind) => (
+        <Button
+          key={kind}
+          compact
+          variant="ghost"
+          label={`Terapia ${kind === 'extrema' ? 'extrema (1.000eb, 1 semana)' : 'padrão (500eb, 1 semana)'}`}
+          disabled={!canPlay || busy || full}
+          onPress={() => therapy(kind)}
+        />
+      ))}
+      <AppText variant="small">
+        {!canPlay
+          ? 'Só o dono da ficha ou o mestre da campanha marcam a terapia.'
+          : full
+            ? 'A terapia não tem mais o que devolver agora: você está inteiro, ou o que falta só volta tirando implantes.'
+            : 'Desconte o dinheiro na aba Equipamento.'}
+      </AppText>
+      {note ? <Notice title="Terapia" message={note} /> : null}
+    </NeonCard>
   );
 }
 
@@ -263,12 +387,9 @@ function VitalsCard({ api }: { api: CpMobileApi }) {
       description={wound.effect ? `${wound.name}: ${wound.effect}` : wound.name}
     >
       <Row>
-        <Stat label="Proteção do corpo (SP)" value={derived.sp.body} />
-        <Stat label="Proteção da cabeça (SP)" value={derived.sp.head} />
         <Stat label="Gravemente ferido abaixo de" value={`${derived.seriousThreshold} PV`} />
         <Stat label="Teste de Morte: tirar menos que" value={derived.deathSave} />
         <Stat label="Movimento por turno" value={`${derived.moveMeters} m`} />
-        <Stat label="Sorte para gastar" value={`${luck} de ${derived.stats.luck}`} />
       </Row>
       <AppText variant="small">
         Iniciativa: 1d10 + {initiativeBreakdown(sheet)}. Gravemente ferido: metade dos PV,

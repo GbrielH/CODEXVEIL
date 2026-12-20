@@ -1,4 +1,5 @@
 import { characterImagePrompt } from '@codexveil/domain';
+import { SYSTEM_DESCRIPTIONS } from '@codexveil/rpg-systems';
 import {
   createCharacter,
   listBookEntries,
@@ -252,15 +253,7 @@ async function loadSdsData(userId: string) {
   return { campaigns };
 }
 
-const systemDescriptions = {
-  dnd5e: 'Dungeons & Dragons 5ª edição (SRD e os seus livros).',
-  tormenta20: 'O RPG de fantasia brasileiro, com os livros importados.',
-  assimilacao: 'Horror e sobrevivência num mundo tomado pela Assimilação.',
-  'triangle-agency': 'Agentes corporativos, Anomalias e alterações retrocausais da Realidade.',
-  ordem2: 'Agentes da Ordo Realitas contra o paranormal (playtests do Ordem Paranormal 2).',
-  'cyberpunk-red': 'Edgerunners, cyberware e netrunning em Night City, com o livro importado.',
-  'som-das-seis': 'Faroeste com Cartas de Sina e duelos de poker (Ramon Mineiro, CC BY-SA 4.0).',
-} as const;
+const systemDescriptions = SYSTEM_DESCRIPTIONS;
 
 export default function NewCharacterScreen() {
   const params = useLocalSearchParams<{ campanha?: string }>();
