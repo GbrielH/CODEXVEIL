@@ -1,5 +1,16 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-20 — Imagens de cromo e foto do personagem (Cyberpunk RED)
+
+- [x] Imagem própria para 90 dos 96 cyberwares do livro, na aba Cromo e nas lojas (site e app).
+- [x] Prompt padrão de imagem do Cyberpunk com o cromo visível; prompt rápido para pôr ou tirar um
+      cromo visível da foto atual, com botão de copiar (site e app).
+- [ ] 6 itens do livro sem imagem própria (usam a da categoria): Analisador Químico, Chip de Memória,
+      Implante Contraceptivo, Radar/Sonar Implantado, Slice'N Dice e Cobertura de Plástico.
+- [ ] O prompt não sabe o lado (braço esquerdo ou direito): a ficha não guarda o lado do membro.
+- [ ] Botão de enviar retrato pela ficha do Cyberpunk continua faltando (o prompt já existe).
+- [ ] Nada desta rodada foi conferido no navegador nem num Android.
+
 ## 2026-12-20 — Refino do Cyberpunk e check-up dos sistemas
 
 - [x] Cyberpunk: origem e idioma em listas fechadas; Lifepath obrigatório e respondível pela ficha;

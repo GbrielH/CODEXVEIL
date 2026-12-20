@@ -32,6 +32,7 @@ import {
 } from './system';
 
 export * from './books/pack';
+export * from './chrome-looks';
 export * from './creation';
 export * from './data';
 export * from './help';

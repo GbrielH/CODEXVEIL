@@ -3,6 +3,7 @@ import {
   CP_GEAR_TYPES,
   CP_QUALITIES,
   buyItem,
+  chromeLook,
   cpGearTypeLabels,
   cpQualityLabels,
   findCpSkill,
@@ -10,6 +11,7 @@ import {
   purchaseCost,
   type CpQuality,
   type CyberpunkSheet,
+  type CpCyberware,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -20,6 +22,7 @@ import { PickerField } from '@/components/ui/picker';
 import { AppText } from '@/components/ui/primitives';
 import { fonts, spacing } from '@/lib/theme';
 import { CyberpunkCatalog } from './catalog';
+import { ChromePromptCard } from './chrome-image';
 import { Box, NeonCard, Row, SavedField, SavedNumberField, eb, type CpMobileApi } from './ui';
 
 type Weapon = CyberpunkSheet['weapons'][number];
@@ -33,6 +36,8 @@ export function GearTab({ api }: { api: CpMobileApi }) {
   const [text, setText] = useState('');
   const [quality, setQuality] = useState<CpQuality>('padrao');
   const [shopOpen, setShopOpen] = useState(false);
+  /** Último cromo visível instalado: oferece o prompt para pôr na foto. */
+  const [installed, setInstalled] = useState<CpCyberware | null>(null);
   const cash = Math.min(1_000_000, Math.max(0, Math.trunc(Number(text) || 0)));
   const locked = !canPlay || busy;
   const setWeapon = (index: number, values: Partial<Weapon>) =>
@@ -334,6 +339,11 @@ export function GearTab({ api }: { api: CpMobileApi }) {
                       quality,
                     );
                     if (!bought || !(await api.update(() => bought.sheet))) return;
+                    const before = new Set(sheet.cyberware.map((piece) => piece.id));
+                    const fresh = bought.sheet.cyberware.find(
+                      (piece) => !before.has(piece.id) && chromeLook(piece),
+                    );
+                    if (fresh) setInstalled(fresh);
                     api.notify(
                       'success',
                       `${item.name}: −${eb(bought.cost)}`,
@@ -346,6 +356,9 @@ export function GearTab({ api }: { api: CpMobileApi }) {
                   })
                 }
               />
+              {installed ? (
+                <ChromePromptCard piece={installed} mode="add" onClose={() => setInstalled(null)} />
+              ) : null}
             </>
           ) : null}
         </NeonCard>

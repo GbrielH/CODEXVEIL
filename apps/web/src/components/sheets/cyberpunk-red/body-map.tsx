@@ -4,13 +4,27 @@ import {
   CP_BODY_LAYOUT,
   CP_BODY_REGIONS,
   CP_BODY_SPOTS,
+  chromeImagePath,
+  chromeThumb,
+  chromeThumbFor,
   type CpBodyRegion,
   type CpChromeThumb,
+  type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { cx } from '@/lib/cx';
 
 /** Imagem de cada categoria de cromo (arte própria do Codexveil, em `public/cyberpunk`). */
 export const chromeThumbSrc = (thumb: CpChromeThumb) => `/cyberpunk/cromo-${thumb}.webp`;
+
+/** Imagem da peça instalada: a do item (`public/cyberpunk/cromos`) ou a da categoria. */
+export const chromeImageSrc = (
+  sheet: Pick<CyberpunkSheet, 'cyberware'>,
+  piece: CyberpunkSheet['cyberware'][number],
+) => chromeImagePath(piece.key) ?? chromeThumbSrc(chromeThumb(sheet, piece));
+
+/** Imagem de um item da loja, antes de instalar. */
+export const chromeItemSrc = (key: string, group: string) =>
+  chromeImagePath(key) ?? chromeThumbSrc(chromeThumbFor(key, group));
 
 const W = 1200;
 const H = W / CP_BODY_LAYOUT.aspect;

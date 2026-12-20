@@ -1,5 +1,23 @@
 # Progresso do Codexveil
 
+## 2026-12-20 — Imagens de cromo e foto do personagem (Cyberpunk RED)
+
+- **Imagens:** 90 dos 96 cyberwares do livro importado com arte própria (pacote
+  `codexveil-cromos-completo`), no site em `public/cyberpunk/cromos/<chave>.webp`; o app busca do
+  site, com a miniatura da categoria enquanto carrega ou sem internet. Aparecem na aba Cromo e nas
+  lojas da ficha e da criação. Os 6 itens sem imagem, as 6 imagens sem item e os nomes casados pelo
+  sentido estão em [`CYBERPUNK_RED.md`](CYBERPUNK_RED.md).
+- **Foto do personagem:** prompt padrão do Cyberpunk (aba Personagem e fim da criação) com os
+  implantes visíveis; prompt rápido para pôr (ao instalar) ou tirar (ao remover) um cromo visível da
+  foto atual, com copiar e a imagem do implante. Cromo interno ou neural não gera prompt. Site e app.
+- **Testes:** 4 novos no pacote (sem prompt para cromo interno, pôr e tirar, prompt padrão sem
+  Humanidade) e 1 no site (cada chave tem o arquivo e não sobra arquivo).
+- **Verificações:** `pnpm check` 20/20 (rpg-systems 452, banco 284 + 25 ao vivo pulados, domain 116,
+  web 52, ui 37, validation 19), com o app sem `.expo/types`; `pnpm build` 2/2 (web e
+  Android/Hermes). Sem migração e sem mudança no banco: o teste ao vivo não foi rodado nesta rodada.
+- **Não verificado:** as telas no navegador e num Android, e o carregamento das imagens do site no
+  app (depende do site publicado).
+
 ## 2026-12-20 — Refino do Cyberpunk e check-up dos sistemas
 
 - **Cyberpunk RED:** origem e idioma em listas fechadas (fichas antigas mantêm o texto); Lifepath sem

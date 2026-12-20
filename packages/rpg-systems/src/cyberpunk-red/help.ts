@@ -969,6 +969,13 @@ export function chromeThumb(
   return REGION_THUMBS[chromeRegion(sheet, piece)];
 }
 
+/** Miniatura de um item da loja (ainda não instalado), pela chave e pelo grupo. */
+export function chromeThumbFor(key: string, group: string): CpChromeThumb {
+  if (KEY_THUMBS[key]) return KEY_THUMBS[key];
+  if (group === 'fashionware') return 'moda';
+  return REGION_THUMBS[chromeKeyRegion(key, group)];
+}
+
 /**
  * Contagem por região: cada peça instalada conta 1, opções incluídas. Item em par (um em cada olho,
  * uma em cada perna) são duas peças na ficha, cada uma com a sua perda, e conta 2.

@@ -5,18 +5,19 @@ import {
   CP_CHROME_TERMS,
   chromeCounts,
   chromeCoversHead,
+  chromeLook,
   chromeRegion,
   chromeState,
   chromeSummary,
-  chromeThumb,
   cpCyberwareGroupHelp,
   cyberwareIssues,
   findCpSkill,
   humanityGmLine,
   removeCyberware,
   type CpBodyRegion,
+  type CpCyberware,
 } from '@codexveil/rpg-systems/cyberpunk-red';
-import { Cpu, Trash2 } from 'lucide-react';
+import { Cpu, ImageIcon, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +25,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/use-confirm';
 import { SavedNumber, type CpSheetApi } from './api';
-import { BodyMap, chromeThumbSrc } from './body-map';
+import { BodyMap, chromeImageSrc } from './body-map';
+import { ChromePromptCard } from './chrome-prompt';
 
 /**
  * Cromo: o corpo com cada implante no lugar dele. O jogador vê o que instalou, nunca quanto ainda
@@ -35,6 +37,7 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
   const { sheet, derived, canPlay, busy, showHumanity } = api;
   const [amount, setAmount] = useState(1);
   const [region, setRegion] = useState<CpBodyRegion | 'all'>('all');
+  const [photo, setPhoto] = useState<{ piece: CpCyberware; mode: 'add' | 'remove' } | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const issues = cyberwareIssues(sheet);
   const counts = chromeCounts(sheet);
@@ -68,6 +71,15 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
           title={`Seu cromo: ${total} ${total === 1 ? 'peça' : 'peças'}`}
           description={`${CP_CHROME_TERMS} Toque numa região para ver o que está ali. Cada peça conta 1, as opções também; o que vem em par (um em cada olho, uma em cada perna) conta 2. Compre e instale na aba Equipamento.`}
         />
+        {photo ? (
+          <div className="mb-4">
+            <ChromePromptCard
+              piece={photo.piece}
+              mode={photo.mode}
+              onClose={() => setPhoto(null)}
+            />
+          </div>
+        ) : null}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <BodyMap counts={counts} selected={region} onSelect={setRegion} />
           <section aria-live="polite" className="flex min-w-0 flex-col gap-3">
@@ -106,7 +118,7 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
                       <summary className="flex cursor-pointer list-none items-center gap-3 p-2 [&::-webkit-details-marker]:hidden">
                         {/* eslint-disable-next-line @next/next/no-img-element -- imagem estática */}
                         <img
-                          src={chromeThumbSrc(chromeThumb(sheet, piece))}
+                          src={chromeImageSrc(sheet, piece)}
                           alt=""
                           aria-hidden="true"
                           width={56}
@@ -139,6 +151,16 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
                             <Badge tone="danger">Humanidade −{piece.humanityLost}</Badge>
                           ) : null}
                           <span className="ml-auto flex items-center gap-1">
+                            {chromeLook(piece) ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                icon={<ImageIcon className="h-4 w-4" aria-hidden="true" />}
+                                onClick={() => setPhoto({ piece, mode: 'add' })}
+                              >
+                                Prompt para a foto
+                              </Button>
+                            ) : null}
                             {piece.key === 'sandevistan' ? (
                               <Button
                                 size="sm"
@@ -170,11 +192,13 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
                                     'O que estiver instalado nele sai junto. O que o cromo levou da sua mente não volta sozinho: só com terapia.',
                                   confirmLabel: 'Remover',
                                   tone: 'danger',
-                                }).then((ok) => {
-                                  if (ok)
-                                    void api.update((current) =>
-                                      removeCyberware(current, piece.id),
-                                    );
+                                }).then(async (ok) => {
+                                  if (!ok) return;
+                                  const done = await api.update((current) =>
+                                    removeCyberware(current, piece.id),
+                                  );
+                                  if (done && chromeLook(piece))
+                                    setPhoto({ piece, mode: 'remove' });
                                 })
                               }
                             >

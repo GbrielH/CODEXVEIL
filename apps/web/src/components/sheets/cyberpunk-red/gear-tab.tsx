@@ -5,6 +5,7 @@ import {
   CP_GEAR_TYPES,
   CP_QUALITIES,
   buyItem,
+  chromeLook,
   cpGearTypeLabels,
   cpQualityLabels,
   findCpSkill,
@@ -12,6 +13,7 @@ import {
   purchaseCost,
   type CpQuality,
   type CyberpunkSheet,
+  type CpCyberware,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { Plus, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -21,6 +23,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { SelectField, TextField } from '@/components/ui/field';
 import { useConfirm } from '@/components/ui/use-confirm';
 import { SavedNumber, SavedText, type CpSheetApi } from './api';
+import { ChromePromptCard } from './chrome-prompt';
 
 type Weapon = CyberpunkSheet['weapons'][number];
 type Item = CyberpunkSheet['inventory'][number];
@@ -31,6 +34,8 @@ export function GearTab({ api }: { api: CpSheetApi }) {
   const [cash, setCash] = useState(0);
   const [quality, setQuality] = useState<CpQuality>('padrao');
   const [shopOpen, setShopOpen] = useState(false);
+  /** Último cromo visível instalado: oferece o prompt para pôr na foto. */
+  const [installed, setInstalled] = useState<CpCyberware | null>(null);
   const locked = !canPlay || busy;
   const [confirm, confirmDialog] = useConfirm();
   const setWeapon = (index: number, values: Partial<Weapon>) =>
@@ -390,6 +395,11 @@ export function GearTab({ api }: { api: CpSheetApi }) {
                       quality,
                     );
                     if (!bought || !(await api.update(() => bought.sheet))) return;
+                    const before = new Set(sheet.cyberware.map((piece) => piece.id));
+                    const fresh = bought.sheet.cyberware.find(
+                      (piece) => !before.has(piece.id) && chromeLook(piece),
+                    );
+                    if (fresh) setInstalled(fresh);
                     api.notify(
                       'success',
                       `${item.name}: −${bought.cost.toLocaleString('pt-BR')}eb`,
@@ -402,6 +412,9 @@ export function GearTab({ api }: { api: CpSheetApi }) {
                   })
                 }
               />
+              {installed ? (
+                <ChromePromptCard piece={installed} mode="add" onClose={() => setInstalled(null)} />
+              ) : null}
             </>
           ) : null}
         </Card>

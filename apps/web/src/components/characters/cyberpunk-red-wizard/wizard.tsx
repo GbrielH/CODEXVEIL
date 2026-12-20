@@ -72,6 +72,7 @@ import {
   type CpMethod,
   type CpSoloOption,
   type CyberpunkCampaignRules,
+  cyberpunkImagePrompt,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { Dices, Lock, Minus, Plus, Trash2 } from 'lucide-react';
 import type { Route } from 'next';
@@ -79,6 +80,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useId, useState, type ReactNode } from 'react';
 import { createCyberpunkCharacterAction } from '@/app/(app)/personagens/actions-cyberpunk-red';
 import { BookText } from '@/components/books/book-text';
+import { ImagePromptCard } from '@/components/characters/image-prompt-card';
 import {
   CreationAnswersFields,
   answersComplete,
@@ -1366,6 +1368,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           onChange={(event) => setIdentity({ backstory: event.target.value })}
         />
       </section>
+      {sheet ? <ImagePromptCard prompt={cyberpunkImagePrompt(sheet, name)} /> : null}
       {questions.length ? (
         <CreationAnswersFields questions={questions} values={answers} onChange={setAnswers} />
       ) : null}

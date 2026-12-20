@@ -10,6 +10,7 @@ import {
   CP_LIFEPATH_INTRO,
   CP_NO_LEVEL,
   CP_STAT_SCALE,
+  cyberpunkImagePrompt,
   CP_TECH_OPTIONS,
   answerLifepath,
   cpCultures,
@@ -34,6 +35,7 @@ import {
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useId, useState } from 'react';
+import { ImagePromptCard } from '@/components/characters/image-prompt-card';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -319,6 +321,10 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
           </>
         ) : null}
       </Card>
+      <ImagePromptCard
+        prompt={cyberpunkImagePrompt(sheet, api.name)}
+        help="Cole numa IA de imagens para gerar a foto do zero. Já tem foto? Para pôr ou tirar um implante sem mudar o rosto, use o prompt rápido de cada peça na aba Cromo."
+      />
     </div>
   );
 }

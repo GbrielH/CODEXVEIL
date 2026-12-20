@@ -178,6 +178,46 @@ Personagem, Pontos de Melhoria e Reputação em Evolução. O mercado noturno fi
 - A palavra "nível" saiu do personagem: Cyberpunk RED não tem nível (`CP_NO_LEVEL`); perícias usam
   "perícia N" e a habilidade de papel usa "posto" e "grau".
 
+## Imagens de cada cromo e a foto do personagem (2026-12-20)
+
+- **Uma imagem por item:** 90 dos 96 cyberwares do livro importado têm arte própria (original do
+  Codexveil, sem nada do livro, do jogo ou do anime), em `apps/web/public/cyberpunk/cromos/<chave do
+item>.webp`, 2,5 MB no total. A lista está em `CP_CHROME_IMAGE_KEYS` (`chrome-looks.ts`) e um teste
+  do site confere que cada chave tem o arquivo e que não sobra arquivo sem item.
+- **O app busca as imagens do site** (mesmo endereço, com cache em disco do `expo-image`) em vez de
+  levar outra cópia dos 90 arquivos; enquanto carrega, ou sem internet, mostra a miniatura da
+  categoria, que já vem no app.
+- **Sem imagem própria** (usam a miniatura da categoria): Analisador Químico, Chip de Memória,
+  Implante Contraceptivo, Radar/Sonar Implantado, Slice'N Dice e Cobertura de Plástico.
+- **Imagens do pacote sem item no livro importado** (não versionadas): compartimento escondido, dedos
+  cibernéticos, olho extra, smartgun link, soquete de arma inteligente e unhas cromadas.
+- **Nomes diferentes entre o pacote de imagens e o livro** (casados pelo sentido): Fios EMP = Fio
+  Metálico EMP; Relógio de Pele = Relógio Subdérmico; Cabelo Tecnológico = Techcabelo; Gravador de
+  Braindance = Gravador de Neurodança; Amplificador Olfativo/Tátil = Olfato/Tato Aprimorado;
+  Antiofuscamento = Antiofuscante; Chyron = Display Chyron; Mudança de Cor = Cor Mutativa; Arma de
+  Dardo = Dartgun; Visão Noturna/IR/UV = Luz Baixa/Infravermelho/UV; Microóptica = Visão
+  Microscópica; Teleóptica = Lente de Aumento; Suíte Cyberáudio = Conjunto de Cyberáudio; Rastreador
+  = Localizador; Amortecedor de Nível = Amortecedor de Ruído; Embaralhador = Codificador/Decodificador;
+  Cybercobra = Cybervíbora; Suprimento de Ar Independente = Suprimento de Oxigênio; Vampyres =
+  Vampiros; Soco Potente = Soqueira Grande; Garras Rasgadoras = Estripadores; Cyberdeck no Braço =
+  Cyberdeck; Mão Ferramenta = Ferramentas Embutidas; Grip Subdérmico = Empunhadura Subdérmica;
+  armas e escudo "popup" = "embutidos"; Montagem de Troca Rápida = Encaixe de Troca Rápida; Pé com
+  Aderência = Aderência Aprimorada; Impulsionador de Salto = Salto Aprimorado; Pé Patinete = Patins
+  Embutidos; Pé Garra = Lâmina Embutida; Pé Membrana = Nadadeiras Embutidas; Placa de Blindagem de
+  Membro = Proteção Reforçada; Cobertura Realista = Cobertura Realskinn; Suporte de Ombro = Encaixe de
+  Ombro Artificial. Midnight Lady e Mr. Studd são "internos" no livro (o pacote dizia Fashionware).
+- **Onde aparecem:** na aba Cromo (cada peça), na loja da ficha e na loja da criação.
+- **Foto do personagem:** o Cyberpunk ganhou o prompt padrão opcional (aba Personagem e fim da
+  criação, no site e no app), com estilo cyberpunk e os implantes visíveis. Ao instalar um cromo que
+  aparece por fora, a loja mostra um **prompt rápido** só daquela peça, com botão de copiar e a
+  imagem do implante para anexar: o jogador cola na IA de imagens junto com a foto atual, e a IA edita
+  a foto em vez de gerar outra pessoa. Ao remover, o prompt rápido é o inverso (tira a peça e devolve
+  a parte natural). Cada peça visível também tem "Prompt para a foto" na aba Cromo.
+- **Só o que se vê de fora gera prompt** (`CP_CHROME_LOOKS`, palavras nossas): moda, olhos, guelras,
+  presas, músculos, armadura subdérmica, membros e o que fica à mostra neles, coberturas e borgware.
+  Interno, neural, cyberáudio e armas que ficam escondidas até o uso não mudam a foto.
+- Nenhuma imagem nem prompt fala de Humanidade (há teste para isso).
+
 ## Regras da casa e leituras da regra
 
 O livro é omisso ou a ficha simplifica nestes pontos. Cada escolha está aqui para a mesa poder mudar:

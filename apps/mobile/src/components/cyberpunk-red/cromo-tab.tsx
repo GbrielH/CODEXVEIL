@@ -3,26 +3,28 @@ import {
   CP_CHROME_TERMS,
   chromeCounts,
   chromeCoversHead,
+  chromeLook,
   chromeRegion,
   chromeState,
   chromeSummary,
-  chromeThumb,
   cpCyberwareGroupHelp,
   cyberwareIssues,
   findCpSkill,
   humanityGmLine,
   removeCyberware,
   type CpBodyRegion,
+  type CpCyberware,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Chip, ChipRow } from '@/components/ui/controls';
 import { useConfirm } from '@/components/ui/dialog';
 import { AppText, Badge } from '@/components/ui/primitives';
 import { Notice } from '@/components/ui/states';
 import { fonts, spacing } from '@/lib/theme';
-import { BodyMap, CHROME_THUMBS } from './body-map';
+import { BodyMap } from './body-map';
+import { ChromePromptCard, PieceImage } from './chrome-image';
 import { NeonCard, Row, Stepper, neon, type CpMobileApi } from './ui';
 
 /**
@@ -35,6 +37,7 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
   const [amount, setAmount] = useState(1);
   const [region, setRegion] = useState<CpBodyRegion | 'all'>('all');
   const [open, setOpen] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<{ piece: CpCyberware; mode: 'add' | 'remove' } | null>(null);
   const locked = !canPlay || busy;
   const issues = cyberwareIssues(sheet);
   const counts = chromeCounts(sheet);
@@ -58,6 +61,9 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
           title="Instalação incompleta"
           message={issues.map((issue) => `• ${issue}`).join('\n')}
         />
+      ) : null}
+      {photo ? (
+        <ChromePromptCard piece={photo.piece} mode={photo.mode} onClose={() => setPhoto(null)} />
       ) : null}
       <NeonCard
         title={`Seu cromo: ${total} ${total === 1 ? 'peça' : 'peças'}`}
@@ -110,13 +116,7 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
                   padding: spacing[2],
                 }}
               >
-                <View style={{ mixBlendMode: 'screen', borderRadius: 6, overflow: 'hidden' }}>
-                  <Image
-                    source={CHROME_THUMBS[chromeThumb(sheet, piece)]}
-                    accessible={false}
-                    style={{ width: 52, height: 52 }}
-                  />
-                </View>
+                <PieceImage sheet={sheet} piece={piece} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <AppText style={{ fontFamily: fonts.sansSemiBold }}>{piece.name}</AppText>
                   <AppText variant="small" numberOfLines={2}>
@@ -151,6 +151,14 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
                     {piece.text || cpCyberwareGroupHelp[piece.group]}
                   </AppText>
                   <Row>
+                    {chromeLook(piece) ? (
+                      <Button
+                        compact
+                        variant="secondary"
+                        label="Prompt para a foto"
+                        onPress={() => setPhoto({ piece, mode: 'add' })}
+                      />
+                    ) : null}
                     {piece.key === 'sandevistan' ? (
                       <Button
                         compact
@@ -182,8 +190,11 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
                             confirmLabel: 'Remover',
                             tone: 'danger',
                           });
-                          if (yes)
-                            await api.update((current) => removeCyberware(current, piece.id));
+                          if (!yes) return;
+                          const done = await api.update((current) =>
+                            removeCyberware(current, piece.id),
+                          );
+                          if (done && chromeLook(piece)) setPhoto({ piece, mode: 'remove' });
                         })()
                       }
                     />

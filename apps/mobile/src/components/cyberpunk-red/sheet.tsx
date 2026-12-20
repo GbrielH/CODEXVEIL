@@ -148,6 +148,7 @@ function Body({
   const luckTrack = track(CYBERPUNK_RESOURCE_KEYS.luck);
   const luck = luckTrack?.current ?? 0;
   const api: CpMobileApi = {
+    name: character.name,
     sheet,
     derived,
     book,

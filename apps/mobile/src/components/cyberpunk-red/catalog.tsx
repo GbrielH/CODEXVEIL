@@ -14,6 +14,7 @@ import { Field } from '@/components/ui/field';
 import { PickerField } from '@/components/ui/picker';
 import { AppText } from '@/components/ui/primitives';
 import { spacing } from '@/lib/theme';
+import { CatalogChromeImage } from './chrome-image';
 import { Box, eb, neon } from './ui';
 
 const PAGE = 12;
@@ -112,9 +113,14 @@ export function CyberpunkCatalog({
           .join(' · ');
         return (
           <Box key={itemId}>
-            <AppText>
-              {item.name} · {eb(item.cost)}
-            </AppText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
+              {item.kind === 'cp_cyberware' ? (
+                <CatalogChromeImage itemKey={item.key} group={item.group} />
+              ) : null}
+              <AppText style={{ flex: 1 }}>
+                {item.name} · {eb(item.cost)}
+              </AppText>
+            </View>
             {facts ? <AppText variant="small">{facts}</AppText> : null}
             {tooExpensive ? (
               <AppText variant="small" style={{ color: neon.red }}>

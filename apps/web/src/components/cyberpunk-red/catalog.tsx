@@ -13,6 +13,7 @@ import { Plus } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { SelectField, TextField } from '@/components/ui/field';
+import { chromeItemSrc } from '@/components/sheets/cyberpunk-red/body-map';
 
 const PAGE = 24;
 const plain = (text: string) =>
@@ -119,6 +120,18 @@ export function CyberpunkCatalog({
             .join(' · ');
           return (
             <li key={itemId} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3">
+              {item.kind === 'cp_cyberware' ? (
+                // eslint-disable-next-line @next/next/no-img-element -- imagem estática
+                <img
+                  src={chromeItemSrc(item.key, item.group.replace(/^cyber-/, ''))}
+                  alt=""
+                  aria-hidden="true"
+                  width={48}
+                  height={48}
+                  loading="lazy"
+                  className="h-12 w-12 shrink-0 rounded-md bg-black object-cover mix-blend-screen"
+                />
+              ) : null}
               <div className="min-w-0 flex-1 basis-56">
                 <p className="text-sm font-medium text-fg">
                   {item.name}{' '}

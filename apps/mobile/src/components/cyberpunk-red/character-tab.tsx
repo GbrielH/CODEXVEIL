@@ -1,4 +1,5 @@
 import {
+  cyberpunkImagePrompt,
   CP_IMPROVEMENT_HELP,
   CP_LIFEPATH_INTRO,
   CP_MEDTECH_OPTIONS,
@@ -31,6 +32,7 @@ import {
   type CpRole,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState } from 'react';
+import { ImagePromptCard } from '@/components/creation/image-prompt-card';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { PickerField } from '@/components/ui/picker';
@@ -269,6 +271,11 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
           />
         ))}
       </NeonCard>
+      <ImagePromptCard prompt={cyberpunkImagePrompt(sheet, api.name)} />
+      <AppText variant="small">
+        Já tem foto? Para pôr ou tirar um implante sem mudar o rosto, use o prompt rápido de cada
+        peça na aba Cromo.
+      </AppText>
     </>
   );
 }

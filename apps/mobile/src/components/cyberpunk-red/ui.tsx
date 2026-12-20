@@ -27,6 +27,8 @@ export const eb = (value: number) => `${value.toLocaleString('pt-BR')}eb`;
 
 /** O que cada seção da ficha recebe: dados, permissões e as ações que gravam (igual ao site). */
 export interface CpMobileApi {
+  /** Nome do personagem (para o prompt de imagem). */
+  name: string;
   sheet: CyberpunkSheet;
   derived: CpDerived;
   book: CpBook;

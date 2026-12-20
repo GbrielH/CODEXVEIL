@@ -149,6 +149,7 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
   const luckTrack = track(CYBERPUNK_RESOURCE_KEYS.luck);
   const luck = luckTrack?.current ?? 0;
   const api: CpSheetApi = {
+    name: character.name,
     sheet,
     derived,
     book,

@@ -1,11 +1,28 @@
 'use client';
 
 import { Check, Copy, ImageIcon, X } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 
-/** Prompt opcional para uma IA de imagens: copiar ou ignorar. `variant="token"` é o do token do grid. */
-export function ImagePromptCard({ prompt, variant = 'portrait' }: { prompt: string; variant?: 'portrait' | 'token' }) {
+/**
+ * Prompt opcional para uma IA de imagens: copiar ou ignorar. `variant="token"` é o do token do grid;
+ * `title`, `help` e `children` trocam os textos (o cromo do Cyberpunk usa para editar a foto).
+ */
+export function ImagePromptCard({
+  prompt,
+  variant = 'portrait',
+  title,
+  help,
+  children,
+  onIgnore,
+}: {
+  prompt: string;
+  variant?: 'portrait' | 'token';
+  title?: string;
+  help?: string;
+  children?: ReactNode;
+  onIgnore?: () => void;
+}) {
   const headingId = useId();
   const [hidden, setHidden] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -29,7 +46,10 @@ export function ImagePromptCard({ prompt, variant = 'portrait' }: { prompt: stri
       <div className="flex flex-wrap items-center gap-2">
         <ImageIcon className="h-4 w-4 text-fg-accent" aria-hidden="true" />
         <h3 id={headingId} className="eyebrow min-w-0 flex-1">
-          {variant === 'token' ? 'Prompt para criar o token (opcional)' : 'Prompt para a imagem do personagem (opcional)'}
+          {title ??
+            (variant === 'token'
+              ? 'Prompt para criar o token (opcional)'
+              : 'Prompt para a imagem do personagem (opcional)')}
         </h3>
         <Button
           size="sm"
@@ -49,16 +69,21 @@ export function ImagePromptCard({ prompt, variant = 'portrait' }: { prompt: stri
           size="sm"
           variant="ghost"
           icon={<X className="h-4 w-4" aria-hidden="true" />}
-          onClick={() => setHidden(true)}
+          onClick={() => {
+            setHidden(true);
+            onIgnore?.();
+          }}
         >
           Ignorar
         </Button>
       </div>
       <p className="text-xs text-fg-muted">
-        {variant === 'token'
+        {help ??
+          (variant === 'token'
           ? 'Numa IA de imagens (ChatGPT, Gemini…), anexe a imagem do personagem (o retrato) e cole este prompt. Depois envie o resultado como imagem do grid.'
-          : 'Cole numa IA de imagens (ChatGPT, Gemini, Midjourney…) e depois envie a imagem como retrato na ficha.'}
+          : 'Cole numa IA de imagens (ChatGPT, Gemini, Midjourney…) e depois envie a imagem como retrato na ficha.')}
       </p>
+      {children}
       <textarea
         readOnly
         value={prompt}

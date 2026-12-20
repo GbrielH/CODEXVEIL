@@ -14,6 +14,8 @@ import { TextareaField, TextField } from '@/components/ui/field';
 
 /** O que cada aba da ficha recebe da tela: dados, permissões e as ações que gravam. */
 export interface CpSheetApi {
+  /** Nome do personagem (para o prompt de imagem). */
+  name: string;
   sheet: CyberpunkSheet;
   derived: CpDerived;
   book: CpBook;

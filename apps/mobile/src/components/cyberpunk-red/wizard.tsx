@@ -25,6 +25,7 @@ import {
   CP_TEMPLATE_HELP,
   abilityBudget,
   buildCyberpunkSheet,
+  cyberpunkImagePrompt,
   chooseBasis,
   computeCyberpunkDerived,
   cpCultures,
@@ -83,6 +84,7 @@ import {
   answersFor,
 } from '@/components/characters/creation-answers';
 import { OptionCard } from '@/components/creation/choice-fields';
+import { ImagePromptCard } from '@/components/creation/image-prompt-card';
 import { Button } from '@/components/ui/button';
 import { Chip, ChipRow } from '@/components/ui/controls';
 import { useConfirm } from '@/components/ui/dialog';
@@ -1123,6 +1125,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           onChangeText={(backstory) => setIdentity({ backstory })}
         />
       </NeonCard>
+      {sheet ? <ImagePromptCard prompt={cyberpunkImagePrompt(sheet, name)} /> : null}
       <CreationAnswersCard questions={questions} values={answers} onChange={setAnswers} />
       {!ready ? (
         <NeonCard title="O que falta">

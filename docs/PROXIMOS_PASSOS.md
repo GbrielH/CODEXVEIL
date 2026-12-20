@@ -1,5 +1,13 @@
 # Próximos passos
 
+## 2026-12-20 — Imagens de cromo e foto do personagem
+
+1. [x] 90 imagens de cromo no site (o app busca do site) e na aba Cromo e nas lojas.
+2. [x] Prompt padrão do Cyberpunk e prompt rápido de pôr ou tirar cromo visível.
+3. [ ] Responsável: instalar um cromo visível numa ficha de teste no site e no app, copiar o prompt
+       rápido e conferir as imagens. Imagens que incomodarem em miniatura: regenerar só elas.
+4. [ ] Botão de enviar retrato na ficha do Cyberpunk.
+
 ## 2026-12-20 — Refino do Cyberpunk e check-up dos sistemas
 
 1. [x] Cyberpunk: listas fechadas, Lifepath obrigatório, aba Cromo nova, ficha em 7 abas iguais,
@@ -7,9 +15,9 @@
 2. [x] Check-up dos sistemas: `help.ts` em cada um, itens que travavam a criação corrigidos, seletor
        de sistema com descrição.
 3. [x] Tema do Cyberpunk nas telas da campanha no app; Furtividade por tamanho no Tormenta20.
-4. [ ] Próxima rodada (pacote `codexveil-cromos-completo`): uma imagem por cromo (96), com a
-       miniatura da categoria como reserva, e o prompt rápido de imagem ao instalar ou remover cromo
-       visível.
+4. [x] Pacote `codexveil-cromos-completo`: uma imagem por cromo (90 dos 96 do livro; os outros 6
+       com a miniatura da categoria) e o prompt rápido de imagem ao instalar ou remover cromo visível.
+       Feito em 2026-12-20.
 5. [ ] Som das Seis: ficha reorganizada como a do Cyberpunk; abas no pacote para os outros sistemas;
        pendência que rola até a etapa nos assistentes de página única.
 6. [ ] Responsável: abrir no site e no app um personagem de cada sistema como iniciante.
