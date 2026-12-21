@@ -257,8 +257,9 @@ modelo do FinFlow.
 `apps/web/public/app/versao.json` com o runtime, o versionCode e o link do APK atual. O app
 compara o runtime com o seu ao abrir e, se for outro, pede para baixar o APK novo. Depois de cada
 APK novo, atualize esse arquivo (runtime e link do build em `eas build:list`) no mesmo commit que
-publica as mudanças nativas. Estado em 2026-12-11: APK versionCode 3, build `5101c342`, runtime
-`266cb7cfae37f20bfcfbc4241266bbdfa5fe00a3`, o mesmo das atualizações publicadas.
+publica as mudanças nativas. Estado em 2026-12-21: APK versionCode 4, build `aed691fd`, runtime
+`1c5d1f3e32701dc152fd3f114d1d64d3507cdcf4`, o mesmo das atualizações publicadas. O APK anterior
+(versionCode 3, runtime `266cb7cf…`) não recebe mais atualização pelo ar.
 
 **Gerar um APK manualmente:**
 

@@ -49,8 +49,15 @@
 - **Sem verificar:** qualquer coisa num Android de verdade (nenhum aparelho ligado aqui), os efeitos de voz com
   microfone e as listas de criaturas e itens do SRD do D&D na tela (usa o mesmo filtro dos Livros).
 
-**Próximo passo exato:** gerar o APK pelo workflow `APK`, trocar `apps/web/public/app/versao.json` e pedir a
-instalação. Depois, Gabriel cola o CORS do R2 e envia um vídeo curto.
+- **Publicação (commit `89e07d2`):** CI 50919176841 verde, OTA publicado e Vercel no ar. Na produção, a aba Quadro
+  e a busca da Biblioteca funcionaram. O envio de vídeo pelo navegador **ainda é recusado** pelo CORS do R2, e a
+  tela mostrou o passo a passo.
+- **APK:** versionCode 4, build `aed691fd`, runtime `1c5d1f3e…`, igual ao do OTA. O `versao.json` já aponta para ele,
+  e o app antigo passa a pedir a troca. O APK não foi instalado em nenhum aparelho aqui.
+- **Limpeza:** as contas e a campanha de teste foram apagadas; as campanhas e fichas reais ficaram idênticas (mesma
+  assinatura antes e depois).
+
+**Próximo passo exato:** Gabriel cola o CORS do R2 e envia um vídeo curto; todos instalam o APK novo.
 
 ## 2026-12-21 (tarde) — Cutscene, Biblioteca, NPC completo, cromo e ferimento
 
