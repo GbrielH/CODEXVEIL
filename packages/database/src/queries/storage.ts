@@ -1,6 +1,8 @@
 import type { CodexveilClient } from '../client';
 
 export const CAMPAIGN_MEDIA_BUCKET = 'campaign-media';
+/** Começo do nome das fotos de veículo: o Storage libera a leitura por ele. */
+export const VEHICLE_IMAGE_PREFIX = 'veiculo';
 
 /** Validade das URLs assinadas da mídia privada (curta: o link não deve circular). */
 export const SIGNED_URL_TTL_SECONDS = 60 * 60;
@@ -101,7 +103,10 @@ export async function removeCharacterMedia(
   const { data } = await bucket.list(root, { limit: 1000 });
   const paths = [
     ...new Set([
-      ...(data ?? []).filter((file) => file.id).map((file) => `${root}/${file.name}`),
+      ...(data ?? [])
+        // A foto de um veículo pode já estar na ficha de outro: a limpeza de órfãos decide depois.
+        .filter((file) => file.id && !file.name.startsWith(`${VEHICLE_IMAGE_PREFIX}-`))
+        .map((file) => `${root}/${file.name}`),
       ...extra.filter((path): path is string => Boolean(path)),
     ]),
   ];

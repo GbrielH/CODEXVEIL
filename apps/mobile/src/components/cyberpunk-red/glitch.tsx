@@ -51,38 +51,7 @@ function useGlitch(band: number, scale = 1) {
   return { level, shift, fade, moving };
 }
 
-/**
- * Falha visual do card fixo da ficha conforme a frase de Humanidade piora (igual ao site, 2026-12-20).
- * Efeitos "Todos": tremidas rápidas de tempos em tempos. "Leves": só a trama fixa das faixas altas,
- * sem movimento. "Desligados" ou reduzir movimento do Android: nada.
- */
-export function GlitchFrame({ band, children }: { band: number; children: ReactNode }) {
-  const { level, shift, fade, moving } = useGlitch(band);
-  const scan = level !== 'off' && band >= 2;
-  return (
-    <Animated.View
-      style={moving ? { transform: [{ translateX: shift }], opacity: fade } : undefined}
-    >
-      {children}
-      {scan ? (
-        <View
-          pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              borderRadius: 12,
-              borderWidth: band >= 4 ? 2 : 1,
-              borderColor: band >= 4 ? neon.red : neon.cyan,
-              opacity: band >= 4 ? 0.7 : 0.35,
-            },
-          ]}
-        />
-      ) : null}
-    </Animated.View>
-  );
-}
-
-/** Título de card: falha a partir da faixa 2, com metade da força do card do topo. */
+/** Título de card: falha a partir da faixa 2, com metade da força do boneco. */
 export function GlitchTitle({ children }: { children: ReactNode }) {
   const band = useContext(CpBandContext);
   const { shift, fade, moving } = useGlitch(band >= 2 ? band : 0, 0.5);

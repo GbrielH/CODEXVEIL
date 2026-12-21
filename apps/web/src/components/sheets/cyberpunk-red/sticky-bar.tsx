@@ -29,7 +29,6 @@ export function StickySheetBar({
   name,
   stats,
   feeling,
-  glitch,
   checks,
   onRoll,
   watch,
@@ -39,7 +38,6 @@ export function StickySheetBar({
   stats: readonly CpBarStat[];
   /** "Como você se sente" (jogador) ou a Humanidade (mestre). */
   feeling: { label: string; text: string; alert: boolean };
-  glitch: string;
   checks: readonly CpCheckEntry[];
   onRoll: (stat: CpStat) => void;
   /** O card grande: a barra aparece quando ele sai da tela. */
@@ -87,7 +85,7 @@ export function StickySheetBar({
         <div
           role="group"
           aria-label={`Resumo de ${name}`}
-          className={cx('cp-grid rounded-b-lg border border-t-0 border-line px-3 py-2', glitch)}
+          className="cp-grid rounded-b-lg border border-t-0 border-line px-3 py-2"
         >
           <dl className="flex items-baseline gap-x-4 gap-y-1 overflow-x-auto text-xs whitespace-nowrap [scrollbar-width:none] sm:flex-wrap sm:overflow-visible">
             {stats.map((item) => (

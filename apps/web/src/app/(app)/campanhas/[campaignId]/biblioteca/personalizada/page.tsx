@@ -14,7 +14,7 @@ import { CustomShelf, type ShelfSource } from '@/components/library/custom-shelf
 import { LibraryNav } from '@/components/library/library-nav';
 import { loadCampaignOrNotFound } from '@/lib/campaigns';
 import { libraryTerms } from '@/lib/library-terms';
-import { campaignPath, characterPath } from '@/lib/routes';
+import { campaignPath, librarySheetPath } from '@/lib/routes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Biblioteca personalizada' };
@@ -62,7 +62,7 @@ export default async function CustomLibraryPage({
       id: npc.id,
       name: npc.name,
       detail: summarizeSheet(npc.systemId, npc.sheet).subtitle,
-      href: characterPath(npc.id),
+      href: librarySheetPath(campaign.id, npc.id),
       imageUrl: image(npc.portraitPath),
     })),
     ...party.map((character) => ({
@@ -70,7 +70,7 @@ export default async function CustomLibraryPage({
       id: character.id,
       name: character.name,
       detail: 'Personagem do grupo',
-      href: characterPath(character.id),
+      href: librarySheetPath(campaign.id, character.id),
       imageUrl: image(character.portraitPath),
     })),
     ...items.map((item) => ({

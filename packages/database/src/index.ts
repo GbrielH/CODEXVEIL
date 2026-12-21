@@ -27,6 +27,7 @@ export * from './queries/storage';
 export * from './queries/characters';
 export * from './queries/sessions';
 export * from './queries/library';
+export * from './queries/cyberpunk-transfers';
 export * from './queries/library-folders';
 export * from './queries/videos';
 export * from './queries/scene';

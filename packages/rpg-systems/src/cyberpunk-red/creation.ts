@@ -42,7 +42,8 @@ import {
   roleNotesText,
   splitCulture,
 } from './help';
-import { createDefaultCyberpunkSheet, type CyberpunkSheet } from './sheet';
+import { CP_MAX_VEHICLES, createDefaultCyberpunkSheet, type CyberpunkSheet } from './sheet';
+import { newVehicleId } from './vehicles';
 
 /** Pontos de STAT por categoria de personagem (p. 78). */
 export const CP_STAT_POINT_OPTIONS = [
@@ -403,6 +404,24 @@ export function acquireItem(
         left -= 1;
       }
     }
+  }
+  if (data.type === 'vehicle') {
+    const room = Math.min(line.quantity, CP_MAX_VEHICLES - sheet.vehicles.length);
+    const cost = Math.max(0, Math.trunc(item.data.cost || 0));
+    return {
+      ...sheet,
+      vehicles: [
+        ...sheet.vehicles,
+        ...Array.from({ length: Math.max(0, room) }, () => ({
+          id: newVehicleId(),
+          key: item.key,
+          name: item.name.slice(0, 160),
+          cost,
+          notes: item.data.text.slice(0, 2000),
+          image: '',
+        })),
+      ],
+    };
   }
   if (item.key === 'gear-cyberdeck' && !next.netrunning.deckSlots) {
     next = withDeck(next, book, item.name);

@@ -47,6 +47,8 @@ export interface CpMobileApi {
   checks: CpCheckEntry[];
   record: (entry: CpCheckEntry) => void;
   clearChecks: () => void;
+  /** Lê de novo a ficha e as trilhas, depois de uma mudança feita direto no banco. */
+  refresh: () => Promise<void>;
   /** Leva para outra aba da ficha (cada informação tem uma aba dona). */
   goTo: (tab: CpSheetTab) => void;
 }

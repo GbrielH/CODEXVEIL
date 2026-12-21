@@ -1411,6 +1411,11 @@ export const CP_SHEET_TABS = [
     hint: 'O que você carrega: armas, armadura, itens e dinheiro. A loja abre por um botão.',
   },
   {
+    value: 'veiculos',
+    label: 'Veículos',
+    hint: 'Carros, motos e o que mais você pilota, com foto. Dá para passar a outro personagem.',
+  },
+  {
     value: 'personagem',
     label: 'Personagem',
     hint: 'Quem é: STATs de base, origem, história, aparência e a habilidade do papel.',

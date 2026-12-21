@@ -1070,7 +1070,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             label="Implantes e itens"
             value={sheet.cyberware.map((piece) => piece.name).join(' · ') || 'Nenhum implante'}
             formula={
-              sheet.inventory
+              [...sheet.inventory, ...sheet.vehicles.map(({ name }) => ({ name, quantity: 1 }))]
                 .map((item) => `${item.quantity > 1 ? `${item.quantity}× ` : ''}${item.name}`)
                 .join(' · ') || 'Nenhum item'
             }

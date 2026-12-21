@@ -99,7 +99,24 @@ const cyberware = z.object({
 });
 export type CpCyberware = z.output<typeof cyberware>;
 
-export const cyberpunkSheetSchema = z.object({
+const vehicle = z.object({
+  /** Identifica o veículo na ficha: é por ele que se transfere e se troca a foto. */
+  id: z.string().trim().min(1).max(60),
+  key: text(80),
+  name: z.string().trim().min(1).max(160),
+  cost: count(10_000_000),
+  notes: text(2000),
+  /** Foto no bucket `campaign-media`; o caminho segue o mesmo quando o veículo muda de dono. */
+  image: z
+    .string()
+    .regex(/^(characters\/[0-9a-f-]{36}\/veiculo-[\w.-]{1,120})?$/)
+    .catch('')
+    .default(''),
+});
+export type CpVehicle = z.output<typeof vehicle>;
+export const CP_MAX_VEHICLES = 40;
+
+const sheetShape = z.object({
   schemaVersion: z.literal(CYBERPUNK_SHEET_VERSION).default(CYBERPUNK_SHEET_VERSION),
   identity: z
     .object({
@@ -248,7 +265,46 @@ export const cyberpunkSheetSchema = z.object({
     .max(80)
     .default([]),
   notes: text(20000),
+  vehicles: z.array(vehicle).max(CP_MAX_VEHICLES).default([]),
+  /**
+   * Corpo projetado (Receptáculo) em uso: escrito pelo mestre ao transferir o corpo. O registro com a
+   * ficha de antes, que permite desfazer, fica em `body_transfers`.
+   */
+  vessel: z
+    .object({
+      name: z.string().trim().min(1).max(160),
+      at: z.string().max(40).default(''),
+      /** Quanto o corpo projetado soma ao limite de Humanidade, além da EMP do jogador. */
+      humanityBonus: count(100),
+    })
+    .nullable()
+    .default(null),
 });
+
+/** Antes de 21/12/2026 o veículo comprado caía no inventário; aqui ele passa para `vehicles`. */
+function liftVehicles(sheet: z.output<typeof sheetShape>): z.output<typeof sheetShape> {
+  if (!sheet.inventory.some((item) => item.type === 'vehicle')) return sheet;
+  const vehicles = [...sheet.vehicles];
+  const taken = new Set(vehicles.map((item) => item.id));
+  const inventory = sheet.inventory.flatMap((item) => {
+    if (item.type !== 'vehicle') return [item];
+    let left = item.quantity;
+    for (; left > 0 && vehicles.length < CP_MAX_VEHICLES; left -= 1) {
+      // Id previsível: a ficha lida duas vezes sem gravar dá o mesmo veículo.
+      let number = 1;
+      const base = `inv-${item.key || 'veiculo'}`.slice(0, 50);
+      while (taken.has(`${base}-${number}`)) number += 1;
+      const id = `${base}-${number}`;
+      taken.add(id);
+      const { key, name, cost, notes } = item;
+      vehicles.push({ id, key, name, cost, notes, image: '' });
+    }
+    return left > 0 ? [{ ...item, quantity: left }] : [];
+  });
+  return { ...sheet, inventory, vehicles };
+}
+
+export const cyberpunkSheetSchema = sheetShape.transform(liftVehicles);
 export type CyberpunkSheet = z.output<typeof cyberpunkSheetSchema>;
 export type CpWeapon = CyberpunkSheet['weapons'][number];
 

@@ -2,6 +2,8 @@
 
 import {
   adjustCharacterResource,
+  getCharacterSheetState,
+  listCharacterResources,
   saveCharacterSheet,
   type CharacterResource,
 } from '@codexveil/database';
@@ -44,10 +46,12 @@ import { failureMessage } from '@/lib/client-errors';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { NetTab, SkillsTab } from './ability-tabs';
 import type { CpSheetApi } from './api';
+import { BodySwapCard } from './body-swap';
 import { CharacterTab, EvolutionTab } from './character-tab';
 import { CromoTab } from './cromo-tab';
 import { GearTab } from './gear-tab';
 import { StickySheetBar } from './sticky-bar';
+import { VehiclesTab } from './vehicles-tab';
 import { CheckResult, PlayTab, useCheck, type CpCheckEntry, type CpSituation } from './play-tab';
 
 interface Props {
@@ -112,6 +116,7 @@ function SheetBody({
   resources: tracks,
   book,
   permissions,
+  npc = null,
   deleteCard,
 }: Props) {
   const { toast } = useToast();
@@ -260,6 +265,19 @@ function SheetBody({
     },
     update,
     adjust,
+    refresh: async () => {
+      await queue.current;
+      const client = getSupabaseBrowserClient();
+      const [state, fresh] = await Promise.all([
+        getCharacterSheetState(client, character.id),
+        listCharacterResources(client, character.id),
+      ]);
+      if (!state) return;
+      const current = cyberpunkSheetSchema.parse(state.sheet);
+      saved.current = { sheet: current, version: state.version, resources: fresh };
+      setSheet(current);
+      setResources(fresh);
+    },
     run: async (action) => {
       if (busy) return;
       setBusy(true);
@@ -292,7 +310,6 @@ function SheetBody({
       { label: cpStatLabels[stat].name, value: derived.stats[stat] },
     ]);
   const card = useRef<HTMLElement>(null);
-  const glitch = `cp-glitch cp-glitch-${derived.cyberpsycho ? 5 : band}`;
   const initiative = `1d10 ${derived.initiative >= 0 ? '+' : '−'} ${Math.abs(derived.initiative)}`;
   const content: Record<CpSheetTab, ReactNode> = {
     jogo: <PlayTab {...tabProps} />,
@@ -300,9 +317,18 @@ function SheetBody({
     cromo: <CromoTab api={api} />,
     net: <NetTab {...tabProps} />,
     equipamento: <GearTab api={api} />,
+    veiculos: <VehiclesTab api={api} />,
     personagem: (
       <>
         <CharacterTab api={api} />
+        {permissions.isGm && (npc || character.campaign) ? (
+          <BodySwapCard
+            campaignId={npc?.campaignId ?? character.campaign!.id}
+            character={character}
+            isBody={Boolean(npc)}
+            onDone={api.refresh}
+          />
+        ) : null}
         {permissions.canEditSheet ? (
           <div className="grid gap-5 lg:grid-cols-2">
             <PortraitCard
@@ -325,8 +351,8 @@ function SheetBody({
 
   return (
     <div className={`cp-theme cp-strain-${derived.cyberpsycho ? 6 : band} flex flex-col gap-6`}>
-      {/* O card fixo é o que mais falha conforme a frase de Humanidade piora. */}
-      <header ref={card} className={`cp-grid ${glitch} rounded-lg border border-line p-5`}>
+      {/* Números sempre parados e legíveis: quem falha com a mente é o boneco da aba Cromo. */}
+      <header ref={card} className="cp-grid rounded-lg border border-line p-5">
         {character.portraitUrl ? (
           <Portrait
             name={character.name}
@@ -419,7 +445,6 @@ function SheetBody({
         api={api}
         name={character.name}
         watch={card}
-        glitch={glitch}
         checks={checks}
         onRoll={rollStat}
         stats={[

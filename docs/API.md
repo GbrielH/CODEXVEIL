@@ -219,6 +219,9 @@ sumir. O card põe o personagem no elenco da sessão. Escrever o nome dele num t
 **Quem fala** (`speech`): os mesmos `characterId` ou `creatureId`, opcionais, ligam o balão a um
 personagem. A foto e o vínculo são só do mestre; o jogador recebe `speaker` e `text`.
 
+**Música** (`music`): `name` e/ou `link` (um dos dois é obrigatório). O Codexveil não toca: ao ler, o item traz
+`comando`, pronto para colar no Discord (`m!p <link ou nome>`).
+
 **Bloqueio:** `"locked": true` prende o item no lugar na tela (arrastar por cima move o quadro). Omita para soltar.
 
 Ao ler um quadro, cards e falas ligadas trazem `personagem: { id, nome, tipo, liberado }` (ou `null` se a
@@ -231,7 +234,7 @@ ficha não existe mais). É só leitura: pode devolver no `PUT` que é ignorado.
 - `note`, `text`, `speech`, `image`: vira uma Revelação para todos. Como nada no quadro é marcado para os
   jogadores, exige `"confirmar": true`. Resposta: `{ item_id, liberado, revelacao_id }`; a primeira vez
   soma 1 à `versao` do quadro.
-- `frame` e `arrow` não são liberáveis (422).
+- `frame`, `arrow` e `music` não são liberáveis (422).
 
 **Balão de fala** (`speech`), no roteiro e no quadro: `{ "type": "speech", "data": { "speaker": "Rocco",
 "text": "Paga ou corre.", "color": "rose" } }`. No quadro, os mesmos campos vão no próprio item, com `x`,
@@ -272,12 +275,13 @@ faz pela Biblioteca) e depois libere com a rota acima.
 ### Organização da Biblioteca
 
 Só o mestre. `grupo` junta NPCs e inimigos na lista; `pasta` é da aba Personalizada e guarda qualquer coisa.
+`dentro_de` é o id do grupo (ou pasta) principal em que este fica, um nível só; `null` tira de dentro.
 
 | Método | Caminho                                   | Permissão  | Corpo / observação                                                                                |
 | ------ | ----------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------- |
 | GET    | `/campanhas/:id/pastas?tipo=grupo\|pasta` | ler        | Com o `conteudo` de cada uma.                                                                     |
-| POST   | `/campanhas/:id/pastas`                   | biblioteca | `{ tipo: "grupo"\|"pasta", nome, ordem? }`                                                        |
-| PATCH  | `/pastas/:id`                             | biblioteca | `{ nome?, ordem? }`                                                                               |
+| POST   | `/campanhas/:id/pastas`                   | biblioteca | `{ tipo: "grupo"\|"pasta", nome, ordem?, dentro_de? }`                                            |
+| PATCH  | `/pastas/:id`                             | biblioteca | `{ nome?, ordem?, dentro_de? }`                                                                   |
 | DELETE | `/pastas/:id`                             | biblioteca | Apaga só a pasta; o que estava nela continua na campanha.                                         |
 | POST   | `/pastas/:id/conteudo`                    | biblioteca | Um de `npc_id`, `personagem_id`, `item_id`, `mapa_id`, `imagem`, ou anotação: `titulo`, `texto?`. |
 | PATCH  | `/pastas-conteudo/:id`                    | biblioteca | `{ pasta_id?, titulo?, texto?, ordem? }` (`pasta_id` move)                                        |
@@ -361,6 +365,21 @@ inimigo. Sem `npcCampaignId`, valem os limites de personagem inicial.
 
 As duas devolvem `cromo`, `humanidade`, `stats` e `pv_maximo` já recalculados. Permissão `personagens`.
 
+**Transferência de corpo (Cyberpunk RED, só o mestre):**
+
+- `POST /personagens/:id/corpo` com `{ "corpo_id": "<ficha completa da Biblioteca>", "limite_extra"?: 0, "previa"?: false }`.
+  Com `"previa": true`, só mostra como ficaria. `limite_extra` soma ao máximo de Humanidade.
+- `GET /personagens/:id/corpo`: corpo atual e histórico. `DELETE` no mesmo caminho desfaz a última.
+
+**Veículos (Cyberpunk RED, dono ou mestre):**
+
+- `GET /personagens/:id/veiculos` → `{ versao, dinheiro, veiculos }`.
+- `POST /personagens/:id/veiculos` com `{ "chave": "<do livro>", "cobrar"?: true }` (desconta o preço) ou `{ "nome", "notas"? }`.
+- `PATCH` e `DELETE /personagens/:id/veiculos/:veiculo` (`{ nome?, notas? }`).
+- `POST /personagens/:id/veiculos/:veiculo/transferir` com `{ "para": "<ficha>" }`, sem mexer em dinheiro. O jogador passa
+  só o dele, para alguém do grupo; NPC, só o mestre. O veículo ganha outro `id`.
+- Foto: `POST /imagens` com `uso: "veiculo"`, `id` da ficha e `veiculo`.
+
 **Resposta de salvar:** `PATCH /personagens/:id` devolve `{ id, resultado: { version, updatedAt } }`. Para
 ler a ficha como ficou, use `GET`.
 
@@ -389,11 +408,14 @@ como estava. O **mestre** da campanha continua vendo tudo pela chave dele.
 
 ### Anotações e revelações
 
+`visibility` é `author` (padrão, só quem escreveu lê) ou `gm` (lore e segredos: só os mestres; jogador recebe 403 ao
+tentar criar e nunca vê o título).
+
 | Método | Caminho                                               | Permissão | Corpo / observação                                                             |
 | ------ | ----------------------------------------------------- | --------- | ------------------------------------------------------------------------------ |
 | GET    | `/campanhas/:id/anotacoes`                            | ler       | Com o `selo` de privacidade.                                                   |
-| POST   | `/campanhas/:id/anotacoes`                            | campanhas | `{ title, body?, isPinned? }`                                                  |
-| PATCH  | `/anotacoes/:id`                                      | campanhas | `{ versao, title?, body?, isPinned? }`                                         |
+| POST   | `/campanhas/:id/anotacoes`                            | campanhas | `{ title, body?, isPinned?, visibility? }`                                     |
+| PATCH  | `/anotacoes/:id`                                      | campanhas | `{ versao, title?, body?, isPinned?, visibility? }`                            |
 | DELETE | `/anotacoes/:id`                                      | campanhas |                                                                                |
 | GET    | `/campanhas/:id/revelacoes`                           | ler       |                                                                                |
 | POST   | `/campanhas/:id/revelacoes`                           | sessoes   | `{ title, body?, audience?: "all"\|"characters", characterIds?, isRevealed? }` |
@@ -467,6 +489,7 @@ mesmos limites da tela), de um destes jeitos:
 | `capa_sessao`                    | sessão     | Vira a capa da sessão.                                                |
 | `npc`                            | NPC        | Vira a imagem do NPC ou inimigo.                                      |
 | `personagem`, `token_personagem` | personagem | Vira o retrato ou o token do personagem.                              |
+| `veiculo`                        | personagem | Vira a foto do veículo `veiculo` (id) da ficha.                       |
 | `mapa`                           | mapa       | Vira o fundo do mapa.                                                 |
 | `token_mapa`                     | token      | Vira a imagem do token no mapa.                                       |
 | `revelacao`                      | revelação  | Vira a imagem da revelação.                                           |

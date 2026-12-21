@@ -10,6 +10,7 @@ import {
   getSession,
   getSessionCast,
   listBlockBranches,
+  listBodyTransfers,
   listCampaignItems,
   listCampaignMaps,
   listCampaignNpcSheets,
@@ -18,14 +19,17 @@ import {
   listLibraryFolders,
   listSessionBlocks,
   listSessionCastReferences,
+  listVehicleRecipients,
   removeLibraryEntry,
   saveBlockBranches,
   saveCharacterSheet,
   setCharacterNpcState,
   setCreatureArchived,
   setSessionCastMember,
+  transferVehicle,
   updateLibraryEntry,
   updateLibraryFolder,
+  type BodyTransfer,
   type CharacterDetail,
   type CodexveilClient,
   type LibraryEntry,
@@ -39,18 +43,24 @@ import {
   type BranchButton,
 } from '@codexveil/domain';
 import {
+  CP_MAX_VEHICLES,
   CYBERPUNK_RESOURCE_KEYS,
   buyItem,
   chromePurchaseCheck,
   computeCyberpunkDerived,
   isCpBookReady,
+  newVehicleId,
   parseCyberpunkSheet,
   removeCyberware,
+  removeVehicle,
+  updateVehicle,
+  type CpVehicle,
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { uuidSchema } from '@codexveil/validation';
 import { z } from 'zod';
 import { parseBoardItems } from '@/components/boards/board-items';
+import { applyBodySwap, planBodySwap, undoBodySwap } from '@/lib/body-swap';
 import { campaignBookPacks, loadCyberpunkBook, ownReadyBookPacks } from '@/lib/books';
 import { ApiError, invalid, notFound, parseWith } from './http';
 import type { ApiCall, ApiReply, ApiRoute } from './routes';
@@ -104,6 +114,8 @@ const folderView = (folder: LibraryFolder) => ({
   tipo: folder.kind,
   nome: folder.name,
   ordem: folder.sortOrder,
+  /** Grupo ou pasta em que este fica (`null` = principal). */
+  dentro_de: folder.parentId,
   conteudo: folder.entries.map(entryView),
 });
 
@@ -119,6 +131,25 @@ async function folderOf(client: CodexveilClient, folderId: string) {
   );
   if (!folder) throw notFound('o grupo ou a pasta');
   return folder;
+}
+
+/** O banco também confere; aqui a resposta diz o que está errado com `dentro_de`. */
+async function checkParent(
+  call: ApiCall,
+  campaignId: string,
+  kind: LibraryFolder['kind'],
+  parentId: string,
+  selfId?: string,
+) {
+  const folders = await listLibraryFolders(call.context.client, campaignId);
+  const parent = folders.find((entry) => entry.id === parentId);
+  if (!parent || parent.kind !== kind || parent.parentId || parentId === selfId)
+    throw invalid(
+      '`dentro_de` é o id de um grupo (ou pasta) principal desta campanha, do mesmo tipo. Há um nível só de subgrupo.',
+      'dentro_de',
+    );
+  if (selfId && folders.some((entry) => entry.parentId === selfId))
+    throw invalid('Este grupo já tem subgrupos: tire-os antes.', 'dentro_de');
 }
 
 route({
@@ -152,12 +183,15 @@ route({
         }),
         nome: folderName,
         ordem: order.optional(),
+        dentro_de: uuidSchema.nullish(),
       }),
       call.body,
     );
+    if (input.dentro_de) await checkParent(call, campaign.id, input.tipo, input.dentro_de);
     const folderId = await createLibraryFolder(call.context.client, campaign.id, {
       kind: input.tipo,
       name: input.nome,
+      parentId: input.dentro_de ?? null,
       ...(input.ordem === undefined ? {} : { sortOrder: input.ordem }),
     });
     return ok(folderView(await folderOf(call.context.client, folderId)), 201, folderId);
@@ -171,13 +205,19 @@ route({
   audit: { action: 'pasta.editar', target: 'pasta' },
   handler: async (call) => {
     const input = parseWith(
-      z.object({ nome: folderName, ordem: order }).partial().strict(),
+      z
+        .object({ nome: folderName, ordem: order, dentro_de: uuidSchema.nullable() })
+        .partial()
+        .strict(),
       call.body,
     );
-    await folderOf(call.context.client, id(call));
+    const folder = await folderOf(call.context.client, id(call));
+    if (input.dentro_de)
+      await checkParent(call, folder.campaignId, folder.kind, input.dentro_de, folder.id);
     await updateLibraryFolder(call.context.client, id(call), {
       ...(input.nome === undefined ? {} : { name: input.nome }),
       ...(input.ordem === undefined ? {} : { sortOrder: input.ordem }),
+      ...(input.dentro_de === undefined ? {} : { parentId: input.dentro_de }),
     });
     return ok(folderView(await folderOf(call.context.client, id(call))));
   },
@@ -375,6 +415,20 @@ async function chromeSheetOf(call: ApiCall): Promise<{
   return { character, sheet: parseCyberpunkSheet(character.sheet) };
 }
 
+/** Livro da campanha da ficha ou, sem ele, o do dono da chave. */
+async function characterBook(call: ApiCall, character: CharacterDetail) {
+  const { client, userId } = call.context;
+  const homeId = character.campaign?.id ?? character.npc?.campaignId;
+  const campaign = homeId ? await getCampaign(client, homeId, userId) : null;
+  const book = await loadCyberpunkBook(
+    client,
+    campaign ? await campaignBookPacks(client, campaign) : [],
+  );
+  return isCpBookReady(book)
+    ? book
+    : loadCyberpunkBook(client, await ownReadyBookPacks(client, userId));
+}
+
 /** Grava a ficha, acerta PV e Sorte máximos e devolve os números como ficaram. */
 async function saveChrome(call: ApiCall, character: CharacterDetail, sheet: CyberpunkSheet) {
   const { client } = call.context;
@@ -422,17 +476,9 @@ route({
   scope: 'personagens',
   audit: { action: 'cromo.instalar', target: 'personagem' },
   handler: async (call) => {
-    const { client, userId } = call.context;
     const input = parseWith(chromeSchema, call.body);
     const { character, sheet } = await chromeSheetOf(call);
-    const homeId = character.campaign?.id ?? character.npc?.campaignId;
-    const campaign = homeId ? await getCampaign(client, homeId, userId) : null;
-    let book = await loadCyberpunkBook(
-      client,
-      campaign ? await campaignBookPacks(client, campaign) : [],
-    );
-    if (!isCpBookReady(book))
-      book = await loadCyberpunkBook(client, await ownReadyBookPacks(client, userId));
+    const book = await characterBook(call, character);
     const item = book.cyberware.find((entry) => entry.key === input.peca);
     if (!item)
       throw invalid(
@@ -489,6 +535,262 @@ route({
     if (!sheet.cyberware.some((piece) => piece.id === pieceId))
       throw notFound('esta peça no corpo (use o `id` que vem em `cromo`)');
     return ok(await saveChrome(call, character, removeCyberware(sheet, pieceId)));
+  },
+});
+
+// --- Transferência de corpo (Receptáculo) ---------------------------------------------------------
+
+const bodyView = (item: BodyTransfer) => ({
+  id: item.id,
+  corpo_id: item.bodyId,
+  corpo: item.bodyName,
+  em: item.appliedAt,
+  desfeita_em: item.revertedAt,
+});
+
+route({
+  method: 'GET',
+  path: 'personagens/:id/corpo',
+  scope: 'ler',
+  handler: async (call) => {
+    const { character, sheet } = await chromeSheetOf(call);
+    return ok({
+      corpo_atual: sheet.vessel,
+      historico: (await listBodyTransfers(call.context.client, character.id)).map(bodyView),
+    });
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'personagens/:id/corpo',
+  scope: 'personagens',
+  audit: { action: 'corpo.transferir', target: 'personagem' },
+  handler: async (call) => {
+    const { client, userId } = call.context;
+    const input = parseWith(
+      z
+        .object({
+          corpo_id: uuidSchema,
+          /** Quanto o corpo soma ao limite de Humanidade, além da EMP do jogador × 10. */
+          limite_extra: z.number().int().min(0).max(100).default(0),
+          /** `true`: só mostra como a ficha ficaria. */
+          previa: z.boolean().default(false),
+        })
+        .strict(),
+      call.body,
+    );
+    const plan = await planBodySwap(client, userId, {
+      characterId: id(call),
+      bodyId: input.corpo_id,
+      humanityBonus: input.limite_extra,
+    });
+    const transferId = input.previa ? null : await applyBodySwap(client, plan);
+    const derived = computeCyberpunkDerived(plan.sheet);
+    return ok(
+      {
+        transferencia_id: transferId,
+        personagem: plan.player.character.name,
+        corpo: plan.body.character.name,
+        stats: derived.stats,
+        pv: plan.hp,
+        humanidade: { atual: derived.humanity, maxima: derived.humanityMax },
+        cromo: plan.sheet.cyberware.map((piece) => piece.name),
+        armadura: plan.sheet.armor,
+      },
+      transferId ? 201 : 200,
+      id(call),
+    );
+  },
+});
+
+route({
+  method: 'DELETE',
+  path: 'personagens/:id/corpo',
+  scope: 'personagens',
+  audit: { action: 'corpo.desfazer', target: 'personagem' },
+  handler: async (call) => {
+    const undone = await undoBodySwap(call.context.client, call.context.userId, id(call));
+    return ok({ transferencia_id: undone.id, corpo_deixado: undone.bodyName }, 200, id(call));
+  },
+});
+
+// --- Veículos -------------------------------------------------------------------------------------
+
+/** O dono mexe nos dele; o mestre, nos de qualquer ficha da mesa. O RLS confere na gravação. */
+async function garageOf(call: ApiCall) {
+  const { client, userId } = call.context;
+  const character = await getCharacter(client, id(call), userId);
+  if (!character) throw notFound('o personagem');
+  if (character.systemId !== 'cyberpunk-red')
+    throw invalid('Veículos são do Cyberpunk RED: esta ficha é de outro sistema.');
+  const sheet = parseCyberpunkSheet(character.sheet);
+  const vehicle = sheet.vehicles.find((item) => item.id === call.params.veiculo);
+  if (call.params.veiculo && !vehicle)
+    throw notFound('este veículo na ficha (use o `id` que vem em `veiculos`)');
+  return { character, sheet, vehicle };
+}
+const vehicleView = (vehicle: CpVehicle) => ({
+  id: vehicle.id,
+  chave: vehicle.key,
+  nome: vehicle.name,
+  custo: vehicle.cost,
+  notas: vehicle.notes,
+  imagem: vehicle.image,
+});
+const garageView = (version: number, sheet: CyberpunkSheet) => ({
+  versao: version,
+  dinheiro: sheet.money,
+  veiculos: sheet.vehicles.map(vehicleView),
+});
+const saveGarage = async (call: ApiCall, character: CharacterDetail, sheet: CyberpunkSheet) =>
+  garageView(
+    (await saveCharacterSheet(call.context.client, character.id, character.version, { sheet }))
+      .version,
+    sheet,
+  );
+
+route({
+  method: 'GET',
+  path: 'personagens/:id/veiculos',
+  scope: 'ler',
+  handler: async (call) => {
+    const { character, sheet } = await garageOf(call);
+    return ok(garageView(character.version, sheet));
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'personagens/:id/veiculos',
+  scope: 'personagens',
+  audit: { action: 'veiculo.criar', target: 'personagem' },
+  handler: async (call) => {
+    const input = parseWith(
+      z
+        .object({
+          /** Chave no livro: compra pelo preço do mercado. Sem ela, mande `nome`. */
+          chave: z.string().trim().min(1).max(120).optional(),
+          nome: z.string().trim().min(1).max(160).optional(),
+          notas: z.string().trim().max(2000).optional(),
+          cobrar: z.boolean().default(true),
+        })
+        .strict(),
+      call.body,
+    );
+    const { character, sheet } = await garageOf(call);
+    if (sheet.vehicles.length >= CP_MAX_VEHICLES)
+      throw invalid(`A ficha já tem ${CP_MAX_VEHICLES} veículos.`);
+    if (!input.chave) {
+      if (!input.nome) throw invalid('Mande `chave` (do livro) ou `nome`.', 'nome');
+      const added = {
+        id: newVehicleId(),
+        key: '',
+        name: input.nome,
+        cost: 0,
+        notes: input.notas ?? '',
+        image: '',
+      };
+      return ok(
+        await saveGarage(call, character, { ...sheet, vehicles: [...sheet.vehicles, added] }),
+        201,
+        character.id,
+      );
+    }
+    const book = await characterBook(call, character);
+    const item = book.gear.find(
+      (entry) => entry.key === input.chave && entry.data.type === 'vehicle',
+    );
+    if (!item) throw invalid('Não achamos este veículo no livro da campanha.', 'chave');
+    const bought = await buyItem(
+      () => Promise.resolve(null),
+      sheet,
+      book,
+      { kind: 'cp_gear', key: item.key, quantity: 1 },
+      'padrao',
+      !input.cobrar,
+    );
+    if (!bought)
+      throw invalid(
+        'O dinheiro da ficha não cobre o veículo. Mande `"cobrar": false` para dar de graça.',
+      );
+    const newest = bought.sheet.vehicles.at(-1)!;
+    return ok(
+      await saveGarage(
+        call,
+        character,
+        updateVehicle(bought.sheet, newest.id, {
+          ...(input.nome ? { name: input.nome } : {}),
+          ...(input.notas === undefined ? {} : { notes: input.notas }),
+        }),
+      ),
+      201,
+      character.id,
+    );
+  },
+});
+
+route({
+  method: 'PATCH',
+  path: 'personagens/:id/veiculos/:veiculo',
+  scope: 'personagens',
+  audit: { action: 'veiculo.editar', target: 'personagem' },
+  handler: async (call) => {
+    const input = parseWith(
+      z
+        .object({ nome: z.string().trim().min(1).max(160), notas: z.string().trim().max(2000) })
+        .partial()
+        .strict(),
+      call.body,
+    );
+    const { character, sheet, vehicle } = await garageOf(call);
+    return ok(
+      await saveGarage(
+        call,
+        character,
+        updateVehicle(sheet, vehicle!.id, {
+          ...(input.nome === undefined ? {} : { name: input.nome }),
+          ...(input.notas === undefined ? {} : { notes: input.notas }),
+        }),
+      ),
+    );
+  },
+});
+
+route({
+  method: 'DELETE',
+  path: 'personagens/:id/veiculos/:veiculo',
+  scope: 'personagens',
+  audit: { action: 'veiculo.tirar', target: 'personagem' },
+  handler: async (call) => {
+    const { character, sheet, vehicle } = await garageOf(call);
+    return ok(await saveGarage(call, character, removeVehicle(sheet, vehicle!.id)));
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'personagens/:id/veiculos/:veiculo/transferir',
+  scope: 'personagens',
+  audit: { action: 'veiculo.transferir', target: 'personagem' },
+  handler: async (call) => {
+    const { client } = call.context;
+    const { para } = parseWith(z.object({ para: uuidSchema }).strict(), call.body);
+    const { character, sheet, vehicle } = await garageOf(call);
+    const to = (await listVehicleRecipients(client, character.id)).find((item) => item.id === para);
+    if (!to)
+      throw invalid(
+        'O veículo só passa para outro personagem de Cyberpunk RED da mesma campanha (NPC, só o mestre).',
+        'para',
+      );
+    // Veículo que ainda estava no inventário antigo: grava primeiro a lista nova.
+    await saveCharacterSheet(client, character.id, character.version, { sheet });
+    const vehicleId = await transferVehicle(client, character.id, vehicle!.id, to.id);
+    return ok(
+      { veiculo_id: vehicleId, nome: vehicle!.name, de: character.name, para: to.name },
+      200,
+      to.id,
+    );
   },
 });
 

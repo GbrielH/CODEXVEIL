@@ -1,5 +1,20 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-21 (madrugada) — Transferência de corpo, veículos, lore e subgrupos
+
+- [ ] **CORS do R2 (só o dono da conta Cloudflare):** passo a passo em [`DEPLOY.md`](DEPLOY.md) e na tela de Vídeos.
+      Falta depois: enviar um vídeo curto pelo site, tocar para todos e apagar.
+- [ ] **Roteiro de aparelho (uns 10 minutos, Gabriel):**
+  1. Android: abrir o app antigo, aceitar o aviso, instalar o APK novo e conferir o ícone.
+  2. Android: aceitar "Atualização pronta", abrir uma ficha do Cyberpunk e a aba Veículos: foto e "Passar para".
+  3. Android: mestre toca uma cutscene no site; o vídeo abre no app no mesmo ponto.
+  4. Safari (iPhone ou Mac): mesma cutscene. Se vier muda, tocar em "Tocar para ligar o som".
+  5. Call com um segundo participante e microfone: ligar um efeito de voz e perguntar o que o outro ouve.
+- [ ] **Transferência de corpo no app:** só no site e na API. O jogador vê o resultado normalmente no app.
+- [ ] **Lore do mestre no app:** dá para ler e editar; criar, só no site.
+- [ ] **Confirmar com o Gabriel:** TECH fica com o jogador (o prompt não citava) e a Humanidade volta cheia no corpo
+      novo. As duas escolhas estão em `CYBERPUNK_RED.md`.
+
 ## 2026-12-21 (noite) — Quadro para narrar, Biblioteca, permissão na chave e ícone do app
 
 As 16 entregas do prompt estão em `PROGRESS.md`. Em aberto:

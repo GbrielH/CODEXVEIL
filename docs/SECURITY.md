@@ -384,8 +384,12 @@ pode usar na página aberta.
 
 ## Anotações individuais (2026-10-30)
 
-`campaign_notes` só é lida, editada e apagada pelo autor (nem o mestre lê as dos jogadores); a
-restrição `campaign_notes_individual` impede criar anotação compartilhada.
+`campaign_notes` só é lida, editada e apagada pelo autor (nem o mestre lê as dos jogadores). Desde
+2026-12-21, o mestre também pode criar as de `visibility = 'gm'`, que todos os mestres da campanha leem e só o
+autor edita. A restrição `campaign_notes_private` impede criar anotação visível a jogadores.
+
+`body_transfers` guarda a ficha de antes, com a Humanidade: só o mestre lê e ninguém escreve direto. A foto de
+veículo (`characters/<ficha>/veiculo-…`) é lida por quem vê uma ficha que tenha o veículo.
 
 ## Taverna (2026-10-30)
 

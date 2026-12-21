@@ -46,7 +46,10 @@ const emptyForm: NoteForm = {
   isPinned: false,
 };
 
-/** Anotações da campanha: públicas, só para mestres ou pessoais. */
+/** Quem lê a anotação. O jogador nunca recebe as de mestre (nem o título). */
+const noteSeal = (note: CampaignNote) => (note.visibility === 'gm' ? 'Lore do mestre' : 'Só você');
+
+/** Anotações da campanha: pessoais e, para os mestres, a lore e os segredos (criados no site). */
 export default function NotesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useCampaignTheme(id);
@@ -114,7 +117,10 @@ export default function NotesScreen() {
   const remove = async (note: CampaignNote) => {
     const ok = await confirm({
       title: `Excluir “${note.title}”?`,
-      message: 'A anotação será apagada. Ela é só sua: ninguém mais a via.',
+      message:
+        note.visibility === 'gm'
+          ? 'A anotação será apagada para todos os mestres. Os jogadores nunca a viram.'
+          : 'A anotação será apagada. Ela é só sua: ninguém mais a via.',
       confirmLabel: 'Excluir',
       tone: 'danger',
     });
@@ -132,7 +138,13 @@ export default function NotesScreen() {
   };
 
   return (
-    <Screen theme={theme} eyebrow={campaign.name} title="Anotações" refreshing={refreshing} onRefresh={reload}>
+    <Screen
+      theme={theme}
+      eyebrow={campaign.name}
+      title="Anotações"
+      refreshing={refreshing}
+      onRefresh={reload}
+    >
       <Stack.Screen options={{ title: 'Anotações' }} />
       {canWrite ? (
         form ? (
@@ -153,7 +165,11 @@ export default function NotesScreen() {
               onChangeText={(body) => setForm({ ...form, body })}
               error={errors.body}
             />
-            <AppText variant="small">Só você lê suas anotações.</AppText>
+            <AppText variant="small">
+              {form.visibility === 'gm'
+                ? 'Só os mestres desta campanha leem.'
+                : 'Só você lê suas anotações.'}
+            </AppText>
             <View style={{ flexDirection: 'row', gap: spacing[2] }}>
               <Button
                 label="Cancelar"
@@ -186,7 +202,7 @@ export default function NotesScreen() {
       ) : null}
       {notes.map((note) => {
         const mine = note.authorId === userId;
-        const canEdit = canWrite && (mine || campaign.role === 'gm');
+        const canEdit = canWrite && mine;
         return (
           <Card key={note.id}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
@@ -194,10 +210,10 @@ export default function NotesScreen() {
               <AppText variant="heading" style={{ flex: 1 }}>
                 {note.title}
               </AppText>
-              {/* Selo de privacidade: anotação é sempre individual (só quem escreveu lê). */}
-              <Lock size={12} color={colors.fgMuted} accessibilityLabel="Só você lê" />
+              {/* Selo de privacidade: só quem escreveu lê; a lore é dos mestres da campanha. */}
+              <Lock size={12} color={colors.fgMuted} accessibilityLabel={noteSeal(note)} />
               <AppText variant="small" style={{ color: colors.fgMuted }}>
-                Só você
+                {noteSeal(note)}
               </AppText>
               {mine && canWrite ? (
                 <IconButton

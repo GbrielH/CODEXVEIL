@@ -281,7 +281,11 @@ export function CustomShelf({
         ) : (
           <ShelfSection
             key={folder.id}
-            title={folder.name}
+            title={
+              folders.find((entry) => entry.id === folder.parentId)
+                ? `${folders.find((entry) => entry.id === folder.parentId)!.name} › ${folder.name}`
+                : folder.name
+            }
             count={folder.entries.length}
             folded={isFolded(folder.id)}
             onToggle={() => toggle(folder.id)}

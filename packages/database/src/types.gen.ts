@@ -165,6 +165,77 @@ export type Database = {
           },
         ];
       };
+      body_transfers: {
+        Row: {
+          applied_at: string;
+          applied_by: string | null;
+          before_hp: Json | null;
+          before_secrets: Json;
+          before_sheet: Json;
+          body_id: string | null;
+          body_name: string;
+          campaign_id: string;
+          character_id: string;
+          id: string;
+          reverted_at: string | null;
+        };
+        Insert: {
+          applied_at?: string;
+          applied_by?: string | null;
+          before_hp?: Json | null;
+          before_secrets?: Json;
+          before_sheet: Json;
+          body_id?: string | null;
+          body_name: string;
+          campaign_id: string;
+          character_id: string;
+          id?: string;
+          reverted_at?: string | null;
+        };
+        Update: {
+          applied_at?: string;
+          applied_by?: string | null;
+          before_hp?: Json | null;
+          before_secrets?: Json;
+          before_sheet?: Json;
+          body_id?: string | null;
+          body_name?: string;
+          campaign_id?: string;
+          character_id?: string;
+          id?: string;
+          reverted_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'body_transfers_applied_by_fkey';
+            columns: ['applied_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'body_transfers_body_id_fkey';
+            columns: ['body_id'];
+            isOneToOne: false;
+            referencedRelation: 'characters';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'body_transfers_campaign_id_fkey';
+            columns: ['campaign_id'];
+            isOneToOne: false;
+            referencedRelation: 'campaigns';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'body_transfers_character_id_fkey';
+            columns: ['character_id'];
+            isOneToOne: false;
+            referencedRelation: 'characters';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       book_entries: {
         Row: {
           data: Json;
@@ -2455,6 +2526,7 @@ export type Database = {
           id: string;
           kind: string;
           name: string;
+          parent_id: string | null;
           sort_order: number;
         };
         Insert: {
@@ -2463,6 +2535,7 @@ export type Database = {
           id?: string;
           kind: string;
           name: string;
+          parent_id?: string | null;
           sort_order?: number;
         };
         Update: {
@@ -2471,6 +2544,7 @@ export type Database = {
           id?: string;
           kind?: string;
           name?: string;
+          parent_id?: string | null;
           sort_order?: number;
         };
         Relationships: [
@@ -2480,6 +2554,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'campaigns';
             referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'library_folders_parent_fkey';
+            columns: ['parent_id', 'campaign_id'];
+            isOneToOne: false;
+            referencedRelation: 'library_folders';
+            referencedColumns: ['id', 'campaign_id'];
           },
         ];
       };
@@ -4174,6 +4255,17 @@ export type Database = {
         };
         Returns: unknown[];
       };
+      apply_body_transfer: {
+        Args: {
+          p_character_id: string;
+          p_body_id: string;
+          p_expected_version: number;
+          p_sheet: Json;
+          p_hp_current: number;
+          p_hp_max: number;
+        };
+        Returns: string;
+      };
       apply_book_patches_to: {
         Args: {
           p_pack_id: string;
@@ -4462,6 +4554,12 @@ export type Database = {
         Args: never;
         Returns: unknown[];
       };
+      list_vehicle_recipients: {
+        Args: {
+          p_character_id: string;
+        };
+        Returns: unknown[];
+      };
       list_video_trash: {
         Args: never;
         Returns: string[];
@@ -4711,6 +4809,16 @@ export type Database = {
         };
         Returns: undefined;
       };
+      revert_body_transfer: {
+        Args: {
+          p_transfer_id: string;
+          p_expected_version: number;
+          p_sheet: Json;
+          p_hp_current: number;
+          p_hp_max: number;
+        };
+        Returns: undefined;
+      };
       revoke_campaign_invite: {
         Args: {
           p_invite_id: string;
@@ -4900,6 +5008,14 @@ export type Database = {
           p_new_owner_id: string;
         };
         Returns: undefined;
+      };
+      transfer_vehicle: {
+        Args: {
+          p_from: string;
+          p_vehicle_id: string;
+          p_to: string;
+        };
+        Returns: string;
       };
       unarchive_campaign: {
         Args: {

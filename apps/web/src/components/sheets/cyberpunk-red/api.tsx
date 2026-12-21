@@ -40,6 +40,8 @@ export interface CpSheetApi {
   /** Evita dois testes ao mesmo tempo. */
   run: (action: () => Promise<void>) => Promise<void>;
   notify: (tone: 'success' | 'warning', title: string, description?: string) => void;
+  /** Lê de novo a ficha e as trilhas, depois de uma mudança feita direto no banco. */
+  refresh: () => Promise<void>;
   /** Leva para outra aba da ficha (cada informação tem uma aba dona). */
   goTo: (tab: CpSheetTab) => void;
   /** Testes rolados nesta ficha durante a sessão, do mais novo ao mais antigo. */

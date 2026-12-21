@@ -395,6 +395,25 @@ mortalmente ferido soma 1 à penalidade do Teste de Morte e lembra a Lesão Crí
 Criado pelo mestre na Biblioteca com STAT até 14, perícia e posto até 10 (`CP_NPC_LIMITS`), compras sem
 custo e história opcional. A regra de criação do jogador é a mesma de antes.
 
+### Transferência de corpo (Receptáculo)
+
+O mestre põe a mente de um jogador no corpo de uma ficha completa da Biblioteca da mesma campanha. Regra da casa,
+em `vessel.ts` (`transferBody` e `revertBody`). Não nasce ficha nova.
+
+- **Fica com o jogador:** INT, TECH, COOL, WILL, LUCK, EMP e as perícias desses STATs, identidade, história, papéis,
+  dinheiro, inventário, armas soltas, veículos e Pontos de Melhoria.
+- **Vem do corpo:** REF, DEX, MOVE, BODY e as perícias deles, armadura, cromo com as armas embutidas e ferimentos.
+- **Humanidade:** o cromo do corpo não custa nada à mente. O máximo é EMP do jogador × 10, menos a perda permanente,
+  mais o "limite extra" que o mestre quiser dar (0 a 100), e a Humanidade volta cheia.
+- **PV:** recalculados com BODY do corpo e WILL do jogador, menos o dano que o corpo já tinha.
+- **Desfazer:** volta o corpo de antes e fica o que a mente viveu no meio tempo. A Humanidade é a de antes, menos a
+  perdida no corpo projetado. A ficha usada como corpo continua na Biblioteca, intacta.
+
+### Veículos
+
+Lista `vehicles` da ficha (até 40), com nome, notas, custo e foto. Veículo comprado entra nela, e os que estavam no
+inventário mudam sozinhos na leitura. Passar adiante não mexe em dinheiro. Chamar o carro autônomo é narrativo.
+
 ## Regras da casa e leituras da regra
 
 O livro é omisso ou a ficha simplifica nestes pontos. Cada escolha está aqui para a mesa poder mudar:

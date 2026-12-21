@@ -26,7 +26,7 @@ import {
   type CpD10Result,
   type CpPart,
 } from './rules';
-import type { CpWeapon, CyberpunkSheet } from './sheet';
+import { CP_MAX_VEHICLES, type CpWeapon, type CyberpunkSheet } from './sheet';
 import { cpStatLabels, type CpStat } from './data';
 
 /** Rola a expressão e devolve os valores dos dados; `null` se a rolagem não aconteceu. */
@@ -504,6 +504,11 @@ export async function buyItem(
 ): Promise<{ sheet: CyberpunkSheet; cost: number; humanity: number } | null> {
   const cost = free ? 0 : purchaseCost(book, line, quality);
   if (cost > sheet.money) return null;
+  // Garagem cheia: não cobra por um veículo que não caberia na ficha.
+  const vehicle =
+    line.kind === 'cp_gear' &&
+    book.gear.find((item) => item.key === line.key)?.data.type === 'vehicle';
+  if (vehicle && sheet.vehicles.length + line.quantity > CP_MAX_VEHICLES) return null;
   let humanity = 0;
   let hidden = '';
   const chrome = line.kind === 'cp_cyberware' && book.cyberware.find((i) => i.key === line.key);

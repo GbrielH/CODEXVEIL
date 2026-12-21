@@ -106,6 +106,10 @@ export function ShelfSection({
   children: ReactNode;
 }) {
   const [over, setOver] = useState(false);
+  // Com um subgrupo dentro, quem recebe é a seção mais próxima do cursor, não a de fora.
+  const isHere = (event: DragEvent) =>
+    event.target instanceof Element &&
+    event.target.closest('[data-estante]') === event.currentTarget;
   const drop = onDrop
     ? {
         onDragEnter: (event: DragEvent) => {
@@ -115,7 +119,7 @@ export function ShelfSection({
           if (!event.dataTransfer.types.includes('text/codexveil')) return;
           event.preventDefault();
           event.dataTransfer.dropEffect = 'move';
-          setOver(true);
+          setOver(isHere(event));
         },
         onDragLeave: (event: DragEvent) => {
           // Passar por cima de um cartão dentro do grupo não é sair dele.
@@ -124,6 +128,7 @@ export function ShelfSection({
         onDrop: (event: DragEvent) => {
           event.preventDefault();
           setOver(false);
+          if (!isHere(event)) return;
           const data = event.dataTransfer.getData('text/codexveil');
           if (data) onDrop(data);
         },
@@ -132,6 +137,7 @@ export function ShelfSection({
   return (
     <section
       {...drop}
+      data-estante=""
       className={cx(
         'rounded-lg border p-3 transition-colors',
         over ? 'border-parchment-300 bg-hover' : 'border-line',
@@ -236,7 +242,8 @@ export function NpcShelf({
   const { toast } = useToast();
   const [confirm, dialog] = useConfirm();
   const { isFolded, toggle } = useFolded(`estante:${campaignId}`);
-  const [creating, setCreating] = useState(false);
+  /** Criando um grupo: `''` = principal; id = subgrupo dele. */
+  const [creating, setCreating] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [selecting, setSelecting] = useState(false);
@@ -464,31 +471,149 @@ export function NpcShelf({
   const archived = cards.filter((card) => card.archived);
   const loose = alive.filter((card) => !groupOf(card.id));
 
+  const parentOf = (group: LibraryFolder) =>
+    groups.find((entry) => entry.id === group.parentId) ?? null;
+  const topGroups = groups.filter((group) => !parentOf(group));
+  const childrenOf = (groupId: string) => groups.filter((group) => group.parentId === groupId);
+  const insideOf = (group: LibraryFolder) =>
+    alive.filter((card) => groupOf(card.id)?.id === group.id);
+
+  const newGroupForm = (parent: LibraryFolder | null) => (
+    <NameForm
+      label={parent ? `Nome do subgrupo de ${parent.name}` : 'Nome do grupo'}
+      placeholder={parent ? `Ex.: Elite ${parent.name}`.slice(0, 60) : 'Ex.: MaxTac, Equipe rival'}
+      submitLabel={parent ? 'Criar subgrupo' : 'Criar grupo'}
+      onCancel={() => setCreating(null)}
+      onSubmit={(name) =>
+        run(
+          () =>
+            createLibraryFolder(client(), campaignId, {
+              kind: 'grupo',
+              name,
+              parentId: parent?.id ?? null,
+            }),
+          `${parent ? 'Subgrupo' : 'Grupo'} “${name}” criado. Arraste as fichas para dentro dele.`,
+        ).then(() => setCreating(null))
+      }
+    />
+  );
+  const nest = (group: LibraryFolder, parent: LibraryFolder | null) =>
+    void run(
+      () => updateLibraryFolder(client(), group.id, { parentId: parent?.id ?? null }),
+      parent
+        ? `“${group.name}” agora fica dentro de “${parent.name}”.`
+        : `“${group.name}” voltou a ser um grupo principal.`,
+    );
+  const groupMenu = (group: LibraryFolder): MenuItem[] => {
+    const parent = parentOf(group);
+    const children = childrenOf(group.id);
+    return [
+      ...(parent
+        ? [{ label: `Tirar de dentro de “${parent.name}”`, onSelect: () => nest(group, null) }]
+        : [
+            {
+              label: 'Novo subgrupo',
+              icon: <FolderPlus className="h-4 w-4" aria-hidden="true" />,
+              onSelect: () => {
+                if (isFolded(group.id)) toggle(group.id);
+                setCreating(group.id);
+              },
+            },
+          ]),
+      // Um nível só: quem já tem subgrupos não entra em outro.
+      ...(children.length
+        ? []
+        : topGroups
+            .filter((target) => target.id !== group.id && target.id !== group.parentId)
+            .map((target) => ({
+              label: `Pôr dentro de “${target.name}”`,
+              onSelect: () => nest(group, target),
+            }))),
+      {
+        label: 'Renomear',
+        icon: <Pencil className="h-4 w-4" aria-hidden="true" />,
+        onSelect: () => setRenaming(group.id),
+      },
+      {
+        label: 'Apagar o grupo',
+        tone: 'danger',
+        icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
+        onSelect: () =>
+          void confirm({
+            title: `Apagar o grupo “${group.name}”?`,
+            description: `Só o grupo some. As fichas voltam para “Sem grupo”${children.length ? ', e os subgrupos viram grupos principais' : ''}.`,
+            confirmLabel: 'Apagar o grupo',
+          }).then((ok) => {
+            if (ok)
+              void run(
+                () => deleteLibraryFolder(client(), group.id),
+                'Grupo apagado. As fichas continuam aqui.',
+              );
+          }),
+      },
+    ];
+  };
+  const renderGroup = (group: LibraryFolder): ReactNode => {
+    const inside = insideOf(group);
+    const children = childrenOf(group.id);
+    const total = children.reduce((sum, child) => sum + insideOf(child).length, inside.length);
+    // Na busca, só aparece o grupo que tem resultado.
+    if (searching && !total) return null;
+    if (renaming === group.id)
+      return (
+        <div key={group.id} className="rounded-lg border border-line p-3">
+          <NameForm
+            label={`Novo nome de ${group.name}`}
+            initial={group.name}
+            submitLabel="Salvar"
+            onCancel={() => setRenaming(null)}
+            onSubmit={(name) =>
+              run(() => updateLibraryFolder(client(), group.id, { name }), 'Grupo renomeado.').then(
+                () => setRenaming(null),
+              )
+            }
+          />
+        </div>
+      );
+    return (
+      <ShelfSection
+        key={group.id}
+        title={group.name}
+        count={total}
+        folded={!searching && isFolded(group.id)}
+        onToggle={() => toggle(group.id)}
+        {...(canManage ? { onDrop: (ids: string) => move(ids.split(','), group.id) } : {})}
+        actions={
+          canManage ? (
+            <MenuButton label={`Opções do grupo ${group.name}`} items={groupMenu(group)} />
+          ) : null
+        }
+      >
+        <div className="flex flex-col gap-3">
+          {inside.length || !children.length
+            ? grid(inside, 'Vazio. Arraste fichas para cá.')
+            : null}
+          {children.map(renderGroup)}
+          {creating === group.id ? newGroupForm(group) : null}
+        </div>
+      </ShelfSection>
+    );
+  };
+
   return (
     <div className="flex flex-col gap-3">
       {dialog}
       {canManage ? (
         <div className="flex flex-wrap items-center gap-2">
-          {creating ? (
-            <NameForm
-              label="Nome do grupo"
-              placeholder="Ex.: MaxTac, Equipe rival"
-              submitLabel="Criar grupo"
-              onCancel={() => setCreating(false)}
-              onSubmit={(name) =>
-                run(
-                  () => createLibraryFolder(client(), campaignId, { kind: 'grupo', name }),
-                  `Grupo “${name}” criado. Arraste as fichas para dentro dele.`,
-                ).then(() => setCreating(false))
-              }
-            />
+          {creating === '' ? (
+            newGroupForm(null)
           ) : (
             <>
               <Button
                 size="sm"
                 variant="secondary"
                 icon={<FolderPlus className="h-4 w-4" aria-hidden="true" />}
-                onClick={() => setCreating(true)}
+                onClick={() => setCreating('')}
               >
                 Novo grupo
               </Button>
@@ -516,11 +641,13 @@ export function NpcShelf({
                   <option value="" disabled>
                     {picked.size ? `Mover ${picked.size} para…` : 'Marque as fichas'}
                   </option>
-                  {groups.map((group) => (
-                    <option key={group.id} value={group.id}>
-                      {group.name}
-                    </option>
-                  ))}
+                  {topGroups
+                    .flatMap((group) => [group, ...childrenOf(group.id)])
+                    .map((group) => (
+                      <option key={group.id} value={group.id}>
+                        {parentOf(group) ? `${parentOf(group)!.name} › ${group.name}` : group.name}
+                      </option>
+                    ))}
                   <option value="nenhum">Sem grupo</option>
                 </select>
               ) : (
@@ -533,69 +660,7 @@ export function NpcShelf({
         </div>
       ) : null}
 
-      {groups.map((group) => {
-        const inside = alive.filter((card) => groupOf(card.id)?.id === group.id);
-        // Na busca, só aparece o grupo que tem resultado.
-        if (searching && !inside.length) return null;
-        return renaming === group.id ? (
-          <div key={group.id} className="rounded-lg border border-line p-3">
-            <NameForm
-              label={`Novo nome de ${group.name}`}
-              initial={group.name}
-              submitLabel="Salvar"
-              onCancel={() => setRenaming(null)}
-              onSubmit={(name) =>
-                run(
-                  () => updateLibraryFolder(client(), group.id, { name }),
-                  'Grupo renomeado.',
-                ).then(() => setRenaming(null))
-              }
-            />
-          </div>
-        ) : (
-          <ShelfSection
-            key={group.id}
-            title={group.name}
-            count={inside.length}
-            folded={!searching && isFolded(group.id)}
-            onToggle={() => toggle(group.id)}
-            {...(canManage ? { onDrop: (ids: string) => move(ids.split(','), group.id) } : {})}
-            actions={
-              canManage ? (
-                <MenuButton
-                  label={`Opções do grupo ${group.name}`}
-                  items={[
-                    {
-                      label: 'Renomear',
-                      icon: <Pencil className="h-4 w-4" aria-hidden="true" />,
-                      onSelect: () => setRenaming(group.id),
-                    },
-                    {
-                      label: 'Apagar o grupo',
-                      tone: 'danger',
-                      icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
-                      onSelect: () =>
-                        void confirm({
-                          title: `Apagar o grupo “${group.name}”?`,
-                          description: 'Só o grupo some. As fichas voltam para “Sem grupo”.',
-                          confirmLabel: 'Apagar o grupo',
-                        }).then((ok) => {
-                          if (ok)
-                            void run(
-                              () => deleteLibraryFolder(client(), group.id),
-                              'Grupo apagado. As fichas continuam aqui.',
-                            );
-                        }),
-                    },
-                  ]}
-                />
-              ) : null
-            }
-          >
-            {grid(inside, 'Vazio. Arraste fichas para cá.')}
-          </ShelfSection>
-        );
-      })}
+      {topGroups.map(renderGroup)}
 
       {groups.length ? (
         searching && !loose.length ? null : (

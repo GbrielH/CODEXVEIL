@@ -95,7 +95,7 @@ async function buildContext(
       }
     }
   }
-  let characterId = /^\/personagens\/([^/]+)/.exec(pathname)?.[1];
+  let characterId = /^\/(?:personagens|campanhas\/[^/]+\/biblioteca\/ficha)\/([^/]+)/.exec(pathname)?.[1];
   // Aba "Meu personagem" da campanha: a ficha é a do personagem da pessoa nessa campanha.
   if (!characterId && campaignId && /^\/campanhas\/[^/]+\/personagem/.test(pathname) && uuidSchema.safeParse(campaignId).success) {
     characterId = (await listCampaignCharacters(supabase, campaignId)).find((entry) => entry.ownerId === userId)?.id;

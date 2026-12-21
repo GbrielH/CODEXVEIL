@@ -213,7 +213,7 @@ expiram em três minutos. As duas migrações estão aplicadas no Supabase de pr
 | `campaigns`        | Nome, descrição, capa, sistema, dono, `status` (`active`/`archived`), `archived_at`, as configurações `party_sheets_visible` e `players_can_edit_sheets` e `character_rules` (JSON de até 4 KB com as regras de criação do mestre, validado pelo módulo do sistema; em D&D: nível inicial, métodos de atributo, alinhamentos malignos e os livros oficiais liberados, `sourcebooks`). A capa (`cover_path`) é enviada pelo mestre no site e no app. |
 | `campaign_members` | PK `(campaign_id, user_id)` e `role` (`gm`/`player`). Só é escrita por gatilho (o dono vira mestre) e por RPCs.                                                                                                                                                                                                                                                                                                                                     |
 | `campaign_invites` | Código de 12 caracteres gerado no banco, `invited_email` opcional (convite pessoal de uso único), `max_uses` (1 a 50), `uses_count`, `expires_at` (até 30 dias), `revoked_at` e `declined_at`.                                                                                                                                                                                                                                                      |
-| `campaign_notes`   | Anotações com `visibility`: `members` (todos), `gm` (mestres e o autor) ou `author` (só o autor). Têm `is_pinned` e `version`.                                                                                                                                                                                                                                                                                                                      |
+| `campaign_notes`   | Anotações com `visibility`: `gm` (só os mestres) ou `author` (só o autor). Têm `is_pinned` e `version`.                                                                                                                                                                                                                                                                                                                                             |
 
 ### Personagens
 
@@ -596,6 +596,17 @@ Migração `20261121100000_reactivate_dice_auras.sql`: as 15 auras "Em breve" vo
 Migração `20261122140000_dice_aura_retro.sql`: aura `retro`; `preferences.auraArt` e `preferences.auraSound` (imagem e som próprios do crítico, conta de criador); bucket `campaign-media` aceita MP3/OGG/WAV/M4A; pasta `users/{conta}/sounds/` com políticas (dono envia e apaga, colegas de campanha leem); `list_orphan_media` conta essas imagens e sons. Migração `20261122150000_move_my_token_null_fix.sql`: corrige `move_my_token`.
 
 - `20261122160000_aura_art_gif.sql`: bucket `campaign-media` aceita `image/gif`; `private.aura_art_owner` e regras para `users/<conta>/auras/` (dono envia/apaga, colegas de campanha leem).
+
+## Corpo, veículos, lore e subgrupos (`20261224100000_bodies_vehicles_lore.sql`)
+
+- `campaign_notes.visibility` aceita `author` (só quem escreveu) e `gm` (os mestres). A restrição passou a se chamar
+  `campaign_notes_private`.
+- `library_folders.parent_id`: um nível de subgrupo, do mesmo tipo. Apagar o grupo de fora solta os de dentro.
+- `body_transfers`: histórico da transferência de corpo com a ficha de antes. Escrita só por `apply_body_transfer` e
+  `revert_body_transfer`, que conferem mestre e versão da ficha.
+- `list_vehicle_recipients` e `transfer_vehicle`: passam o veículo entre fichas numa transação, com id novo.
+- Gatilho `characters_00_fields`: app antigo que grava sem `vehicles` não apaga a lista, e só o mestre muda `vessel`.
+- `cp_humanity_max` soma o limite extra do corpo projetado.
 
 ## Atualização automática de livros (`20261216100000_book_updates.sql`)
 

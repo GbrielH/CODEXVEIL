@@ -1,5 +1,6 @@
 import {
   CAMPAIGN_MEDIA_BUCKET,
+  VEHICLE_IMAGE_PREFIX,
   campaignCoverPath,
   characterPortraitPath,
   creatureImagePath,
@@ -11,6 +12,7 @@ import {
   getSessionMap,
   handoutImagePath,
   campaignMapPath,
+  saveCharacterSheet,
   sessionImagePath,
   setCampaignCover,
   setCampaignHandoutImage,
@@ -24,6 +26,7 @@ import {
   type ApiScope,
   type CodexveilClient,
 } from '@codexveil/database';
+import { parseCyberpunkSheet, updateVehicle } from '@codexveil/rpg-systems/cyberpunk-red';
 import {
   IMAGE_EXTENSIONS,
   UPLOAD_LIMITS,
@@ -47,6 +50,7 @@ export const IMAGE_USES = [
   'npc',
   'personagem',
   'token_personagem',
+  'veiculo',
   'mapa',
   'token_mapa',
   'revelacao',
@@ -82,8 +86,24 @@ async function targetOf(
   { client, userId }: Pick<ApiContext, 'client' | 'userId'>,
   use: ImageUse,
   id: string,
+  vehicleId?: string,
 ): Promise<Target> {
   switch (use) {
+    case 'veiculo': {
+      const character = await getCharacter(client, id, userId);
+      if (character?.systemId !== 'cyberpunk-red') throw notFound('o personagem');
+      const sheet = parseCyberpunkSheet(character.sheet);
+      if (!vehicleId || !sheet.vehicles.some((item) => item.id === vehicleId))
+        throw invalid('Diga em `veiculo` o id de um veículo desta ficha.', 'veiculo');
+      return {
+        scope: 'personagens',
+        path: (file) => `characters/${character.id}/${VEHICLE_IMAGE_PREFIX}-${file}`,
+        apply: (image) =>
+          saveCharacterSheet(client, character.id, character.version, {
+            sheet: updateVehicle(sheet, vehicleId, { image }),
+          }),
+      };
+    }
     case 'capa_campanha': {
       const campaign = await getCampaign(client, id, userId);
       if (!campaign) throw notFound('a campanha');
@@ -172,6 +192,8 @@ export function sniffImage(bytes: Uint8Array): ImageMimeType | null {
 const fieldsSchema = z.object({
   uso: z.enum(IMAGE_USES, { error: `Diga o \`uso\`: ${IMAGE_USES.join(', ')}.` }),
   id: uuidSchema,
+  /** Só em `uso: veiculo`: qual dos veículos do personagem `id`. */
+  veiculo: z.string().trim().max(60).optional(),
 });
 
 const TOO_BIG = `A imagem pode ter no máximo ${UPLOAD_LIMITS.media / (1024 * 1024)} MB. Reduza e mande de novo.`;
@@ -197,7 +219,12 @@ export async function readImageBody(request: Request): Promise<unknown> {
   const type = request.headers.get('content-type') ?? '';
   if (/^(image\/|application\/octet-stream)/i.test(type)) {
     const query = new URL(request.url).searchParams;
-    return { uso: query.get('uso') ?? undefined, id: query.get('id') ?? undefined, bytes };
+    return {
+      uso: query.get('uso') ?? undefined,
+      id: query.get('id') ?? undefined,
+      veiculo: query.get('veiculo') ?? undefined,
+      bytes,
+    };
   }
   let body: unknown;
   try {
@@ -224,13 +251,13 @@ async function signedUrl(client: CodexveilClient, path: string): Promise<string>
 /** Envia, põe no lugar (quando o uso tem um lugar só) e devolve caminho e URL temporária. */
 export async function uploadImage(context: ApiContext, body: unknown) {
   const bytes = (body as { bytes?: unknown } | null)?.bytes;
-  const { uso, id } = parseWith(fieldsSchema, body);
+  const { uso, id, veiculo } = parseWith(fieldsSchema, body);
   if (!(bytes instanceof Uint8Array)) throw invalid('Falta o arquivo da imagem.', 'arquivo');
   if (bytes.length > UPLOAD_LIMITS.media) throw invalid(TOO_BIG, 'arquivo');
   const check = validateImageFile({ type: sniffImage(bytes) ?? '', size: bytes.length }, 'media');
   if (!check.ok) throw invalid(check.message, 'arquivo');
 
-  const target = await targetOf(context, uso, id);
+  const target = await targetOf(context, uso, id, veiculo);
   if (target.scope) requireScope(context, target.scope);
   const path = target.path(`${crypto.randomUUID()}.${IMAGE_EXTENSIONS[check.mimeType]}`);
 
@@ -241,7 +268,11 @@ export async function uploadImage(context: ApiContext, body: unknown) {
     .from(CAMPAIGN_MEDIA_BUCKET)
     .upload(path, bytes, { contentType: check.mimeType, upsert: false });
   if (error)
-    throw new ApiError(503, 'indisponivel', 'A imagem não foi gravada. Tente de novo em instantes.');
+    throw new ApiError(
+      503,
+      'indisponivel',
+      'A imagem não foi gravada. Tente de novo em instantes.',
+    );
   await target.apply?.(path);
   return {
     caminho: path,

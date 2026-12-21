@@ -58,7 +58,7 @@ import { NumberInput } from '@/components/ui/number-input';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { cx } from '@/lib/cx';
-import { characterPath } from '@/lib/routes';
+import { librarySheetPath } from '@/lib/routes';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import type { GmTableContext } from './gm-table';
 import { DeathSaveNote, EnemyAttacks, WoundLine } from './wound-line';
@@ -737,7 +737,7 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
                 ) : null}
                 {isTurn && entry.kind !== 'character' && entry.source.characterId ? (
                   <Link
-                    href={characterPath(entry.source.characterId) as Route}
+                    href={librarySheetPath(campaignId, entry.source.characterId) as Route}
                     className="mt-1 inline-block text-xs text-fg-accent underline underline-offset-4"
                   >
                     Abrir a ficha para rolar

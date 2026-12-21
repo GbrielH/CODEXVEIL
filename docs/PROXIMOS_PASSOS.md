@@ -1,5 +1,12 @@
 # Próximos passos
 
+## 2026-12-21 (madrugada) — Transferência de corpo, veículos, lore e subgrupos
+
+1. [x] Itens 1 e 4 a 13 do prompt "21-12-noite". Resumo e testes em `PROGRESS.md`.
+2. [ ] Gabriel: colar o CORS no bucket `codexveil-videos` e enviar um vídeo curto.
+3. [ ] Gabriel: seguir o roteiro de aparelho (Android, Safari, microfone) em `PENDENCIAS.md`.
+4. [ ] Gabriel: dizer se TECH fica mesmo com o jogador na transferência de corpo.
+
 ## 2026-12-21 (noite) — Quadro para narrar, Biblioteca, permissão na chave e ícone do app
 
 1. [x] As 16 entregas do prompt. Resumo e testes em `PROGRESS.md`.

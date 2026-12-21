@@ -12,7 +12,7 @@ import type { ShelfCard } from '@/components/library/npc-shelf';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
 import { loadCampaignOrNotFound } from '@/lib/campaigns';
-import { campaignPath, characterPath } from '@/lib/routes';
+import { campaignPath, librarySheetPath } from '@/lib/routes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { libraryTerms } from '@/lib/library-terms';
 import { NewCreatureForm } from './new-creature-form';
@@ -66,7 +66,7 @@ export default async function LibraryPage({
       name: sheet.name,
       subtitle: summarizeSheet(campaign.systemId, sheet.sheet).subtitle,
       imageUrl: sheet.portraitPath ? (sheetPortraits[sheet.portraitPath] ?? null) : null,
-      href: characterPath(sheet.id),
+      href: librarySheetPath(campaign.id, sheet.id),
       archived: sheet.archivedAt !== null,
       visibility: linked(sheet.id)?.visibility ?? ('gm' as const),
       publicCardId: linked(sheet.id)?.id ?? null,

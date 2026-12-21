@@ -17,15 +17,7 @@ import {
   noteSchema,
   type FieldErrors,
 } from '@codexveil/validation';
-import {
-  Lock,
-  NotebookPen,
-  Pencil,
-  Pin,
-  PinOff,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { EyeOff, Lock, NotebookPen, Pencil, Pin, PinOff, Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { MenuButton } from '@/components/ui/menu';
@@ -50,19 +42,18 @@ interface NotesBoardProps {
   canWrite: boolean;
 }
 
-
 /** Mural de anotações. O banco só entrega as notas que o usuário pode ver. */
 export function NotesBoard({
   campaignId,
   notes,
   images = {},
   currentUserId,
-  isGm: _isGm,
+  isGm,
   canWrite,
 }: NotesBoardProps) {
   const router = useRouter();
   const { toast } = useToast();
-  const [editing, setEditing] = useState<CampaignNote | 'new' | null>(null);
+  const [editing, setEditing] = useState<NoteTarget | null>(null);
 
   const [deleting, setDeleting] = useState<CampaignNote | null>(null);
 
@@ -93,14 +84,102 @@ export function NotesBoard({
     router.refresh();
   };
 
+  const lore = notes.filter((note) => note.visibility === 'gm');
+  const own = notes.filter((note) => note.visibility !== 'gm');
+  const list = (items: CampaignNote[]) => (
+    <ul className="grid gap-4 md:grid-cols-2">
+      {items.map((note) => {
+        const mine = note.authorId === currentUserId;
+        const canDelete = canWrite && mine;
+        return (
+          <li
+            key={note.id}
+            id={`nota-${note.id}`}
+            className={cx(
+              'parchment flex flex-col rounded-lg px-5 py-4',
+              note.isPinned && 'ring-2 ring-wine-500/60',
+            )}
+          >
+            <div className="flex items-start gap-2">
+              <h3 className="min-w-0 flex-1 font-display text-lg text-ink">
+                {note.isPinned ? (
+                  <Pin className="mr-1 inline h-4 w-4 text-wine-700" aria-label="Fixada" />
+                ) : null}
+                {note.title}
+                {/* Selo de privacidade: só quem escreveu, ou só os mestres. */}
+                <span className="ml-2 inline-flex items-center gap-1 align-middle font-sans text-xs text-ink/60">
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                  {note.visibility === 'gm' ? 'Só mestre' : 'Só você'}
+                </span>
+              </h3>
+              {canWrite && (mine || canDelete) ? (
+                <MenuButton
+                  label={`Opções de ${note.title}`}
+                  className="text-ink"
+                  items={[
+                    ...(mine
+                      ? [
+                          {
+                            label: note.isPinned ? 'Desafixar' : 'Fixar no topo',
+                            icon: note.isPinned ? (
+                              <PinOff className="h-4 w-4" aria-hidden="true" />
+                            ) : (
+                              <Pin className="h-4 w-4" aria-hidden="true" />
+                            ),
+                            onSelect: () => void togglePin(note),
+                          },
+                          {
+                            label: 'Editar',
+                            icon: <Pencil className="h-4 w-4" aria-hidden="true" />,
+                            onSelect: () => setEditing(note),
+                          },
+                        ]
+                      : []),
+                    ...(canDelete
+                      ? [
+                          {
+                            label: 'Excluir',
+                            tone: 'danger' as const,
+                            icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
+                            onSelect: () => setDeleting(note),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              ) : null}
+            </div>
+            {note.imagePath && images[note.imagePath] ? (
+              // URL assinada e temporária do Storage privado.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={images[note.imagePath]}
+                alt=""
+                className="mt-2 max-h-64 w-full rounded-md border border-line object-contain"
+              />
+            ) : null}
+            {note.body ? (
+              <p className="mt-2 line-clamp-[12] whitespace-pre-line font-serif leading-relaxed text-ink">
+                {note.body}
+              </p>
+            ) : null}
+            <p className="mt-auto flex flex-wrap items-center gap-2 pt-3 text-xs text-ink-muted">
+              <span>
+                {note.authorName} · {formatRelative(note.updatedAt)}
+              </span>
+            </p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl">Anotações</h2>
-          <p className="text-sm text-fg-muted">
-            Registros da campanha. Escolha quem pode ler cada anotação.
-          </p>
+          <p className="text-sm text-fg-muted">Registros da campanha que só você lê.</p>
         </div>
         {canWrite ? (
           <Button
@@ -112,98 +191,50 @@ export function NotesBoard({
         ) : null}
       </div>
 
-      {notes.length === 0 ? (
+      {isGm ? (
+        <section
+          aria-label="Lore e segredos do mestre"
+          className="flex flex-col gap-3 rounded-lg border border-line-strong bg-sunken/60 p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="flex items-center gap-2 text-lg">
+                <EyeOff className="h-4 w-4 text-fg-muted" aria-hidden="true" />
+                Lore e segredos do mestre
+              </h3>
+              <p className="text-sm text-fg-muted">
+                Só os mestres desta campanha leem. Os jogadores não veem esta seção, nem os títulos.
+              </p>
+            </div>
+            {canWrite ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setEditing('new-gm')}
+                icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              >
+                Nova lore
+              </Button>
+            ) : null}
+          </div>
+          {lore.length ? (
+            list(lore)
+          ) : (
+            <p className="text-sm text-fg-muted">
+              Quem está por trás de tudo, planos dos vilões, o que ainda vai acontecer…
+            </p>
+          )}
+        </section>
+      ) : null}
+
+      {own.length === 0 ? (
         <EmptyState
           icon={<NotebookPen className="h-8 w-8" aria-hidden="true" />}
           title="Nenhuma anotação"
           description="Mapas, pistas, nomes e acontecimentos importantes cabem aqui."
         />
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
-          {notes.map((note) => {
-            const mine = note.authorId === currentUserId;
-            const canDelete = canWrite && mine;
-            return (
-              <li
-                key={note.id}
-                id={`nota-${note.id}`}
-                className={cx(
-                  'parchment flex flex-col rounded-lg px-5 py-4',
-                  note.isPinned && 'ring-2 ring-wine-500/60',
-                )}
-              >
-                <div className="flex items-start gap-2">
-                  <h3 className="min-w-0 flex-1 font-display text-lg text-ink">
-                    {note.isPinned ? (
-                      <Pin className="mr-1 inline h-4 w-4 text-wine-700" aria-label="Fixada" />
-                    ) : null}
-                    {note.title}
-                    {/* Selo de privacidade: anotação é sempre individual (só quem escreveu lê). */}
-                    <span className="ml-2 inline-flex items-center gap-1 align-middle font-sans text-xs text-ink/60">
-                      <Lock className="h-3 w-3" aria-hidden="true" />
-                      Só você
-                    </span>
-                  </h3>
-                  {canWrite && (mine || canDelete) ? (
-                    <MenuButton
-                      label={`Opções de ${note.title}`}
-                      className="text-ink"
-                      items={[
-                        ...(mine
-                          ? [
-                              {
-                                label: note.isPinned ? 'Desafixar' : 'Fixar no topo',
-                                icon: note.isPinned ? (
-                                  <PinOff className="h-4 w-4" aria-hidden="true" />
-                                ) : (
-                                  <Pin className="h-4 w-4" aria-hidden="true" />
-                                ),
-                                onSelect: () => void togglePin(note),
-                              },
-                              {
-                                label: 'Editar',
-                                icon: <Pencil className="h-4 w-4" aria-hidden="true" />,
-                                onSelect: () => setEditing(note),
-                              },
-                            ]
-                          : []),
-                        ...(canDelete
-                          ? [
-                              {
-                                label: 'Excluir',
-                                tone: 'danger' as const,
-                                icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
-                                onSelect: () => setDeleting(note),
-                              },
-                            ]
-                          : []),
-                      ]}
-                    />
-                  ) : null}
-                </div>
-                {note.imagePath && images[note.imagePath] ? (
-                  // URL assinada e temporária do Storage privado.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={images[note.imagePath]}
-                    alt=""
-                    className="mt-2 max-h-64 w-full rounded-md border border-line object-contain"
-                  />
-                ) : null}
-                {note.body ? (
-                  <p className="mt-2 line-clamp-[12] whitespace-pre-line font-serif leading-relaxed text-ink">
-                    {note.body}
-                  </p>
-                ) : null}
-                <p className="mt-auto flex flex-wrap items-center gap-2 pt-3 text-xs text-ink-muted">
-                  <span>
-                    {note.authorName} · {formatRelative(note.updatedAt)}
-                  </span>
-                </p>
-              </li>
-            );
-          })}
-        </ul>
+        list(own)
       )}
 
       <NoteFormModal campaignId={campaignId} note={editing} onClose={() => setEditing(null)} />
@@ -213,7 +244,7 @@ export function NotesBoard({
         title={deleting ? `Excluir “${deleting.title}”?` : 'Excluir'}
         size="md"
       >
-        <p className="text-sm text-fg-secondary">A anotação será apagada para todos.</p>
+        <p className="text-sm text-fg-secondary">A anotação será apagada de vez.</p>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setDeleting(null)}>
             Cancelar
@@ -240,19 +271,23 @@ export function NotesBoard({
   );
 }
 
+/** Anotação aberta para editar, ou uma nova: pessoal ou da lore do mestre. */
+type NoteTarget = CampaignNote | 'new' | 'new-gm';
+
 function NoteFormModal({
   campaignId,
   note,
   onClose,
 }: {
   campaignId: string;
-  note: CampaignNote | 'new' | null;
+  note: NoteTarget | null;
   onClose: () => void;
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const id = useId();
-  const isNew = note === 'new';
+  const existing = typeof note === 'object' ? note : null;
+  const isNew = note !== null && !existing;
   const [form, setForm] = useState({
     title: '',
     body: '',
@@ -261,7 +296,7 @@ function NoteFormModal({
   });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
-  const [openedFor, setOpenedFor] = useState<CampaignNote | 'new' | null>(null);
+  const [openedFor, setOpenedFor] = useState<NoteTarget | null>(null);
   /** Imagem escolhida (enviada ao salvar) ou pedido de tirar a atual. */
   const [image, setImage] = useState<File | null>(null);
   const [removeImage, setRemoveImage] = useState(false);
@@ -272,14 +307,19 @@ function NoteFormModal({
     setImage(null);
     setRemoveImage(false);
     setForm(
-      note && note !== 'new'
+      existing
         ? {
-            title: note.title,
-            body: note.body,
-            visibility: note.visibility,
-            isPinned: note.isPinned,
+            title: existing.title,
+            body: existing.body,
+            visibility: existing.visibility,
+            isPinned: existing.isPinned,
           }
-        : { title: '', body: '', visibility: 'author', isPinned: false },
+        : {
+            title: '',
+            body: '',
+            visibility: note === 'new-gm' ? 'gm' : 'author',
+            isPinned: false,
+          },
     );
   }
 
@@ -292,11 +332,11 @@ function NoteFormModal({
     setBusy(true);
     const client = getSupabaseBrowserClient();
     try {
-      const noteId =
-        isNew || !note
-          ? await createCampaignNote(client, campaignId, parsed.data)
-          : (await updateCampaignNote(client, note.id, note.version, parsed.data), note.id);
-      const previous = note && note !== 'new' ? note.imagePath : null;
+      const noteId = !existing
+        ? await createCampaignNote(client, campaignId, parsed.data)
+        : (await updateCampaignNote(client, existing.id, existing.version, parsed.data),
+          existing.id);
+      const previous = existing?.imagePath ?? null;
       if (image) {
         const prepared = await prepareImage(image, 'creature');
         if (!prepared.ok) throw new Error(prepared.message);
@@ -375,7 +415,7 @@ function NoteFormModal({
             }}
             className="text-sm text-fg-secondary file:mr-3 file:rounded-md file:border file:border-line file:bg-raised file:px-3 file:py-1.5 file:text-fg"
           />
-          {note && note !== 'new' && note.imagePath && !image ? (
+          {existing?.imagePath && !image ? (
             <label className="flex items-center gap-2 text-xs text-fg-muted">
               <input
                 type="checkbox"
@@ -389,7 +429,11 @@ function NoteFormModal({
             PNG, JPG ou WebP; a imagem é reduzida antes do envio.
           </span>
         </div>
-        <p className="text-xs text-fg-muted">Só você lê suas anotações.</p>
+        <p className="text-xs text-fg-muted">
+          {form.visibility === 'gm'
+            ? 'Só os mestres desta campanha leem. Os jogadores não veem nem o título.'
+            : 'Só você lê suas anotações.'}
+        </p>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             Cancelar

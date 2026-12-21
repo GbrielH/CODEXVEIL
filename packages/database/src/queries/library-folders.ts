@@ -27,6 +27,8 @@ export interface LibraryFolder {
   kind: LibraryFolderKind;
   name: string;
   sortOrder: number;
+  /** Grupo ou pasta em que este fica (um nível só); `null` = principal. */
+  parentId: string | null;
   entries: LibraryEntry[];
 }
 
@@ -51,7 +53,7 @@ export async function listLibraryFolders(
   const [folders, entries] = await Promise.all([
     client
       .from('library_folders')
-      .select('id, campaign_id, kind, name, sort_order')
+      .select('id, campaign_id, kind, name, sort_order, parent_id')
       .eq('campaign_id', campaignId)
       .order('sort_order')
       .order('name'),
@@ -71,6 +73,7 @@ export async function listLibraryFolders(
     kind: row.kind === 'pasta' ? 'pasta' : 'grupo',
     name: row.name,
     sortOrder: row.sort_order,
+    parentId: row.parent_id,
     entries: entries.data
       .filter((entry) => entry.folder_id === row.id)
       .map((entry) => ({
@@ -91,7 +94,7 @@ export async function listLibraryFolders(
 export async function createLibraryFolder(
   client: CodexveilClient,
   campaignId: string,
-  input: { kind: LibraryFolderKind; name: string; sortOrder?: number },
+  input: { kind: LibraryFolderKind; name: string; sortOrder?: number; parentId?: string | null },
 ): Promise<string> {
   const { data, error } = await client
     .from('library_folders')
@@ -100,6 +103,7 @@ export async function createLibraryFolder(
       kind: input.kind,
       name: input.name.trim(),
       sort_order: input.sortOrder ?? 0,
+      parent_id: input.parentId ?? null,
     })
     .select('id')
     .single();
@@ -110,13 +114,14 @@ export async function createLibraryFolder(
 export async function updateLibraryFolder(
   client: CodexveilClient,
   folderId: string,
-  changes: { name?: string; sortOrder?: number },
+  changes: { name?: string; sortOrder?: number; parentId?: string | null },
 ): Promise<void> {
   const { data, error } = await client
     .from('library_folders')
     .update({
       ...(changes.name === undefined ? {} : { name: changes.name.trim() }),
       ...(changes.sortOrder === undefined ? {} : { sort_order: changes.sortOrder }),
+      ...(changes.parentId === undefined ? {} : { parent_id: changes.parentId }),
     })
     .eq('id', folderId)
     .select('id');
@@ -124,7 +129,7 @@ export async function updateLibraryFolder(
   if (data.length === 0) throw new AppError('forbidden');
 }
 
-/** Apaga só a pasta: o que estava nela continua na Biblioteca. */
+/** Apaga só a pasta: o que estava nela continua na Biblioteca, e os subgrupos viram principais. */
 export async function deleteLibraryFolder(
   client: CodexveilClient,
   folderId: string,

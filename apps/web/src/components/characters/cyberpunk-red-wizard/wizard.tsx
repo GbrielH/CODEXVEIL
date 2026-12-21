@@ -1384,7 +1384,7 @@ function WizardSteps({
           <div>
             <dt className="text-xs text-fg-muted">Itens</dt>
             <dd className="text-fg">
-              {sheet.inventory
+              {[...sheet.inventory, ...sheet.vehicles.map(({ name }) => ({ name, quantity: 1 }))]
                 .map((item) => `${item.quantity > 1 ? `${item.quantity}× ` : ''}${item.name}`)
                 .join(' · ') || 'Nenhum'}
             </dd>

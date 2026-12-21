@@ -33,8 +33,10 @@ export type CreatureGmDataInput = z.input<typeof creatureGmDataSchema>;
 export const noteSchema = z.object({
   title: requiredText('o título', 1, 120),
   body: optionalText(20000),
-  /** Anotações são individuais (só o autor lê); o banco recusa outros valores. */
-  visibility: z.literal('author').default('author'),
+  /** `author`: só quem escreveu lê. `gm`: lore, só os mestres. O banco recusa outros valores. */
+  visibility: z
+    .enum(['author', 'gm'], { message: 'Uma anotação é só sua (author) ou dos mestres (gm).' })
+    .default('author'),
   isPinned: z.boolean().default(false),
 });
 export type NoteInput = z.input<typeof noteSchema>;

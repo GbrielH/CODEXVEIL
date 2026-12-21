@@ -67,6 +67,16 @@ export interface ImageItem extends BoxBase {
   /** Caminho no bucket `campaign-media` (`campaigns/<campanha>/boards/<arquivo>`). */
   path: string;
 }
+/**
+ * Música da cena: só guarda o nome ou o link e copia o comando do bot do Discord. Nada toca no
+ * Codexveil, e o item nunca é liberado aos jogadores.
+ */
+export interface MusicItem extends BoxBase {
+  type: 'music';
+  /** Como o mestre reconhece ("Perseguição"). Sem link, é o que o bot procura. */
+  name: string;
+  link: string;
+}
 export interface ArrowItem {
   id: string;
   type: 'arrow';
@@ -74,7 +84,7 @@ export interface ArrowItem {
   to: string;
 }
 export type BoxItem =
-  NoteItem | TextItem | SpeechItem | CharacterItem | FrameItem | ImageItem;
+  NoteItem | TextItem | SpeechItem | CharacterItem | FrameItem | ImageItem | MusicItem;
 export type BoardItem = BoxItem | ArrowItem;
 
 export const MIN_SIZE = 60;
@@ -84,7 +94,15 @@ const MAX_TEXT = 5000;
 const num = (value: unknown, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.max(-100_000, Math.min(100_000, value)) : fallback;
 const str = (value: unknown, max = MAX_TEXT) => (typeof value === 'string' ? value.slice(0, max) : '');
+/** Uma linha só: o comando copiado não pode levar quebra de linha para o Discord. */
+const oneLine = (value: unknown, max: number) => str(value, max).replace(/\s+/g, ' ').trim();
 const color = (value: unknown): BoardColor => (BOARD_COLORS as readonly unknown[]).includes(value) ? (value as BoardColor) : 'amber';
+
+/** O que o botão copia, pronto para colar no Discord. Vazio enquanto não há nome nem link. */
+export function musicCommand(item: Pick<MusicItem, 'name' | 'link'>): string {
+  const target = oneLine(item.link, 500) || oneLine(item.name, 200);
+  return target ? `m!p ${target}` : '';
+}
 
 /** Id do personagem ligado ao bloco (card ou fala), ou `null`. */
 export const personIdOf = (item: BoardItem): string | null =>
@@ -133,6 +151,11 @@ export function parseBoardItems(raw: unknown): BoardItem[] {
     else if (value.type === 'frame') items.push({ ...box, type: 'frame', color: color(value.color), title: str(value.title, 120) });
     else if (value.type === 'image' && typeof value.path === 'string' && /^campaigns\/[0-9a-f-]{36}\/boards\/[\w.-]+$/.test(value.path))
       items.push({ ...box, type: 'image', path: value.path });
+    else if (value.type === 'music') {
+      const music = { name: oneLine(value.name, 200), link: oneLine(value.link, 500) };
+      // Vazia só na tela, recém-criada; pela API, `boardItemsFrom` pede nome ou link.
+      items.push({ ...box, type: 'music', ...music });
+    }
     else if (value.type === 'arrow' && typeof value.from === 'string' && typeof value.to === 'string')
       items.push({ id, type: 'arrow', from: value.from, to: value.to });
   }
@@ -159,6 +182,7 @@ export function boardItemLabel(item: BoxItem): string {
   if (item.type === 'character') return `Personagem: ${item.name || 'sem nome'}`;
   if (item.type === 'speech')
     return `Fala de ${item.speaker || 'NPC'}: ${item.text || 'sem texto'}`;
+  if (item.type === 'music') return `Música: ${item.name || item.link || 'sem nome'}`;
   const line = item.text.split('\n').find((entry) => entry.trim());
   return line ?? (item.type === 'note' ? 'Nota vazia' : 'Texto vazio');
 }
@@ -186,6 +210,7 @@ export function boardReleaseFields(item: BoxItem, items: readonly BoardItem[]): 
     };
   if (item.type === 'frame') return { title: clip(item.title) || 'Moldura', body: '' };
   if (item.type === 'character') return { title: item.name || 'Personagem', body: '' };
+  if (item.type === 'music') return { title: item.name || 'Música', body: '' };
   const cx = item.x + item.w / 2;
   const cy = item.y + item.h / 2;
   const frame = items.find(

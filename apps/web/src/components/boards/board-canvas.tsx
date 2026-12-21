@@ -12,6 +12,7 @@ import {
 import { IMAGE_EXTENSIONS, validateImageFile } from '@codexveil/validation';
 import {
   ArrowUpRight,
+  Copy,
   Eye,
   ExternalLink,
   EyeOff,
@@ -23,6 +24,7 @@ import {
   Maximize,
   MessageCircle,
   Minus,
+  Music,
   Plus,
   Redo2,
   StickyNote,
@@ -59,11 +61,13 @@ import {
   MIN_SIZE,
   boardReleaseFields,
   edgePoint,
+  musicCommand,
   newId,
   personIdOf,
   type BoardColor,
   type BoardItem,
   type BoxItem,
+  type MusicItem,
   type PersonRef,
 } from './board-items';
 
@@ -91,6 +95,79 @@ const castOf = (items: readonly BoardItem[]) =>
     .flatMap((item) => (item.type === 'character' ? [personIdOf(item)] : []))
     .sort()
     .join();
+
+/** Caixinha de música: nome, link e o botão que copia o comando do bot do Discord. */
+function MusicBox({
+  item,
+  editing,
+  ring,
+  onChange,
+  onDone,
+  onCopy,
+}: {
+  item: MusicItem;
+  editing: boolean;
+  ring: string;
+  onChange: (values: Partial<MusicItem>) => void;
+  onDone: () => void;
+  onCopy: () => void;
+}) {
+  const command = musicCommand(item);
+  const fields = [
+    { key: 'name', label: 'Nome da música', max: 200 },
+    { key: 'link', label: 'Link (opcional)', max: 500 },
+  ] as const;
+  return (
+    <div
+      className={`flex h-full w-full items-center gap-2 overflow-hidden rounded-lg border border-line-strong bg-raised p-2 shadow-lg ${ring}`}
+      onBlur={(event) => {
+        if (editing && !event.currentTarget.contains(event.relatedTarget)) onDone();
+      }}
+    >
+      <Music className="h-7 w-7 shrink-0 text-fg-brand" aria-hidden="true" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {editing ? (
+          fields.map((field, index) => (
+            <input
+              key={field.key}
+              autoFocus={index === 0}
+              value={item[field.key]}
+              maxLength={field.max}
+              aria-label={field.label}
+              placeholder={field.label}
+              onChange={(event) => onChange({ [field.key]: event.target.value })}
+              onPointerDown={(event) => event.stopPropagation()}
+              onKeyDown={(event) => event.key === 'Enter' && onDone()}
+              className="w-full rounded border border-line bg-canvas px-2 py-0.5 text-sm text-fg"
+            />
+          ))
+        ) : (
+          <>
+            <strong className="line-clamp-2 text-sm break-words text-fg select-none">
+              {item.name || item.link || 'Clique duas vezes para pôr a música'}
+            </strong>
+            {item.name && item.link ? (
+              <span className="truncate text-xs text-fg-muted select-none">{item.link}</span>
+            ) : null}
+          </>
+        )}
+      </div>
+      {command && !editing ? (
+        <button
+          type="button"
+          title={`Copia “${command}” para colar no Discord`}
+          aria-label={`Copiar ${item.name || item.link} para o Discord`}
+          onPointerDown={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
+          onClick={onCopy}
+          className="inline-flex h-9 shrink-0 items-center gap-1 rounded-md border border-line px-2 text-xs text-fg hover:bg-hover"
+        >
+          <Copy className="h-4 w-4" aria-hidden="true" /> Copiar
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 /** Largura e altura naturais da imagem (para o bloco nascer com a proporção certa). */
 function imageSize(file: File): Promise<{ w: number; h: number }> {
@@ -626,7 +703,7 @@ export function BoardCanvas({
   // ---- Criação ----
   const [branching, setBranching] = useState(false);
   const [paint, setPaint] = useState<BoardColor>('amber');
-  const add = (type: 'note' | 'text' | 'speech' | 'frame') => {
+  const add = (type: 'note' | 'text' | 'speech' | 'frame' | 'music') => {
     const rect = surface.current?.getBoundingClientRect();
     const center = toWorld(
       (rect?.left ?? 0) + (rect?.width ?? 800) / 2,
@@ -650,16 +727,18 @@ export function BoardCanvas({
                 speaker: '',
                 text: '',
               }
-            : {
-                id,
-                type,
-                x: center.x - 250,
-                y: center.y - 175,
-                w: 500,
-                h: 350,
-                color: paint,
-                title: 'Moldura',
-              };
+            : type === 'music'
+              ? { id, type, x: center.x - 140, y: center.y - 45, w: 280, h: 90, name: '', link: '' }
+              : {
+                  id,
+                  type,
+                  x: center.x - 250,
+                  y: center.y - 175,
+                  w: 500,
+                  h: 350,
+                  color: paint,
+                  title: 'Moldura',
+                };
     change((list) => (type === 'frame' ? [item, ...list] : [...list, item]));
     setSelected(id);
     if (type !== 'frame') setEditing(id);
@@ -809,9 +888,25 @@ export function BoardCanvas({
       item.type === 'text' ||
       item.type === 'speech' ||
       item.type === 'character' ||
+      item.type === 'music' ||
       item.type === 'image',
   );
   const arrows = items.filter((item) => item.type === 'arrow');
+
+  const copyMusic = async (item: MusicItem) => {
+    const command = musicCommand(item);
+    if (!command) return;
+    try {
+      await navigator.clipboard.writeText(command);
+      toast({ tone: 'success', title: 'Copiado para colar no Discord', description: command });
+    } catch {
+      toast({
+        tone: 'danger',
+        title: 'O navegador não deixou copiar',
+        description: `Copie à mão: ${command}`,
+      });
+    }
+  };
 
   // ---- Liberar aos jogadores ----
   const isReleased = (item: BoxItem) =>
@@ -963,6 +1058,15 @@ export function BoardCanvas({
                   },
             ]
           : []),
+        ...(item.type === 'music' && musicCommand(item)
+          ? [
+              {
+                label: 'Copiar para o Discord',
+                icon: <Copy className="h-4 w-4" aria-hidden="true" />,
+                onSelect: () => void copyMusic(item),
+              },
+            ]
+          : []),
         ...(item.type === 'speech'
           ? [
               {
@@ -1006,8 +1110,8 @@ export function BoardCanvas({
             ),
         },
       ],
-      item.type === 'frame'
-        ? 'Moldura (só você vê)'
+      item.type === 'frame' || item.type === 'music'
+        ? `${item.type === 'frame' ? 'Moldura' : 'Música'} (só você vê)`
         : shown
           ? 'Liberado para os jogadores'
           : 'Só você vê este bloco',
@@ -1070,6 +1174,15 @@ export function BoardCanvas({
               <p className="p-3 text-xs text-fg-muted">Imagem indisponível</p>
             )}
           </div>
+        ) : item.type === 'music' ? (
+          <MusicBox
+            item={item}
+            editing={isEditing}
+            ring={ring}
+            onChange={(values) => patch(item.id, values, false)}
+            onDone={() => setEditing(null)}
+            onCopy={() => void copyMusic(item)}
+          />
         ) : item.type === 'character' ? (
           <div
             className={`flex h-full w-full items-center gap-3 overflow-hidden rounded-lg border border-line-strong bg-raised p-2 shadow-lg ${ring}`}
@@ -1276,6 +1389,14 @@ export function BoardCanvas({
             title="Card de um NPC ou inimigo da Biblioteca"
           >
             <UserPlus className="h-4 w-4" aria-hidden="true" /> Personagem
+          </button>
+          <button
+            type="button"
+            className={toolButton}
+            onClick={() => add('music')}
+            title="Guarda uma música e copia o comando para o bot do Discord. Não toca aqui."
+          >
+            <Music className="h-4 w-4" aria-hidden="true" /> Música
           </button>
           <button type="button" className={toolButton} onClick={() => add('frame')}>
             <Frame className="h-4 w-4" aria-hidden="true" /> Moldura

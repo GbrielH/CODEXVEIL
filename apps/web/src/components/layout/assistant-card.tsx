@@ -253,7 +253,7 @@ function AssistantPanel({
       },
     ];
     const campaignId = /^\/campanhas\/([0-9a-f-]{36})/.exec(pathname)?.[1];
-    const characterId = /^\/personagens\/([0-9a-f-]{36})/.exec(pathname)?.[1];
+    const characterId = /\/(?:personagens|biblioteca\/ficha)\/([0-9a-f-]{36})/.exec(pathname)?.[1];
     setMessages([
       ...next,
       {

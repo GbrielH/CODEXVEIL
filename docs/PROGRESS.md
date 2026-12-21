@@ -1,5 +1,40 @@
 # Progresso do Codexveil
 
+## 2026-12-21 (madrugada) — Transferência de corpo, veículos, lore e subgrupos
+
+Prompt "21-12-noite". Os itens 1 e 4 a 13 estão feitos; 2 e 3 dependem do Gabriel (ver `PENDENCIAS.md`).
+
+- **Transferência de corpo (Cyberpunk, só o mestre, no site e na API):** ficha → aba Personagem. O jogador fica com a
+  própria ficha e passa a ter o corpo de uma ficha completa da Biblioteca. A tela mostra antes e depois, guarda o
+  histórico e desfaz. Regras em [`CYBERPUNK_RED.md`](CYBERPUNK_RED.md#transferência-de-corpo-receptáculo).
+- **Veículos (site, app e API):** aba própria na ficha, compra pelo mercado com desconto do dinheiro, veículo à mão,
+  foto e "Passar para" (mestre: NPC ou jogador; jogador: alguém do grupo), sem mexer em dinheiro. Veículos que
+  estavam no inventário aparecem na aba sozinhos.
+- **Lore e segredos do mestre:** seção em Anotações. O banco só entrega a mestres; o jogador não recebe nem o título.
+  Sessão não publicada também não mostra o nome.
+- **Sessão:** o botão "Roteiro" abre o Quadro com o roteiro ao lado, pronto para revelar.
+- **Biblioteca:** subgrupos (um nível), arrastar o card entre grupo e subgrupo, também fechados. A ficha completa abre
+  dentro da campanha, com a aba Biblioteca ativa.
+- **Música no Quadro:** caixinha com nome e link; "Copiar" leva `m!p <link ou nome>` para o Discord. Não toca nada.
+- **Glitch:** saiu do boneco e do painel fixo do topo, no site e no app.
+- **Banco:** `20261224100000`, aplicada no projeto CODEXVEIL depois do dry-run.
+
+### Verificações
+
+- 20 de 20 tarefas do `pnpm check` passaram, rodadas em partes: 1.148 testes, sendo 522 de regras, 332 do banco, 118
+  de domínio, 118 do site, 39 de interface e 19 de validação. Lint com avisos e nenhum erro. `pnpm build` passou.
+- **API pela HTTP:** 13 de 13 no teste ao vivo, com um caso novo para corpo, veículos, foto, subgrupo, música e lore.
+- **Clicando de verdade** (site compilado aqui, Supabase de produção, contas `[TESTE]`): comprar veículo, pôr foto,
+  NPC → jogador, transferir e desfazer o corpo, subgrupo criado, card arrastado para subgrupo aberto e fechado e de
+  volta, ficha aberta pela Biblioteca, lore invisível ao jogador em cinco páginas, botão Roteiro e copiar música.
+- **Dados reais:** campanhas e fichas idênticas antes e depois da migração.
+- **Jogador → jogador:** clicado na tela com um segundo jogador de teste; a foto acompanhou o veículo e o dinheiro não mudou.
+- **CORS do R2:** testado de novo na produção; o navegador ainda é recusado antes de enviar.
+- **Sem verificar:** as telas do app num Android (a aba Veículos passou só no lint e no typecheck).
+
+**Próximo passo exato:** Gabriel cola o CORS do R2, envia um vídeo curto e segue o roteiro de aparelho em
+`PENDENCIAS.md`.
+
 ## 2026-12-21 (noite) — Quadro para narrar, Biblioteca, permissão na chave e ícone do app
 
 - **Quadro com tela própria:** aba Quadro da campanha (só o mestre), aberta na sessão em andamento. O canvas de

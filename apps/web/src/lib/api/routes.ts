@@ -86,6 +86,7 @@ import {
 import { z } from 'zod';
 import {
   boardReleaseFields,
+  musicCommand,
   parseBoardItems,
   personIdOf,
   type BoardItem,
@@ -597,10 +598,13 @@ function boardItemsFrom(raw: unknown) {
       return typeof itemId !== 'string' || !kept.has(itemId);
     });
     throw invalid(
-      `O item ${index} do quadro não segue o formato da tela (note, text, speech, character, frame, image ou arrow entre itens que existem; "character" pede "creatureId" ou "characterId"; "buttons" só com destino válido). Veja docs/API.md.`,
+      `O item ${index} do quadro não segue o formato da tela (note, text, speech, character, frame, image, music ou arrow entre itens que existem; "character" pede "creatureId" ou "characterId"; "buttons" só com destino válido). Veja docs/API.md.`,
       `itens.${index}`,
     );
   }
+  const silent = items.findIndex((item) => item.type === 'music' && !musicCommand(item));
+  if (silent >= 0)
+    throw invalid(`O item ${silent} é uma música sem \`name\` nem \`link\`.`, `itens.${silent}`);
   return items;
 }
 
@@ -643,6 +647,7 @@ async function boardView(call: ApiCall, boardId: string) {
     ...board,
     items: items.map((item) => {
       const personId = personIdOf(item);
+      if (item.type === 'music') return { ...item, comando: musicCommand(item) };
       if (!personId) return item;
       const person = people.get(personId);
       return {
@@ -666,8 +671,8 @@ async function boardItemOf(call: ApiCall) {
   const items = parseBoardItems(board.items);
   const item = items.find((entry) => entry.id === call.params.item);
   if (!item) throw notFound('este item no quadro');
-  if (item.type === 'arrow' || item.type === 'frame')
-    throw invalid('Setas e molduras não são liberadas aos jogadores.');
+  if (item.type === 'arrow' || item.type === 'frame' || item.type === 'music')
+    throw invalid('Setas, molduras e músicas não são liberadas aos jogadores.');
   const person =
     item.type === 'character'
       ? (await boardPeople(call, campaign.id)).get(personIdOf(item) ?? '')
@@ -1420,6 +1425,7 @@ route({
     const input = parseWith(noteSchema, {
       title: note.title,
       body: note.body,
+      visibility: note.visibility,
       isPinned: note.isPinned,
       ...body,
     });

@@ -1,6 +1,8 @@
 import {
   adjustCharacterResource,
   characterPortraitPath,
+  getCharacterSheetState,
+  listCharacterResources,
   saveCharacterSheet,
   setCharacterPortrait,
   type CharacterResource,
@@ -45,10 +47,11 @@ import { NetTab, SkillsTab } from './ability-tabs';
 import { CharacterTab, EvolutionTab } from './character-tab';
 import { CromoTab } from './cromo-tab';
 import { GearTab } from './gear-tab';
-import { CpBandContext, GlitchFrame } from './glitch';
+import { CpBandContext } from './glitch';
 import { CheckResult, PlayTab, useCheck, type CpCheckEntry, type CpSituation } from './play-tab';
 import { StickySheetBar } from './sticky-bar';
 import { NeonCard, Row, neon, type CpMobileApi } from './ui';
+import { VehiclesTab } from './vehicles-tab';
 
 interface Props {
   character: { id: string; name: string; version: number };
@@ -200,6 +203,18 @@ function Body({
     },
     update,
     adjust,
+    refresh: async () => {
+      await queue.current;
+      const [state, fresh] = await Promise.all([
+        getCharacterSheetState(getSupabase(), character.id),
+        listCharacterResources(getSupabase(), character.id),
+      ]);
+      if (!state) return;
+      const current = cyberpunkSheetSchema.parse(state.sheet);
+      saved.current = { sheet: current, version: state.version, resources: fresh };
+      setSheet(current);
+      setResources(fresh);
+    },
     run: async (action) => {
       if (busy) return;
       setBusy(true);
@@ -259,148 +274,142 @@ function Body({
             cardEnd.current = y + height;
           }}
         >
-          <GlitchFrame band={band}>
-            <NeonCard>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[3] }}>
-                {portraitUrl ? (
-                  <Image
-                    source={{ uri: portraitUrl }}
-                    accessibilityLabel={`Foto de ${character.name}`}
+          <NeonCard>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[3] }}>
+              {portraitUrl ? (
+                <Image
+                  source={{ uri: portraitUrl }}
+                  accessibilityLabel={`Foto de ${character.name}`}
+                  style={{
+                    width: 64,
+                    height: 64,
+                    borderRadius: 32,
+                    borderWidth: 1,
+                    borderColor: neon.line,
+                  }}
+                />
+              ) : null}
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="eyebrow" style={{ color: neon.cyan }}>
+                  {sheet.roles
+                    .map(
+                      (item) =>
+                        `${cpRoleLabels[item.role].name} (${cpRoleHelp[item.role].term.split(': ')[1]}) · posto ${item.rank}`,
+                    )
+                    .join(' · ')}
+                </AppText>
+                <AppText variant="title">{character.name}</AppText>
+              </View>
+            </View>
+            <Row>
+              <HeaderStat
+                label="Pontos de Vida"
+                value={`${hp} / ${derived.maxHp}`}
+                note={wound.name}
+                alert={hp <= derived.seriousThreshold}
+              />
+              <HeaderStat
+                label="Proteção (SP)"
+                value={`${derived.sp.body} corpo · ${derived.sp.head} cabeça`}
+                note={derived.sp.head === 0 ? 'Cabeça sem proteção' : 'Armadura vestida'}
+                alert={derived.sp.head === 0}
+              />
+              <HeaderStat
+                label="Sorte"
+                value={`${luck} / ${derived.stats.luck}`}
+                note="Para somar nos testes; enche a cada sessão"
+              />
+              <HeaderStat
+                label="Iniciativa"
+                value={initiative}
+                note={`${initiativeBreakdown(sheet)}${speed?.key === 'sandevistan' ? (speed.active ? ' · Sandevistan ligado' : ' · Sandevistan desligado') : ''}`}
+              />
+              <HeaderStat
+                label="Dinheiro"
+                value={`${sheet.money.toLocaleString('pt-BR')}eb`}
+                note="Eurodólares"
+              />
+            </Row>
+            <View
+              accessibilityLabel="STATs atuais"
+              style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[1] }}
+            >
+              {CP_STATS.map((stat) => {
+                const changed = derived.stats[stat] !== sheet.stats[stat];
+                const name = cpStatLabels[stat].name;
+                return (
+                  <Pressable
+                    key={stat}
+                    disabled={!canEditPlay || busy}
+                    onPress={() => rollStat(stat)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Rolar ${name}: ${derived.stats[stat]}${changed ? `, base ${sheet.stats[stat]}` : ''}`}
                     style={{
-                      width: 64,
-                      height: 64,
-                      borderRadius: 32,
+                      flexBasis: '18%',
+                      flexGrow: 1,
+                      alignItems: 'center',
+                      paddingVertical: 4,
                       borderWidth: 1,
                       borderColor: neon.line,
+                      borderRadius: 6,
+                      backgroundColor: neon.sunken,
                     }}
-                  />
-                ) : null}
-                <View style={{ flex: 1, gap: 2 }}>
-                  <AppText variant="eyebrow" style={{ color: neon.cyan }}>
-                    {sheet.roles
-                      .map(
-                        (item) =>
-                          `${cpRoleLabels[item.role].name} (${cpRoleHelp[item.role].term.split(': ')[1]}) · posto ${item.rank}`,
-                      )
-                      .join(' · ')}
-                  </AppText>
-                  <AppText variant="title">{character.name}</AppText>
-                </View>
-              </View>
-              <Row>
-                <HeaderStat
-                  label="Pontos de Vida"
-                  value={`${hp} / ${derived.maxHp}`}
-                  note={wound.name}
-                  alert={hp <= derived.seriousThreshold}
-                />
-                <HeaderStat
-                  label="Proteção (SP)"
-                  value={`${derived.sp.body} corpo · ${derived.sp.head} cabeça`}
-                  note={derived.sp.head === 0 ? 'Cabeça sem proteção' : 'Armadura vestida'}
-                  alert={derived.sp.head === 0}
-                />
-                <HeaderStat
-                  label="Sorte"
-                  value={`${luck} / ${derived.stats.luck}`}
-                  note="Para somar nos testes; enche a cada sessão"
-                />
-                <HeaderStat
-                  label="Iniciativa"
-                  value={initiative}
-                  note={`${initiativeBreakdown(sheet)}${speed?.key === 'sandevistan' ? (speed.active ? ' · Sandevistan ligado' : ' · Sandevistan desligado') : ''}`}
-                />
-                <HeaderStat
-                  label="Dinheiro"
-                  value={`${sheet.money.toLocaleString('pt-BR')}eb`}
-                  note="Eurodólares"
-                />
-              </Row>
-              <View
-                accessibilityLabel="STATs atuais"
-                style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[1] }}
-              >
-                {CP_STATS.map((stat) => {
-                  const changed = derived.stats[stat] !== sheet.stats[stat];
-                  const name = cpStatLabels[stat].name;
-                  return (
-                    <Pressable
-                      key={stat}
-                      disabled={!canEditPlay || busy}
-                      onPress={() => rollStat(stat)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Rolar ${name}: ${derived.stats[stat]}${changed ? `, base ${sheet.stats[stat]}` : ''}`}
+                  >
+                    <AppText variant="small" numberOfLines={1} adjustsFontSizeToFit>
+                      {name}
+                    </AppText>
+                    <AppText
                       style={{
-                        flexBasis: '18%',
-                        flexGrow: 1,
-                        alignItems: 'center',
-                        paddingVertical: 4,
-                        borderWidth: 1,
-                        borderColor: neon.line,
-                        borderRadius: 6,
-                        backgroundColor: neon.sunken,
+                        fontFamily: fonts.sansSemiBold,
+                        color: changed ? neon.red : undefined,
                       }}
                     >
-                      <AppText variant="small" numberOfLines={1} adjustsFontSizeToFit>
-                        {name}
-                      </AppText>
-                      <AppText
-                        style={{
-                          fontFamily: fonts.sansSemiBold,
-                          color: changed ? neon.red : undefined,
-                        }}
-                      >
-                        {derived.stats[stat]}
-                      </AppText>
-                    </Pressable>
-                  );
-                })}
+                      {derived.stats[stat]}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <AppText variant="small">
+              Toque num STAT para rolar STAT + 1d10 (sem perícia), com o próximo teste da aba Jogo.
+            </AppText>
+            {penalties.map((part) => (
+              <Badge
+                key={part.label}
+                tone="danger"
+                label={`${part.label}: ${signed(part.value)} em todos os testes e ataques`}
+              />
+            ))}
+            {move.reduced ? (
+              <Badge tone="danger" label={`Movimento ${move.move} (${move.meters} m por turno)`} />
+            ) : null}
+            {statCheck.last ? (
+              <CheckResult
+                check={statCheck.last.check}
+                parts={statCheck.last.parts}
+                secret={statCheck.last.secret}
+              />
+            ) : null}
+            {isGm ? (
+              <Badge
+                label={`Mestre: Humanidade ${derived.humanity}/${derived.humanityMax}`}
+                tone={derived.humanity < 10 ? 'danger' : 'neutral'}
+              />
+            ) : (
+              <View style={{ gap: 2 }}>
+                <AppText variant="small">Como você se sente</AppText>
+                <AppText style={{ color: sign.tone === 'calm' ? undefined : neon.red }}>
+                  {sign.text}
+                </AppText>
               </View>
-              <AppText variant="small">
-                Toque num STAT para rolar STAT + 1d10 (sem perícia), com o próximo teste da aba
-                Jogo.
-              </AppText>
-              {penalties.map((part) => (
-                <Badge
-                  key={part.label}
-                  tone="danger"
-                  label={`${part.label}: ${signed(part.value)} em todos os testes e ataques`}
-                />
-              ))}
-              {move.reduced ? (
-                <Badge
-                  tone="danger"
-                  label={`Movimento ${move.move} (${move.meters} m por turno)`}
-                />
-              ) : null}
-              {statCheck.last ? (
-                <CheckResult
-                  check={statCheck.last.check}
-                  parts={statCheck.last.parts}
-                  secret={statCheck.last.secret}
-                />
-              ) : null}
-              {isGm ? (
-                <Badge
-                  label={`Mestre: Humanidade ${derived.humanity}/${derived.humanityMax}`}
-                  tone={derived.humanity < 10 ? 'danger' : 'neutral'}
-                />
-              ) : (
-                <View style={{ gap: 2 }}>
-                  <AppText variant="small">Como você se sente</AppText>
-                  <AppText style={{ color: sign.tone === 'calm' ? undefined : neon.red }}>
-                    {sign.text}
-                  </AppText>
-                </View>
-              )}
-              {derived.armorPenalty ? (
-                <Badge
-                  tone="warning"
-                  label={`Armadura: −${derived.armorPenalty} em REF, DEX e MOVE`}
-                />
-              ) : null}
-            </NeonCard>
-          </GlitchFrame>
+            )}
+            {derived.armorPenalty ? (
+              <Badge
+                tone="warning"
+                label={`Armadura: −${derived.armorPenalty} em REF, DEX e MOVE`}
+              />
+            ) : null}
+          </NeonCard>
         </View>
         {derived.cyberpsycho ? (
           <Notice
@@ -437,6 +446,8 @@ function Body({
               <NetTab {...shared} />
             ) : current.value === 'equipamento' ? (
               <GearTab api={api} />
+            ) : current.value === 'veiculos' ? (
+              <VehiclesTab api={api} />
             ) : current.value === 'personagem' ? (
               <>
                 <CharacterTab api={api} />
@@ -477,7 +488,6 @@ function Body({
       <StickySheetBar
         api={api}
         visible={stuck}
-        band={band}
         checks={checks}
         onRoll={rollStat}
         onHeight={(height) => {

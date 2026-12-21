@@ -228,12 +228,11 @@ export default async function SessionTabPage({
             </ButtonLink>
             {isGm ? (
               <ButtonLink
-                href={boardPath(campaign.id, { s: selected.id }) as Route}
-                variant="secondary"
+                href={boardPath(campaign.id, { s: selected.id, painel: 'roteiro' }) as Route}
                 size="sm"
                 icon={<LayoutDashboard className="h-4 w-4" aria-hidden="true" />}
               >
-                Quadro (narrar)
+                Roteiro
               </ButtonLink>
             ) : null}
             {canManage ? (

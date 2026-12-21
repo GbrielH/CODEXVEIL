@@ -38,6 +38,11 @@ export function characterPath(characterId: string): string {
   return `/personagens/${characterId}`;
 }
 
+/** Ficha completa de NPC/Inimigo aberta dentro da Biblioteca: a campanha e a aba continuam no lugar. */
+export function librarySheetPath(campaignId: string, characterId: string): string {
+  return campaignPath(campaignId, `/biblioteca/ficha/${characterId}`);
+}
+
 /** Leitor de um livro importado: em "Meus livros" (do dono) ou na campanha que o liberou. */
 export function bookPath(packId: string, section = '', campaignId?: string): string {
   return campaignId ? `/campanhas/${campaignId}/livros/${packId}${section}` : `/livros/${packId}${section}`;

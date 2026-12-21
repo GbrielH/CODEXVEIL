@@ -5,7 +5,7 @@ import {
   type CodexveilClient,
 } from '@codexveil/database';
 import { summarizeSheet } from '@codexveil/rpg-systems';
-import { campaignPath, characterPath } from './routes';
+import { campaignPath, librarySheetPath } from './routes';
 
 /** NPC ou inimigo da campanha, com ficha completa (`character`) ou básica (`creature`). */
 export interface CampaignPerson {
@@ -52,7 +52,7 @@ export async function loadCampaignPeople(
         npcKind: sheet.npcKind,
         name: sheet.name,
         subtitle: summarizeSheet(campaign.systemId, sheet.sheet).subtitle,
-        href: characterPath(sheet.id),
+        href: librarySheetPath(campaign.id, sheet.id),
         archived: sheet.archivedAt !== null,
         released: card?.visibility === 'members',
         publicCardId: card?.id ?? null,

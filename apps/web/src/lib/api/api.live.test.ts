@@ -12,6 +12,7 @@ import {
   createApiKey,
   listApiAudit,
   revokeApiKey,
+  setCharacterNpcCampaign,
   type CodexveilClient,
   type Database,
 } from '@codexveil/database';
@@ -571,6 +572,120 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
     expect((await secret(admin)).data).toMatchObject([{ data: { current: 37, lost: { x: 9 } } }]);
     expect((await call(key.player, 'DELETE', `personagens/${characterId}`)).status).toBe(204);
   }, 60_000);
+
+  it('Cyberpunk: corpo projetado, veículos, subgrupos, música e lore do mestre', async () => {
+    const created = await call(key.gm, 'POST', 'campanhas', {
+      name: `[TESTE] Corpo ${runId}`,
+      systemId: 'cyberpunk-red',
+    });
+    const home = String(created.body.id);
+    createdCampaigns.push(home);
+    const invite = await call(key.gm, 'POST', `campanhas/${home}/convites`, { maxUses: 1 });
+    await acceptCampaignInvite(player.client, String(invite.body.codigo));
+    const make = async (client: CodexveilClient, name: string, raw: object, camp?: string) => {
+      const { data, error } = await client.rpc('create_character', {
+        p_system_id: 'cyberpunk-red',
+        p_name: name,
+        ...(camp ? { p_campaign_id: camp } : {}),
+        p_sheet: cyberpunkSheetSchema.parse(raw) as never,
+        p_resources: [] as never,
+      } as never);
+      expect(error).toBeNull();
+      return String(data);
+    };
+    const mind = { int: 8, cool: 7, will: 6, luck: 5, emp: 6, ref: 3, dex: 3, move: 4, body: 4 };
+    const vega = await make(player.client, '[TESTE] Vega', { stats: mind, money: 500 }, home);
+    const shell = await make(gm.client, '[TESTE] Casco', {
+      stats: { ...mind, int: 2, emp: 3, ref: 10, dex: 9, move: 8, body: 12 },
+      cyberware: [{ id: 'c1', key: 'teste', name: 'Peça de teste', humanityLost: 20 }],
+    });
+    await setCharacterNpcCampaign(gm.client, shell, home);
+
+    // Corpo: prévia não grava; o jogador não pode; aplicar e desfazer.
+    const swap = `personagens/${vega}/corpo`;
+    const stats = async () =>
+      (await call(key.gm, 'GET', `personagens/${vega}`)).body.sheet as never;
+    const preview = await call(key.gm, 'POST', swap, { corpo_id: shell, previa: true });
+    expect([preview.status, preview.body.transferencia_id]).toEqual([200, null]);
+    expect(await stats()).toMatchObject({ stats: mind });
+    expect([403, 404]).toContain(
+      (await call(key.player, 'POST', swap, { corpo_id: shell })).status,
+    );
+    const applied = await call(key.gm, 'POST', swap, { corpo_id: shell, limite_extra: 10 });
+    expect(applied.status).toBe(201);
+    expect(applied.body).toMatchObject({ humanidade: { atual: 70, maxima: 70 } });
+    expect(await stats()).toMatchObject({
+      stats: { int: 8, emp: 6, ref: 10, dex: 9, move: 8, body: 12 },
+      cyberware: [{ name: 'Peça de teste' }],
+      vessel: { name: '[TESTE] Casco' },
+    });
+    expect((await call(key.gm, 'DELETE', swap)).status).toBe(200);
+    expect(await stats()).toMatchObject({ stats: mind, cyberware: [], vessel: null });
+    expect((await call(key.gm, 'DELETE', swap)).status).toBe(422);
+
+    // Veículos: criar, foto e passar adiante sem mexer no dinheiro.
+    const car = await call(key.gm, 'POST', `personagens/${shell}/veiculos`, { nome: 'Carro' });
+    expect(car.status).toBe(201);
+    const carId = (car.body.veiculos as { id: string }[])[0]!.id;
+    const photo = await call(key.gm, 'POST', 'imagens', {
+      uso: 'veiculo',
+      id: shell,
+      veiculo: carId,
+      arquivo: PNG,
+    });
+    expect(photo.status).toBe(201);
+    createdImages.push(String(photo.body.caminho));
+    const given = await call(key.gm, 'POST', `personagens/${shell}/veiculos/${carId}/transferir`, {
+      para: vega,
+    });
+    expect(given.body).toMatchObject({ nome: 'Carro', para: '[TESTE] Vega' });
+    const garage = await call(key.player, 'GET', `personagens/${vega}/veiculos`);
+    expect(garage.body).toMatchObject({
+      dinheiro: 500,
+      veiculos: [{ nome: 'Carro', imagem: photo.body.caminho }],
+    });
+    expect((await call(key.gm, 'GET', `personagens/${shell}/veiculos`)).body.veiculos).toEqual([]);
+
+    // Subgrupo: um nível só.
+    const group = (body: object) => call(key.gm, 'POST', `campanhas/${home}/pastas`, body);
+    const main = await group({ tipo: 'grupo', nome: 'Arasaka' });
+    const sub = await group({ tipo: 'grupo', nome: 'Elite', dentro_de: main.body.id });
+    expect([sub.status, sub.body.dentro_de]).toEqual([201, main.body.id]);
+    const deep = await group({ tipo: 'grupo', nome: 'Fundo', dentro_de: sub.body.id });
+    expect([deep.status, deep.body.erro?.campo]).toEqual([422, 'dentro_de']);
+
+    // Música no quadro.
+    const session = await call(key.gm, 'POST', `campanhas/${home}/sessoes`, { title: 'Noite' });
+    const boards = `sessoes/${String(session.body.id)}/quadros`;
+    const box = { id: 'm', type: 'music', x: 0, y: 0, w: 260, h: 96 };
+    const board = await call(key.gm, 'POST', boards, {
+      titulo: 'Trilha',
+      itens: [{ ...box, name: 'Perseguição' }],
+    });
+    expect(board.body.items).toMatchObject([{ comando: 'm!p Perseguição' }]);
+    const silent = await call(key.gm, 'POST', boards, { titulo: 'Vazia', itens: [box] });
+    expect([silent.status, silent.body.erro?.campo]).toEqual([422, 'itens.0']);
+
+    // Lore do mestre e sessão não publicada: o jogador não recebe nem o nome.
+    const lore = await call(key.gm, 'POST', `campanhas/${home}/anotacoes`, {
+      title: 'Segredo da torre',
+      visibility: 'gm',
+    });
+    expect([lore.status, lore.body.selo]).toEqual([201, 'Só mestre']);
+    const edited = await call(key.gm, 'PATCH', `anotacoes/${String(lore.body.id)}`, { body: 'x' });
+    expect(edited.body.visibility).toBe('gm');
+    const playerNotes = await call(key.player, 'GET', `campanhas/${home}/anotacoes`);
+    expect(playerNotes.body.itens).toEqual([]);
+    const playerSessions = await call(key.player, 'GET', `campanhas/${home}/sessoes`);
+    expect(JSON.stringify(playerSessions.body)).not.toContain('Noite');
+    const forged = await call(key.player, 'POST', `campanhas/${home}/anotacoes`, {
+      title: 'Forjada',
+      visibility: 'gm',
+    });
+    expect(forged.status).toBe(403);
+    for (const characterId of [vega, shell])
+      await admin.from('characters').delete().eq('id', characterId);
+  }, 180_000);
 
   it('auditoria, revogação na hora e apagar com confirmação', async () => {
     const audit = await listApiAudit(gm.client);

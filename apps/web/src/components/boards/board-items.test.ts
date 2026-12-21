@@ -3,6 +3,7 @@ import {
   boardItemLabel,
   boardReleaseFields,
   edgePoint,
+  musicCommand,
   parseBoardItems,
   personIdOf,
   type BoxItem,
@@ -103,6 +104,18 @@ describe('quadro livre', () => {
       title: 'Carta rasgada',
       body: 'Carta rasgada\nAssinada por V.',
     });
+  });
+
+  it('música: guarda nome e link e monta o comando do bot em uma linha', () => {
+    const items = parseBoardItems([
+      { id: 'm', type: 'music', x: 0, y: 0, w: 260, h: 96, name: ' Perseguição\nneon ', link: '' },
+      { id: 'l', type: 'music', x: 0, y: 0, w: 260, h: 96, name: 'Bar', link: 'https://youtu.be/abc' },
+    ]);
+    const [byName, byLink] = items as Extract<BoxItem, { type: 'music' }>[];
+    expect(musicCommand(byName!)).toBe('m!p Perseguição neon');
+    expect(musicCommand(byLink!)).toBe('m!p https://youtu.be/abc');
+    expect(musicCommand({ name: ' ', link: '' })).toBe('');
+    expect(boardItemLabel(byLink!)).toBe('Música: Bar');
   });
 
   it('a seta encosta na borda do bloco', () => {
