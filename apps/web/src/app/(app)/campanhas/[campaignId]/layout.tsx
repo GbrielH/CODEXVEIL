@@ -34,7 +34,7 @@ export default async function CampaignLayout({
   const coverUrl = campaign.coverPath ? (covers[campaign.coverPath] ?? null) : null;
 
   // Ordem: Visão geral, Jogo (mapa, combate e mesa do mestre juntos), Sessão (roteiro, sessões e
-  // revelações juntos), Mapa, Dados, Biblioteca e o resto.
+  // revelações juntos), Quadro (só o mestre), Mapa, Dados, Biblioteca e o resto.
   const sds = campaign.systemId === 'som-das-seis';
   const tabs: SectionTab[] = [
     { href: base as Route, label: 'Visão geral', exact: true },
@@ -44,6 +44,8 @@ export default async function CampaignLayout({
       label: 'Sessão',
       ...(isGm ? {} : { sessionAlertCampaignId: campaign.id }),
     },
+    // Só o mestre: ler o roteiro, editar e liberar numa tela só, durante a sessão.
+    ...(isGm ? [{ href: `${base}/quadro` as Route, label: 'Quadro' }] : []),
     { href: `${base}/mapa` as Route, label: 'Mapa' },
     { href: `${base}/dados` as Route, label: 'Dados' },
     { href: `${base}/biblioteca` as Route, label: 'Biblioteca' },

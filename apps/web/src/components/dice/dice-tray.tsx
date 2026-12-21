@@ -195,7 +195,8 @@ export function DiceTray({
         // O resultado (balão, cabeçalho e animação de crítico) só aparece quando os dados param.
         setRolling(next);
         // Dado vinculado ao personagem primeiro; senão o padrão de quem rolou. Na rolagem própria
-        // (ou fora de campanha) o padrão vem do perfil; na dos outros, da mesa.
+        // (ou fora de campanha) o padrão vem do perfil; na dos outros, da mesa. O dado que o
+        // mestre escolheu nesta campanha também vem da mesa.
         const own = !next.userId || next.userId === palette?.userId;
         // O vínculo é lido na hora (pode ter mudado depois que a mesa carregou a paleta).
         const characterLook = next.characterId
@@ -205,9 +206,9 @@ export function DiceTray({
           : null;
         const look =
           characterLook ??
-          (own
+          (own && !palette?.hasCampaignLook(palette.userId)
             ? (myLook ?? palette?.lookOfUser(palette?.userId))
-            : palette?.lookOfUser(next.userId)) ??
+            : palette?.lookOfUser(next.userId ?? palette.userId)) ??
           null;
         const color =
           look?.color ?? (own ? myColor : palette?.colorOfUser(next.userId)) ?? DEFAULT_COLOR;

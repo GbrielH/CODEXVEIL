@@ -158,6 +158,9 @@ describe('texto do livro na leitura', () => {
     expect(fixCpBookText('Leste da Asia · Cantonese Chinese, English, Japanese')).toBe(
       'Leste da Ásia · Cantonês, Inglês, Japonês',
     );
+    expect(fixCpBookText('Micro Video')).toBe('Micro Vídeo');
+    expect(fixCpBookText('Asia Pop')).toBe('Ásia Pop');
+    expect(fixCpBookText('Bohemio')).toBe('Boêmio');
     // Os nomes da tabela do livro batem com a lista sem livro.
     for (const raw of [
       'America do Norte · English',

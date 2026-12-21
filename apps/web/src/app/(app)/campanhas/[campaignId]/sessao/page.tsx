@@ -1,24 +1,27 @@
 import {
-  getSessionCast,
   inRevealOrder,
   listBlockBranches,
   listCampaignAttendance,
   listCampaignHandouts,
   listCampaignMembers,
-  listCampaignNpcSheets,
   listConflictObjectives,
-  listCreatures,
   listPartyFaces,
   listShownCards,
   listSessionBlocks,
-  listSessionMentions,
   listSessions,
   resolveBlockReferences,
   sessionStatusLabels,
   signedMediaUrls,
-  type CodexveilClient,
 } from '@codexveil/database';
-import { CalendarClock, Clapperboard, EyeOff, NotebookPen, Plus, ScrollText } from 'lucide-react';
+import {
+  CalendarClock,
+  Clapperboard,
+  EyeOff,
+  LayoutDashboard,
+  NotebookPen,
+  Plus,
+  ScrollText,
+} from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { ShownCards } from '@/components/assimilacao/shown-cards';
@@ -29,7 +32,8 @@ import { VideoLibrary } from '@/components/videos/video-library';
 import { HandoutsBoard } from '@/components/handouts/handouts-board';
 import { AttendanceButtons } from '@/components/sessions/attendance-buttons';
 import { BlockRenderer } from '@/components/sessions/block-renderer';
-import { SessionPeople, type SessionPerson } from '@/components/sessions/session-people';
+import { SessionPeople } from '@/components/sessions/session-people';
+import { loadSessionPeople } from '@/lib/session-people';
 import { Badge } from '@/components/ui/badge';
 import { ButtonLink } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -40,55 +44,12 @@ import { loadCampaignOrNotFound } from '@/lib/campaigns';
 import { cx } from '@/lib/cx';
 import { formatDateTime } from '@/lib/format';
 import { revealMeta } from '@/lib/reveal-blocks';
-import { campaignPath, characterPath, sessionPath } from '@/lib/routes';
+import { boardPath, campaignPath, sessionPath } from '@/lib/routes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { NewSessionForm } from '../sessoes/new-session-form';
 import { LiveRefresh } from './live-refresh';
 
 export const metadata: Metadata = { title: 'Sessão' };
-
-/** Quem está na sessão: anexado à mão ou citado no roteiro/quadro (só o mestre pede). */
-async function loadSessionPeople(
-  client: CodexveilClient,
-  campaignId: string,
-  sessionId: string,
-): Promise<SessionPerson[]> {
-  const [creatures, sheets, cast] = await Promise.all([
-    listCreatures(client, campaignId),
-    listCampaignNpcSheets(client, campaignId),
-    getSessionCast(client, sessionId),
-  ]);
-  const mentions = await listSessionMentions(client, sessionId, [...creatures, ...sheets]);
-  const wanted = new Set([...cast.creatureIds, ...cast.characterIds, ...mentions]);
-  const people = [
-    ...sheets
-      .filter((sheet) => wanted.has(sheet.id))
-      .map((sheet) => ({
-        id: sheet.id,
-        name: sheet.name,
-        subtitle: `${sheet.npcKind === 'monster' ? 'Inimigo' : 'NPC'} · ficha completa${sheet.archivedAt ? ' · arquivado' : ''}`,
-        path: sheet.portraitPath,
-        href: characterPath(sheet.id),
-      })),
-    ...creatures
-      .filter((creature) => wanted.has(creature.id))
-      .map((creature) => ({
-        id: creature.id,
-        name: creature.name,
-        subtitle: `${creature.subtitle || (creature.kind === 'monster' ? 'Inimigo' : 'NPC')}${creature.archivedAt ? ' · arquivado' : ''}`,
-        path: creature.imagePath,
-        href: campaignPath(campaignId, `/biblioteca/${creature.id}`),
-      })),
-  ];
-  const urls = await signedMediaUrls(
-    client,
-    people.map((person) => person.path),
-  );
-  return people.map(({ path, ...person }) => ({
-    ...person,
-    portraitUrl: path ? (urls[path] ?? null) : null,
-  }));
-}
 
 /**
  * Aba Sessão: a antiga "Sessão" e a lista "Sessões" juntas. Em cima, as sessões da campanha
@@ -145,7 +106,7 @@ export default async function SessionTabPage({
         )
       : Promise.resolve({}),
     isGm && selected
-      ? loadSessionPeople(supabase, campaign.id, selected.id).catch(() => [])
+      ? loadSessionPeople(supabase, campaign, selected.id).catch(() => [])
       : Promise.resolve([]),
   ]);
   const players = members.filter((member) => member.role === 'player');
@@ -263,8 +224,18 @@ export default async function SessionTabPage({
               size="sm"
               icon={<ScrollText className="h-4 w-4" aria-hidden="true" />}
             >
-              {isGm ? 'Roteiro (iniciar, encerrar, quadro)' : 'Resumo da sessão'}
+              {isGm ? 'Iniciar, encerrar e resumo' : 'Resumo da sessão'}
             </ButtonLink>
+            {isGm ? (
+              <ButtonLink
+                href={boardPath(campaign.id, { s: selected.id }) as Route}
+                variant="secondary"
+                size="sm"
+                icon={<LayoutDashboard className="h-4 w-4" aria-hidden="true" />}
+              >
+                Quadro (narrar)
+              </ButtonLink>
+            ) : null}
             {canManage ? (
               <ButtonLink
                 href={sessionPath(campaign.id, selected.id, '/editar') as Route}
@@ -323,7 +294,7 @@ export default async function SessionTabPage({
           ) : null}
 
           {isGm ? (
-            <SessionPeople people={people} libraryHref={campaignPath(campaign.id, '/biblioteca')} />
+            <SessionPeople people={people} boardHref={boardPath(campaign.id, { s: selected.id })} />
           ) : null}
 
           {isGm ? (

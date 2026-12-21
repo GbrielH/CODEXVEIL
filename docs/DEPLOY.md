@@ -116,9 +116,20 @@ ambientes em que a call estiver ligada e faça um novo deploy. Não use prefixo 
 devolvidas pela rota.
 
 **Vídeos (só web):** `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT` e `R2_BUCKET` ligam as
-cutscenes. Estão cadastradas na Vercel em Production; em Preview e no computador, as rotas de vídeo
-respondem 503 com o aviso de que o armazenamento não está ligado. O bucket `codexveil-videos` precisa
-aceitar o envio pelo navegador. No painel da Cloudflare: R2 → `codexveil-videos` → Settings → CORS Policy:
+cutscenes. Estão cadastradas na Vercel só em Production, de propósito: um teste em Preview ou no computador
+não grava no bucket da mesa. Fora de Production as rotas de vídeo respondem 503 e a tela avisa que o
+armazenamento não está ligado. Para ligar em outro ambiente, crie na Cloudflare um bucket separado
+(`codexveil-videos-dev`) com token só dele e cadastre as quatro variáveis em Vercel → Settings →
+Environment Variables, marcando Preview ou Development (no computador, `apps/web/.env.local`).
+
+**Liberar o envio pelo navegador (uma vez, dono da conta Cloudflare).** Sem isso o R2 recusa o vídeo antes de
+começar, e a tela de Vídeos mostra este mesmo passo a passo com o botão de copiar:
+
+1. Entre em `dash.cloudflare.com` e abra **R2**.
+2. Abra o bucket **`codexveil-videos`** (não o `insuma-anexos`).
+3. **Settings** → **CORS Policy** → Add (ou Edit).
+4. Apague o que houver, cole o JSON abaixo e salve.
+5. Espere um minuto e envie um vídeo curto em Biblioteca → Vídeos.
 
 ```json
 [

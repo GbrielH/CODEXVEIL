@@ -10,6 +10,8 @@ import { emblemSvg } from '../packages/ui/src/brand.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const charcoal = '#171719';
+/** Fundo do ícone do app: o mesmo `backgroundColor` do ícone adaptativo em `app.config.ts`. */
+const night = '#03041e';
 
 interface Target {
   file: string;
@@ -25,14 +27,14 @@ const targets: Target[] = [
   // Ícone "maskable": o conteúdo precisa caber no círculo seguro de 80%.
   { file: 'apps/web/public/icons/maskable-512.png', size: 512, svg: emblemSvg({ background: charcoal, scale: 0.6 }) },
   // Mobile (Expo)
-  { file: 'apps/mobile/assets/images/icon.png', size: 1024, svg: emblemSvg({ background: charcoal, scale: 0.72 }) },
-  { file: 'apps/mobile/assets/images/adaptive-icon-foreground.png', size: 1024, svg: emblemSvg({ scale: 0.56 }) },
+  { file: 'apps/mobile/assets/images/icon.png', size: 1024, svg: emblemSvg({ background: night, scale: 0.72 }) },
+  { file: 'apps/mobile/assets/images/adaptive-icon-foreground.png', size: 1024, svg: emblemSvg({ scale: 0.46 }) },
   {
     file: 'apps/mobile/assets/images/adaptive-icon-monochrome.png',
     size: 1024,
-    svg: emblemSvg({ scale: 0.56, monochrome: '#FFFFFF' }),
+    svg: emblemSvg({ scale: 0.46, monochrome: '#FFFFFF' }),
   },
-  { file: 'apps/mobile/assets/images/splash-icon.png', size: 1024, svg: emblemSvg({ scale: 0.9 }) },
+  // A tela de abertura (splash-icon.png) é a arte do Tomo, não o emblema: fica fora daqui.
   // Ícone das notificações no Android: silhueta branca com fundo transparente.
   {
     file: 'apps/mobile/assets/images/notification-icon.png',

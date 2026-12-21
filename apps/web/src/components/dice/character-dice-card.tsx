@@ -1,6 +1,13 @@
 'use client';
 
-import { listMyDice, setCharacterDice, signedMediaUrls, type SavedDice } from '@codexveil/database';
+import {
+  getMyCampaignDice,
+  listMyDice,
+  setCharacterDice,
+  setMyCampaignDice,
+  signedMediaUrls,
+  type SavedDice,
+} from '@codexveil/database';
 import { Dices } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -35,19 +42,23 @@ export function DiceSwatch({
   );
 }
 
-/**
- * Dado do personagem: o dono escolhe um dos dados salvos em "Meus dados" (a mesa desenha as
- * rolagens desse personagem com ele) e tem um prompt para gerar uma skin que combine com o
- * personagem.
- */
-export function CharacterDiceCard({
-  characterId,
-  characterSummary,
+type DiceTarget = { characterId: string } | { campaignId: string };
+
+/** Escolha de um dos dados salvos do dono, para um personagem ou para o mestre numa campanha. */
+function DiceChoice({
+  target,
+  label,
+  saved,
+  disabled = false,
 }: {
-  characterId: string;
-  /** Quem é o personagem, em texto (entra no prompt da skin). */
-  characterSummary: string;
+  target: DiceTarget;
+  label: string;
+  /** Avisos depois de gravar: com um dado escolhido e de volta ao padrão. */
+  saved: { chosen: string; standard: string };
+  disabled?: boolean;
 }) {
+  const characterId = 'characterId' in target ? target.characterId : null;
+  const campaignId = 'campaignId' in target ? target.campaignId : null;
   const { toast } = useToast();
   const [dice, setDice] = useState<SavedDice[] | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -60,9 +71,16 @@ export function CharacterDiceCard({
     void (async () => {
       const { data: auth } = await client.auth.getUser();
       if (!auth.user) return;
-      const [list, character] = await Promise.all([
+      const [list, chosen] = await Promise.all([
         listMyDice(client, auth.user.id),
-        client.from('characters').select('dice_id').eq('id', characterId).maybeSingle(),
+        characterId
+          ? client
+              .from('characters')
+              .select('dice_id')
+              .eq('id', characterId)
+              .maybeSingle()
+              .then(({ data }) => data?.dice_id ?? null)
+          : getMyCampaignDice(client, campaignId!, auth.user.id),
       ]);
       const signed = await signedMediaUrls(
         client,
@@ -71,25 +89,27 @@ export function CharacterDiceCard({
       if (!active) return;
       setDice(list);
       setUrls(signed);
-      setCurrent(character.data?.dice_id ?? null);
+      setCurrent(chosen);
     })().catch(() => {
       if (active) setDice([]);
     });
     return () => {
       active = false;
     };
-  }, [characterId]);
+  }, [characterId, campaignId]);
 
   const choose = async (id: string | null) => {
     const previous = current;
     setCurrent(id);
     setBusy(true);
     try {
-      await setCharacterDice(getSupabaseBrowserClient(), characterId, id);
-      forgetCharacterLook(characterId);
+      if (characterId) {
+        await setCharacterDice(getSupabaseBrowserClient(), characterId, id);
+        forgetCharacterLook(characterId);
+      } else await setMyCampaignDice(getSupabaseBrowserClient(), campaignId!, id);
       toast({
         tone: 'success',
-        title: id ? 'Dado vinculado ao personagem.' : 'Personagem usa o seu dado padrão.',
+        title: id ? saved.chosen : saved.standard,
       });
     } catch (error) {
       setCurrent(previous);
@@ -104,21 +124,16 @@ export function CharacterDiceCard({
   };
 
   return (
-    <Card>
-      <CardHeader
-        icon={<Dices className="h-5 w-5" aria-hidden="true" />}
-        title="Dado do personagem"
-        description="Escolha um dos seus dados salvos: as rolagens deste personagem aparecem com ele para toda a mesa."
-      />
+    <>
       {dice === null ? (
         <p className="text-sm text-fg-muted">Carregando seus dados…</p>
       ) : (
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Dado do personagem">
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={label}>
           <button
             type="button"
             role="radio"
             aria-checked={current === null}
-            disabled={busy}
+            disabled={busy || disabled}
             onClick={() => void choose(null)}
             className={cx(
               'flex items-center gap-2 rounded-lg border p-2 pr-3 text-sm transition-colors',
@@ -138,7 +153,7 @@ export function CharacterDiceCard({
               type="button"
               role="radio"
               aria-checked={current === entry.id}
-              disabled={busy}
+              disabled={busy || disabled}
               onClick={() => void choose(entry.id)}
               className={cx(
                 'flex items-center gap-2 rounded-lg border p-2 pr-3 text-sm transition-colors',
@@ -165,6 +180,38 @@ export function CharacterDiceCard({
           .
         </p>
       ) : null}
+    </>
+  );
+}
+
+/**
+ * Dado do personagem: o dono escolhe um dos dados salvos em "Meus dados" (a mesa desenha as
+ * rolagens desse personagem com ele) e tem um prompt para gerar uma skin que combine com o
+ * personagem.
+ */
+export function CharacterDiceCard({
+  characterId,
+  characterSummary,
+}: {
+  characterId: string;
+  /** Quem é o personagem, em texto (entra no prompt da skin). */
+  characterSummary: string;
+}) {
+  return (
+    <Card>
+      <CardHeader
+        icon={<Dices className="h-5 w-5" aria-hidden="true" />}
+        title="Dado do personagem"
+        description="Escolha um dos seus dados salvos: as rolagens deste personagem aparecem com ele para toda a mesa."
+      />
+      <DiceChoice
+        target={{ characterId }}
+        label="Dado do personagem"
+        saved={{
+          chosen: 'Dado vinculado ao personagem.',
+          standard: 'Personagem usa o seu dado padrão.',
+        }}
+      />
       <details className="mt-4 rounded-lg border border-line p-3">
         <summary className="cursor-pointer text-sm font-medium text-fg">
           Prompt para criar a textura do dado deste personagem
@@ -173,6 +220,28 @@ export function CharacterDiceCard({
           <SkinPrompt context={characterSummary} />
         </div>
       </details>
+    </Card>
+  );
+}
+
+/** Dado do mestre: o que aparece nas rolagens dele nesta campanha (Configurações da campanha). */
+export function GmDiceCard({ campaignId, disabled }: { campaignId: string; disabled: boolean }) {
+  return (
+    <Card>
+      <CardHeader
+        icon={<Dices className="h-5 w-5" aria-hidden="true" />}
+        title="Dado do mestre"
+        description="O dado que a mesa vê quando você rola nesta campanha, no lugar do seu padrão. Rolagem feita pela ficha de um personagem usa o dado escolhido nessa ficha, se houver."
+      />
+      <DiceChoice
+        target={{ campaignId }}
+        label="Dado do mestre"
+        saved={{
+          chosen: 'Pronto: suas rolagens nesta campanha usam este dado.',
+          standard: 'Suas rolagens aqui voltaram ao seu dado padrão.',
+        }}
+        disabled={disabled}
+      />
     </Card>
   );
 }

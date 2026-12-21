@@ -408,7 +408,7 @@ function ContentFields(props: ContentFieldsProps) {
     case 'callout':
       return (
         <div className="flex flex-col gap-3">
-          <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
+          <div className="grid gap-3 @md:grid-cols-[12rem_1fr]">
             <Labeled label="Estilo" htmlFor={`${id}-tone`}>
               <Select
                 id={`${id}-tone`}
@@ -460,7 +460,7 @@ function ContentFields(props: ContentFieldsProps) {
     case 'speech':
       return (
         <div className="flex flex-col gap-3">
-          <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
+          <div className="grid gap-3 @md:grid-cols-[1fr_12rem]">
             <Labeled label="Quem fala" htmlFor={`${id}-speaker`}>
               <input
                 id={`${id}-speaker`}
@@ -634,7 +634,7 @@ function ContentFields(props: ContentFieldsProps) {
       const kind = content.type === 'npc_ref' ? 'npc' : 'monster';
       const choices = options.creatures.filter((creature) => creature.kind === kind);
       return (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 @md:grid-cols-2">
           <Labeled
             label={kind === 'npc' ? 'NPC da biblioteca' : 'Monstro da biblioteca'}
             htmlFor={`${id}-target`}
@@ -681,7 +681,7 @@ function ContentFields(props: ContentFieldsProps) {
     }
     case 'character_ref':
       return (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 @md:grid-cols-2">
           <Labeled label="Personagem" htmlFor={`${id}-target`}>
             <Select
               id={`${id}-target`}
@@ -725,7 +725,7 @@ function ContentFields(props: ContentFieldsProps) {
             }))
           : options.notes.map((note) => ({ id: note.id, label: note.title }));
       return (
-        <div className="grid gap-3 sm:grid-cols-[10rem_1fr_1fr]">
+        <div className="grid gap-3 @md:grid-cols-[10rem_1fr_1fr]">
           <Labeled label="Tipo" htmlFor={`${id}-kind`}>
             <Select
               id={`${id}-kind`}
@@ -785,7 +785,7 @@ function ContentFields(props: ContentFieldsProps) {
         onChange({ type: 'check', data: { ...content.data, ...patch } });
       return (
         <div className="flex flex-col gap-3">
-          <div className="grid gap-3 sm:grid-cols-[1fr_6rem_9rem]">
+          <div className="grid gap-3 @md:grid-cols-[1fr_6rem_9rem]">
             <Labeled label="Perícia ou atributo" htmlFor={`${id}-skill`}>
               <input
                 id={`${id}-skill`}
@@ -924,7 +924,7 @@ function ImageFields({
           {error}
         </p>
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 @md:grid-cols-2">
         <Labeled label="Texto alternativo (descreva a imagem)" htmlFor={`${id}-alt`}>
           <input
             id={`${id}-alt`}

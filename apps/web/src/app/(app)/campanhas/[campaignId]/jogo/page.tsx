@@ -14,7 +14,7 @@ import {
   listNpcCharacterCandidates,
   listSceneEntities,
   listSessionBlocks,
-  listSessionMentions,
+  listSessionCastReferences,
   listSessions,
   pickCurrentSession,
   signedMediaUrls,
@@ -322,16 +322,23 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
         party.map((character) => character.portraitPath),
       ),
     ]);
-  const [stats, reveal, mentions] = await Promise.all([
+  const [stats, reveal, references] = await Promise.all([
     listCreatureStats(
       client,
       creatures.map((creature) => creature.id),
     ),
     loadRevealBlocks(client, blocks),
-    listSessionMentions(client, session.id, [...creatures, ...npcSheets]).catch(() => []),
+    listSessionCastReferences(client, session.id).catch(() => ({ script: [], board: [] })),
   ]);
-  // Da sessão: anexados à mão ou citados no roteiro/quadro. Aparecem primeiro nas listas.
-  const featured = [...new Set([...cast.creatureIds, ...cast.characterIds, ...mentions])];
+  // Da sessão: estrela à mão, bloco do roteiro ou card no quadro. Aparecem primeiro nas listas.
+  const featured = [
+    ...new Set([
+      ...cast.creatureIds,
+      ...cast.characterIds,
+      ...references.script,
+      ...references.board,
+    ]),
+  ];
 
   // Valores iniciais da instância na cena, calculados pelo módulo do sistema da campanha.
   const inSession = (id: string) => Number(featured.includes(id));

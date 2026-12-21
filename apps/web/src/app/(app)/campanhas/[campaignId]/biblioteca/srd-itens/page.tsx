@@ -9,6 +9,7 @@ import { Gem, Search } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { InstantFilterForm } from '@/components/library/instant-filter-form';
 import { LibraryNav } from '@/components/library/library-nav';
 import { buttonClasses } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
@@ -77,7 +78,7 @@ export default async function SrdItemsPage({ params, searchParams }: PageProps<'
         personagens. Nomes e descrições seguem o original, em inglês.
       </p>
 
-      <form method="get" className="grid gap-3 rounded-lg border border-line bg-card p-3 sm:grid-cols-[1fr_12rem_11rem_auto] sm:items-end">
+      <InstantFilterForm className="grid gap-3 rounded-lg border border-line bg-card p-3 sm:grid-cols-[1fr_12rem_11rem] sm:items-end">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Buscar
           <span className="relative">
@@ -117,10 +118,7 @@ export default async function SrdItemsPage({ params, searchParams }: PageProps<'
             ))}
           </Select>
         </div>
-        <button type="submit" className={buttonClasses('secondary', 'md')}>
-          Filtrar
-        </button>
-      </form>
+      </InstantFilterForm>
 
       <p className="text-sm text-fg-muted" aria-live="polite">
         {filtered.length === items.length ? `${filtered.length} itens` : `${filtered.length} de ${items.length} itens`}

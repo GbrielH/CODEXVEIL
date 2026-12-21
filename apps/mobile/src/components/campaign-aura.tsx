@@ -51,9 +51,13 @@ export function CampaignAura({ aura }: { aura: string | null }) {
             borderWidth: 2,
             borderColor: main,
             borderRadius: 16,
-            opacity: moving
-              ? clock.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.45, 0.95, 0.45] })
-              : 0.6,
+            // Sinal corrompido: só um contorno discreto, para a capa ficar à mostra.
+            opacity:
+              kind === 'slice'
+                ? 0.3
+                : moving
+                  ? clock.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.45, 0.95, 0.45] })
+                  : 0.6,
           },
         ]}
       />
@@ -141,26 +145,27 @@ export function CampaignAura({ aura }: { aura: string | null }) {
                   }}
                 />
               );
+            if (index > 2) return null;
             return (
               <Animated.View
                 key={index}
                 style={{
                   position: 'absolute',
-                  top: `${8 + index * 15}%`,
-                  left: 0,
-                  right: 0,
-                  height: 2 + (index % 3),
+                  top: `${12 + index * 28}%`,
+                  left: `${10 + index * 32}%`,
+                  width: 14 + index * 5,
+                  height: 2,
                   backgroundColor: index % 2 ? second : main,
                   // Falha curta e leve: aparece só num pedacinho do ciclo.
                   opacity: phase.interpolate({
                     inputRange: [0, 0.9, 0.91, 0.94, 0.95, 1],
-                    outputRange: [0, 0, 0.7, 0.4, 0, 0],
+                    outputRange: [0, 0, 0.5, 0.25, 0, 0],
                   }),
                   transform: [
                     {
                       translateX: phase.interpolate({
                         inputRange: [0, 0.9, 0.93, 1],
-                        outputRange: [0, -14, 12, 0],
+                        outputRange: [0, 0, 5, 0],
                       }),
                     },
                   ],

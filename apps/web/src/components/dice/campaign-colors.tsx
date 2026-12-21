@@ -39,6 +39,8 @@ interface CampaignColorsValue {
   colorOfCharacter: (characterId: string | null | undefined) => string | null;
   /** Face desenhada, cor e fonte dos números dos dados de alguém ("Meus dados"). */
   lookOfUser: (userId: string | null | undefined) => DiceAppearance | null;
+  /** O mestre escolheu um dado só para esta campanha (vale mais que o padrão do perfil). */
+  hasCampaignLook: (userId: string | null | undefined) => boolean;
   /** Dado vinculado ao personagem (um dos dados salvos do dono), se houver. */
   lookOfCharacter: (characterId: string | null | undefined) => DiceAppearance | null;
   /** Cores já usadas por outras pessoas da mesa. */
@@ -61,6 +63,7 @@ export function CampaignColorsProvider({
     members: [],
     characterOwners: {},
     looks: {},
+    campaignLooks: [],
     imageUrls: {},
     characterLooks: {},
     characterImageUrls: {},
@@ -135,6 +138,7 @@ export function CampaignColorsProvider({
         const look = id ? palette.characterLooks[id] : undefined;
         return look ? { ...look, imageUrl: palette.characterImageUrls[id!] ?? null } : null;
       },
+      hasCampaignLook: (id) => Boolean(id && palette.campaignLooks.includes(id)),
       lookOfUser: (id) => {
         const look = id ? palette.looks[id] : undefined;
         return look ? { ...look, imageUrl: palette.imageUrls[id!] ?? null } : null;

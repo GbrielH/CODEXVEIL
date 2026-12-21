@@ -1,5 +1,57 @@
 # Progresso do Codexveil
 
+## 2026-12-21 (noite) — Quadro para narrar, Biblioteca, permissão na chave e ícone do app
+
+- **Quadro com tela própria:** aba Quadro da campanha (só o mestre), aberta na sessão em andamento. O canvas de
+  um lado e, do outro, o roteiro (ler e liberar), o editor dos blocos ou o elenco; trocar o painel não mexe
+  no quadro. Tem "Tela cheia". Os endereços antigos (`/quadros` e `editar?aba=quadro`) levam para lá.
+- **Card de personagem no Quadro:** botão Personagem, busca na Biblioteca, card com foto, nome e "Abrir ficha".
+  O botão direito libera ou oculta na Biblioteca dos jogadores. **O nome escrito num texto não põe mais
+  ninguém no elenco**: conta o card, o bloco de personagem do roteiro e a estrela à mão. O elenco é só do mestre.
+- **Bloquear:** botão direito → Bloquear (um ou vários). O bloco não arrasta, não muda de tamanho e não some
+  com Delete; arrastar por cima move o quadro. Um cadeado pequeno marca.
+- **Quem fala:** o balão pode ser ligado a um NPC ou inimigo e mostra a foto e o nome para o mestre. O jogador
+  recebe só o nome escrito e a fala.
+- **Biblioteca:** arrastar o cartão muda de grupo, inclusive para grupo recolhido, e o "Mover para" saiu do menu
+  dos três pontinhos ("Selecionar várias" continua, para celular e teclado). A busca filtra ao digitar, sem
+  ligar para acento, sem Enter e sem recarregar. Livros, criaturas e itens do SRD também filtram ao digitar.
+- **Chave do Muse:** "Adicionar permissão" soma permissões a uma chave ativa, sem trocar a chave. A tela avisa
+  quando falta a de imagens.
+- **Dado do mestre:** Configurações da campanha. Vale nas rolagens dele naquela mesa, no site e no app.
+- **Aura do Cyberpunk:** só um contorno fino e, de vez em quando, poucos pixels falhados. Saíram as linhas
+  de varredura e a luz azul que subia da borda.
+- **Vídeo recusado pelo armazenamento:** a tela mostra o passo a passo do CORS e copia o texto pronto.
+- **App:** ícone com o símbolo novo, ícone monocromático (Android 13+) e correções do Expo SDK 57. Pede APK novo.
+- **Livro importado:** "Arma a Distancia Embutida" aparece como "Arma à Distância Embutida" (só exibição);
+  no catálogo do Cyberpunk, também Micro Vídeo, Boêmio e Ásia Pop.
+- **Quadro mais seguro:** uma gravação por vez, e sair da tela logo depois de mexer grava o que faltava.
+- **API:** `character`, quem fala e `locked` nos itens do quadro; liberar e ocultar item; o elenco devolve
+  `anexado`, `no_roteiro` e `no_quadro` (o campo `citado` saiu).
+- **Banco:** `20261223100000` (dado do mestre e permissão na chave), aplicada no projeto do Codexveil depois do
+  dry-run, com autorização.
+
+### Verificações
+
+- `pnpm check`: 20 de 20 tarefas (lint com avisos e nenhum erro), 1.131 testes passando: 515 de regras, 323 do
+  banco, 118 de domínio, 117 do site, 39 de interface e 19 de validação. `pnpm build` passou. Na primeira vez o
+  processo dos testes do banco caiu porque o build rodava junto; sozinho, passou.
+- **Clicando de verdade** (site compilado aqui, Supabase de produção, contas e campanha `[TESTE]`): Quadro (aba,
+  roteiro ao lado, editor no painel sem remontar o quadro, tela cheia, card, liberar e ver na Biblioteca do
+  jogador, bloquear, arrastar por cima, Delete, desbloquear, fala ligada, elenco, gravar ao sair, endereços
+  antigos), Biblioteca (busca sem Enter e sem pedir página, arrastar para grupo aberto e recolhido), Livros
+  (busca sem Enter, foco no lugar), dado do mestre nas telas do mestre e do jogador, permissão somada à mesma
+  chave e aura no card e na capa.
+- **API pela HTTP:** 12 de 12 no teste ao vivo, com um caso novo para card, quem fala, elenco, liberar e ocultar.
+- **Som da cutscene:** com o som barrado pelo navegador, o vídeo toca mudo, aparece "Tocar para ligar o som" e o
+  toque liga o som sem perder a posição. Bloqueio real no Chrome 159 e no Firefox 162; no WebKit 27.2 (motor do
+  Safari) o bloqueio foi simulado, porque a versão de teste não bloqueia sozinha. Falta um Safari de verdade.
+- `expo install --check`: em dia.
+- **Sem verificar:** qualquer coisa num Android de verdade (nenhum aparelho ligado aqui), os efeitos de voz com
+  microfone e as listas de criaturas e itens do SRD do D&D na tela (usa o mesmo filtro dos Livros).
+
+**Próximo passo exato:** gerar o APK pelo workflow `APK`, trocar `apps/web/public/app/versao.json` e pedir a
+instalação. Depois, Gabriel cola o CORS do R2 e envia um vídeo curto.
+
 ## 2026-12-21 (tarde) — Cutscene, Biblioteca, NPC completo, cromo e ferimento
 
 - **Cutscene em vídeo (Cloudflare R2):** Biblioteca → Vídeos. O mestre arrasta ou escolhe o arquivo

@@ -99,7 +99,7 @@ export function ShelfSection({
   count: number;
   folded: boolean;
   onToggle: () => void;
-  /** Recebe o que foi solto; ausente, a seção não aceita cartões. */
+  /** Recebe os ids soltos (separados por vírgula); ausente, a seção não aceita cartões. */
   onDrop?: (data: string) => void;
   actions?: ReactNode;
   hint?: string;
@@ -108,12 +108,19 @@ export function ShelfSection({
   const [over, setOver] = useState(false);
   const drop = onDrop
     ? {
+        onDragEnter: (event: DragEvent) => {
+          if (event.dataTransfer.types.includes('text/codexveil')) event.preventDefault();
+        },
         onDragOver: (event: DragEvent) => {
           if (!event.dataTransfer.types.includes('text/codexveil')) return;
           event.preventDefault();
+          event.dataTransfer.dropEffect = 'move';
           setOver(true);
         },
-        onDragLeave: () => setOver(false),
+        onDragLeave: (event: DragEvent) => {
+          // Passar por cima de um cartão dentro do grupo não é sair dele.
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
+        },
         onDrop: (event: DragEvent) => {
           event.preventDefault();
           setOver(false);
@@ -143,6 +150,7 @@ export function ShelfSection({
           />
           <span className="truncate font-display text-lg text-fg">{title}</span>
           <Badge tone="neutral">{count}</Badge>
+          {over ? <span className="text-xs text-fg-accent">Solte aqui</span> : null}
         </button>
         {actions}
       </div>
@@ -205,7 +213,8 @@ export function NameForm({
 
 /**
  * Estante de NPCs e inimigos do mestre: grupos com nome livre, "sem grupo" e, no fim, os mortos e
- * arquivados. Arrasta-se o cartão até o grupo, ou marcam-se vários e escolhe-se o destino.
+ * arquivados. Arrasta-se o cartão até o grupo (aberto ou recolhido), ou marcam-se vários e escolhe-se o destino
+ * (o caminho de quem usa celular ou teclado).
  */
 export function NpcShelf({
   campaignId,
@@ -247,29 +256,54 @@ export function NpcShelf({
   };
   const client = () => getSupabaseBrowserClient();
 
-  const groupOf = (cardId: string) =>
+  // O que acabou de ser solto já aparece no lugar novo; o servidor confirma em seguida.
+  const [moved, setMoved] = useState<Record<string, string | null>>({});
+  const [seenGroups, setSeenGroups] = useState(groups);
+  if (seenGroups !== groups) {
+    setSeenGroups(groups);
+    setMoved({});
+  }
+  const savedGroupOf = (cardId: string) =>
     groups.find((group) =>
       group.entries.some((entry) => entry.creatureId === cardId || entry.characterId === cardId),
     ) ?? null;
+  const groupOf = (cardId: string) =>
+    cardId in moved
+      ? (groups.find((group) => group.id === moved[cardId]) ?? null)
+      : savedGroupOf(cardId);
+  const place = async (chosen: readonly ShelfCard[], target: LibraryFolder | null) => {
+    for (const card of chosen) {
+      if (target)
+        await addLibraryEntry(
+          client(),
+          target,
+          card.full ? { characterId: card.id } : { creatureId: card.id },
+        );
+      else {
+        const entry = groups
+          .flatMap((group) => group.entries)
+          .find((item) => item.creatureId === card.id || item.characterId === card.id);
+        if (entry) await removeLibraryEntry(client(), entry.id);
+      }
+    }
+  };
   const move = (ids: readonly string[], groupId: string | null) => {
-    const chosen = cards.filter((card) => ids.includes(card.id));
+    const chosen = cards.filter(
+      (card) => ids.includes(card.id) && (groupOf(card.id)?.id ?? null) !== groupId,
+    );
     if (!chosen.length) return;
+    const places = (value: (card: ShelfCard) => string | null) =>
+      Object.fromEntries(chosen.map((card) => [card.id, value(card)]));
+    const before = places((card) => groupOf(card.id)?.id ?? null);
+    setMoved((current) => ({ ...current, ...places(() => groupId) }));
     const target = groups.find((group) => group.id === groupId) ?? null;
     void run(
       async () => {
-        for (const card of chosen) {
-          if (target)
-            await addLibraryEntry(
-              client(),
-              target,
-              card.full ? { characterId: card.id } : { creatureId: card.id },
-            );
-          else {
-            const entry = groups
-              .flatMap((group) => group.entries)
-              .find((item) => item.creatureId === card.id || item.characterId === card.id);
-            if (entry) await removeLibraryEntry(client(), entry.id);
-          }
+        try {
+          await place(chosen, target);
+        } catch (error) {
+          setMoved((current) => ({ ...current, ...before }));
+          throw error;
         }
         setPicked(new Set());
         setSelecting(false);
@@ -316,13 +350,6 @@ export function NpcShelf({
       icon: <Skull className="h-4 w-4" aria-hidden="true" />,
       onSelect: () => void setArchived(card, !card.archived),
     },
-    ...groups
-      .filter((group) => groupOf(card.id)?.id !== group.id)
-      .slice(0, 12)
-      .map((group) => ({
-        label: `Mover para “${group.name}”`,
-        onSelect: () => move([card.id], group.id),
-      })),
     ...(groupOf(card.id)
       ? [{ label: 'Tirar do grupo', onSelect: () => move([card.id], null) }]
       : []),
@@ -331,9 +358,13 @@ export function NpcShelf({
   const renderCard = (card: ShelfCard) => (
     <li key={card.id}>
       <div
-        draggable={canManage && !selecting}
+        draggable={canManage}
         onDragStart={(event) => {
-          event.dataTransfer.setData('text/codexveil', card.id);
+          // Arrastar uma das marcadas leva todas as marcadas.
+          event.dataTransfer.setData(
+            'text/codexveil',
+            picked.has(card.id) ? [...picked].join(',') : card.id,
+          );
           event.dataTransfer.effectAllowed = 'move';
         }}
         className={cx(
@@ -359,7 +390,11 @@ export function NpcShelf({
             className="mt-5 ml-3 h-4 w-4 accent-wine-500"
           />
         ) : null}
-        <Link href={card.href as Route} className="flex min-w-0 flex-1 gap-3 rounded-lg p-3">
+        <Link
+          href={card.href as Route}
+          draggable={false}
+          className="flex min-w-0 flex-1 gap-3 rounded-lg p-3"
+        >
           <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-wine-950 text-parchment-300">
             {card.imageUrl ? (
               <ZoomableImage
@@ -490,7 +525,7 @@ export function NpcShelf({
                 </select>
               ) : (
                 <span className="text-xs text-fg-muted">
-                  Arraste um cartão até o nome do grupo, ou use os três pontinhos.
+                  Para mudar de grupo, arraste o cartão até o grupo (vale para grupo fechado).
                 </span>
               )}
             </>
@@ -524,7 +559,7 @@ export function NpcShelf({
             count={inside.length}
             folded={!searching && isFolded(group.id)}
             onToggle={() => toggle(group.id)}
-            {...(canManage ? { onDrop: (id: string) => move([id], group.id) } : {})}
+            {...(canManage ? { onDrop: (ids: string) => move(ids.split(','), group.id) } : {})}
             actions={
               canManage ? (
                 <MenuButton
@@ -569,7 +604,7 @@ export function NpcShelf({
             count={loose.length}
             folded={!searching && isFolded('sem-grupo')}
             onToggle={() => toggle('sem-grupo')}
-            {...(canManage ? { onDrop: (id: string) => move([id], null) } : {})}
+            {...(canManage ? { onDrop: (ids: string) => move(ids.split(','), null) } : {})}
           >
             {grid(loose, 'Todas as fichas estão em algum grupo.')}
           </ShelfSection>

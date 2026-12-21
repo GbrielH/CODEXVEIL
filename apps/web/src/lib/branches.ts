@@ -3,7 +3,7 @@ import { blockTypeLabels, parseBranchTarget } from '@codexveil/domain';
 import type { Route } from 'next';
 import { boardItemLabel, type BoardItem } from '@/components/boards/board-items';
 import { blockPreview } from './block-preview';
-import { campaignPath, sessionPath } from './routes';
+import { boardPath, campaignPath } from './routes';
 
 /** Um destino possível de um botão de ramificação, com o nome que o mestre reconhece. */
 export interface BranchOption {
@@ -54,7 +54,7 @@ export function branchHref(campaignId: string, sessionId: string, target: string
   return (
     to.kind === 'bloco'
       ? `${campaignPath(campaignId, '/sessao')}?s=${sessionId}#bloco-${to.blockId}`
-      : `${sessionPath(campaignId, sessionId, '/editar')}?aba=quadro&quadro=${to.boardId}&cartao=${encodeURIComponent(to.itemId)}`
+      : boardPath(campaignId, { s: sessionId, quadro: to.boardId, cartao: to.itemId })
   ) as Route;
 }
 

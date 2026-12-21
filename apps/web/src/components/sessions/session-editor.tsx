@@ -53,6 +53,7 @@ import { SaveStatus } from '@/components/ui/save-status';
 import { EmptyState } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
 import { blockOptions, type BranchOption } from '@/lib/branches';
+import { cx } from '@/lib/cx';
 import { failureMessage } from '@/lib/client-errors';
 import { fromBrasiliaInput, toBrasiliaInput } from '@/lib/format';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
@@ -114,6 +115,8 @@ interface SessionEditorProps {
   /** Ramificações gravadas, por bloco, e os cartões dos quadros da sessão. */
   branches: Record<string, BranchButton[]>;
   boardTargets: BranchOption[];
+  /** Num painel estreito (Quadro): tudo em uma coluna, os blocos antes dos dados da sessão. */
+  compact?: boolean;
 }
 
 export function SessionEditor({
@@ -124,6 +127,7 @@ export function SessionEditor({
   options,
   branches,
   boardTargets,
+  compact = false,
 }: SessionEditorProps) {
   const { toast } = useToast();
   const [blocks, setBlocks] = useState<StoredSessionBlock[]>(initialBlocks);
@@ -285,7 +289,7 @@ export function SessionEditor({
           Cancelar
         </Button>
       </div>
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-1.5 @lg:grid-cols-3 @3xl:grid-cols-4">
         {blockMenu.map((entry) => (
           <Button
             key={entry.type}
@@ -307,8 +311,13 @@ export function SessionEditor({
   const publicCount = blocks.filter((block) => block.visibility === 'members').length;
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[20rem_minmax(0,1fr)]">
-      <aside className="flex flex-col gap-4 xl:sticky xl:top-6 xl:self-start">
+    <div className={cx('grid gap-6', !compact && 'xl:grid-cols-[20rem_minmax(0,1fr)]')}>
+      <aside
+        className={cx(
+          'flex flex-col gap-4',
+          compact ? 'order-last' : 'xl:sticky xl:top-6 xl:self-start',
+        )}
+      >
         <Card>
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-lg">Sessão {session.number}</h2>
@@ -374,7 +383,7 @@ export function SessionEditor({
         </p>
       </aside>
 
-      <section aria-label="Roteiro" className="flex min-w-0 flex-col gap-4">
+      <section aria-label="Roteiro" className="@container flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <div
             className="flex rounded-md border border-line-strong p-0.5"

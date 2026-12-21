@@ -39,7 +39,7 @@ export interface LibraryOption {
   name: string;
   subtitle: string;
   kind: 'npc' | 'monster';
-  /** Da sessão (anexado ou citado no roteiro/quadro): vem primeiro na lista. */
+  /** Da sessão (estrela, bloco do roteiro ou card no quadro): vem primeiro na lista. */
   featured: boolean;
   hitPoints: number | null;
   armorClass: number | null;
@@ -66,7 +66,7 @@ export interface GmTableContext {
   npcSheets: NpcSheet[];
   /** Bloco de cada registro básico da Biblioteca (id → estatísticas). */
   creatureStats: Record<string, unknown>;
-  /** Ids (Biblioteca ou ficha completa) anexados à sessão ou citados no roteiro/quadro. */
+  /** Ids (Biblioteca ou ficha completa) da sessão (estrela, bloco do roteiro ou card no quadro). */
   featured: string[];
   entities: SceneEntity[];
   encounter: Encounter | null;

@@ -354,6 +354,11 @@ const BOOK_TEXT_FIXES: readonly (readonly [RegExp, string])[] = [
   [/^Sul da Asia(?= ·)/g, 'Sul da Ásia'],
   [/^Sudeste da Asia(?= ·)/g, 'Sudeste da Ásia'],
   [/^Leste da Asia(?= ·)/g, 'Leste da Ásia'],
+  // Nomes de peças e estilos sem acento no exemplar.
+  [/\bArma a Dist[aâ]ncia\b/g, 'Arma à Distância'],
+  [/\bMicro Video\b/g, 'Micro Vídeo'],
+  [/\bBohemio\b/g, 'Boêmio'],
+  [/\bAsia Pop\b/g, 'Ásia Pop'],
 ];
 const LANGUAGES: Readonly<Record<string, string>> = {
   'Cantonese Chinese': 'Cantonês',

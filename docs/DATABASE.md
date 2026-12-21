@@ -373,7 +373,9 @@ quem gerencia a campanha); `list_orphan_media` considera as imagens dos quadros.
 
 Migração `20261027100000_campaign_boards.sql`: tabela `campaign_boards` (quadros livres do
 mestre; `items` é a lista JSON de blocos, até 500 e 512 KB; `visible` mostra ao grupo, só leitura;
-`version` impede que duas abas sobrescrevam uma à outra). Só o mestre cria, altera e apaga.
+`version` impede que duas abas sobrescrevam uma à outra). Só o mestre cria, altera e apaga. Um item
+`character` guarda `creatureId` ou `characterId`: é por ele, pelos blocos de personagem do roteiro e por
+`session_cast` que o elenco da sessão se forma (`listSessionCastReferences`).
 
 Migração `20261026140000_creation_questions.sql`: `campaigns.creation_questions` (até 20
 perguntas do mestre, cada uma com até 300 caracteres) e a tabela `character_answers` (respostas do
@@ -428,6 +430,11 @@ Migração `20261021100000_creature_size.sql` (+ `20261021100100_creature_size_g
 `creatures.size` (`tiny`…`gargantuan`, padrão `medium`), lido pela grade da sessão; o bloco do
 mestre nasce com o porte e, no D&D, mudar `stats.size` atualiza `creatures.size` (gatilho
 `creature_gm_data_sync_size`).
+
+Migração `20261223100000_gm_dice_key_scopes.sql`: `campaign_members.dice_id` (dado salvo que o mestre usa
+naquela campanha; `null` é o padrão do perfil, e apagar o dado volta a ele) com a RPC
+`set_my_campaign_dice(campaign, dice)`, só para mestre e só com dado próprio; e a RPC
+`add_api_key_scopes(key, scopes)`, que soma permissões a uma chave ativa do dono, nunca pela própria chave.
 
 Migração `20261020180000_dice_color_per_session.sql`: gatilho `sessions_reset_dice_colors` apaga
 `campaign_members.dice_color` da campanha quando uma sessão começa ou termina.

@@ -15,6 +15,7 @@ export interface BoardSummary {
 
 export interface Board extends BoardSummary {
   campaignId: string;
+  sessionId: string | null;
   items: unknown[];
   version: number;
 }
@@ -52,7 +53,7 @@ export async function listBoardsWithItems(
 export async function getBoard(client: CodexveilClient, boardId: string): Promise<Board | null> {
   const { data, error } = await client
     .from('campaign_boards')
-    .select('id, campaign_id, title, items, version, updated_at')
+    .select('id, campaign_id, session_id, title, items, version, updated_at')
     .eq('id', boardId)
     .maybeSingle();
   if (error) throw toAppError(error);
@@ -60,6 +61,7 @@ export async function getBoard(client: CodexveilClient, boardId: string): Promis
   return {
     id: data.id,
     campaignId: data.campaign_id,
+    sessionId: data.session_id,
     title: data.title,
     items: Array.isArray(data.items) ? data.items : [],
     version: data.version,

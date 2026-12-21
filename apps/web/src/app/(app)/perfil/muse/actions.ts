@@ -1,6 +1,6 @@
 'use server';
 
-import { API_SCOPES, createApiKey, revokeApiKey } from '@codexveil/database';
+import { addApiKeyScopes, API_SCOPES, createApiKey, revokeApiKey, type ApiScope } from '@codexveil/database';
 import { uuidSchema } from '@codexveil/validation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -41,6 +41,24 @@ export async function createMuseKeyAction(input: unknown): Promise<CreateKeyResu
     });
     revalidatePath(routes.muse);
     return { ok: true, ...created };
+  } catch (error) {
+    return { ok: false, message: failureMessage(error) };
+  }
+}
+
+/** Soma permissões a uma chave ativa: o Muse continua com a mesma chave, sem reconectar. */
+export async function addMuseKeyScopesAction(
+  id: string,
+  scopes: unknown,
+): Promise<{ ok: true; scopes: ApiScope[] } | { ok: false; message: string }> {
+  await requireSessionUser(routes.muse);
+  const wanted = z.array(z.enum(API_SCOPES)).min(1).safeParse(scopes);
+  if (!uuidSchema.safeParse(id).success || !wanted.success)
+    return { ok: false, message: 'Permissão inválida.' };
+  try {
+    const all = await addApiKeyScopes(await createSupabaseServerClient(), id, wanted.data);
+    revalidatePath(routes.muse);
+    return { ok: true, scopes: all };
   } catch (error) {
     return { ok: false, message: failureMessage(error) };
   }

@@ -2,7 +2,7 @@
 
 import {
   getSessionCast,
-  listSessionMentions,
+  listSessionCastReferences,
   setSessionCastMember,
   type SessionCast,
 } from '@codexveil/database';
@@ -26,7 +26,7 @@ const EMPTY: SessionCast = { creatureIds: [], characterIds: [] };
 
 /**
  * NPCs e monstros para pôr no mapa. Por padrão mostra só os da sessão: os separados à mão (estrela)
- * e os citados no roteiro ou no quadro dela, que entram sozinhos. "Todos" abre a biblioteca inteira, com busca pelo nome.
+ * e os que têm card no quadro ou bloco no roteiro dela. "Todos" abre a biblioteca inteira, com busca pelo nome.
  */
 export function MobPicker({
   campaignId,
@@ -41,7 +41,7 @@ export function MobPicker({
 }) {
   const { toast } = useToast();
   const [cast, setCast] = useState<SessionCast>(EMPTY);
-  const [mentioned, setMentioned] = useState<string[]>([]);
+  const [referenced, setReferenced] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState('');
@@ -51,22 +51,21 @@ export function MobPicker({
     const client = getSupabaseBrowserClient();
     Promise.all([
       getSessionCast(client, sessionId),
-      listSessionMentions(client, sessionId, mobs).catch(() => []),
+      listSessionCastReferences(client, sessionId).catch(() => ({ script: [], board: [] })),
     ])
-      .then(([value, cited]) => {
+      .then(([value, references]) => {
+        const placed = [...references.script, ...references.board];
         if (!alive) return;
         setCast(value);
-        setMentioned(cited);
+        setReferenced(placed);
         // Sessão sem elenco ainda: começa mostrando todos.
-        setShowAll(value.creatureIds.length + value.characterIds.length + cited.length === 0);
+        setShowAll(value.creatureIds.length + value.characterIds.length + placed.length === 0);
       })
       .catch(() => alive && setShowAll(true))
       .finally(() => alive && setLoaded(true));
     return () => {
       alive = false;
     };
-    // A lista de NPCs muda de referência a cada render do mapa; os citados são relidos ao abrir.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
   const inCast = (mob: MobEntry) =>
@@ -74,7 +73,7 @@ export function MobPicker({
 
   const shown = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('pt-BR');
-    const inSession = (mob: MobEntry) => inCast(mob) || mentioned.includes(mob.id);
+    const inSession = (mob: MobEntry) => inCast(mob) || referenced.includes(mob.id);
     return mobs
       .filter(
         (mob) =>
@@ -83,7 +82,7 @@ export function MobPicker({
       )
       .sort((a, b) => Number(inSession(b)) - Number(inSession(a)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mobs, query, showAll, cast, mentioned]);
+  }, [mobs, query, showAll, cast, referenced]);
 
   const toggleCast = async (mob: MobEntry) => {
     const included = !inCast(mob);
@@ -166,7 +165,7 @@ export function MobPicker({
         <p className="text-xs text-fg-muted">
           {query.trim()
             ? 'Nada encontrado.'
-            : 'Ninguém citado no roteiro nem separado para esta sessão. Em “Todos”, marque a estrela dos que vão aparecer.'}
+            : 'Ninguém nesta sessão ainda. Ponha um card de personagem no Quadro ou marque a estrela em “Todos”.'}
         </p>
       ) : null}
       <p className="text-xs text-fg-muted">
@@ -205,8 +204,8 @@ export function MobPicker({
                   {mob.kind === 'character' ? (
                     <span className="ml-1 text-xs text-fg-muted">(ficha completa)</span>
                   ) : null}
-                  {!starred && mentioned.includes(mob.id) ? (
-                    <span className="ml-1 text-xs text-fg-accent">citado na sessão</span>
+                  {!starred && referenced.includes(mob.id) ? (
+                    <span className="ml-1 text-xs text-fg-accent">no quadro ou roteiro</span>
                   ) : null}
                 </span>
                 <Plus className="h-3.5 w-3.5 shrink-0 text-fg-muted" aria-hidden="true" />

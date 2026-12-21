@@ -43,6 +43,7 @@ import {
   listSessionTranscript,
   listSessions,
   publishSession,
+  releaseBoardItem,
   releaseNpcSheet,
   reorderSessionBlocks,
   revokeCampaignInvite,
@@ -83,12 +84,18 @@ import {
   uuidSchema,
 } from '@codexveil/validation';
 import { z } from 'zod';
-import { parseBoardItems } from '@/components/boards/board-items';
+import {
+  boardReleaseFields,
+  parseBoardItems,
+  personIdOf,
+  type BoardItem,
+} from '@/components/boards/board-items';
+import { loadCampaignPeople, type CampaignPerson } from '@/lib/campaign-people';
 import { createCharacterFromApi } from '@/lib/api/characters';
 import { sweepVideoTrash } from '@/lib/videos';
 import { linkCharacterToCampaign, unlinkCharacter, type LinkResult } from '@/lib/character-link';
 import { siteUrl } from '@/lib/env';
-import type { ApiContext } from './auth';
+import { requireScope, type ApiContext } from './auth';
 import {
   hideFromPlayers,
   keepHiddenNumbers,
@@ -590,12 +597,141 @@ function boardItemsFrom(raw: unknown) {
       return typeof itemId !== 'string' || !kept.has(itemId);
     });
     throw invalid(
-      `O item ${index} do quadro não segue o formato da tela (note, text, speech, frame, image ou arrow entre itens que existem; "buttons" só com destino válido). Veja docs/API.md.`,
+      `O item ${index} do quadro não segue o formato da tela (note, text, speech, character, frame, image ou arrow entre itens que existem; "character" pede "creatureId" ou "characterId"; "buttons" só com destino válido). Veja docs/API.md.`,
       `itens.${index}`,
     );
   }
   return items;
 }
+
+/** NPCs e inimigos da campanha por id, para conferir e descrever cards e falas do quadro. */
+async function boardPeople(call: ApiCall, campaignId: string) {
+  const campaign = await campaignOf(call, campaignId);
+  const people = await loadCampaignPeople(call.context.client, campaign, { images: false });
+  return new Map(people.map((person) => [person.id, person]));
+}
+
+/** Personagem de card ou de fala precisa ser da campanha do quadro. */
+async function checkBoardPeople(
+  call: ApiCall,
+  campaignId: string,
+  items: readonly BoardItem[],
+) {
+  if (!items.some((item) => personIdOf(item))) return;
+  const people = await boardPeople(call, campaignId);
+  items.forEach((item, index) => {
+    const personId = personIdOf(item);
+    if (!personId || people.has(personId)) return;
+    // Card de quem foi apagado da Biblioteca: o nome guardado mantém o quadro editável.
+    if (item.type === 'character' && item.name) return;
+    throw invalid(
+      `O item ${index} aponta para um personagem que não está na Biblioteca desta campanha.`,
+      `itens.${index}`,
+    );
+  });
+}
+
+/** O quadro como a API devolve: cada card ou fala ligada traz `personagem` (só leitura). */
+async function boardView(call: ApiCall, boardId: string) {
+  const board = await getBoard(call.context.client, boardId);
+  if (!board) throw notFound('o quadro');
+  const items = parseBoardItems(board.items);
+  const people = items.some((item) => personIdOf(item))
+    ? await boardPeople(call, board.campaignId)
+    : new Map<string, CampaignPerson>();
+  return {
+    ...board,
+    items: items.map((item) => {
+      const personId = personIdOf(item);
+      if (!personId) return item;
+      const person = people.get(personId);
+      return {
+        ...item,
+        personagem: person
+          ? { id: person.id, nome: person.name, tipo: person.npcKind, liberado: person.released }
+          : null,
+      };
+    }),
+  };
+}
+
+/** Item liberável de um quadro que o dono da chave mestra. */
+async function boardItemOf(call: ApiCall) {
+  const { client } = call.context;
+  const board = await getBoard(client, id(call));
+  if (!board) throw notFound('o quadro');
+  const campaign = await campaignOf(call, board.campaignId);
+  if (!isGm(campaign))
+    throw new ApiError(403, 'sem_permissao', 'Só o mestre libera itens do quadro.');
+  const items = parseBoardItems(board.items);
+  const item = items.find((entry) => entry.id === call.params.item);
+  if (!item) throw notFound('este item no quadro');
+  if (item.type === 'arrow' || item.type === 'frame')
+    throw invalid('Setas e molduras não são liberadas aos jogadores.');
+  const person =
+    item.type === 'character'
+      ? (await boardPeople(call, campaign.id)).get(personIdOf(item) ?? '')
+      : undefined;
+  if (item.type === 'character') {
+    requireScope(call.context, 'biblioteca');
+    if (!person) throw notFound('o personagem deste card na Biblioteca');
+  }
+  return { client, board, campaign, items, item, person };
+}
+
+route({
+  method: 'POST',
+  path: 'quadros/:id/itens/:item/liberar',
+  scope: 'sessoes',
+  audit: { action: 'quadro.liberar_item', target: 'quadro' },
+  handler: async (call) => {
+    const { client, board, campaign, items, item, person } = await boardItemOf(call);
+    if (item.type === 'character' && person) {
+      const creatureId = person.publicCardId
+        ? (await setCreatureVisibility(client, person.publicCardId, 'members'), person.publicCardId)
+        : await releaseNpcSheet(client, campaign.id, {
+            characterId: person.id,
+            name: person.name,
+            subtitle: '',
+            kind: person.npcKind,
+          });
+      return ok({ item_id: item.id, liberado: true, npc_id: creatureId }, 200, board.id);
+    }
+    // Nada no quadro é marcado para os jogadores: a chave confirma, como a tela pergunta.
+    if (bodyObject(call.body ?? {}).confirmar !== true)
+      throw invalid(
+        'O quadro é só do mestre. Para liberar este item mesmo assim, mande `"confirmar": true`.',
+        'confirmar',
+      );
+    const handoutId = await releaseBoardItem(client, campaign.id, {
+      handoutId: item.handoutId,
+      ...boardReleaseFields(item, items),
+      imagePath: item.type === 'image' ? item.path : null,
+    });
+    if (handoutId !== item.handoutId)
+      await saveBoardItems(
+        client,
+        board.id,
+        items.map((entry) => (entry.id === item.id ? { ...entry, handoutId } : entry)),
+        board.version,
+      );
+    return ok({ item_id: item.id, liberado: true, revelacao_id: handoutId }, 200, board.id);
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'quadros/:id/itens/:item/ocultar',
+  scope: 'sessoes',
+  audit: { action: 'quadro.ocultar_item', target: 'quadro' },
+  handler: async (call) => {
+    const { client, board, item, person } = await boardItemOf(call);
+    if (person) {
+      if (person.publicCardId) await setCreatureVisibility(client, person.publicCardId, 'gm');
+    } else if (item.handoutId) await setCampaignHandoutRevealed(client, item.handoutId, false);
+    return ok({ item_id: item.id, liberado: false }, 200, board.id);
+  },
+});
 
 route({
   method: 'GET',
@@ -622,12 +758,13 @@ route({
       body,
     );
     const items = body.itens === undefined ? [] : boardItemsFrom(body.itens);
+    await checkBoardPeople(call, session.campaignId, items);
     const boardId = await createBoard(call.context.client, session.campaignId, session.id, titulo);
     if (items.length) {
       const board = await getBoard(call.context.client, boardId);
       await saveBoardItems(call.context.client, boardId, items, board?.version ?? 0);
     }
-    return ok(await getBoard(call.context.client, boardId), 201, boardId);
+    return ok(await boardView(call, boardId), 201, boardId);
   },
 });
 
@@ -636,9 +773,7 @@ route({
   path: 'quadros/:id',
   scope: 'ler',
   handler: async (call) => {
-    const board = await getBoard(call.context.client, id(call));
-    if (!board) throw notFound('o quadro');
-    return ok({ ...board, items: parseBoardItems(board.items) });
+    return ok(await boardView(call, id(call)));
   },
 });
 
@@ -652,14 +787,14 @@ route({
     if (!board) throw notFound('o quadro');
     const body = bodyObject(call.body);
     const version = parseWith(versionSchema, body.versao);
+    const items = body.itens === undefined ? null : boardItemsFrom(body.itens);
+    if (items) await checkBoardPeople(call, board.campaignId, items);
     if (body.titulo !== undefined) {
       const { titulo } = parseWith(z.object({ titulo: z.string().trim().min(1).max(120) }), body);
       await updateBoard(call.context.client, board.id, { title: titulo });
     }
-    if (body.itens !== undefined)
-      await saveBoardItems(call.context.client, board.id, boardItemsFrom(body.itens), version);
-    const saved = await getBoard(call.context.client, board.id);
-    return ok(saved ? { ...saved, items: parseBoardItems(saved.items) } : null);
+    if (items) await saveBoardItems(call.context.client, board.id, items, version);
+    return ok(await boardView(call, board.id));
   },
 });
 

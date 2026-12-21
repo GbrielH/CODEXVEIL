@@ -43,6 +43,10 @@ Regras da chave:
 | `personagens` | Criar ficha completa (mesma validação do assistente), editar e apagar os seus personagens.      | Criar personagem para outra conta.        |
 | `imagens`     | Enviar imagens (retratos, capas, tokens, fundo de mapa, quadro e roteiro) e pôr no lugar certo. | Enviar para o que você não edita na tela. |
 
+**Permissão que faltou:** em Perfil → Conectar o Muse → Suas chaves → **Adicionar permissão**, o dono soma
+permissões a uma chave ativa. A chave é a mesma e vale na chamada seguinte, sem reconectar. Tirar permissão
+continua sendo revogar. A própria chave não consegue se dar permissão.
+
 Papel na campanha vale como na tela: onde o dono da chave é **jogador**, a chave age como jogador
 (não libera conteúdo, não vê roteiro só do mestre nem segredo do mestre, não vê a Humanidade de
 ninguém, nem a do próprio personagem); onde é **mestre**, age como mestre.
@@ -129,30 +133,34 @@ Sistemas (`systemId` / `sistema`): `dnd5e`, `tormenta20`, `assimilacao`, `triang
 
 ### Sessões, roteiro e quadros
 
-| Método | Caminho                      | Permissão | Corpo / observação                                                               |
-| ------ | ---------------------------- | --------- | -------------------------------------------------------------------------------- |
-| GET    | `/campanhas/:id/sessoes`     | ler       |                                                                                  |
-| POST   | `/campanhas/:id/sessoes`     | sessoes   | `{ title, scheduledAt?, isPublished?, mode?, physicalDice? }`                    |
-| GET    | `/sessoes/:id`               | ler       |                                                                                  |
-| PATCH  | `/sessoes/:id`               | sessoes   | `{ versao, title?, scheduledAt?, isPublished?, mode?, physicalDice?, recap? }`   |
-| DELETE | `/sessoes/:id`               | sessoes   |                                                                                  |
-| GET    | `/sessoes/:id/roteiro`       | ler       | Blocos na ordem. Jogador só recebe os liberados.                                 |
-| POST   | `/sessoes/:id/roteiro`       | sessoes   | `{ content, visibility?: "gm"\|"members", revealable?, position? }` (ver abaixo) |
-| PATCH  | `/roteiro/:id`               | sessoes   | `{ content?, visibility?, revealable?, position?, confirmar_nao_marcados? }`     |
-| DELETE | `/roteiro/:id`               | sessoes   |                                                                                  |
-| PUT    | `/sessoes/:id/roteiro/ordem` | sessoes   | `{ ids: [todos os blocos, na nova ordem] }`                                      |
-| POST   | `/sessoes/:id/liberar`       | sessoes   | `{ blocos: [ids], confirmar_nao_marcados? }` (em lote ou um só)                  |
-| POST   | `/sessoes/:id/ocultar`       | sessoes   | `{ blocos: [ids] }`                                                              |
-| GET    | `/sessoes/:id/quadros`       | ler       |                                                                                  |
-| POST   | `/sessoes/:id/quadros`       | sessoes   | `{ titulo, itens? }`                                                             |
-| GET    | `/quadros/:id`               | ler       |                                                                                  |
-| PUT    | `/quadros/:id`               | sessoes   | `{ versao, titulo?, itens? }` (a lista inteira)                                  |
-| DELETE | `/quadros/:id`               | sessoes   |                                                                                  |
+| Método | Caminho                            | Permissão | Corpo / observação                                                               |
+| ------ | ---------------------------------- | --------- | -------------------------------------------------------------------------------- |
+| GET    | `/campanhas/:id/sessoes`           | ler       |                                                                                  |
+| POST   | `/campanhas/:id/sessoes`           | sessoes   | `{ title, scheduledAt?, isPublished?, mode?, physicalDice? }`                    |
+| GET    | `/sessoes/:id`                     | ler       |                                                                                  |
+| PATCH  | `/sessoes/:id`                     | sessoes   | `{ versao, title?, scheduledAt?, isPublished?, mode?, physicalDice?, recap? }`   |
+| DELETE | `/sessoes/:id`                     | sessoes   |                                                                                  |
+| GET    | `/sessoes/:id/roteiro`             | ler       | Blocos na ordem. Jogador só recebe os liberados.                                 |
+| POST   | `/sessoes/:id/roteiro`             | sessoes   | `{ content, visibility?: "gm"\|"members", revealable?, position? }` (ver abaixo) |
+| PATCH  | `/roteiro/:id`                     | sessoes   | `{ content?, visibility?, revealable?, position?, confirmar_nao_marcados? }`     |
+| DELETE | `/roteiro/:id`                     | sessoes   |                                                                                  |
+| PUT    | `/sessoes/:id/roteiro/ordem`       | sessoes   | `{ ids: [todos os blocos, na nova ordem] }`                                      |
+| POST   | `/sessoes/:id/liberar`             | sessoes   | `{ blocos: [ids], confirmar_nao_marcados? }` (em lote ou um só)                  |
+| POST   | `/sessoes/:id/ocultar`             | sessoes   | `{ blocos: [ids] }`                                                              |
+| GET    | `/sessoes/:id/quadros`             | ler       |                                                                                  |
+| POST   | `/sessoes/:id/quadros`             | sessoes   | `{ titulo, itens? }`                                                             |
+| GET    | `/quadros/:id`                     | ler       |                                                                                  |
+| PUT    | `/quadros/:id`                     | sessoes   | `{ versao, titulo?, itens? }` (a lista inteira)                                  |
+| DELETE | `/quadros/:id`                     | sessoes   |                                                                                  |
+| POST   | `/quadros/:id/itens/:item/liberar` | sessoes   | `{ confirmar?: true }` (ver abaixo)                                              |
+| POST   | `/quadros/:id/itens/:item/ocultar` | sessoes   | Esconde de novo dos jogadores.                                                   |
 
 **Blocos do roteiro** (`content`), os mesmos da tela: `paragraph`, `heading`, `subheading`,
 `callout`, `gm_note`, `image`, `divider`, `list`, `checklist`, `npc_ref`, `monster_ref`,
 `character_ref`, `content_ref`, `check`, `speech`. Exemplo: `{ "type": "paragraph", "data": { "text": "..." } }`.
 `visibility: "gm"` é "só mestre"; `"members"` é "para jogadores". `gm_note` nunca vai para jogadores.
+
+**Elenco:** só entra quem o mestre põe de propósito. Citar o nome num texto deixou de contar (o campo `citado` saiu).
 
 **Liberar trecho não marcado:** como no painel da tela, liberar um bloco que não está marcado
 "Para liberar na mesa" (`revealable: false`) exige `"confirmar_nao_marcados": true`; sem ele, a API
@@ -185,13 +193,45 @@ também tiver `biblioteca`.
     "color": "slate",
     "title": "Ato 1"
   },
-  { "id": "d", "type": "arrow", "from": "a", "to": "b" }
+  { "id": "d", "type": "arrow", "from": "a", "to": "b" },
+  {
+    "id": "e",
+    "type": "character",
+    "x": 0,
+    "y": 260,
+    "w": 260,
+    "h": 96,
+    "name": "Kuroda",
+    "characterId": "<id da ficha>",
+    "locked": true
+  }
 ]
 ```
 
 Cores: `amber`, `violet`, `sky`, `emerald`, `rose`, `slate`. Tamanho mínimo 60. Itens `image` usam
 um caminho de imagem já enviado (pela tela ou por `POST /imagens` com `uso: quadro`). Item fora do formato é recusado (422, `campo: itens.N`).
-O quadro é do mestre: a tela não libera itens do quadro para os jogadores, e a API também não.
+O quadro é só do mestre: jogador nenhum lê o quadro, só o que for liberado dele.
+
+**Card de personagem** (`character`): `characterId` (NPC de ficha completa) ou `creatureId` (NPC ou inimigo
+básico), sempre da Biblioteca da mesma campanha, mais `name`, o nome guardado para o caso de a ficha
+sumir. O card põe o personagem no elenco da sessão. Escrever o nome dele num texto não põe mais.
+
+**Quem fala** (`speech`): os mesmos `characterId` ou `creatureId`, opcionais, ligam o balão a um
+personagem. A foto e o vínculo são só do mestre; o jogador recebe `speaker` e `text`.
+
+**Bloqueio:** `"locked": true` prende o item no lugar na tela (arrastar por cima move o quadro). Omita para soltar.
+
+Ao ler um quadro, cards e falas ligadas trazem `personagem: { id, nome, tipo, liberado }` (ou `null` se a
+ficha não existe mais). É só leitura: pode devolver no `PUT` que é ignorado.
+
+**Liberar um item:** `POST /quadros/:id/itens/:item/liberar`.
+
+- `character`: o personagem aparece na Biblioteca dos jogadores (a chave precisa também de `biblioteca`).
+  Resposta: `{ item_id, liberado, npc_id }`.
+- `note`, `text`, `speech`, `image`: vira uma Revelação para todos. Como nada no quadro é marcado para os
+  jogadores, exige `"confirmar": true`. Resposta: `{ item_id, liberado, revelacao_id }`; a primeira vez
+  soma 1 à `versao` do quadro.
+- `frame` e `arrow` não são liberáveis (422).
 
 **Balão de fala** (`speech`), no roteiro e no quadro: `{ "type": "speech", "data": { "speaker": "Rocco",
 "text": "Paga ou corre.", "color": "rose" } }`. No quadro, os mesmos campos vão no próprio item, com `x`,
@@ -199,13 +239,13 @@ O quadro é do mestre: a tela não libera itens do quadro para os jogadores, e a
 
 **Botões de ramificação e elenco** (só o mestre vê; o jogador nunca recebe):
 
-| Método | Caminho                     | Permissão | Corpo / observação                                                       |
-| ------ | --------------------------- | --------- | ------------------------------------------------------------------------ |
-| GET    | `/roteiro/:id/ramificacoes` | ler       | Botões do bloco, com `bloco_id` ou `quadro_id` e `cartao_id` do destino. |
-| PUT    | `/roteiro/:id/ramificacoes` | sessoes   | `{ botoes: [{ rotulo, destino }] }` (a lista inteira)                    |
-| DELETE | `/roteiro/:id/ramificacoes` | sessoes   | Tira todos os botões.                                                    |
-| GET    | `/sessoes/:id/elenco`       | ler       | NPCs e inimigos da sessão: `anexado` (à mão) e `citado` (no texto).      |
-| PUT    | `/sessoes/:id/elenco`       | sessoes   | `{ npc_id ou personagem_id, incluir?: true }`                            |
+| Método | Caminho                     | Permissão | Corpo / observação                                                                                       |
+| ------ | --------------------------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| GET    | `/roteiro/:id/ramificacoes` | ler       | Botões do bloco, com `bloco_id` ou `quadro_id` e `cartao_id` do destino.                                 |
+| PUT    | `/roteiro/:id/ramificacoes` | sessoes   | `{ botoes: [{ rotulo, destino }] }` (a lista inteira)                                                    |
+| DELETE | `/roteiro/:id/ramificacoes` | sessoes   | Tira todos os botões.                                                                                    |
+| GET    | `/sessoes/:id/elenco`       | ler       | Quem está na sessão: `anexado` (estrela à mão), `no_roteiro` (bloco de personagem) e `no_quadro` (card). |
+| PUT    | `/sessoes/:id/elenco`       | sessoes   | `{ npc_id ou personagem_id, incluir?: true }`                                                            |
 
 `destino` é `bloco:<id do bloco>` ou `quadro:<id do quadro>:<id do cartão>`. No quadro, os botões vão no
 campo `buttons` do cartão: `[{ "id": "b1", "label": "Se atirarem", "target": "bloco:..." }]`.

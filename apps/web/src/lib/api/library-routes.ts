@@ -17,7 +17,7 @@ import {
   listCreatures,
   listLibraryFolders,
   listSessionBlocks,
-  listSessionMentions,
+  listSessionCastReferences,
   removeLibraryEntry,
   saveBlockBranches,
   saveCharacterSheet,
@@ -503,8 +503,9 @@ async function gmSession(call: ApiCall) {
 
 async function castView(call: ApiCall, session: { id: string; campaignId: string }) {
   const { client } = call.context;
-  const [cast, creatures, sheets] = await Promise.all([
+  const [cast, references, creatures, sheets] = await Promise.all([
     getSessionCast(client, session.id),
+    listSessionCastReferences(client, session.id),
     listCreatures(client, session.campaignId),
     listCampaignNpcSheets(client, session.campaignId),
   ]);
@@ -512,16 +513,18 @@ async function castView(call: ApiCall, session: { id: string; campaignId: string
     ...creatures.map((npc) => ({ id: npc.id, name: npc.name, kind: npc.kind, full: false })),
     ...sheets.map((npc) => ({ id: npc.id, name: npc.name, kind: npc.npcKind, full: true })),
   ];
-  const mentioned = new Set(await listSessionMentions(client, session.id, everyone));
+  const inScript = new Set(references.script);
+  const onBoard = new Set(references.board);
   const attached = new Set([...cast.creatureIds, ...cast.characterIds]);
   return everyone
-    .filter((entry) => attached.has(entry.id) || mentioned.has(entry.id))
+    .filter((entry) => attached.has(entry.id) || inScript.has(entry.id) || onBoard.has(entry.id))
     .map((entry) => ({
       ...(entry.full ? { personagem_id: entry.id } : { npc_id: entry.id }),
       nome: entry.name,
       tipo: entry.kind,
       anexado: attached.has(entry.id),
-      citado: mentioned.has(entry.id),
+      no_roteiro: inScript.has(entry.id),
+      no_quadro: onBoard.has(entry.id),
     }));
 }
 

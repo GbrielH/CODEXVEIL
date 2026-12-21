@@ -152,6 +152,26 @@ export async function getApiKey(
   return data ? toKey(data) : null;
 }
 
+/**
+ * Soma permissões a uma chave ativa, sem trocar a chave: quem já conectou não refaz nada e a
+ * permissão vale na próxima chamada. Tirar permissão continua sendo revogar.
+ */
+export async function addApiKeyScopes(
+  client: CodexveilClient,
+  id: string,
+  scopes: readonly ApiScope[],
+): Promise<ApiScope[]> {
+  const { data, error } = await client.rpc('add_api_key_scopes', {
+    p_key_id: id,
+    p_scopes: [...scopes],
+  });
+  if (error?.code === '22023') throw new AppError('validation', error.message);
+  if (error) throw toAppError(error);
+  return ((data ?? []) as string[]).filter((scope): scope is ApiScope =>
+    (API_SCOPES as readonly string[]).includes(scope),
+  );
+}
+
 /** Revoga na hora: a próxima chamada com esta chave já falha. */
 export async function revokeApiKey(client: CodexveilClient, id: string): Promise<void> {
   const { data, error } = await client

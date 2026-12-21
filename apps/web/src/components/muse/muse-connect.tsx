@@ -4,7 +4,11 @@ import type { ApiAuditEntry, ApiKeySummary, ApiScope } from '@codexveil/database
 import { KeyRound, ListChecks, PlugZap, ShieldCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { createMuseKeyAction, revokeMuseKeyAction } from '@/app/(app)/perfil/muse/actions';
+import {
+  addMuseKeyScopesAction,
+  createMuseKeyAction,
+  revokeMuseKeyAction,
+} from '@/app/(app)/perfil/muse/actions';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -54,9 +58,10 @@ const SCOPES: { id: ApiScope; label: string; can: string; cannot: string }[] = [
   },
   {
     id: 'imagens',
-    label: 'Enviar imagens',
+    label: 'Imagens (enviar)',
     can: 'Capas, retratos, NPCs, tokens, fundos de mapa e imagens de quadro e roteiro (PNG, JPEG ou WebP, até 2 MB).',
-    cannot: 'Só põe imagem onde você poderia pôr, e cada uso pede também a permissão daquele conteúdo.',
+    cannot:
+      'Sem ela marcada, o Muse cria tudo sem figura nenhuma. Só põe imagem onde você poderia pôr, e cada uso pede também a permissão daquele conteúdo.',
   },
 ];
 const SCOPE_LABEL = Object.fromEntries(SCOPES.map((scope) => [scope.id, scope.label])) as Record<
@@ -94,6 +99,83 @@ function keyStatus(key: ApiKeySummary): { label: string; tone: 'success' | 'dang
   return { label: 'Ativa', tone: 'success' };
 }
 
+/** Permissões que faltam numa chave ativa, para somar sem trocar a chave. */
+function AddScopes({
+  keyId,
+  current,
+  onAdded,
+}: {
+  keyId: string;
+  current: readonly ApiScope[];
+  onAdded: (scopes: ApiScope[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [wanted, setWanted] = useState<ApiScope[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const missing = SCOPES.filter((scope) => !current.includes(scope.id));
+  if (!missing.length) return null;
+  const noImages = !current.includes('imagens');
+  const show = () => {
+    setWanted(noImages ? ['imagens'] : []);
+    setError(null);
+    setOpen(true);
+  };
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    const result = await addMuseKeyScopesAction(keyId, wanted);
+    setBusy(false);
+    if (!result.ok) return setError(result.message);
+    onAdded(result.scopes);
+  };
+  return (
+    <div className="my-1 flex flex-col gap-2">
+      {noImages ? (
+        <p className="text-xs text-fg-secondary">
+          Esta chave <strong>não envia imagens</strong>. Some a permissão aqui: a chave continua a
+          mesma, sem reconectar o Muse.
+        </p>
+      ) : null}
+      {open ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+          {missing.map((scope) => (
+            <CheckboxField
+              key={scope.id}
+              id={`somar-${keyId}-${scope.id}`}
+              label={scope.label}
+              description={scope.can}
+              checked={wanted.includes(scope.id)}
+              onChange={(event) =>
+                setWanted((all) =>
+                  event.target.checked
+                    ? [...all, scope.id]
+                    : all.filter((entry) => entry !== scope.id),
+                )
+              }
+            />
+          ))}
+          {error ? <Alert tone="danger">{error}</Alert> : null}
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" loading={busy} disabled={!wanted.length} onClick={() => void save()}>
+              Somar à chave
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+              Cancelar
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <Button size="sm" variant="secondary" onClick={show}>
+            Adicionar permissão
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function MuseConnect({
   keys,
   audit,
@@ -118,12 +200,14 @@ export function MuseConnect({
   // O que acabou de acontecer aqui aparece na lista na hora; o servidor confirma em seguida.
   const [added, setAdded] = useState<ApiKeySummary[]>([]);
   const [revokedNow, setRevokedNow] = useState<Record<string, string>>({});
+  const [scopesNow, setScopesNow] = useState<Record<string, ApiScope[]>>({});
   const [usedNow, setUsedNow] = useState<Record<string, string>>({});
   const shownKeys = [
     ...added.filter((entry) => !keys.some((key) => key.id === entry.id)),
     ...keys,
   ].map((key) => ({
     ...key,
+    scopes: scopesNow[key.id] ?? key.scopes,
     revokedAt: key.revokedAt ?? revokedNow[key.id] ?? null,
     firstUsedAt: key.firstUsedAt ?? usedNow[key.id] ?? null,
     lastUsedAt: key.lastUsedAt ?? usedNow[key.id] ?? null,
@@ -305,6 +389,13 @@ export function MuseConnect({
                       />
                     ))}
                   </fieldset>
+                  {scopes.includes('imagens') ? null : (
+                    <Alert tone="warning" title="Sem a permissão de imagens">
+                      O Muse não vai conseguir enviar capa, retrato, token nem fundo de mapa. Marque{' '}
+                      <strong>Imagens (enviar)</strong> se quiser isso. Dá para somar depois, na
+                      lista de chaves, sem reconectar.
+                    </Alert>
+                  )}
                   <SelectField
                     id="muse-key-expiry"
                     label="Validade"
@@ -491,6 +582,17 @@ export function MuseConnect({
                     <dt className="text-fg-muted">Validade</dt>
                     <dd>{key.expiresAt ? formatDateTime(key.expiresAt) : 'Até revogar'}</dd>
                   </dl>
+                  {status.label === 'Ativa' ? (
+                    <AddScopes
+                      key={key.scopes.join()}
+                      keyId={key.id}
+                      current={key.scopes}
+                      onAdded={(next) => {
+                        setScopesNow((all) => ({ ...all, [key.id]: next }));
+                        router.refresh();
+                      }}
+                    />
+                  ) : null}
                   {status.label === 'Ativa' ? (
                     <ConfirmDialog
                       trigger={(open) => (

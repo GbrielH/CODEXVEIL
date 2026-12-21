@@ -47,6 +47,17 @@ export function sessionPath(campaignId: string, sessionId: string, section = '')
   return `/campanhas/${campaignId}/sessoes/${sessionId}${section}`;
 }
 
+/** Quadro de narração do mestre: `s` = sessão, `quadro` = quadro, `cartao` = bloco a centralizar. */
+export function boardPath(
+  campaignId: string,
+  query: { s?: string; quadro?: string; cartao?: string; painel?: string } = {},
+): string {
+  const search = new URLSearchParams(
+    Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1])),
+  ).toString();
+  return campaignPath(campaignId, `/quadro${search ? `?${search}` : ''}`);
+}
+
 /** Áreas que exigem sessão. */
 const privatePrefixes = ['/painel', '/perfil', '/comunidade', '/campanhas', '/personagens', '/convite', '/livros', '/call', '/festa', '/meus-dados', '/amigos'];
 

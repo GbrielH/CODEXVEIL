@@ -37,7 +37,7 @@ import { createT20Draft } from '@codexveil/rpg-systems/tormenta20';
 import { uuidSchema } from '@codexveil/validation';
 import { revalidatePath } from 'next/cache';
 import { failureMessage } from '@/lib/actions';
-import { campaignPath, characterPath, routes } from '@/lib/routes';
+import { boardPath, campaignPath, characterPath, routes } from '@/lib/routes';
 import { tomoActionSchema } from '@/lib/tomo-actions';
 
 /**
@@ -512,7 +512,7 @@ export async function executeTomoAction(
         return {
           ok: true,
           message: `Quadro criado na sessão ${target.number}.`,
-          href: `${campaignPath(campaign.id, `/sessoes/${target.id}/editar`)}?aba=quadro&quadro=${boardId}`,
+          href: boardPath(campaign.id, { s: target.id, quadro: boardId }),
         };
       }
       case 'editar_personagem': {

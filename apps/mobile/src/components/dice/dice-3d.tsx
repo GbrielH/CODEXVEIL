@@ -1,4 +1,4 @@
-import { signedMediaUrls } from '@codexveil/database';
+import { getMyCampaignDice, signedMediaUrls } from '@codexveil/database';
 import { diceLookSchema, preferencesSchema, type DiceLook } from '@codexveil/validation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
@@ -50,31 +50,42 @@ export function diceNotation(roll: ShownRoll): string | null {
 }
 
 /**
- * Aparência dos dados de quem rola: o dado vinculado ao personagem ou o padrão de "Meus dados".
+ * Aparência dos dados de quem rola: o dado vinculado ao personagem, o que o mestre escolheu nesta
+ * campanha ou o padrão de "Meus dados".
  */
-export async function loadDiceAppearance(characterId: string | null): Promise<DiceAppearance | null> {
+export async function loadDiceAppearance(
+  characterId: string | null,
+  campaignId: string | null,
+): Promise<DiceAppearance | null> {
   const client = getSupabase();
-  let look: DiceLook | null = null;
+  let diceId: string | null = null;
   if (characterId) {
     const { data: character } = await client
       .from('characters')
       .select('dice_id')
       .eq('id', characterId)
       .maybeSingle();
-    if (character?.dice_id) {
-      const { data: row } = await client
-        .from('user_dice')
-        .select('image_path, number_color, font, color')
-        .eq('id', character.dice_id)
-        .maybeSingle();
-      if (row)
-        look = diceLookSchema.parse({
-          image: row.image_path,
-          numberColor: row.number_color,
-          font: row.font,
-          color: row.color,
-        });
-    }
+    diceId = character?.dice_id ?? null;
+  }
+  if (!diceId && campaignId) {
+    const { data: auth } = await client.auth.getUser();
+    if (auth.user)
+      diceId = await getMyCampaignDice(client, campaignId, auth.user.id).catch(() => null);
+  }
+  let look: DiceLook | null = null;
+  if (diceId) {
+    const { data: row } = await client
+      .from('user_dice')
+      .select('image_path, number_color, font, color')
+      .eq('id', diceId)
+      .maybeSingle();
+    if (row)
+      look = diceLookSchema.parse({
+        image: row.image_path,
+        numberColor: row.number_color,
+        font: row.font,
+        color: row.color,
+      });
   }
   if (!look) {
     const { data: auth } = await client.auth.getUser();

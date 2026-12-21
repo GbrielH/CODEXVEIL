@@ -26,6 +26,13 @@ interface BoxBase {
   handoutId?: string;
   /** Botões que levam o mestre a outro cartão ("aceitaram" → R3). Não liberam nada. */
   buttons?: BranchButton[];
+  /** Preso no lugar: arrastar por cima move o quadro, não o bloco. */
+  locked?: true;
+}
+/** NPC ou inimigo da Biblioteca: ficha básica (`creatureId`) ou completa (`characterId`). */
+export interface PersonRef {
+  creatureId?: string;
+  characterId?: string;
 }
 export interface NoteItem extends BoxBase {
   type: 'note';
@@ -38,11 +45,17 @@ export interface TextItem extends BoxBase {
   size: 'sm' | 'md' | 'lg';
 }
 /** Fala de NPC, desenhada como balão: não se confunde com anotação do mestre. */
-export interface SpeechItem extends BoxBase {
+export interface SpeechItem extends BoxBase, PersonRef {
   type: 'speech';
   color: SpeechColor;
   speaker: string;
   text: string;
+}
+/** Card de um personagem: põe o NPC ou inimigo no elenco da sessão e libera dali. */
+export interface CharacterItem extends BoxBase, PersonRef {
+  type: 'character';
+  /** Nome guardado para quando a ficha não puder ser lida (apagada, de outro mestre). */
+  name: string;
 }
 export interface FrameItem extends BoxBase {
   type: 'frame';
@@ -60,7 +73,8 @@ export interface ArrowItem {
   from: string;
   to: string;
 }
-export type BoxItem = NoteItem | TextItem | SpeechItem | FrameItem | ImageItem;
+export type BoxItem =
+  NoteItem | TextItem | SpeechItem | CharacterItem | FrameItem | ImageItem;
 export type BoardItem = BoxItem | ArrowItem;
 
 export const MIN_SIZE = 60;
@@ -71,6 +85,21 @@ const num = (value: unknown, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.max(-100_000, Math.min(100_000, value)) : fallback;
 const str = (value: unknown, max = MAX_TEXT) => (typeof value === 'string' ? value.slice(0, max) : '');
 const color = (value: unknown): BoardColor => (BOARD_COLORS as readonly unknown[]).includes(value) ? (value as BoardColor) : 'amber';
+
+/** Id do personagem ligado ao bloco (card ou fala), ou `null`. */
+export const personIdOf = (item: BoardItem): string | null =>
+  item.type === 'character' || item.type === 'speech'
+    ? (item.creatureId ?? item.characterId ?? null)
+    : null;
+
+/** Só um dos dois vale; a ficha completa ganha. */
+function personRef(value: Record<string, unknown>): PersonRef {
+  if (typeof value.characterId === 'string' && UUID.test(value.characterId))
+    return { characterId: value.characterId };
+  if (typeof value.creatureId === 'string' && UUID.test(value.creatureId))
+    return { creatureId: value.creatureId };
+  return {};
+}
 
 /** Lê a lista gravada, descartando o que não for um bloco conhecido. */
 export function parseBoardItems(raw: unknown): BoardItem[] {
@@ -90,10 +119,15 @@ export function parseBoardItems(raw: unknown): BoardItem[] {
       h: Math.max(MIN_SIZE, num(value.h, 140)),
       ...(typeof value.handoutId === 'string' && UUID.test(value.handoutId) ? { handoutId: value.handoutId } : {}),
       ...(buttons.length ? { buttons } : {}),
+      ...(value.locked === true ? { locked: true as const } : {}),
     };
     if (value.type === 'note') items.push({ ...box, type: 'note', color: color(value.color), text: str(value.text) });
     else if (value.type === 'speech')
-      items.push({ ...box, type: 'speech', color: color(value.color), speaker: str(value.speaker, 120), text: str(value.text) });
+      items.push({ ...box, type: 'speech', color: color(value.color), speaker: str(value.speaker, 120), text: str(value.text), ...personRef(value) });
+    else if (value.type === 'character') {
+      const ref = personRef(value);
+      if (ref.creatureId || ref.characterId) items.push({ ...box, type: 'character', name: str(value.name, 120), ...ref });
+    }
     else if (value.type === 'text')
       items.push({ ...box, type: 'text', text: str(value.text), size: value.size === 'sm' || value.size === 'lg' ? value.size : 'md' });
     else if (value.type === 'frame') items.push({ ...box, type: 'frame', color: color(value.color), title: str(value.title, 120) });
@@ -122,6 +156,7 @@ export function edgePoint(box: BoxBase, toward: { x: number; y: number }) {
 export function boardItemLabel(item: BoxItem): string {
   if (item.type === 'frame') return `Moldura: ${item.title || 'sem título'}`;
   if (item.type === 'image') return 'Imagem';
+  if (item.type === 'character') return `Personagem: ${item.name || 'sem nome'}`;
   if (item.type === 'speech')
     return `Fala de ${item.speaker || 'NPC'}: ${item.text || 'sem texto'}`;
   const line = item.text.split('\n').find((entry) => entry.trim());
@@ -150,6 +185,7 @@ export function boardReleaseFields(item: BoxItem, items: readonly BoardItem[]): 
       speechColor: item.color,
     };
   if (item.type === 'frame') return { title: clip(item.title) || 'Moldura', body: '' };
+  if (item.type === 'character') return { title: item.name || 'Personagem', body: '' };
   const cx = item.x + item.w / 2;
   const cy = item.y + item.h / 2;
   const frame = items.find(

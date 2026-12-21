@@ -12,31 +12,34 @@ export interface SessionPerson {
   href: string;
 }
 
-/** Só para o mestre: quem está na sessão (citado no roteiro ou no quadro, ou anexado à mão). */
+/** Só para o mestre: quem está na sessão (card no quadro, bloco do roteiro ou estrela à mão). */
 export function SessionPeople({
   people,
-  libraryHref,
+  boardHref,
+  narrow = false,
 }: {
   people: readonly SessionPerson[];
-  libraryHref: string;
+  boardHref: string;
+  /** Num painel estreito: uma coluna só. */
+  narrow?: boolean;
 }) {
   return (
     <Card>
       <CardHeader
         icon={<Star className="h-5 w-5" aria-hidden="true" />}
         title="NPCs e inimigos desta sessão"
-        description="Entram sozinhos quando o nome aparece no roteiro ou no quadro da sessão. Para anexar à mão, marque a estrela ao lado do nome em Jogo → Mapa → NPCs e monstros → Todos."
+        description="Só você vê esta lista. Entra quem você põe como card no Quadro, como bloco de personagem no roteiro ou com a estrela em Jogo → Mapa → NPCs e monstros."
       />
       {people.length === 0 ? (
         <p className="text-sm text-fg-muted">
-          Ninguém ainda. Cite um NPC da{' '}
-          <Link href={libraryHref as Route} className="text-fg-brand underline">
-            Biblioteca
-          </Link>{' '}
-          no roteiro e ele aparece aqui.
+          Ninguém ainda. Abra o{' '}
+          <Link href={boardHref as Route} className="text-fg-brand underline">
+            Quadro
+          </Link>
+          , toque em Personagem e escolha quem vai aparecer.
         </p>
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className={narrow ? 'grid gap-2' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'}>
           {people.map((person) => (
             <li key={person.id}>
               <Link

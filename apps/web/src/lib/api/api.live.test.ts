@@ -250,6 +250,80 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
     });
   }, 120_000);
 
+  it('Quadro: card de personagem, quem fala, bloqueio, elenco e liberar', async () => {
+    const npc = await call(key.gm, 'POST', `campanhas/${campaignId}/npcs`, { name: 'Faroleiro' });
+    const npcId = String(npc.body.id);
+    const created = await call(key.gm, 'POST', `sessoes/${sessionId}/quadros`, {
+      titulo: 'Narração',
+      itens: [
+        {
+          id: 'card',
+          type: 'character',
+          x: 0,
+          y: 0,
+          w: 260,
+          h: 96,
+          creatureId: npcId,
+          locked: true,
+        },
+        {
+          id: 'fala',
+          type: 'speech',
+          x: 0,
+          y: 200,
+          w: 300,
+          h: 140,
+          color: 'rose',
+          speaker: 'Faroleiro',
+          text: 'Quem vem lá?',
+          creatureId: npcId,
+        },
+        {
+          id: 'nota',
+          type: 'note',
+          x: 400,
+          y: 0,
+          w: 200,
+          h: 140,
+          color: 'amber',
+          text: 'Velha do farol',
+        },
+      ],
+    });
+    expect(created.status).toBe(201);
+    const boardId = String(created.body.id);
+    const items = (await call(key.gm, 'GET', `quadros/${boardId}`)).body.items as Json[];
+    const person = { id: npcId, nome: 'Faroleiro', tipo: 'npc', liberado: false };
+    expect(items[0]).toMatchObject({ locked: true, personagem: person });
+    expect(items[1]).toMatchObject({ personagem: person });
+
+    // Só o card entra no elenco; o nome escrito na nota não.
+    const cast = await call(key.gm, 'GET', `sessoes/${sessionId}/elenco`);
+    expect(JSON.stringify(cast.body)).toContain('Faroleiro');
+    expect(JSON.stringify(cast.body)).not.toContain('Velha do farol');
+    expect((await call(key.player, 'GET', `sessoes/${sessionId}/elenco`)).status).not.toBe(200);
+
+    const stranger = await call(key.gm, 'POST', `sessoes/${sessionId}/quadros`, {
+      titulo: 'Errado',
+      itens: [{ id: 'x', type: 'character', x: 0, y: 0, w: 260, h: 96, creatureId: sessionId }],
+    });
+    expect([stranger.status, stranger.body.erro?.campo]).toEqual([422, 'itens.0']);
+
+    const itemPath = `quadros/${boardId}/itens`;
+    expect((await call(key.player, 'POST', `${itemPath}/card/liberar`)).status).not.toBe(200);
+    expect((await call(key.player, 'GET', `npcs/${npcId}`)).status).toBe(404);
+    expect((await call(key.gm, 'POST', `${itemPath}/card/liberar`)).status).toBe(200);
+    expect((await call(key.player, 'GET', `npcs/${npcId}`)).status).toBe(200);
+    expect((await call(key.gm, 'POST', `${itemPath}/card/ocultar`)).status).toBe(200);
+    expect((await call(key.player, 'GET', `npcs/${npcId}`)).status).toBe(404);
+
+    const unsure = await call(key.gm, 'POST', `${itemPath}/fala/liberar`);
+    expect([unsure.status, unsure.body.erro?.campo]).toEqual([422, 'confirmar']);
+    const speech = await call(key.gm, 'POST', `${itemPath}/fala/liberar`, { confirmar: true });
+    expect(speech.body).toMatchObject({ item_id: 'fala', liberado: true });
+    expect((await call(key.gm, 'POST', `${itemPath}/fala/ocultar`)).status).toBe(200);
+  }, 120_000);
+
   it('personagem com a validação do assistente, edição e exclusão', async () => {
     const invalid = await call(key.player, 'POST', 'personagens', {
       sistema: 'assimilacao',
@@ -328,7 +402,9 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
     expect([unlinked.status, unlinked.body.campanha_id]).toEqual([200, null]);
     expect(await party()).not.toContain(characterId);
     const audit = (await listApiAudit(player.client)).map((entry) => entry.action);
-    expect(audit).toEqual(expect.arrayContaining(['personagem.vincular', 'personagem.desvincular']));
+    expect(audit).toEqual(
+      expect.arrayContaining(['personagem.vincular', 'personagem.desvincular']),
+    );
     for (const id of [characterId, secondId])
       expect((await call(key.player, 'DELETE', `personagens/${id}`)).status).toBe(204);
   }, 120_000);
@@ -386,7 +462,11 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
       arquivo: Buffer.from('<svg/>').toString('base64'),
     });
     expect([svg.status, svg.body.erro?.campo]).toEqual([422, 'arquivo']);
-    const noScope = await call(key.read, 'POST', 'imagens', { uso: 'npc', id: npcId, arquivo: PNG });
+    const noScope = await call(key.read, 'POST', 'imagens', {
+      uso: 'npc',
+      id: npcId,
+      arquivo: PNG,
+    });
     expect(noScope.status).toBe(403);
   }, 120_000);
 
@@ -436,8 +516,12 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
     expect(await hp('dano', 12)).toBe(8);
     expect(await hp('cura', 5)).toBe(13);
     expect(
-      (await call(key.player, 'POST', `participantes/${thug?.id}/pv`, { operacao: 'dano', valor: 1 }))
-        .status,
+      (
+        await call(key.player, 'POST', `participantes/${thug?.id}/pv`, {
+          operacao: 'dano',
+          valor: 1,
+        })
+      ).status,
     ).toBe(404);
     const reordered = await call(key.gm, 'PATCH', `participantes/${thug?.id}`, { iniciativa: 30 });
     expect(fight(reordered).participantes[0]?.id).toBe(thug?.id);
@@ -484,9 +568,7 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
     const secret = (client: CodexveilClient) =>
       client.from('character_secrets').select('data').eq('character_id', characterId);
     expect((await secret(player.client)).data).toEqual([]);
-    expect((await secret(admin)).data).toMatchObject([
-      { data: { current: 37, lost: { x: 9 } } },
-    ]);
+    expect((await secret(admin)).data).toMatchObject([{ data: { current: 37, lost: { x: 9 } } }]);
     expect((await call(key.player, 'DELETE', `personagens/${characterId}`)).status).toBe(204);
   }, 60_000);
 

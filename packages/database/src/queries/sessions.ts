@@ -8,7 +8,6 @@
 import {
   AppError,
   BLOCK_SCHEMA_VERSION,
-  mentionedIds,
   parseBranchButtons,
   type BranchButton,
   type SessionBlockContent,
@@ -619,7 +618,7 @@ export async function listSessionsReferencingCreature(
 }
 
 // ---------------------------------------------------------------------------
-// Ramificações (só o mestre lê) e elenco citado
+// Ramificações (só o mestre lê) e elenco da sessão
 // ---------------------------------------------------------------------------
 
 /** Botões de ramificação de cada bloco do roteiro, por id do bloco. */
@@ -656,42 +655,50 @@ export async function saveBlockBranches(
   if (error) throw toAppError(error);
 }
 
-/** Todo texto que um JSON de bloco ou quadro guarda. */
-function textsIn(value: unknown): string[] {
-  if (typeof value === 'string') return [value];
-  if (Array.isArray(value)) return value.flatMap(textsIn);
-  if (value && typeof value === 'object')
-    return Object.entries(value).flatMap(([key, entry]) =>
-      key === 'path' || key === 'id' || key === 'target' ? [] : textsIn(entry),
-    );
-  return [];
+/** Quem o mestre pôs na sessão de propósito (ids da Biblioteca ou de fichas completas). */
+export interface SessionCastReferences {
+  /** Blocos de NPC, monstro ou personagem do roteiro. */
+  script: string[];
+  /** Cards de personagem do quadro. */
+  board: string[];
 }
 
+const refId = (value: unknown, key: 'creatureId' | 'characterId'): string[] => {
+  const id =
+    value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined;
+  return typeof id === 'string' && id ? [id] : [];
+};
+
 /**
- * Quem o roteiro e os quadros da sessão citam (pelo nome ou por referência): entra no elenco da
- * sessão junto com quem o mestre anexou à mão (`session_cast`).
+ * Elenco explícito da sessão: os blocos de personagem do roteiro e os cards de personagem do
+ * quadro. Nome escrito num texto não conta. Soma-se a quem o mestre marcou à mão (`session_cast`).
  */
-export async function listSessionMentions(
+export async function listSessionCastReferences(
   client: CodexveilClient,
   sessionId: string,
-  names: readonly { id: string; name: string }[],
-): Promise<string[]> {
-  if (names.length === 0) return [];
+): Promise<SessionCastReferences> {
   const [blocks, boards] = await Promise.all([
-    client.from('session_blocks').select('data').eq('session_id', sessionId),
+    client
+      .from('session_blocks')
+      .select('data')
+      .eq('session_id', sessionId)
+      .in('type', ['npc_ref', 'monster_ref', 'character_ref']),
     client.from('campaign_boards').select('items').eq('session_id', sessionId),
   ]);
   if (blocks.error) throw toAppError(blocks.error);
   if (boards.error) throw toAppError(boards.error);
-  const texts = [
-    ...blocks.data.map((row) => row.data),
-    ...boards.data.map((row) => row.items),
-  ].flatMap(textsIn);
-  const cited = new Set(texts);
-  return [
-    ...new Set([
-      ...names.filter((entry) => cited.has(entry.id)).map((entry) => entry.id),
-      ...mentionedIds(texts, names),
-    ]),
+  const cards = boards.data.flatMap((row) =>
+    Array.isArray(row.items)
+      ? row.items.filter(
+          (item) =>
+            item && typeof item === 'object' && !Array.isArray(item) && item.type === 'character',
+        )
+      : [],
+  );
+  const ids = (values: readonly unknown[]) => [
+    ...new Set(
+      values.flatMap((value) => [...refId(value, 'creatureId'), ...refId(value, 'characterId')]),
+    ),
   ];
+  return { script: ids(blocks.data.map((row) => row.data)), board: ids(cards) };
 }

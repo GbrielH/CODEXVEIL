@@ -33,7 +33,9 @@ import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/client-errors';
 import { cx } from '@/lib/cx';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { StorageHelp } from './storage-help';
 import {
+  StorageBlockedError,
   formatBytes,
   formatDuration,
   probeVideo,
@@ -70,6 +72,7 @@ export function VideoLibrary({
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
   const [sending, setSending] = useState<Sending | null>(null);
   const [preview, setPreview] = useState<{ name: string; url: string } | null>(null);
   const [renaming, setRenaming] = useState<CampaignVideo | null>(null);
@@ -110,6 +113,7 @@ export function VideoLibrary({
 
   const upload = async (file: File) => {
     setProblem(null);
+    setBlocked(false);
     if (!(VIDEO_TYPES as readonly string[]).includes(file.type))
       return setProblem(
         `“${file.name}” não é MP4 nem WebM. Converta o vídeo (o HandBrake, grátis, faz isso) e envie de novo.`,
@@ -163,6 +167,7 @@ export function VideoLibrary({
       });
     } catch (failure) {
       if (created) await videoRequest(`/api/videos/${created}`, 'DELETE').catch(() => undefined);
+      setBlocked(failure instanceof StorageBlockedError);
       setProblem(
         failure instanceof Error ? failure.message : 'O envio não terminou. Tente de novo.',
       );
@@ -322,6 +327,7 @@ export function VideoLibrary({
       {problem ? (
         <Alert tone="danger" title="O vídeo não foi enviado">
           {problem}
+          {blocked ? <StorageHelp /> : null}
         </Alert>
       ) : null}
       {data.videos.length ? (

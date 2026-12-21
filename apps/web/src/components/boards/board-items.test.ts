@@ -1,7 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { boardReleaseFields, edgePoint, parseBoardItems, type BoxItem } from './board-items';
+import {
+  boardItemLabel,
+  boardReleaseFields,
+  edgePoint,
+  parseBoardItems,
+  personIdOf,
+  type BoxItem,
+} from './board-items';
 
 describe('quadro livre', () => {
+  it('card e fala guardam o personagem; bloqueio só vale com true', () => {
+    const creatureId = '11111111-2222-4333-8444-555555555555';
+    const characterId = '66666666-2222-4333-8444-555555555555';
+    const items = parseBoardItems([
+      { id: 'a', type: 'character', x: 0, y: 0, creatureId, name: 'Kuroda', locked: true },
+      { id: 'b', type: 'character', x: 0, y: 0, name: 'Sem vínculo' },
+      { id: 'c', type: 'speech', speaker: 'Voz', text: 'Oi', creatureId, characterId },
+      { id: 'd', type: 'speech', speaker: 'Rádio', text: 'Oi', creatureId: 'x', locked: 'sim' },
+    ]);
+    expect(items.map((item) => item.id)).toEqual(['a', 'c', 'd']);
+    expect(items.map(personIdOf)).toEqual([creatureId, characterId, null]);
+    expect(items.map((item) => 'locked' in item)).toEqual([true, false, false]);
+    expect(boardItemLabel(items[0] as BoxItem)).toBe('Personagem: Kuroda');
+    // O vínculo da fala é só do mestre: a Revelação leva o nome escrito e o texto.
+    expect(boardReleaseFields(items[1] as BoxItem, items)).toEqual({
+      title: 'Voz',
+      body: 'Oi',
+      speechColor: 'amber',
+    });
+  });
+
   it('descarta blocos desconhecidos e setas soltas', () => {
     const items = parseBoardItems([
       { id: 'a', type: 'note', x: 0, y: 0, w: 10, h: 10, color: 'neon', text: 'Oi' },

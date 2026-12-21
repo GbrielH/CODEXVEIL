@@ -93,7 +93,7 @@ export function DiceProvider({
   const [look, setLook] = useState<DiceAppearance | null>(null);
   useEffect(() => {
     let active = true;
-    loadDiceAppearance(characterId)
+    loadDiceAppearance(characterId, campaignId)
       .then((next) => {
         if (active) setLook(next);
       })
@@ -101,7 +101,7 @@ export function DiceProvider({
     return () => {
       active = false;
     };
-  }, [characterId]);
+  }, [characterId, campaignId]);
   const roll = useCallback(
     async (request: RollRequest): Promise<ShownRoll | null> => {
       const mode = request.mode ?? 'normal';

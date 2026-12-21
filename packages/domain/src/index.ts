@@ -5,7 +5,6 @@ export * from './characters/inventory';
 export * from './combat/initiative';
 export * from './sessions/blocks';
 export * from './sessions/branches';
-export * from './sessions/mentions';
 export * from './visibility';
 export * from './plans';
 export * from './errors';

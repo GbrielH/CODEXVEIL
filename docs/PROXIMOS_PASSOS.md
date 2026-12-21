@@ -1,5 +1,15 @@
 # Próximos passos
 
+## 2026-12-21 (noite) — Quadro para narrar, Biblioteca, permissão na chave e ícone do app
+
+1. [x] As 16 entregas do prompt. Resumo e testes em `PROGRESS.md`.
+2. [ ] Gabriel: colar o CORS no bucket `codexveil-videos` (a tela de Vídeos mostra o passo a passo e copia o
+       texto) e enviar um vídeo curto.
+3. [ ] Gabriel e jogadores: instalar o APK novo e conferir ícone, cutscene, balão, Guia rápido e dado do mestre.
+4. [ ] Gabriel: ouvir os efeitos de voz na Call com um segundo participante.
+5. [ ] Na próxima mesa: narrar pela aba Quadro. O elenco agora só recebe card, bloco de personagem e estrela;
+       nome escrito em texto não conta mais.
+
 ## 2026-12-21 (tarde) — Cutscene, Biblioteca, NPC completo, cromo e ferimento
 
 1. [x] As 43 entregas do prompt. Resumo em `PROGRESS.md`.
@@ -7,7 +17,7 @@
        de vídeo pelo site é recusado.
 3. [ ] Gabriel: antes da próxima mesa, subir a cutscene em Biblioteca → Vídeos e usar "Prévia (só você)".
 4. [ ] Gabriel: pedir aos jogadores para abrir o app e aceitar "Atualização pronta".
-5. [ ] Próximo APK: ícone novo, ícone monocromático e correções nativas do Expo, tudo junto.
+5. [x] (Noite de 2026-12-21.) Próximo APK: ícone novo, ícone monocromático e correções nativas do Expo, tudo junto.
 6. [x] Humanidade escondida também na chave da API do jogador: vale para tudo, por decisão desta rodada.
 
 ## 2026-12-21 — Sessão, Call, API completa, visual e outros sistemas

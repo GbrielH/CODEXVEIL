@@ -13,6 +13,8 @@ describe('ordinais dos livros importados', () => {
   });
 
   it('cobre níveis de dois dígitos e círculos, sem mexer no que já está certo', () => {
+    expect(fixBookOrdinals('Arma a Distancia Embutida')).toBe('Arma à Distância Embutida');
+    expect(fixBookOrdinals('a distância; a distanciam')).toBe('a distância; a distanciam');
     expect(fixBookOrdinals('ao chegar ao 110 nível')).toBe('ao chegar ao 11º nível');
     expect(fixBookOrdinals('magia de 30 círculo')).toBe('magia de 3º círculo');
     expect(fixBookOrdinals('a partir do 3º nível; 30 metros; 10 níveis')).toBe('a partir do 3º nível; 30 metros; 10 níveis');

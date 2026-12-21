@@ -88,6 +88,9 @@ export function probeVideo(file: File): Promise<Probe> {
   });
 }
 
+/** O navegador não conseguiu nem falar com o armazenamento: quase sempre falta o CORS do bucket. */
+export class StorageBlockedError extends VideoRequestError {}
+
 /** PUT direto no endereço assinado, com progresso (o `fetch` não informa o de envio). */
 export function sendVideo(
   url: string,
@@ -97,7 +100,9 @@ export function sendVideo(
 ): { done: Promise<'enviado' | 'cancelado'>; cancel: () => void } {
   const request = new XMLHttpRequest();
   const done = new Promise<'enviado' | 'cancelado'>((resolve, reject) => {
+    let started = false;
     request.upload.onprogress = (event) => {
+      started ||= event.loaded > 0;
       if (event.lengthComputable) onProgress(event.loaded / event.total);
     };
     request.onload = () =>
@@ -110,9 +115,13 @@ export function sendVideo(
           );
     request.onerror = () =>
       reject(
-        new VideoRequestError(
-          'A conexão com o armazenamento de vídeo caiu ou foi recusada. Confira a internet e envie de novo; se falhar logo no começo todas as vezes, avise quem cuida do Codexveil (falta liberar o envio pelo site no armazenamento).',
-        ),
+        started
+          ? new VideoRequestError(
+              'A conexão com o armazenamento de vídeo caiu no meio do envio. Confira a internet e envie de novo.',
+            )
+          : new StorageBlockedError(
+              'O armazenamento de vídeo recusou o envio antes de começar. Se a sua internet está funcionando, falta liberar o envio pelo site no armazenamento.',
+            ),
       );
     request.onabort = () => resolve('cancelado');
   });

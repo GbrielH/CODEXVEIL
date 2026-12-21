@@ -935,6 +935,7 @@ export type Database = {
         Row: {
           campaign_id: string;
           dice_color: string | null;
+          dice_id: string | null;
           joined_at: string;
           role: Database['public']['Enums']['campaign_role'];
           user_id: string;
@@ -942,6 +943,7 @@ export type Database = {
         Insert: {
           campaign_id: string;
           dice_color?: string | null;
+          dice_id?: string | null;
           joined_at?: string;
           role?: Database['public']['Enums']['campaign_role'];
           user_id: string;
@@ -949,6 +951,7 @@ export type Database = {
         Update: {
           campaign_id?: string;
           dice_color?: string | null;
+          dice_id?: string | null;
           joined_at?: string;
           role?: Database['public']['Enums']['campaign_role'];
           user_id?: string;
@@ -959,6 +962,13 @@ export type Database = {
             columns: ['campaign_id'];
             isOneToOne: false;
             referencedRelation: 'campaigns';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'campaign_members_dice_id_fkey';
+            columns: ['dice_id'];
+            isOneToOne: false;
+            referencedRelation: 'user_dice';
             referencedColumns: ['id'];
           },
           {
@@ -4032,6 +4042,13 @@ export type Database = {
         };
         Returns: undefined;
       };
+      add_api_key_scopes: {
+        Args: {
+          p_key_id: string;
+          p_scopes: string[];
+        };
+        Returns: unknown;
+      };
       add_my_map_area: {
         Args: {
           p_map_id: string;
@@ -4801,6 +4818,13 @@ export type Database = {
         Args: {
           p_session_id: string;
           p_status: string;
+        };
+        Returns: undefined;
+      };
+      set_my_campaign_dice: {
+        Args: {
+          p_campaign_id: string;
+          p_dice_id: string;
         };
         Returns: undefined;
       };

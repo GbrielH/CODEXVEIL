@@ -48,7 +48,8 @@ export const CAMPAIGN_AURAS = [
   {
     id: 'glitch',
     name: 'Sinal corrompido',
-    description: 'Falhas leves de néon e linhas de varredura.',
+    description:
+      'Contorno fino de néon e, de vez em quando, poucos pixels falhados. A capa fica à mostra.',
     systemId: 'cyberpunk-red',
     colors: ['#2BE6E6', '#FF5C78'],
   },

@@ -1,5 +1,18 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-21 (noite) — Quadro para narrar, Biblioteca, permissão na chave e ícone do app
+
+As 16 entregas do prompt estão em `PROGRESS.md`. Em aberto:
+
+- [ ] **CORS do R2 (só o dono da conta Cloudflare):** o passo a passo está em [`DEPLOY.md`](DEPLOY.md) e na própria
+      tela de Vídeos, com o texto pronto para copiar. Depois, enviar um vídeo curto pelo site.
+- [ ] **Instalar o APK novo:** o ícone e as correções nativas do Expo não chegam pelo ar. Quem ficar no APK antigo
+      continua usando o app, mas deixa de receber atualizações.
+- [ ] **Android de verdade:** ícone (normal e monocromático), cutscene, balão, Guia rápido, token do Som das Seis
+      e o dado do mestre. Só um aparelho prova; aqui não havia nenhum.
+- [ ] **Efeitos de voz na Call:** Gabriel ouvir uma vez, com microfone e um segundo participante.
+- [ ] **Safari de verdade:** o aviso de ligar o som passou no motor WebKit com o bloqueio simulado.
+
 ## 2026-12-21 (tarde) — Cutscene, Biblioteca, NPC completo, cromo e ferimento
 
 As 43 entregas do prompt estão em `PROGRESS.md`. Em aberto:
@@ -8,13 +21,13 @@ As 43 entregas do prompt estão em `PROGRESS.md`. Em aberto:
       configured for this bucket"). Colar o JSON de [`DEPLOY.md`](DEPLOY.md) em R2 → `codexveil-videos` →
       Settings → CORS Policy. O token só lê e grava arquivos, então o Codexveil não faz isso sozinho. O resto
       (assinar, gravar, tocar, sincronizar e apagar) foi testado na produção. Depois, enviar um vídeo curto.
-- [ ] **R2 em Preview e Development:** as variáveis só existem em Production; fora dela a tela avisa que o
-      armazenamento não está ligado.
-- [ ] **Ícone do app no Android** (símbolo novo e monocromático): só no próximo APK, porque mexer nele
+- [x] **R2 em Preview e Development:** decidido na noite de 2026-12-21: ficam sem as variáveis de propósito, para
+      teste não gravar no bucket da mesa. A tela avisa. Como ligar está em [`DEPLOY.md`](DEPLOY.md).
+- [x] (Feito na noite de 2026-12-21; ver o APK acima.) **Ícone do app no Android** (símbolo novo e monocromático): só no próximo APK, porque mexer nele
       muda o `fingerprint` e o OTA deixaria de chegar aos aparelhos atuais. Plano: trocar os arquivos em
       `apps/mobile/assets`, somar `android.adaptiveIcon.monochromeImage` em `app.config.ts`, gerar o APK
       pelo EAS e pedir a instalação a quem usa o app.
-- [ ] **Correções do Expo SDK 57 com parte nativa** (`expo`, `expo-router`, `expo-updates`, `expo-sqlite` e
+- [x] (Feito na noite de 2026-12-21.) **Correções do Expo SDK 57 com parte nativa** (`expo`, `expo-router`, `expo-updates`, `expo-sqlite` e
       outras que o `expo install --check` lista): também mudam o `fingerprint`. Entram junto com o APK do
       ícone. Nenhum aviso de segurança depende delas.
 - [ ] **Android de verdade:** cutscene, balão, Guia rápido e troca de token no app foram conferidos por
@@ -25,7 +38,7 @@ As 43 entregas do prompt estão em `PROGRESS.md`. Em aberto:
       condições.
 - [ ] **NPC acima dos limites** com assistente próprio só no Cyberpunk RED. Nos outros, o NPC completo
       nasce pelo assistente normal e o mestre ajusta a ficha.
-- [ ] Nome de peça digitado sem acento no livro importado ("Arma a Distancia Embutida") aparece como no
+- [x] (Corrigido na exibição na noite de 2026-12-21.) Nome de peça digitado sem acento no livro importado ("Arma a Distancia Embutida") aparece como no
       arquivo; corrigir é uma errata do livro.
 
 ## 2026-12-21 — Sessão, Call, API completa, visual e outros sistemas
@@ -42,7 +55,7 @@ O que ficou em aberto nesta rodada (o que foi feito está em `PROGRESS.md`):
 - [x] (Testado na produção em 2026-12-21, com fala gravada; falta só o ouvido do Gabriel.) **Voz na Call:** ouvir os efeitos com um microfone de verdade e um segundo participante. Aqui
       não há dispositivo de áudio: só o código e os testes de unidade foram conferidos. Também não foi
       aberta a página da Call com a conta de jogador (o controle só é montado para o mestre).
-- [ ] (Plano na seção acima.) **Ícone do app no Android:** o símbolo novo já está no site e dentro do app; o ícone na tela
+- [x] (Feito na noite de 2026-12-21.) **Ícone do app no Android:** o símbolo novo já está no site e dentro do app; o ícone na tela
       inicial do celular é nativo e só muda no próximo APK (mexer nele agora mudaria o `fingerprint` e
       a atualização pelo ar deixaria de chegar aos aparelhos atuais). Falta também o ícone monocromático.
 - [x] (Resolvido na tarde de 2026-12-21.) **Humanidade nos dados da página:** a ficha aberta pelo próprio jogador no site e no app não

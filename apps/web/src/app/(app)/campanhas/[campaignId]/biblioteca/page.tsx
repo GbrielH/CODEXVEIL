@@ -5,13 +5,12 @@ import {
   signedMediaUrls,
 } from '@codexveil/database';
 import { summarizeSheet } from '@codexveil/rpg-systems';
-import { BookOpen, Search } from 'lucide-react';
 import type { Metadata } from 'next';
 import { LibraryNav } from '@/components/library/library-nav';
-import { NpcShelf, type ShelfCard } from '@/components/library/npc-shelf';
+import { NpcLibrary } from '@/components/library/npc-library';
+import type { ShelfCard } from '@/components/library/npc-shelf';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
-import { EmptyState } from '@/components/ui/states';
 import { loadCampaignOrNotFound } from '@/lib/campaigns';
 import { campaignPath, characterPath } from '@/lib/routes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -31,20 +30,13 @@ export default async function LibraryPage({
   const terms = libraryTerms(campaign.systemId);
   const kind = query.tipo === 'monstros' ? 'monster' : query.tipo === 'npcs' ? 'npc' : undefined;
   const supabase = await createSupabaseServerClient();
-  // Busca por nome (a biblioteca do mestre acumula muitos registros).
+  // Só o texto inicial: a lista inteira vai para a tela, que filtra enquanto se digita.
   const search = typeof query.busca === 'string' ? query.busca.trim() : '';
-  const term = search.toLocaleLowerCase('pt-BR');
   const isGm = campaign.role === 'gm';
   const canManage = isGm && campaign.status === 'active';
   const everyCreature = await listCreatures(supabase, campaign.id, kind);
   // Para o mestre, o cartão público de um NPC de ficha completa aparece junto da ficha (abaixo).
-  const creatures = everyCreature.filter(
-    (creature) =>
-      !(isGm && creature.npcCharacterId) &&
-      (!term ||
-        creature.name.toLocaleLowerCase('pt-BR').includes(term) ||
-        creature.subtitle.toLocaleLowerCase('pt-BR').includes(term)),
-  );
+  const creatures = everyCreature.filter((creature) => !(isGm && creature.npcCharacterId));
   const images = await signedMediaUrls(
     supabase,
     creatures.map((creature) => creature.imagePath),
@@ -52,9 +44,7 @@ export default async function LibraryPage({
   // NPCs de ficha completa (fichas pessoais do mestre guardadas nesta campanha): só o dono vê.
   const npcSheets = isGm
     ? (await listCampaignNpcSheets(supabase, campaign.id).catch(() => [])).filter(
-        (sheet) =>
-          (!kind || sheet.npcKind === kind) &&
-          (!term || sheet.name.toLocaleLowerCase('pt-BR').includes(term)),
+        (sheet) => !kind || sheet.npcKind === kind,
       )
     : [];
   const sheetPortraits = await signedMediaUrls(
@@ -110,50 +100,31 @@ export default async function LibraryPage({
             isGm={isGm}
             systemId={campaign.systemId}
           />
-          <form role="search" className="relative">
-            {kind ? (
-              <input type="hidden" name="tipo" value={kind === 'monster' ? 'monstros' : 'npcs'} />
-            ) : null}
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-fg-muted"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              name="busca"
-              defaultValue={search}
-              placeholder={`Buscar NPCs e ${terms.monstersLower} pelo nome`}
-              aria-label={`Buscar NPCs e ${terms.monstersLower}`}
-              className="h-10 w-full rounded-md border border-line bg-sunken pr-3 pl-9 text-sm text-fg placeholder:text-fg-muted focus:border-fg-brand focus:outline-none"
-            />
-          </form>
           {!isGm ? (
             <p className="text-sm text-fg-muted">
               Personagens e criaturas que o mestre já revelou ao grupo.
             </p>
           ) : null}
-          {creatures.length === 0 && npcSheets.length === 0 ? (
-            <EmptyState
-              icon={<BookOpen className="h-8 w-8" aria-hidden="true" />}
-              title={search ? 'Nada encontrado' : isGm ? 'Biblioteca vazia' : 'Nada revelado ainda'}
-              description={
-                search
-                  ? `Nenhum registro com “${search}”.`
-                  : isGm
-                    ? `Cadastre NPCs e ${terms.monstersLower} uma vez e reutilize-os em qualquer sessão, sem precisar recriá-los.`
-                    : 'Quando o mestre revelar NPCs ou criaturas, eles aparecerão aqui.'
-              }
-            />
-          ) : (
-            <NpcShelf
-              campaignId={campaign.id}
-              cards={cards}
-              groups={groups}
-              monsterLabel={terms.monster}
-              canManage={canManage}
-              searching={term !== ''}
-            />
-          )}
+          <NpcLibrary
+            campaignId={campaign.id}
+            cards={cards}
+            groups={groups}
+            monsterLabel={terms.monster}
+            canManage={canManage}
+            initialSearch={search}
+            searchLabel={`Buscar NPCs e ${terms.monstersLower}`}
+            empty={
+              isGm
+                ? {
+                    title: 'Biblioteca vazia',
+                    description: `Cadastre NPCs e ${terms.monstersLower} uma vez e reutilize-os em qualquer sessão, sem precisar recriá-los.`,
+                  }
+                : {
+                    title: 'Nada revelado ainda',
+                    description: 'Quando o mestre revelar NPCs ou criaturas, eles aparecerão aqui.',
+                  }
+            }
+          />
         </section>
         {canManage ? (
           <aside className="flex flex-col gap-6">

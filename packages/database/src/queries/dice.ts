@@ -168,6 +168,8 @@ export interface DicePalette {
   characterOwners: Record<string, string>;
   /** Aparência dos dados 3D de cada participante ("Meus dados" do Perfil). */
   looks: Record<string, DiceLook>;
+  /** Mestres que escolheram um dado só para esta campanha: `looks` já traz o escolhido. */
+  campaignLooks: string[];
   /** URL assinada da face desenhada de cada participante (pela chave do usuário). */
   imageUrls: Record<string, string>;
   /** Dado escolhido para cada personagem (quando o dono vinculou um dos dados salvos). */
@@ -184,7 +186,7 @@ export async function getCampaignDicePalette(
   const [members, characters] = await Promise.all([
     client
       .from('campaign_members')
-      .select('user_id, role, dice_color')
+      .select('user_id, role, dice_color, dice_id')
       .eq('campaign_id', campaignId),
     // Nome e dono de todos os personagens, mesmo com fichas ocultas.
     client.rpc('list_party_faces', { p_campaign_id: campaignId }),
@@ -213,11 +215,27 @@ export async function getCampaignDicePalette(
     owner_id: string;
     dice_id: string | null;
   }[];
-  const diceIds = [...new Set(faces.flatMap((face) => (face.dice_id ? [face.dice_id] : [])))];
+  // Dado escolhido nas Configurações da campanha: só o mestre tem.
+  const gmDice = (members.data ?? []).flatMap((row) =>
+    row.role === 'gm' && row.dice_id ? [{ userId: row.user_id, diceId: row.dice_id }] : [],
+  );
+  const diceIds = [
+    ...new Set([
+      ...faces.flatMap((face) => (face.dice_id ? [face.dice_id] : [])),
+      ...gmDice.map((entry) => entry.diceId),
+    ]),
+  ];
   const saved = diceIds.length
     ? await client.from('user_dice').select(SAVED_DICE_COLUMNS).in('id', diceIds)
     : { data: [] };
   const savedById = new Map((saved.data ?? []).map((row) => [row.id, toSavedDice(row).look]));
+  const campaignLooks: string[] = [];
+  for (const { userId, diceId } of gmDice) {
+    const look = savedById.get(diceId);
+    if (!look) continue;
+    looks[userId] = look;
+    campaignLooks.push(userId);
+  }
   const characterLooks = Object.fromEntries(
     faces.flatMap((face) => {
       const look = face.dice_id ? savedById.get(face.dice_id) : undefined;
@@ -240,6 +258,7 @@ export async function getCampaignDicePalette(
   );
   return {
     looks,
+    campaignLooks,
     imageUrls,
     characterLooks,
     characterImageUrls,
@@ -250,6 +269,35 @@ export async function getCampaignDicePalette(
     })),
     characterOwners: Object.fromEntries(faces.map((face) => [face.id, face.owner_id])),
   };
+}
+
+/** Dado que o mestre escolheu para esta campanha (`null` = o padrão do perfil). */
+export async function getMyCampaignDice(
+  client: CodexveilClient,
+  campaignId: string,
+  userId: string,
+): Promise<string | null> {
+  const { data, error } = await client
+    .from('campaign_members')
+    .select('dice_id')
+    .eq('campaign_id', campaignId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw toAppError(error);
+  return data?.dice_id ?? null;
+}
+
+/** Escolhe o dado do mestre nesta campanha (`null` volta ao padrão do perfil). */
+export async function setMyCampaignDice(
+  client: CodexveilClient,
+  campaignId: string,
+  diceId: string | null,
+): Promise<void> {
+  const { error } = await client.rpc('set_my_campaign_dice', {
+    p_campaign_id: campaignId,
+    p_dice_id: diceId as string,
+  });
+  if (error) throw toAppError(error);
 }
 
 /** Escolhe a cor dos próprios dados nesta campanha. */

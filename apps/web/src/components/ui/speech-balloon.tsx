@@ -28,12 +28,15 @@ export const speechColorLabels: Record<SpeechColor, string> = {
  */
 export function SpeechBalloon({
   speaker,
+  portrait,
   color,
   children,
   fill = false,
   className,
 }: {
   speaker: ReactNode;
+  /** Foto de quem fala, no lugar do ícone de balão. */
+  portrait?: ReactNode;
   color: SpeechColor;
   children: ReactNode;
   fill?: boolean;
@@ -52,7 +55,7 @@ export function SpeechBalloon({
         )}
       >
         <figcaption className="mb-1 flex shrink-0 items-center gap-1.5 text-xs font-bold tracking-wide uppercase">
-          <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {portrait ?? <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
           {speaker}
         </figcaption>
         {children}

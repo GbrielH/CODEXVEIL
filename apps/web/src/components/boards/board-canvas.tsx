@@ -3,18 +3,23 @@
 import {
   CAMPAIGN_MEDIA_BUCKET,
   releaseBoardItem,
+  releaseNpcSheet,
   saveBoardItems,
   setCampaignHandoutRevealed,
+  setCreatureVisibility,
   signedMediaUrls,
 } from '@codexveil/database';
 import { IMAGE_EXTENSIONS, validateImageFile } from '@codexveil/validation';
 import {
   ArrowUpRight,
   Eye,
+  ExternalLink,
   EyeOff,
   Frame,
   GitBranch,
   ImagePlus,
+  Lock,
+  LockOpen,
   Maximize,
   MessageCircle,
   Minus,
@@ -24,7 +29,9 @@ import {
   Trash2,
   Type,
   Undo2,
+  UserPlus,
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import {
   useCallback,
   useEffect,
@@ -43,6 +50,9 @@ import { Select } from '@/components/ui/select';
 import { useContextMenu } from '@/components/ui/context-menu';
 import { useToast } from '@/components/ui/toast';
 import { useConfirm } from '@/components/ui/use-confirm';
+import type { CampaignPerson } from '@/lib/campaign-people';
+import { campaignPath } from '@/lib/routes';
+import { PeoplePicker, PersonFace } from './people-picker';
 import {
   BOARD_COLORS,
   COLOR_STYLES,
@@ -50,9 +60,11 @@ import {
   boardReleaseFields,
   edgePoint,
   newId,
+  personIdOf,
   type BoardColor,
   type BoardItem,
   type BoxItem,
+  type PersonRef,
 } from './board-items';
 
 interface View {
@@ -72,6 +84,13 @@ let memoryClipboard: BoardItem[] = [];
 
 const TEXT_SIZES = { sm: 'text-sm', md: 'text-lg', lg: 'text-3xl font-display' } as const;
 const clampZoom = (zoom: number) => Math.min(2.5, Math.max(0.2, zoom));
+
+/** Personagens com card no quadro, para saber quando o elenco mudou. */
+const castOf = (items: readonly BoardItem[]) =>
+  items
+    .flatMap((item) => (item.type === 'character' ? [personIdOf(item)] : []))
+    .sort()
+    .join();
 
 /** Largura e altura naturais da imagem (para o bloco nascer com a proporção certa). */
 function imageSize(file: File): Promise<{ w: number; h: number }> {
@@ -97,7 +116,9 @@ function imageSize(file: File): Promise<{ w: number; h: number }> {
  * colando (Ctrl+V). Shift ou Ctrl + clique seleciona vários; Ctrl+A seleciona tudo; Ctrl+C copia,
  * Ctrl+V cola (inclusive em outro quadro) e Ctrl+D duplica. `readOnly` (campanha arquivada) só deixa mover a visão e aproximar.
  * Botão direito numa imagem, nota ou texto (ou "Liberar" na barra, com o bloco selecionado) entrega
- * o bloco aos jogadores como uma Revelação, sem sair do quadro; o mesmo menu oculta de volta.
+ * o bloco aos jogadores como uma Revelação, sem sair do quadro; o mesmo menu oculta de volta e
+ * bloqueia o bloco no lugar. O card de personagem entra no elenco da sessão e, liberado, aparece na
+ * Biblioteca dos jogadores; a fala pode ser ligada a um personagem, para o mestre ver a foto.
  */
 export function BoardCanvas({
   campaignId,
@@ -111,6 +132,7 @@ export function BoardCanvas({
   initialVersion,
   readOnly,
   handouts = {},
+  people,
 }: {
   campaignId: string;
   sessionId: string;
@@ -127,7 +149,10 @@ export function BoardCanvas({
   readOnly: boolean;
   /** Revelações já criadas a partir deste quadro: id → está liberada agora. */
   handouts?: Record<string, boolean>;
+  /** NPCs e inimigos da campanha, para os cards e as falas. */
+  people: CampaignPerson[];
 }) {
+  const router = useRouter();
   const { toast } = useToast();
   const [confirm, confirmDialog] = useConfirm();
   const [openMenu, menuElement] = useContextMenu();
@@ -142,6 +167,12 @@ export function BoardCanvas({
   const [view, setView] = useState<View>({ x: 40, y: 40, zoom: 1 });
   const [status, setStatus] = useState<'saved' | 'pending' | 'saving' | 'error'>('saved');
   const [error, setError] = useState<string | null>(null);
+  // Personagem liberado ou ocultado aqui: vale na hora, antes de a página recarregar.
+  const [personState, setPersonState] = useState<
+    Record<string, Pick<CampaignPerson, 'released' | 'publicCardId'>>
+  >({});
+  // Escolha aberta: um card novo ou quem fala no balão indicado.
+  const [picking, setPicking] = useState<{ speech: string | null } | null>(null);
   const surface = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const version = useRef(initialVersion);
@@ -158,27 +189,59 @@ export function BoardCanvas({
     itemsRef.current = items;
   }, [items]);
 
+  // Uma gravação por vez: a seguinte espera a anterior devolver a versão nova.
+  const saving = useRef<Promise<void>>(Promise.resolve());
+  const savedCast = useRef(castOf(initialItems));
+  const persist = useCallback(
+    (list: BoardItem[]) => {
+      saving.current = saving.current.then(async () => {
+        if (blocked.current) return;
+        try {
+          const cast = castOf(list);
+          version.current = await saveBoardItems(
+            getSupabaseBrowserClient(),
+            boardId,
+            list,
+            version.current,
+          );
+          // Entrou ou saiu um personagem: o painel do elenco, ao lado, se atualiza.
+          if (cast !== savedCast.current) {
+            savedCast.current = cast;
+            router.refresh();
+          }
+          // Mudou durante a gravação: continua pendente até a próxima.
+          if (itemsRef.current !== list) return;
+          dirty.current = false;
+          setStatus('saved');
+          setError(null);
+        } catch (cause) {
+          blocked.current = true;
+          setStatus('error');
+          setError(failureMessage(cause, 'Não foi possível salvar o quadro.'));
+        }
+      });
+    },
+    [boardId, router],
+  );
+
   // Salvamento automático (espera parar de mexer).
   useEffect(() => {
     if (readOnly || !dirty.current || blocked.current) return;
     setStatus('pending');
     const timer = setTimeout(() => {
       setStatus('saving');
-      saveBoardItems(getSupabaseBrowserClient(), boardId, items, version.current)
-        .then((next) => {
-          version.current = next;
-          dirty.current = false;
-          setStatus('saved');
-          setError(null);
-        })
-        .catch((cause: unknown) => {
-          blocked.current = true;
-          setStatus('error');
-          setError(failureMessage(cause, 'Não foi possível salvar o quadro.'));
-        });
+      persist(items);
     }, 800);
     return () => clearTimeout(timer);
-  }, [items, boardId, readOnly]);
+  }, [items, persist, readOnly]);
+
+  // Trocar de quadro ou de tela logo depois de mexer: grava o que ainda não tinha ido.
+  useEffect(
+    () => () => {
+      if (dirty.current && !blocked.current) persist(itemsRef.current);
+    },
+    [persist],
+  );
 
   // Aviso ao sair com mudanças não salvas.
   useEffect(() => {
@@ -232,6 +295,17 @@ export function BoardCanvas({
 
   const removeSelected = useCallback(() => {
     const ids = new Set(selected ? [selected, ...multi] : multi);
+    // Bloqueado não some por engano com a tecla Delete.
+    const held = itemsRef.current.filter(
+      (item) => item.type !== 'arrow' && item.locked && ids.has(item.id),
+    );
+    for (const item of held) ids.delete(item.id);
+    if (held.length)
+      toast({
+        tone: 'info',
+        title: held.length === 1 ? 'Este bloco está bloqueado.' : 'Há blocos bloqueados.',
+        description: 'Para apagar, desbloqueie antes com o botão direito.',
+      });
     if (ids.size === 0) return;
     change((current) =>
       current.filter(
@@ -241,7 +315,7 @@ export function BoardCanvas({
     );
     setSelected(null);
     setMulti([]);
-  }, [selected, multi, change]);
+  }, [selected, multi, change, toast]);
 
   /** Copia os blocos selecionados (e as setas entre eles) para colar neste ou em outro quadro. */
   const copySelection = useCallback(() => {
@@ -275,7 +349,8 @@ export function BoardCanvas({
     const pasted = copied.map((item) =>
       item.type === 'arrow'
         ? { ...item, id: ids.get(item.id)!, from: ids.get(item.from)!, to: ids.get(item.to)! }
-        : { ...item, id: ids.get(item.id)!, x: item.x + 32, y: item.y + 32 },
+        : // A cópia nasce solta, mesmo que o original esteja bloqueado.
+          { ...item, id: ids.get(item.id)!, x: item.x + 32, y: item.y + 32, locked: undefined },
     );
     change((list) => [...list, ...pasted]);
     const boxes = pasted.filter((item) => item.type !== 'arrow').map((item) => item.id);
@@ -286,7 +361,8 @@ export function BoardCanvas({
   useEffect(() => {
     if (readOnly) return;
     const onKey = (event: KeyboardEvent) => {
-      if (editing || (event.target as HTMLElement | null)?.closest('input, textarea')) return;
+      if (editing || picking || (event.target as HTMLElement | null)?.closest('input, textarea'))
+        return;
       const mod = event.ctrlKey || event.metaKey;
       if (mod && event.key.toLowerCase() === 'z') {
         event.preventDefault();
@@ -326,7 +402,7 @@ export function BoardCanvas({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [readOnly, editing, removeSelected, undo, redo, copySelection, paste]);
+  }, [readOnly, editing, picking, removeSelected, undo, redo, copySelection, paste]);
 
   // ---- Gestos ----
   const onPointerMove = (event: ReactPointerEvent) => {
@@ -411,6 +487,12 @@ export function BoardCanvas({
       setMulti([]);
     }
     if (editing === item.id) return;
+    // Bloqueado: o clique seleciona, mas arrastar por cima move o quadro.
+    if (item.locked) {
+      gesture.current = { kind: 'pan', startX: event.clientX, startY: event.clientY, origin: view };
+      surface.current?.setPointerCapture(event.pointerId);
+      return;
+    }
     const origins = new Map<string, { x: number; y: number }>([
       [item.id, { x: item.x, y: item.y }],
     ]);
@@ -419,6 +501,7 @@ export function BoardCanvas({
       for (const other of items)
         if (
           other.type !== 'arrow' &&
+          !other.locked &&
           (other.id === selected || multi.includes(other.id)) &&
           !origins.has(other.id)
         )
@@ -426,7 +509,7 @@ export function BoardCanvas({
     // Moldura leva junto o que está dentro dela.
     if (item.type === 'frame') {
       for (const other of items) {
-        if (other.type === 'arrow' || other.id === item.id) continue;
+        if (other.type === 'arrow' || other.locked || other.id === item.id) continue;
         if (
           other.x >= item.x &&
           other.y >= item.y &&
@@ -582,6 +665,51 @@ export function BoardCanvas({
     if (type !== 'frame') setEditing(id);
   };
 
+  // ---- Personagens ----
+  const personById = new Map(
+    people.map((person) => [person.id, { ...person, ...personState[person.id] }]),
+  );
+  const personOf = (item: BoardItem) => personById.get(personIdOf(item) ?? '') ?? null;
+  const refOf = (person: CampaignPerson): PersonRef =>
+    person.kind === 'character'
+      ? { characterId: person.id, creatureId: undefined }
+      : { creatureId: person.id, characterId: undefined };
+
+  const pickPerson = (person: CampaignPerson) => {
+    const speechId = picking?.speech ?? null;
+    setPicking(null);
+    if (speechId) {
+      const speech = itemsRef.current.find((item) => item.id === speechId);
+      if (speech?.type !== 'speech') return;
+      // O nome escrito à mão ("Voz no rádio") fica; o do personagem anterior é trocado.
+      const written = speech.speaker.trim();
+      const keep = written && written !== personOf(speech)?.name;
+      patch(speechId, { ...refOf(person), ...(keep ? {} : { speaker: person.name }) });
+      return;
+    }
+    const rect = surface.current?.getBoundingClientRect();
+    const center = toWorld(
+      (rect?.left ?? 0) + (rect?.width ?? 800) / 2,
+      (rect?.top ?? 0) + (rect?.height ?? 600) / 2,
+    );
+    const id = newId();
+    change((list) => [
+      ...list,
+      {
+        id,
+        type: 'character',
+        x: center.x - 130,
+        y: center.y - 48,
+        w: 260,
+        h: 96,
+        name: person.name,
+        ...refOf(person),
+      },
+    ]);
+    setSelected(id);
+    setMulti([]);
+  };
+
   const patch = (id: string, values: Partial<BoxItem>, record = true) =>
     change(
       (list) =>
@@ -680,25 +808,85 @@ export function BoardCanvas({
       item.type === 'note' ||
       item.type === 'text' ||
       item.type === 'speech' ||
+      item.type === 'character' ||
       item.type === 'image',
   );
   const arrows = items.filter((item) => item.type === 'arrow');
 
   // ---- Liberar aos jogadores ----
-  const isReleased = (item: BoxItem) => Boolean(item.handoutId && released[item.handoutId]);
+  const isReleased = (item: BoxItem) =>
+    item.type === 'character'
+      ? Boolean(personOf(item)?.released)
+      : Boolean(item.handoutId && released[item.handoutId]);
   const releasable = (item: BoardItem | undefined): item is BoxItem =>
     !!item &&
-    (item.type === 'image' ||
+    ((item.type === 'character' && personOf(item) !== null) ||
+      item.type === 'image' ||
       item.type === 'note' ||
       item.type === 'text' ||
       item.type === 'speech');
 
+  /** Card de personagem: mostra ou esconde o registro na Biblioteca dos jogadores. */
+  const showPerson = async (item: BoxItem, visible: boolean) => {
+    const person = personOf(item);
+    if (!person) return;
+    if (
+      visible &&
+      !(await confirm({
+        title: `Liberar ${person.name} para os jogadores?`,
+        description:
+          person.kind === 'character'
+            ? 'Aparece na hora na Biblioteca deles, só com nome e linha curta. A ficha, os números e os segredos continuam só seus.'
+            : 'Aparece na hora na Biblioteca deles, com nome, foto e descrição. Os números e os segredos continuam só seus.',
+        confirmLabel: 'Liberar',
+        tone: 'primary',
+      }))
+    )
+      return;
+    setReleasing(item.id);
+    try {
+      const client = getSupabaseBrowserClient();
+      let publicCardId = person.publicCardId;
+      if (publicCardId)
+        await setCreatureVisibility(client, publicCardId, visible ? 'members' : 'gm');
+      else if (visible)
+        publicCardId = await releaseNpcSheet(client, campaignId, {
+          characterId: person.id,
+          name: person.name,
+          subtitle: person.subtitle,
+          kind: person.npcKind,
+        });
+      setPersonState((current) => ({
+        ...current,
+        [person.id]: { released: visible, publicCardId },
+      }));
+      toast({
+        tone: 'success',
+        title: visible
+          ? `${person.name} já está na Biblioteca dos jogadores.`
+          : `${person.name} saiu da Biblioteca dos jogadores.`,
+      });
+    } catch (cause) {
+      toast({
+        tone: 'danger',
+        title: 'A visibilidade não mudou',
+        description: failureMessage(cause, 'Tente novamente.'),
+      });
+    } finally {
+      setReleasing(null);
+    }
+  };
+
   const release = async (item: BoxItem) => {
+    if (item.type === 'character') return showPerson(item, true);
     if (
       !(await confirm({
         title: 'Liberar este bloco para os jogadores?',
         description:
-          'O quadro é só seu: nada nele está marcado para os jogadores. O bloco vira uma Revelação e aparece na hora para eles, na aba Sessão (Revelações e anexos).',
+          'O quadro é só seu: nada nele está marcado para os jogadores. O bloco vira uma Revelação e aparece na hora para eles, na aba Sessão (Revelações e anexos).' +
+          (item.type === 'speech' && item.speaker.trim()
+            ? ` Eles leem a fala com o nome “${item.speaker.trim()}”, sem a foto.`
+            : ''),
         confirmLabel: 'Liberar',
         tone: 'primary',
       }))
@@ -727,6 +915,7 @@ export function BoardCanvas({
   };
 
   const hide = async (item: BoxItem) => {
+    if (item.type === 'character') return showPerson(item, false);
     if (!item.handoutId) return;
     setReleasing(item.id);
     try {
@@ -745,26 +934,83 @@ export function BoardCanvas({
   };
 
   const menuFor = (event: ReactMouseEvent, item: BoxItem) => {
-    if (readOnly || !releasable(item)) return;
-    setSelected(item.id);
+    if (readOnly) return;
+    // Dentro de uma seleção, bloquear vale para todos os selecionados.
+    const group = selected === item.id || multi.includes(item.id);
+    const ids = new Set(group ? [...(selected ? [selected] : []), ...multi] : [item.id]);
+    if (!group) {
+      setSelected(item.id);
+      setMulti([]);
+    }
+    const person = personOf(item);
+    const shown = isReleased(item);
+    const many = ids.size > 1 ? ` (${ids.size} blocos)` : '';
     openMenu(
       event,
-      isReleased(item)
-        ? [
-            {
-              label: 'Ocultar dos jogadores',
-              icon: <EyeOff className="h-4 w-4" aria-hidden="true" />,
-              onSelect: () => void hide(item),
-            },
-          ]
-        : [
-            {
-              label: 'Liberar para os jogadores',
-              icon: <Eye className="h-4 w-4" aria-hidden="true" />,
-              onSelect: () => void release(item),
-            },
-          ],
-      isReleased(item) ? 'Liberado para os jogadores' : 'Só você vê este bloco',
+      [
+        ...(releasable(item)
+          ? [
+              shown
+                ? {
+                    label: 'Ocultar dos jogadores',
+                    icon: <EyeOff className="h-4 w-4" aria-hidden="true" />,
+                    onSelect: () => void hide(item),
+                  }
+                : {
+                    label: 'Liberar para os jogadores',
+                    icon: <Eye className="h-4 w-4" aria-hidden="true" />,
+                    onSelect: () => void release(item),
+                  },
+            ]
+          : []),
+        ...(item.type === 'speech'
+          ? [
+              {
+                label: person ? 'Trocar quem fala' : 'Anexar a um personagem',
+                icon: <UserPlus className="h-4 w-4" aria-hidden="true" />,
+                onSelect: () => setPicking({ speech: item.id }),
+              },
+            ]
+          : []),
+        ...(item.type === 'speech' && personIdOf(item)
+          ? [
+              {
+                label: 'Soltar do personagem',
+                onSelect: () => patch(item.id, { creatureId: undefined, characterId: undefined }),
+              },
+            ]
+          : []),
+        ...(person
+          ? [
+              {
+                label: `Abrir a ficha de ${person.name}`,
+                icon: <ExternalLink className="h-4 w-4" aria-hidden="true" />,
+                onSelect: () => window.open(person.href, '_blank', 'noopener'),
+              },
+            ]
+          : []),
+        {
+          label: `${item.locked ? 'Desbloquear' : 'Bloquear'}${many}`,
+          icon: item.locked ? (
+            <LockOpen className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Lock className="h-4 w-4" aria-hidden="true" />
+          ),
+          onSelect: () =>
+            change((list) =>
+              list.map((entry) =>
+                entry.type !== 'arrow' && ids.has(entry.id)
+                  ? { ...entry, locked: item.locked ? undefined : (true as const) }
+                  : entry,
+              ),
+            ),
+        },
+      ],
+      item.type === 'frame'
+        ? 'Moldura (só você vê)'
+        : shown
+          ? 'Liberado para os jogadores'
+          : 'Só você vê este bloco',
     );
   };
 
@@ -775,17 +1021,20 @@ export function BoardCanvas({
     const isSelected = selected === item.id || multi.includes(item.id);
     const isEditing = editing === item.id;
     const source = connectFrom === item.id;
+    const person = personOf(item);
     const ring = isSelected || source ? 'ring-2 ring-fg-brand' : '';
     return (
       <div
         key={item.id}
         style={{ left: item.x, top: item.y, width: item.w, height: item.h }}
-        className={`absolute touch-none ${flash === item.id ? 'branch-target rounded-lg' : ''} ${item.type === 'frame' ? '' : 'z-10'} ${readOnly ? '' : 'cursor-grab active:cursor-grabbing'}`}
+        className={`absolute touch-none ${flash === item.id ? 'branch-target rounded-lg' : ''} ${item.type === 'frame' ? '' : 'z-10'} ${readOnly || item.locked ? '' : 'cursor-grab active:cursor-grabbing'}`}
         onPointerDown={(event) => startMove(event, item)}
         onContextMenu={(event) => menuFor(event, item)}
         onDoubleClick={(event) => {
           event.stopPropagation();
-          if (!readOnly && item.type !== 'image') startEditing(item.id);
+          if (item.type === 'character') {
+            if (person) window.open(person.href, '_blank', 'noopener');
+          } else if (!readOnly && item.type !== 'image') startEditing(item.id);
         }}
       >
         {item.type === 'frame' ? (
@@ -801,7 +1050,7 @@ export function BoardCanvas({
                 onBlur={() => setEditing(null)}
                 onKeyDown={(event) => event.key === 'Enter' && setEditing(null)}
                 onPointerDown={(event) => event.stopPropagation()}
-                className="m-2 rounded bg-surface px-2 py-1 text-sm text-fg"
+                className="m-2 rounded bg-canvas px-2 py-1 text-sm text-fg"
               />
             ) : (
               <p className="px-3 py-2 font-display text-sm text-fg-secondary">{item.title}</p>
@@ -821,8 +1070,41 @@ export function BoardCanvas({
               <p className="p-3 text-xs text-fg-muted">Imagem indisponível</p>
             )}
           </div>
+        ) : item.type === 'character' ? (
+          <div
+            className={`flex h-full w-full items-center gap-3 overflow-hidden rounded-lg border border-line-strong bg-raised p-2 shadow-lg ${ring}`}
+          >
+            <PersonFace person={person} className="aspect-square h-full max-w-[45%] rounded-md" />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <strong className="line-clamp-2 font-display text-base leading-tight break-words text-fg">
+                {person?.name ?? item.name}
+              </strong>
+              <span className="truncate text-xs text-fg-muted">
+                {person
+                  ? `${person.npcKind === 'monster' ? 'Inimigo' : 'NPC'}${person.archived ? ' · arquivado' : ''}`
+                  : 'Ficha não encontrada na Biblioteca'}
+              </span>
+              {person ? (
+                <a
+                  href={person.href}
+                  target="_blank"
+                  rel="noopener"
+                  draggable={false}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  className="w-fit text-xs text-fg-brand underline underline-offset-2"
+                >
+                  Abrir ficha
+                </a>
+              ) : null}
+            </span>
+          </div>
         ) : item.type === 'speech' ? (
           <SpeechBalloon
+            portrait={
+              person ? (
+                <PersonFace person={person} className="h-9 w-9 rounded-full border-ink-900" />
+              ) : undefined
+            }
             fill
             color={item.color}
             className={ring && `rounded-[1.75rem] ${ring}`}
@@ -842,7 +1124,12 @@ export function BoardCanvas({
                   className="min-w-0 flex-1 border-b border-ink-900/40 bg-transparent font-bold outline-none placeholder:text-ink-900/50"
                 />
               ) : (
-                <span className="truncate">{item.speaker || 'Quem fala?'}</span>
+                <span className="truncate">
+                  {item.speaker || person?.name || 'Quem fala?'}
+                  {person && item.speaker && item.speaker !== person.name ? (
+                    <span className="font-normal normal-case"> ({person.name})</span>
+                  ) : null}
+                </span>
               )
             }
           >
@@ -915,8 +1202,17 @@ export function BoardCanvas({
           />
         ) : null}
         {isReleased(item) ? (
-          <span className="pointer-events-none absolute -top-2.5 left-2 z-20 inline-flex items-center gap-1 rounded-full border border-verdigris-400/60 bg-surface px-2 py-0.5 text-[11px] font-semibold text-verdigris-300 shadow">
+          <span className="pointer-events-none absolute -top-2.5 left-2 z-20 inline-flex items-center gap-1 rounded-full border border-verdigris-400/60 bg-canvas px-2 py-0.5 text-[11px] font-semibold text-verdigris-300 shadow">
             <Eye className="h-3 w-3" aria-hidden="true" /> Liberado
+          </span>
+        ) : null}
+        {item.locked ? (
+          <span
+            title="Bloqueado: botão direito para desbloquear"
+            className="pointer-events-none absolute -top-2.5 right-2 z-20 rounded-full border border-line bg-canvas p-1 text-fg-muted shadow"
+          >
+            <Lock className="h-3 w-3" aria-hidden="true" />
+            <span className="sr-only">Bloqueado</span>
           </span>
         ) : null}
         {releasing === item.id ? (
@@ -924,7 +1220,7 @@ export function BoardCanvas({
             Um instante…
           </span>
         ) : null}
-        {isSelected && !readOnly && !isEditing ? (
+        {isSelected && !readOnly && !isEditing && !item.locked ? (
           <span
             role="presentation"
             onPointerDown={(event) => startResize(event, item)}
@@ -939,6 +1235,20 @@ export function BoardCanvas({
     <div className="flex flex-col gap-2">
       {confirmDialog}
       {menuElement}
+      {picking ? (
+        <PeoplePicker
+          title={picking.speech ? 'Quem está falando?' : 'Adicionar personagem'}
+          description={
+            picking.speech
+              ? 'O balão passa a mostrar a foto e o nome dele, só para você reconhecer de relance.'
+              : 'O card entra no quadro e no elenco desta sessão. Os jogadores só veem quando você liberar.'
+          }
+          people={people}
+          libraryHref={campaignPath(campaignId, '/biblioteca')}
+          onPick={pickPerson}
+          onClose={() => setPicking(null)}
+        />
+      ) : null}
       {readOnly ? null : (
         <div
           className="flex flex-wrap items-center gap-2"
@@ -958,6 +1268,14 @@ export function BoardCanvas({
             title="Balão de fala de um NPC"
           >
             <MessageCircle className="h-4 w-4" aria-hidden="true" /> Fala
+          </button>
+          <button
+            type="button"
+            className={toolButton}
+            onClick={() => setPicking({ speech: null })}
+            title="Card de um NPC ou inimigo da Biblioteca"
+          >
+            <UserPlus className="h-4 w-4" aria-hidden="true" /> Personagem
           </button>
           <button type="button" className={toolButton} onClick={() => add('frame')}>
             <Frame className="h-4 w-4" aria-hidden="true" /> Moldura
@@ -1012,6 +1330,17 @@ export function BoardCanvas({
               />
             ))}
           </span>
+          {selectedItem?.type === 'speech' ? (
+            <button
+              type="button"
+              className={toolButton}
+              onClick={() => setPicking({ speech: selectedItem.id })}
+              title="Liga o balão a um NPC ou inimigo: mostra a foto e o nome de quem fala"
+            >
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              {personOf(selectedItem) ? 'Trocar quem fala' : 'Anexar a personagem'}
+            </button>
+          ) : null}
           {selectedItem?.type === 'text' ? (
             <Select
               size="sm"
@@ -1106,7 +1435,7 @@ export function BoardCanvas({
         <p className="text-xs text-fg-muted">
           {multi.length
             ? `${multi.length + (selected ? 1 : 0)} blocos selecionados: arraste para mover juntos, Delete apaga, Ctrl+C copia e Ctrl+D duplica.`
-            : 'Dica: botão direito numa imagem, nota, texto ou fala libera para os jogadores. Shift ou Ctrl + clique seleciona vários; Ctrl+C e Ctrl+V copiam e colam (até entre quadros).'}
+            : 'Dica: o botão direito num bloco libera para os jogadores e também bloqueia no lugar. Shift ou Ctrl + clique seleciona vários; Ctrl+C e Ctrl+V copiam e colam (até entre quadros).'}
         </p>
       ) : null}
       {connectFrom !== undefined ? (
@@ -1128,7 +1457,7 @@ export function BoardCanvas({
         onPointerMove={onPointerMove}
         onPointerUp={endGesture}
         onPointerCancel={endGesture}
-        className="relative h-[70vh] min-h-96 touch-none overflow-hidden rounded-lg border border-line bg-surface select-none"
+        className="relative h-[70vh] min-h-96 touch-none overflow-hidden rounded-lg border border-line bg-canvas select-none"
         style={{
           backgroundImage: 'radial-gradient(circle, rgb(148 130 190 / 0.25) 1px, transparent 1px)',
           backgroundSize: `${24 * view.zoom}px ${24 * view.zoom}px`,
@@ -1236,7 +1565,7 @@ export function BoardCanvas({
           <p className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-fg-muted">
             {readOnly
               ? 'O quadro está vazio.'
-              : 'Quadro vazio. Use Nota, Texto, Fala, Moldura ou Imagem acima (ou cole uma imagem); arraste o fundo para mover a visão.'}
+              : 'Quadro vazio. Use Nota, Texto, Fala, Personagem, Moldura ou Imagem acima (ou cole uma imagem); arraste o fundo para mover a visão.'}
           </p>
         ) : null}
       </div>

@@ -4,6 +4,7 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { InstantFilterForm } from '@/components/library/instant-filter-form';
 import { LibraryNav } from '@/components/library/library-nav';
 import { buttonClasses } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/states';
@@ -118,7 +119,7 @@ export default async function BookCatalogPage({
                 {entry.label}
               </Link>
             ))}
-            <form className="ml-auto flex items-center gap-2" action={base}>
+            <InstantFilterForm className="ml-auto flex items-center gap-2">
               <input type="hidden" name="tipo" value={active?.kind ?? ''} />
               <label className="flex items-center gap-2 rounded-md bg-sunken px-3 ring-1 ring-line">
                 <Search className="h-4 w-4 text-fg-muted" aria-hidden="true" />
@@ -129,7 +130,7 @@ export default async function BookCatalogPage({
                   className="h-9 w-48 bg-transparent text-sm text-fg outline-none"
                 />
               </label>
-            </form>
+            </InstantFilterForm>
           </div>
           <p className="text-sm text-fg-muted">
             {shown.length} {shown.length === 1 ? 'resultado' : 'resultados'} nos livros liberados.

@@ -32,11 +32,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   backgroundColor: charcoal,
   android: {
     package: process.env.ANDROID_PACKAGE ?? 'app.codexveil.mobile',
-    versionCode: 3,
-    // Ícone do Tomo (arte de 2026-10-26): fundo no tom do quadro da arte.
+    versionCode: 4,
+    // Símbolo do Codexveil (`pnpm brand:assets`). O monocromático é o dos ícones temáticos do Android 13+.
     adaptiveIcon: {
       backgroundColor: '#03041e',
       foregroundImage: './assets/images/adaptive-icon-foreground.png',
+      monochromeImage: './assets/images/adaptive-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
     ...(googleServicesFile ? { googleServicesFile } : {}),

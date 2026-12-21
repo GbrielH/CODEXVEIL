@@ -3,6 +3,7 @@ import { Settings, ShieldAlert, Swords } from 'lucide-react';
 import type { Metadata } from 'next';
 import { CampaignAuraCard } from '@/components/campaigns/aura-card';
 import { CampaignCoverCard } from '@/components/campaigns/cover-card';
+import { GmDiceCard } from '@/components/dice/character-dice-card';
 import { Card, CardHeader } from '@/components/ui/card';
 import { ForbiddenState } from '@/components/ui/states';
 import { campaignBookPacks, ownReadyBookPacks } from '@/lib/books';
@@ -86,6 +87,7 @@ export default async function CampaignSettingsPage({
           coverUrl={campaign.coverPath ? (covers[campaign.coverPath] ?? null) : null}
           disabled={archived}
         />
+        <GmDiceCard campaignId={campaign.id} disabled={archived} />
 
         <Card>
           <CardHeader

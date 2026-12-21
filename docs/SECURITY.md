@@ -16,6 +16,10 @@
   bilhete direto no PostgREST continua preso às mesmas regras.
 - **Chave não mexe em chave:** as políticas de `api_keys` e `api_audit` exigem token sem
   `api_key_id` (sessão normal); o gancho também recusa escrita em `api_*`.
+- **Somar permissão** (`add_api_key_scopes`): só pela sessão normal do dono, só em chave ativa e só soma. Com o
+  bilhete da chave, a função recusa.
+- **Quadro:** o vínculo de um balão com o personagem e o elenco da sessão são só do mestre. A Revelação criada a
+  partir da fala leva o nome escrito e o texto, sem a foto nem o id.
 - **Revogar e expirar valem na hora**, inclusive para bilhetes já emitidos (o `api_ticket_owner`
   confere a chave a cada requisição).
 - **Isolamento:** id de outra conta responde 404 (o RLS não devolve a linha). Onde o dono é jogador,
