@@ -11,6 +11,7 @@ import { Image } from 'expo-image';
 import { router, usePathname } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SpeechBalloon } from '@/components/campaign/speech-balloon';
 import { Button } from '@/components/ui/button';
 import { AppText } from '@/components/ui/primitives';
 import { useEffectsLevel } from '@/lib/effects';
@@ -35,36 +36,46 @@ type Moment =
   | { kind: 'chapter'; chapter: Chapter }
   | { kind: 'scene'; name: string };
 
-/** Campanha do momento: da rota da campanha ou da campanha da ficha aberta. */
-function useCurrentCampaignId(): string | null {
+/** De que campanha é a ficha, a sessão ou a Call aberta. */
+async function campaignOfRoute(kind: string, id: string): Promise<string | null> {
+  const client = getSupabase();
+  const { data } =
+    kind === 'personagem'
+      ? await client.from('characters').select('campaign_id').eq('id', id).maybeSingle()
+      : kind === 'sessao'
+        ? await client.from('sessions').select('campaign_id').eq('id', id).maybeSingle()
+        : await client.from('call_rooms').select('campaign_id').eq('slug', id).maybeSingle();
+  return data?.campaign_id ?? null;
+}
+
+/** Campanha do momento: da rota da campanha ou da ficha, sessão ou Call aberta. */
+export function useCurrentCampaignId(): string | null {
   const pathname = usePathname();
   const campaignMatch = /^\/campanha\/([0-9a-f-]{36})/.exec(pathname);
-  const characterMatch = /^\/personagem\/([0-9a-f-]{36})/.exec(pathname);
-  const characterId = characterMatch?.[1] ?? null;
-  const [fromCharacter, setFromCharacter] = useState<{ id: string; campaign: string | null }>({
-    id: '',
+  const route = /^\/(personagem|sessao|call)\/([^/]+)/.exec(pathname);
+  const kind = route?.[1] ?? null;
+  const id = route?.[2] ?? null;
+  const key = kind && id && id !== 'novo' ? `${kind}/${id}` : null;
+  const [found, setFound] = useState<{ key: string; campaign: string | null }>({
+    key: '',
     campaign: null,
   });
 
   useEffect(() => {
-    if (!characterId || fromCharacter.id === characterId) return;
+    if (!key || !kind || !id || found.key === key) return;
     let active = true;
-    void getSupabase()
-      .from('characters')
-      .select('campaign_id')
-      .eq('id', characterId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (active) setFromCharacter({ id: characterId, campaign: data?.campaign_id ?? null });
-      });
+    campaignOfRoute(kind, id)
+      .then((campaign) => {
+        if (active) setFound({ key, campaign });
+      })
+      .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [characterId, fromCharacter.id]);
+  }, [key, kind, id, found.key]);
 
   if (campaignMatch) return campaignMatch[1]!;
-  if (characterId && fromCharacter.id === characterId) return fromCharacter.campaign;
-  return null;
+  return key && found.key === key ? found.campaign : null;
 }
 
 /**
@@ -396,8 +407,12 @@ function MomentView({
 
           {moment.kind === 'handout' ? (
             <>
-              <AppText variant="eyebrow">O mestre revelou</AppText>
-              <AppText variant="title">{moment.handout.title}</AppText>
+              <AppText variant="eyebrow">
+                {moment.handout.speechColor ? 'Alguém fala com você' : 'O mestre revelou'}
+              </AppText>
+              {moment.handout.speechColor ? null : (
+                <AppText variant="title">{moment.handout.title}</AppText>
+              )}
               {moment.imageUrl ? (
                 <Image
                   source={{ uri: moment.imageUrl }}
@@ -406,7 +421,11 @@ function MomentView({
                   accessibilityIgnoresInvertColors
                 />
               ) : null}
-              {moment.handout.body ? (
+              {moment.handout.speechColor ? (
+                <SpeechBalloon speaker={moment.handout.title} color={moment.handout.speechColor}>
+                  {moment.handout.body}
+                </SpeechBalloon>
+              ) : moment.handout.body ? (
                 <AppText variant="muted" numberOfLines={8}>
                   {moment.handout.body}
                 </AppText>

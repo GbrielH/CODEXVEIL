@@ -33,11 +33,12 @@ async function orphans(): Promise<string[]> {
 
 describe('arquivos órfãos', () => {
   it('lista só o que nenhuma linha usa e que já passou do prazo de envio', async () => {
-    const { campaign } = await createTable(db);
+    const { campaign, gm } = await createTable(db);
     const root = `campaigns/${campaign.id}`;
     const inUse = `${root}/cover/capa.webp`;
     const layer = `${root}/maps/camada.webp`;
     const orphan = `${root}/creatures/apagada.webp`;
+    const shelf = `${root}/maps/estante.webp`;
     const fresh = `${root}/creatures/acabou-de-subir.webp`;
     await db.as(admin, (s) =>
       s.query(`update public.campaigns set cover_path = $1 where id = $2`, [inUse, campaign.id]),
@@ -46,6 +47,17 @@ describe('arquivos órfãos', () => {
     await file(orphan, 48);
     await file(fresh, 1);
     await file(layer, 48);
+    await file(shelf, 48);
+    await db.as(gm, async (s) => {
+      const folder = await s.one<{ id: string }>(
+        `insert into public.library_folders (campaign_id, kind, name) values ($1, 'pasta', 'Pasta') returning id`,
+        [campaign.id],
+      );
+      await s.query(
+        `insert into public.library_entries (campaign_id, folder_id, title, image_path) values ($1, $2, 'Retrato', $3)`,
+        [campaign.id, folder.id, shelf],
+      );
+    });
     const sessionId = (
       await db.as(admin, (s) =>
         s.one<{ id: string }>(
@@ -65,6 +77,8 @@ describe('arquivos órfãos', () => {
     expect(listed).toContain(orphan);
     expect(listed).not.toContain(inUse);
     expect(listed).not.toContain(layer);
+    // Imagem guardada na Biblioteca Personalizada também está em uso.
+    expect(listed).not.toContain(shelf);
     expect(listed).not.toContain(fresh);
   });
 

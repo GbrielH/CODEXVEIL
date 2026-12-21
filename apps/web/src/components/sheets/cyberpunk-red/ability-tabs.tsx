@@ -32,7 +32,7 @@ interface TabProps {
 
 export function SkillsTab(props: TabProps) {
   const { api } = props;
-  const { last, test, extra } = useCheck(props);
+  const { last, test, extraFor } = useCheck(props);
   const [learnedOnly, setLearnedOnly] = useState(false);
   const [search, setSearch] = useState('');
   const id = useId();
@@ -105,7 +105,7 @@ export function SkillsTab(props: TabProps) {
                       <button
                         type="button"
                         disabled={!api.canPlay || api.busy}
-                        onClick={() => test(item.label, item.total, skillRollParts(item))}
+                        onClick={() => test(item.label, item.total, skillRollParts(item), item.key)}
                         title={item.bonuses
                           .map((bonus) => `${bonus.source} ${signed(bonus.value)}`)
                           .join(', ')}
@@ -123,7 +123,9 @@ export function SkillsTab(props: TabProps) {
                           {cpStatLabels[item.stat].name} {api.derived.stats[item.stat]} + perícia{' '}
                           {item.level}
                           {item.bonuses.length ? ' + bônus' : ''}{' '}
-                          <strong className="text-fg-accent">{signed(item.total + extra)}</strong>
+                          <strong className="text-fg-accent">
+                            {signed(item.total + extraFor(item.key))}
+                          </strong>
                         </span>
                       </button>
                     </li>
@@ -142,7 +144,7 @@ export function NetTab(props: TabProps) {
   const id = useId();
   const { api } = props;
   const { sheet, derived, canPlay, busy } = api;
-  const { last, test, extra } = useCheck(props);
+  const { last, test, extraFor } = useCheck(props);
   const net = sheet.netrunning;
   const setNet = (values: Partial<typeof net>) =>
     void api.update((current) => ({
@@ -178,7 +180,7 @@ export function NetTab(props: TabProps) {
               disabled={!canPlay || busy || !derived.netActions}
               onClick={() => test(`NET: ${action}`, interfaceBonus(sheet, action))}
             >
-              {action} {signed(interfaceBonus(sheet, action) + extra)}
+              {action} {signed(interfaceBonus(sheet, action) + extraFor())}
             </Button>
           ))}
         </div>

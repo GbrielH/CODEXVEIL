@@ -1,34 +1,28 @@
 'use client';
 
 import {
-  CP_CHROME_WARNING,
   CP_GEAR_TYPES,
   CP_QUALITIES,
-  buyItem,
-  chromeConfirmCopy,
-  chromeLook,
   cpGearTypeLabels,
   cpQualityLabels,
   findCpSkill,
-  humanitySign,
-  purchaseCost,
-  withPieceSide,
+  type CpCatalogItem,
   type CpQuality,
   type CyberpunkSheet,
-  type CpCyberware,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { Plus, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { CyberpunkCatalog } from '@/components/cyberpunk-red/catalog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { SelectField, TextField } from '@/components/ui/field';
-import { useConfirm } from '@/components/ui/use-confirm';
 import { SavedNumber, SavedText, type CpSheetApi } from './api';
-import { ChromePromptCard } from './chrome-prompt';
+import { usePurchase } from './purchase';
 
 type Weapon = CyberpunkSheet['weapons'][number];
 type Item = CyberpunkSheet['inventory'][number];
+const notChrome = (item: CpCatalogItem) => item.kind !== 'cp_cyberware';
 
 export function GearTab({ api }: { api: CpSheetApi }) {
   const id = useId();
@@ -36,10 +30,8 @@ export function GearTab({ api }: { api: CpSheetApi }) {
   const [cash, setCash] = useState(0);
   const [quality, setQuality] = useState<CpQuality>('padrao');
   const [shopOpen, setShopOpen] = useState(false);
-  /** Último cromo visível instalado: oferece o prompt para pôr na foto. */
-  const [installed, setInstalled] = useState<CpCyberware | null>(null);
   const locked = !canPlay || busy;
-  const [confirm, confirmDialog] = useConfirm();
+  const purchase = usePurchase(api);
   const setWeapon = (index: number, values: Partial<Weapon>) =>
     void api.update((current) => ({
       ...current,
@@ -64,7 +56,6 @@ export function GearTab({ api }: { api: CpSheetApi }) {
 
   return (
     <div className="flex flex-col gap-6">
-      {confirmDialog}
       <Card ornate>
         <CardHeader
           title={`${sheet.money.toLocaleString('pt-BR')}eb`}
@@ -106,6 +97,7 @@ export function GearTab({ api }: { api: CpSheetApi }) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm">
                   <span className="font-medium text-fg">{weapon.name}</span>{' '}
+                  {weapon.host ? <Badge tone="info">Dentro do cyberbraço</Badge> : null}{' '}
                   <span className="text-fg-muted">
                     {weapon.damage} · {findCpSkill(weapon.skill)?.label} · CDT {weapon.rof} (ataques
                     por Ação)
@@ -331,20 +323,21 @@ export function GearTab({ api }: { api: CpSheetApi }) {
         <Card>
           <CardHeader
             title="Mercado noturno"
-            description={
-              api.showHumanity
-                ? 'Compra descontando do dinheiro. Cyberware rola a perda de Humanidade (em segredo, só você vê) e já fica instalado.'
-                : 'Compra descontando do dinheiro (eb = eurodólares). Implantes já ficam instalados; o preço na mente você sente, não vê.'
-            }
+            description="Armas, armadura, munição, veículos e o resto, descontando do dinheiro (eb = eurodólares). Implantes são comprados na aba Cromo, no próprio corpo."
             action={
-              <Button
-                size="sm"
-                variant={shopOpen ? 'ghost' : 'secondary'}
-                aria-expanded={shopOpen}
-                onClick={() => setShopOpen((open) => !open)}
-              >
-                {shopOpen ? 'Fechar o mercado' : 'Abrir o mercado'}
-              </Button>
+              <span className="flex flex-wrap gap-2">
+                <Button size="sm" variant="ghost" onClick={() => api.goTo('cromo')}>
+                  Comprar implantes
+                </Button>
+                <Button
+                  size="sm"
+                  variant={shopOpen ? 'ghost' : 'secondary'}
+                  aria-expanded={shopOpen}
+                  onClick={() => setShopOpen((open) => !open)}
+                >
+                  {shopOpen ? 'Fechar o mercado' : 'Abrir o mercado'}
+                </Button>
+              </span>
             }
           />
           {shopOpen ? (
@@ -366,73 +359,10 @@ export function GearTab({ api }: { api: CpSheetApi }) {
                 book={api.book}
                 addLabel="Comprar"
                 disabled={locked}
-                showHumanity={api.showHumanity}
                 limit={sheet.money}
-                sheet={sheet}
-                gm={api.showHumanity}
-                onAdd={(line, item, check) =>
-                  void api.run(async () => {
-                    const copy = chromeConfirmCopy(item.name, check);
-                    if (
-                      line.kind === 'cp_cyberware' &&
-                      !(await confirm({
-                        title: copy.title,
-                        description: (
-                          <div className="flex flex-col gap-2">
-                            {copy.warning ? (
-                              <p className="font-medium text-fg-brand">{copy.warning}</p>
-                            ) : null}
-                            {check?.lines.length ? (
-                              <ul className="list-disc pl-5">
-                                {check.lines.map((text) => (
-                                  <li key={text}>{text}</li>
-                                ))}
-                              </ul>
-                            ) : null}
-                            {api.showHumanity ? null : <p>{CP_CHROME_WARNING}</p>}
-                          </div>
-                        ),
-                        confirmLabel: copy.confirmLabel,
-                      }))
-                    )
-                      return;
-                    const cost = purchaseCost(api.book, line, quality);
-                    if (cost > sheet.money) {
-                      api.notify(
-                        'warning',
-                        'Dinheiro insuficiente',
-                        `${item.name} custa ${cost.toLocaleString('pt-BR')}eb.`,
-                      );
-                      return;
-                    }
-                    const bought = await buyItem(
-                      line.kind === 'cp_cyberware' ? api.hiddenRoll : api.roll,
-                      sheet,
-                      api.book,
-                      line,
-                      quality,
-                    );
-                    if (!bought || !(await api.update(() => bought.sheet))) return;
-                    const before = new Set(sheet.cyberware.map((piece) => piece.id));
-                    const fresh = bought.sheet.cyberware.find(
-                      (piece) => !before.has(piece.id) && chromeLook(piece),
-                    );
-                    if (fresh) setInstalled(withPieceSide(bought.sheet, fresh));
-                    api.notify(
-                      'success',
-                      `${item.name}: −${bought.cost.toLocaleString('pt-BR')}eb`,
-                      !bought.humanity
-                        ? undefined
-                        : api.showHumanity
-                          ? `Humanidade −${bought.humanity}.`
-                          : humanitySign(bought.sheet).text,
-                    );
-                  })
-                }
+                filter={notChrome}
+                onAdd={(line, item) => void purchase.buy(line, item, null, { quality })}
               />
-              {installed ? (
-                <ChromePromptCard piece={installed} mode="add" onClose={() => setInstalled(null)} />
-              ) : null}
             </>
           ) : null}
         </Card>

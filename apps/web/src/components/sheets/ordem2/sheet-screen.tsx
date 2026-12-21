@@ -79,6 +79,8 @@ interface Props {
   defaultDc?: number;
   variant?: 'full' | 'campaign';
   extra?: ReactNode;
+  /** Excluir a ficha: só na última aba. */
+  deleteCard?: ReactNode;
 }
 
 export function Ordem2SheetScreen(props: Props) {
@@ -114,6 +116,7 @@ function Ordem2SheetBody({
   sheet: initial,
   resources: initialResources,
   permissions,
+  deleteCard,
   defaultDc = 7,
   extra,
 }: Props) {
@@ -840,60 +843,63 @@ function Ordem2SheetBody({
             value: 'historia',
             label: 'Relações e história',
             content: (
-              <Card>
-                <div className="flex flex-col gap-6">
-                  <Ordem2RelationsEditor
-                    sheet={sheet}
-                    onChange={(next) => void save(next)}
-                    disabled={!canEdit}
-                  />
-                  <TextareaField
-                    id="ordem2-appearance"
-                    label="Aparência"
-                    rows={3}
-                    maxLength={4000}
-                    value={sheet.identity.appearance}
-                    disabled={!canEdit}
-                    onChange={(event) =>
-                      setSheet({
-                        ...sheet,
-                        identity: { ...sheet.identity, appearance: event.target.value },
-                      })
-                    }
-                    onBlur={() => void save(sheet)}
-                  />
-                  <TextareaField
-                    id="ordem2-history"
-                    label="Histórico"
-                    rows={6}
-                    maxLength={12000}
-                    value={sheet.identity.history}
-                    disabled={!canEdit}
-                    onChange={(event) =>
-                      setSheet({
-                        ...sheet,
-                        identity: { ...sheet.identity, history: event.target.value },
-                      })
-                    }
-                    onBlur={() => void save(sheet)}
-                  />
-                  <TextareaField
-                    id="ordem2-notes"
-                    label="Anotações"
-                    rows={6}
-                    maxLength={12000}
-                    value={sheet.identity.notes}
-                    disabled={!canEdit}
-                    onChange={(event) =>
-                      setSheet({
-                        ...sheet,
-                        identity: { ...sheet.identity, notes: event.target.value },
-                      })
-                    }
-                    onBlur={() => void save(sheet)}
-                  />
-                </div>
-              </Card>
+              <div className="flex flex-col gap-6">
+                <Card>
+                  <div className="flex flex-col gap-6">
+                    <Ordem2RelationsEditor
+                      sheet={sheet}
+                      onChange={(next) => void save(next)}
+                      disabled={!canEdit}
+                    />
+                    <TextareaField
+                      id="ordem2-appearance"
+                      label="Aparência"
+                      rows={3}
+                      maxLength={4000}
+                      value={sheet.identity.appearance}
+                      disabled={!canEdit}
+                      onChange={(event) =>
+                        setSheet({
+                          ...sheet,
+                          identity: { ...sheet.identity, appearance: event.target.value },
+                        })
+                      }
+                      onBlur={() => void save(sheet)}
+                    />
+                    <TextareaField
+                      id="ordem2-history"
+                      label="Histórico"
+                      rows={6}
+                      maxLength={12000}
+                      value={sheet.identity.history}
+                      disabled={!canEdit}
+                      onChange={(event) =>
+                        setSheet({
+                          ...sheet,
+                          identity: { ...sheet.identity, history: event.target.value },
+                        })
+                      }
+                      onBlur={() => void save(sheet)}
+                    />
+                    <TextareaField
+                      id="ordem2-notes"
+                      label="Anotações"
+                      rows={6}
+                      maxLength={12000}
+                      value={sheet.identity.notes}
+                      disabled={!canEdit}
+                      onChange={(event) =>
+                        setSheet({
+                          ...sheet,
+                          identity: { ...sheet.identity, notes: event.target.value },
+                        })
+                      }
+                      onBlur={() => void save(sheet)}
+                    />
+                  </div>
+                </Card>
+                {deleteCard}
+              </div>
             ),
           },
         ]}

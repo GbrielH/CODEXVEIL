@@ -26,6 +26,8 @@ export interface CreatureSummary {
   revealedStats: string[];
   /** Cartão público de um NPC de ficha completa (a ficha continua só do mestre). */
   npcCharacterId: string | null;
+  /** Morto/arquivado pelo mestre (só ele recebe; para o jogador vem sempre `null`). */
+  archivedAt: string | null;
   updatedAt: string;
 }
 
@@ -42,7 +44,7 @@ export interface CreatureDetail extends CreatureSummary {
 }
 
 const CREATURE_COLUMNS =
-  'id, campaign_id, kind, name, subtitle, description, image_path, visibility, size, revealed_stats, npc_character_id, updated_at' as const;
+  'id, campaign_id, kind, name, subtitle, description, image_path, visibility, size, revealed_stats, npc_character_id, updated_at, gm:creature_gm_data(archived_at)' as const;
 
 type CreatureRow = Pick<
   Tables<'creatures'>,
@@ -58,7 +60,7 @@ type CreatureRow = Pick<
   | 'revealed_stats'
   | 'npc_character_id'
   | 'updated_at'
->;
+> & { gm: { archived_at: string | null } | { archived_at: string | null }[] | null };
 
 function toCreatureSummary(row: CreatureRow): CreatureSummary {
   return {
@@ -73,6 +75,8 @@ function toCreatureSummary(row: CreatureRow): CreatureSummary {
     size: isTokenSize(row.size) ? row.size : 'medium',
     revealedStats: row.revealed_stats,
     npcCharacterId: row.npc_character_id,
+    // O PostgREST devolve objeto ou lista conforme a chave da relação.
+    archivedAt: (Array.isArray(row.gm) ? row.gm[0] : row.gm)?.archived_at ?? null,
     updatedAt: row.updated_at,
   };
 }
@@ -123,7 +127,7 @@ export async function getCreature(
 export async function releaseNpcSheet(
   client: CodexveilClient,
   campaignId: string,
-  npc: { characterId: string; name: string; subtitle: string },
+  npc: { characterId: string; name: string; subtitle: string; kind?: CreatureKind },
 ): Promise<string> {
   const { data: existing, error } = await client
     .from('creatures')
@@ -140,7 +144,7 @@ export async function releaseNpcSheet(
     .from('creatures')
     .insert({
       campaign_id: campaignId,
-      kind: 'npc',
+      kind: npc.kind ?? 'npc',
       name: npc.name.slice(0, 120),
       subtitle: npc.subtitle.slice(0, 200),
       description: '',
@@ -219,6 +223,21 @@ export async function setCreatureVisibility(
     .update({ visibility })
     .eq('id', creatureId)
     .select('id');
+  if (error) throw toAppError(error);
+  if (data.length === 0) throw new AppError('forbidden');
+}
+
+/** Marca o registro como morto/arquivado (sai da lista principal), ou desmarca. */
+export async function setCreatureArchived(
+  client: CodexveilClient,
+  creatureId: string,
+  archived: boolean,
+): Promise<void> {
+  const { data, error } = await client
+    .from('creature_gm_data')
+    .update({ archived_at: archived ? new Date().toISOString() : null })
+    .eq('creature_id', creatureId)
+    .select('creature_id');
   if (error) throw toAppError(error);
   if (data.length === 0) throw new AppError('forbidden');
 }

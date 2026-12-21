@@ -151,7 +151,7 @@ Sistemas (`systemId` / `sistema`): `dnd5e`, `tormenta20`, `assimilacao`, `triang
 
 **Blocos do roteiro** (`content`), os mesmos da tela: `paragraph`, `heading`, `subheading`,
 `callout`, `gm_note`, `image`, `divider`, `list`, `checklist`, `npc_ref`, `monster_ref`,
-`character_ref`, `content_ref`, `check`. Exemplo: `{ "type": "paragraph", "data": { "text": "..." } }`.
+`character_ref`, `content_ref`, `check`, `speech`. Exemplo: `{ "type": "paragraph", "data": { "text": "..." } }`.
 `visibility: "gm"` é "só mestre"; `"members"` é "para jogadores". `gm_note` nunca vai para jogadores.
 
 **Liberar trecho não marcado:** como no painel da tela, liberar um bloco que não está marcado
@@ -193,6 +193,23 @@ Cores: `amber`, `violet`, `sky`, `emerald`, `rose`, `slate`. Tamanho mínimo 60.
 um caminho de imagem já enviado (pela tela ou por `POST /imagens` com `uso: quadro`). Item fora do formato é recusado (422, `campo: itens.N`).
 O quadro é do mestre: a tela não libera itens do quadro para os jogadores, e a API também não.
 
+**Balão de fala** (`speech`), no roteiro e no quadro: `{ "type": "speech", "data": { "speaker": "Rocco",
+"text": "Paga ou corre.", "color": "rose" } }`. No quadro, os mesmos campos vão no próprio item, com `x`,
+`y`, `w` e `h`. Cores: as do quadro.
+
+**Botões de ramificação e elenco** (só o mestre vê; o jogador nunca recebe):
+
+| Método | Caminho                     | Permissão | Corpo / observação                                                       |
+| ------ | --------------------------- | --------- | ------------------------------------------------------------------------ |
+| GET    | `/roteiro/:id/ramificacoes` | ler       | Botões do bloco, com `bloco_id` ou `quadro_id` e `cartao_id` do destino. |
+| PUT    | `/roteiro/:id/ramificacoes` | sessoes   | `{ botoes: [{ rotulo, destino }] }` (a lista inteira)                    |
+| DELETE | `/roteiro/:id/ramificacoes` | sessoes   | Tira todos os botões.                                                    |
+| GET    | `/sessoes/:id/elenco`       | ler       | NPCs e inimigos da sessão: `anexado` (à mão) e `citado` (no texto).      |
+| PUT    | `/sessoes/:id/elenco`       | sessoes   | `{ npc_id ou personagem_id, incluir?: true }`                            |
+
+`destino` é `bloco:<id do bloco>` ou `quadro:<id do quadro>:<id do cartão>`. No quadro, os botões vão no
+campo `buttons` do cartão: `[{ "id": "b1", "label": "Se atirarem", "target": "bloco:..." }]`.
+
 ### Biblioteca (NPCs e monstros)
 
 | Método | Caminho                                         | Permissão  | Corpo / observação                                                                                                 |
@@ -212,13 +229,51 @@ módulo da tela (leia um NPC criado pela tela para ver o formato). Número de re
 **NPC de ficha completa:** crie com `POST /personagens` mandando `npcCampaignId` (como o assistente
 faz pela Biblioteca) e depois libere com a rota acima.
 
+### Organização da Biblioteca
+
+Só o mestre. `grupo` junta NPCs e inimigos na lista; `pasta` é da aba Personalizada e guarda qualquer coisa.
+
+| Método | Caminho                                   | Permissão  | Corpo / observação                                                                                |
+| ------ | ----------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------- |
+| GET    | `/campanhas/:id/pastas?tipo=grupo\|pasta` | ler        | Com o `conteudo` de cada uma.                                                                     |
+| POST   | `/campanhas/:id/pastas`                   | biblioteca | `{ tipo: "grupo"\|"pasta", nome, ordem? }`                                                        |
+| PATCH  | `/pastas/:id`                             | biblioteca | `{ nome?, ordem? }`                                                                               |
+| DELETE | `/pastas/:id`                             | biblioteca | Apaga só a pasta; o que estava nela continua na campanha.                                         |
+| POST   | `/pastas/:id/conteudo`                    | biblioteca | Um de `npc_id`, `personagem_id`, `item_id`, `mapa_id`, `imagem`, ou anotação: `titulo`, `texto?`. |
+| PATCH  | `/pastas-conteudo/:id`                    | biblioteca | `{ pasta_id?, titulo?, texto?, ordem? }` (`pasta_id` move)                                        |
+| DELETE | `/pastas-conteudo/:id`                    | biblioteca | Tira da pasta.                                                                                    |
+| PUT    | `/npcs/:id/estado`                        | biblioteca | Ficha básica: `{ morto: true\|false }`                                                            |
+| PUT    | `/personagens/:id/npc`                    | biblioteca | Ficha completa: `{ tipo?: "npc"\|"monster", morto? }` (`monster` é inimigo)                       |
+
+### Vídeos (cutscenes)
+
+Só o mestre. Dar play é gesto do mestre na tela. MP4 (H.264) ou WebM, até 500 MB; 10 GB no total.
+
+| Método | Caminho                 | Permissão | Corpo / observação                                                 |
+| ------ | ----------------------- | --------- | ------------------------------------------------------------------ |
+| GET    | `/campanhas/:id/videos` | ler       | Lista, `uso` (campanha, total, limite) e `limites`.                |
+| POST   | `/campanhas/:id/videos` | sessoes   | `{ nome, tipo, tamanho, sessao_id? }` → `id` e `envio` (assinado). |
+| POST   | `/videos/:id/concluir`  | sessoes   | `{ duracao?, miniatura? }`, depois do envio; confere o arquivo.    |
+| PATCH  | `/videos/:id`           | sessoes   | `{ nome?, sessao_id? }`                                            |
+| DELETE | `/videos/:id`           | sessoes   | Apaga o registro e o arquivo.                                      |
+
+```bash
+V=$(curl -s -X POST "$API/campanhas/$CAMP/videos" -H "$KEY" -H 'content-type: application/json' \
+  -d "{\"nome\":\"Abertura\",\"tipo\":\"video/mp4\",\"tamanho\":$(stat -c %s abertura.mp4)}")
+curl -s -X PUT "$(echo "$V" | jq -r .envio.url)" -H 'content-type: video/mp4' --data-binary @abertura.mp4
+curl -s -X POST "$API/videos/$(echo "$V" | jq -r .id)/concluir" -H "$KEY" \
+  -H 'content-type: application/json' -d '{"duracao":42}'
+```
+
+Sem o R2 ligado no ambiente, a resposta é `503 indisponivel`.
+
 ### Mapas
 
 | Método | Caminho                     | Permissão | Corpo / observação                                                                                      |
 | ------ | --------------------------- | --------- | ------------------------------------------------------------------------------------------------------- |
 | GET    | `/campanhas/:id/mapas`      | ler       |                                                                                                         |
 | GET    | `/sessoes/:id/mapas`        | ler       |                                                                                                         |
-| POST   | `/sessoes/:id/mapas`        | mapas     | `{ name, cols? (4–200, padrão 30), rows? (4–200, padrão 20) }`                                          |
+| POST   | `/sessoes/:id/mapas`        | mapas     | `{ name, showGrid, cols? (4–200, padrão 30), rows? (4–200, padrão 20) }`: `showGrid` é obrigatório      |
 | GET    | `/mapas/:id`                | ler       | Com os tokens.                                                                                          |
 | PATCH  | `/mapas/:id`                | mapas     | `{ name?, cols?, rows?, showGrid?, fogEnabled?, fogRevealed?, fogAutoReveal?, lineOfSight? }`           |
 | DELETE | `/mapas/:id`                | mapas     |                                                                                                         |
@@ -252,6 +307,23 @@ Por exemplo, no Cyberpunk RED: `{ "sistema": "cyberpunk-red", "campaignId": null
 sistema criado pela tela. Sem o livro importado (sistemas protegidos), a criação é recusada como na
 tela.
 
+**NPC ou inimigo acima dos limites (Cyberpunk RED):** com `npcCampaignId` de uma campanha sua, a criação
+aceita STAT de 1 a 14, perícia e posto até 10, de uma vez. Mande `"npcKind": "monster"` para nascer como
+inimigo. Sem `npcCampaignId`, valem os limites de personagem inicial.
+
+**Cromo de ficha pronta (Cyberpunk RED, só o mestre):**
+
+- `POST /personagens/:id/cromo` com `{ "peca": "sandevistan", "detalhe"?, "dentro_de"?, "medica"?,
+"cobrar"?, "confirmar"? }`. `peca` é a chave do livro; `detalhe`, o lado (`direito`, `esquerdo`, `par`);
+  `dentro_de`, o `id` da peça que recebe a opção. Por padrão não cobra dinheiro. Peça repetida ou que levaria
+  à ciberpsicose pede `"confirmar": true`.
+- `DELETE /personagens/:id/cromo/:peca` com o `id` da peça instalada.
+
+As duas devolvem `cromo`, `humanidade`, `stats` e `pv_maximo` já recalculados. Permissão `personagens`.
+
+**Resposta de salvar:** `PATCH /personagens/:id` devolve `{ id, resultado: { version, updatedAt } }`. Para
+ler a ficha como ficou, use `GET`.
+
 **Vincular personagem já criado:** é o mesmo caminho do botão "Vincular" em Grupo → "Adicionar
 personagem existente". `POST /personagens/:id/vincular` com `{ "campanha_id": "...", "respostas":
 [{ "pergunta": "...", "resposta": "..." }] }` (as respostas só quando o mestre fez perguntas de
@@ -273,8 +345,7 @@ registra `personagem.vincular` e `personagem.desvincular`.
 personagem: saem da resposta `humanity` (atual, histórico) e a perda de cada peça
 (`humanityLost`). No lugar vêm `emp_atual` e `como_voce_se_sente`, a mesma frase da tela. Ao salvar a
 ficha pela chave (`PATCH`), o que o jogador mandar nesses campos é ignorado e o valor guardado fica
-como estava. O **mestre** da campanha continua vendo tudo pela chave dele. _Decisão a confirmar com o
-Gabriel_ (recomendação da Moon, implementada em 2026-12-21).
+como estava. O **mestre** da campanha continua vendo tudo pela chave dele.
 
 ### Anotações e revelações
 

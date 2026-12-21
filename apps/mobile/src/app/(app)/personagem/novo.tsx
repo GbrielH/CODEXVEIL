@@ -21,6 +21,7 @@ import {
   buildDnd5eCharacterFromDraft,
   createDnd5eDraft,
   describeDnd5eCampaignRules,
+  dnd5eStepIntros,
   dnd5eStepLabels,
   draftClass,
   draftSubclass,
@@ -951,6 +952,7 @@ function Wizard({
       <AppText variant="title" accessibilityRole="header">
         {dnd5eStepLabels[step]}
       </AppText>
+      <AppText variant="muted">{dnd5eStepIntros[step]}</AppText>
       {message ? <Notice tone="danger" message={message} /> : null}
 
       {step === 'start' ? (

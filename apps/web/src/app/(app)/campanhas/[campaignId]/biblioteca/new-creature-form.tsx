@@ -35,9 +35,9 @@ export function NewCreatureForm({
   const [kind, setKind] = useState<'npc' | 'monster'>(
     (state.values?.kind as 'npc' | 'monster' | undefined) ?? defaultKind,
   );
-  // NPC: ficha básica (registro da biblioteca) ou completa (assistente de personagem, sobe de nível).
+  // Ficha básica (registro da biblioteca) ou completa (assistente de personagem, sobe de nível).
   const [sheet, setSheet] = useState<'basic' | 'full'>('basic');
-  const fullSheet = kind === 'npc' && sheet === 'full';
+  const fullSheet = sheet === 'full';
   const [size, setSize] = useState<TokenSize | ''>(
     (state.values?.size as TokenSize | undefined) ?? '',
   );
@@ -79,43 +79,43 @@ export function NewCreatureForm({
         ))}
       </div>
 
-      {kind === 'npc' ? (
-        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Ficha do NPC">
-          {(
-            [
-              ['basic', 'Ficha básica', 'Estatísticas de ameaça'],
-              ['full', 'Ficha completa', 'Estilo jogador, sobe de nível'],
-            ] as const
-          ).map(([key, label, hint]) => (
-            <button
-              key={key}
-              type="button"
-              role="radio"
-              aria-checked={sheet === key}
-              onClick={() => setSheet(key)}
-              className={cx(
-                'flex flex-col items-center gap-0.5 rounded-xl border px-2 py-2 text-center transition-colors',
-                sheet === key
-                  ? 'border-parchment-300 bg-wine-900/60 text-fg-accent'
-                  : 'border-line text-fg-secondary hover:bg-hover',
-              )}
-            >
-              <span className="text-sm font-medium">{label}</span>
-              <span className="text-[0.65rem] text-fg-muted">{hint}</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de ficha">
+        {(
+          [
+            ['basic', 'Ficha básica', 'Estatísticas de ameaça'],
+            ['full', 'Ficha completa', 'Estilo jogador, sobe de nível'],
+          ] as const
+        ).map(([key, label, hint]) => (
+          <button
+            key={key}
+            type="button"
+            role="radio"
+            aria-checked={sheet === key}
+            onClick={() => setSheet(key)}
+            className={cx(
+              'flex flex-col items-center gap-0.5 rounded-xl border px-2 py-2 text-center transition-colors',
+              sheet === key
+                ? 'border-parchment-300 bg-wine-900/60 text-fg-accent'
+                : 'border-line text-fg-secondary hover:bg-hover',
+            )}
+          >
+            <span className="text-sm font-medium">{label}</span>
+            <span className="text-[0.65rem] text-fg-muted">{hint}</span>
+          </button>
+        ))}
+      </div>
 
       {fullSheet ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-fg-secondary">
-            A ficha completa usa o mesmo passo a passo dos jogadores e sobe de nível como a deles, mas
-            continua sendo um NPC: ao terminar, ela volta para esta biblioteca e não entra em “Meus
-            personagens”. Só você vê.
+            A ficha completa usa o mesmo passo a passo dos jogadores e sobe de nível como a deles,
+            mas fica só nesta biblioteca: não entra em “Meus personagens” e só você vê. Dá para
+            trocar entre NPC e {libraryTerms(systemId).monster} depois, sem refazer nada.
           </p>
           <Link
-            href={`${routes.newCharacter}?npc=${campaignId}` as Route}
+            href={
+              `${routes.newCharacter}?npc=${campaignId}${kind === 'monster' ? '&tipo=inimigo' : ''}` as Route
+            }
             className="flex items-center justify-center gap-2 rounded-md bg-wine-700 px-4 py-2.5 text-sm font-medium text-parchment-50 transition-colors hover:bg-wine-600"
           >
             <ScrollText className="h-4 w-4" aria-hidden="true" />

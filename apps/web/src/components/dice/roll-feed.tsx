@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { cx } from '@/lib/cx';
 import { failureMessage } from '@/lib/client-errors';
+import { syncServerClock, toLocalTime } from '@/lib/server-clock';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
 import { expectRoll, useHiddenRolls } from './roll-reveal';
@@ -57,11 +58,12 @@ export function RollFeed({
       const [nextRolls, nextActions] = await Promise.all([
         listDiceRolls(client, campaignId, limit),
         listTurnActions(client, campaignId, limit),
+        syncServerClock(),
       ]);
       // Rolagem recém-chegada: espera os dados 3D pararem antes de mostrar o número.
       const now = Date.now();
       for (const roll of nextRolls)
-        if (now - new Date(roll.createdAt).getTime() < 3_000) expectRoll(roll.id);
+        if (now - toLocalTime(roll.createdAt) < 3_000) expectRoll(roll.id);
       setRolls(nextRolls);
       setActions(nextActions);
       setError(null);

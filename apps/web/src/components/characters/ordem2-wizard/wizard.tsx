@@ -45,7 +45,8 @@ interface CampaignInfo {
  */
 export function Ordem2CreationWizard({ campaign }: { campaign: CampaignInfo | null }) {
   const router = useRouter();
-  const npcCampaignId = useSearchParams().get('npc');
+  const query = useSearchParams();
+  const npcCampaignId = query.get('npc');
   const [name, setName] = useState('');
   const [sheet, setSheet] = useState<Ordem2Sheet>(() =>
     createDefaultOrdem2Sheet(campaign?.setting ?? 'moderno'),
@@ -62,6 +63,7 @@ export function Ordem2CreationWizard({ campaign }: { campaign: CampaignInfo | nu
     setError(null);
     const result = await createOrdem2CharacterAction({
       npcCampaignId,
+      npcKind: query.get('tipo') === 'inimigo' ? 'monster' : 'npc',
       campaignId: campaign?.id ?? null,
       name,
       sheet,

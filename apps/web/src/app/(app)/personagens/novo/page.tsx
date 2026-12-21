@@ -75,6 +75,7 @@ export default async function NewCharacterPage({ searchParams }: PageProps<'/per
             isWizardSystem(entry.systemId),
         )
       : undefined;
+  const npcLabel = params.tipo === 'inimigo' ? 'Inimigo' : 'NPC';
   const personalSystem = npcCampaign
     ? (npcCampaign.systemId as WizardSystem)
     : typeof params.sistema === 'string' && isWizardSystem(params.sistema)
@@ -95,22 +96,28 @@ export default async function NewCharacterPage({ searchParams }: PageProps<'/per
       ? { id: savedDraft.id, payload: savedDraft.payload }
       : null;
   const ownPacks = await ownReadyBookPacks(supabase, user.id);
-  const packs = campaign ? await campaignBookPacks(supabase, campaign) : ownPacks;
+  const packs = campaign
+    ? await campaignBookPacks(supabase, campaign)
+    : npcCampaign
+      ? [...(await campaignBookPacks(supabase, npcCampaign)), ...ownPacks].filter(
+          (pack, index, all) => all.findIndex((item) => item.id === pack.id) === index,
+        )
+      : ownPacks;
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
         eyebrow={
           npcCampaign
-            ? `NPC da campanha: ${npcCampaign.name}`
+            ? `${npcLabel} da campanha: ${npcCampaign.name}`
             : campaign
               ? `Campanha: ${campaign.name}`
               : `Ficha pessoal · ${system?.name ?? systemId}`
         }
-        title={npcCampaign ? 'Novo NPC' : 'Novo personagem'}
+        title={npcCampaign ? `Novo ${npcLabel}` : 'Novo personagem'}
         description={
           npcCampaign
-            ? 'Ficha completa de NPC: fica na Biblioteca da campanha, visível só para você, e não aparece em Meus personagens.'
+            ? 'Ficha completa: fica na Biblioteca da campanha, visível só para você, e não aparece em Meus personagens.'
             : systemId === 'som-das-seis'
               ? 'Um passo a passo com as regras de O Som das Seis (CC BY-SA 4.0, de Ramon Mineiro), já incluídas no Codexveil.'
               : campaign
@@ -134,7 +141,8 @@ export default async function NewCharacterPage({ searchParams }: PageProps<'/per
                 ? {
                     id: campaign.id,
                     name: campaign.name,
-                    backgroundPoints: parseSdsCampaignRules(campaign.characterRules).backgroundPoints,
+                    backgroundPoints: parseSdsCampaignRules(campaign.characterRules)
+                      .backgroundPoints,
                     questions: campaign.creationQuestions,
                   }
                 : null
@@ -152,6 +160,7 @@ export default async function NewCharacterPage({ searchParams }: PageProps<'/per
                   }
                 : null
             }
+            npc={npcCampaign !== undefined}
             book={await loadCyberpunkBook(supabase, packs)}
           />
         ) : systemId === 'ordem2' ? (

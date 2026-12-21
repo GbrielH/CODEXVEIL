@@ -317,7 +317,15 @@ export async function getSessionMap(
 
 export async function createSessionMap(
   client: CodexveilClient,
-  input: { campaignId: string; sessionId: string; name: string; cols?: number; rows?: number },
+  input: {
+    campaignId: string;
+    sessionId: string;
+    name: string;
+    cols?: number;
+    rows?: number;
+    /** Escolha de quem cria: com quadradinhos ou só a imagem. */
+    showGrid: boolean;
+  },
 ): Promise<string> {
   const { data, error } = await client
     .from('session_maps')
@@ -327,6 +335,7 @@ export async function createSessionMap(
       name: input.name,
       cols: input.cols ?? 30,
       rows: input.rows ?? 20,
+      show_grid: input.showGrid,
     })
     .select('id')
     .single();
@@ -725,9 +734,15 @@ export async function mapsWithCharacter(
 export async function tokenSpeedSources(
   client: CodexveilClient,
   tokens: readonly MapToken[],
+  sessionId: string | null = null,
 ): Promise<{
-  characters: Record<string, { systemId: string; sheet: Json }>;
+  characters: Record<
+    string,
+    { systemId: string; sheet: Json; health: { hp: number; maxHp: number | null } | null }
+  >;
   creatures: Record<string, Json>;
+  /** Instâncias na cena da sessão, com os PV delas (o token casa pelo nome). */
+  scene: { creatureId: string; name: string; hp: number; maxHp: number | null }[];
 }> {
   const characterIds = [
     ...new Set(tokens.map((token) => token.characterId).filter((id): id is string => Boolean(id))),
@@ -735,20 +750,45 @@ export async function tokenSpeedSources(
   const creatureIds = [
     ...new Set(tokens.map((token) => token.creatureId).filter((id): id is string => Boolean(id))),
   ];
-  const [characters, creatures] = await Promise.all([
+  const [characters, creatures, scene] = await Promise.all([
     characterIds.length
-      ? client.from('characters').select('id, system_id, sheet').in('id', characterIds)
+      ? client
+          .from('characters')
+          .select('id, system_id, sheet, resources:character_resources(display, current, max)')
+          .in('id', characterIds)
       : Promise.resolve({ data: [], error: null }),
     creatureIds.length
       ? client.from('creature_gm_data').select('creature_id, stats').in('creature_id', creatureIds)
       : Promise.resolve({ data: [], error: null }),
+    creatureIds.length && sessionId
+      ? client
+          .from('session_entities')
+          .select('creature_id, name, hp_current, hp_max')
+          .eq('session_id', sessionId)
+          .in('creature_id', creatureIds)
+      : Promise.resolve({ data: [], error: null }),
   ]);
   return {
     characters: Object.fromEntries(
-      (characters.data ?? []).map((row) => [row.id, { systemId: row.system_id, sheet: row.sheet }]),
+      (characters.data ?? []).map((row) => {
+        const track = row.resources.find((resource) => resource.display === 'health');
+        return [
+          row.id,
+          {
+            systemId: row.system_id,
+            sheet: row.sheet,
+            health: track ? { hp: track.current, maxHp: track.max } : null,
+          },
+        ];
+      }),
     ),
     creatures: Object.fromEntries(
       (creatures.data ?? []).map((row) => [row.creature_id, row.stats]),
+    ),
+    scene: (scene.data ?? []).flatMap((row) =>
+      row.creature_id && row.hp_current !== null
+        ? [{ creatureId: row.creature_id, name: row.name, hp: row.hp_current, maxHp: row.hp_max }]
+        : [],
     ),
   };
 }

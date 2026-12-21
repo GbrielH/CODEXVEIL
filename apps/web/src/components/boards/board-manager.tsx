@@ -1,6 +1,6 @@
 'use client';
 
-import { createBoard, deleteBoard, updateBoard, type BoardSummary } from '@codexveil/database';
+import { createBoard, deleteBoard, updateBoard } from '@codexveil/database';
 import { Plus, Trash2 } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -25,7 +25,7 @@ export function BoardManager({
   sessionId: string;
   /** Endereço do editor da sessão na aba Quadro (o id do quadro entra em `&quadro=`). */
   basePath: string;
-  boards: BoardSummary[];
+  boards: { id: string; title: string }[];
   activeId: string | null;
   canManage: boolean;
 }) {

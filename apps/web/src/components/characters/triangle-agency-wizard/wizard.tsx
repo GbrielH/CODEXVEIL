@@ -40,7 +40,8 @@ interface CampaignInfo {
 
 export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignInfo | null }) {
   const router = useRouter();
-  const npcCampaignId = useSearchParams().get('npc');
+  const query = useSearchParams();
+  const npcCampaignId = query.get('npc');
   const [name, setName] = useState('');
   const [sheet, setSheet] = useState<TriangleAgencySheet>(() => {
     const base = createDefaultTriangleAgencySheet();
@@ -70,6 +71,7 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
     setError(null);
     const result = await createTriangleAgencyCharacterAction({
       npcCampaignId,
+      npcKind: query.get('tipo') === 'inimigo' ? 'monster' : 'npc',
       campaignId: campaign?.id ?? null,
       name,
       sheet,

@@ -12,7 +12,7 @@ import type { CodexveilClient } from '@codexveil/database';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { failureMessage } from '@/lib/actions';
-import { keepAsNpc, npcCampaignIdFrom } from '@/lib/npc-creation';
+import { keepAsNpc, npcCampaignIdFrom, npcKindFrom } from '@/lib/npc-creation';
 import { campaignBookPacks, loadT20Sources, ownReadyBookPacks } from '@/lib/books';
 import { routes } from '@/lib/routes';
 
@@ -128,7 +128,12 @@ export async function createT20Character(
     return { ok: false, message: failureMessage(error) };
   }
   // Ficha de NPC criada pela biblioteca: fica só na campanha, fora de "Meus personagens".
-  const npcFailure = await keepAsNpc(supabase, characterId, npcCampaignIdFrom(input));
+  const npcFailure = await keepAsNpc(
+    supabase,
+    characterId,
+    npcCampaignIdFrom(input),
+    npcKindFrom(input),
+  );
   if (npcFailure) return npcFailure;
   // A rolagem foi usada: a próxima criação sorteia de novo.
   if (draft.attributeMethod === 'rolagem') await supabase.rpc('consume_t20_attribute_dice');

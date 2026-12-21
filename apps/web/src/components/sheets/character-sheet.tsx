@@ -81,7 +81,8 @@ export async function CharacterSheet({
     canEditSheet: canEditCharacterSheet(access),
     canEditPlay: canEditCharacterPlayState(access),
     isOwner: character.viewer.isOwner,
-    isGm: character.viewer.membership?.role === 'gm',
+    // Quem cuida da ficha de um NPC é o mestre: vê o que o jogador não vê (Humanidade em números).
+    isGm: character.viewer.membership?.role === 'gm' || character.npc !== null,
   };
 
   // Livros para a subida de nível: os liberados na campanha do personagem ou, em fichas pessoais, só os
@@ -91,9 +92,10 @@ export async function CharacterSheet({
     ? identity.sourcebooks.filter((id): id is string => typeof id === 'string')
     : [];
   // Mesmos livros alimentam o catálogo "Escolher do livro" do inventário.
+  const homeCampaignId = character.campaign?.id ?? character.npc?.campaignId ?? null;
   const campaign =
-    (permissions.canEditSheet || permissions.canEditPlay) && character.campaign
-      ? await getCampaign(supabase, character.campaign.id, user.id)
+    (permissions.canEditSheet || permissions.canEditPlay) && homeCampaignId
+      ? await getCampaign(supabase, homeCampaignId, user.id)
       : null;
   const activePacks = !(permissions.canEditSheet || permissions.canEditPlay)
     ? []
@@ -117,15 +119,14 @@ export async function CharacterSheet({
   }
 
   const system = findSystem(character.systemId);
-  // Ordem 2, Triangle e O Som das Seis não têm aba de ajustes própria: a exclusão fica abaixo da
-  // ficha.
+  // Excluir a ficha fica numa aba só (Evolução; onde não há, a última), nunca embaixo de todas.
   const ownerDeleteCard =
     variant === 'full' && permissions.isOwner ? (
       <DeleteCharacterCard
         characterId={character.id}
         name={character.name}
         portraitPath={character.portraitPath}
-        className="mt-6 border-ember-400/40"
+        className="border-ember-400/40"
       />
     ) : null;
   let content;
@@ -344,7 +345,10 @@ export async function CharacterSheet({
   } else if (system?.id === 'cyberpunk-red') {
     // Na campanha, o livro que o mestre liberou; na ficha pessoal, o do próprio dono.
     const cyberpunkPacks = campaign
-      ? activePacks
+      ? // NPC feito com o livro do mestre antes de ele ser liberado na campanha: vale o dele.
+        character.npc && !packsOfSystem(activePacks, 'cyberpunk-red').length
+        ? await ownReadyBookPacks(supabase, user.id)
+        : activePacks
       : character.viewer.isOwner
         ? await ownReadyBookPacks(supabase, user.id)
         : [];
@@ -373,8 +377,9 @@ export async function CharacterSheet({
           book={cyberpunkBook}
           permissions={permissions}
           variant={variant}
+          npc={character.npc}
+          deleteCard={ownerDeleteCard}
         />
-        {ownerDeleteCard}
       </>
     ) : (
       <ErrorState
@@ -404,8 +409,8 @@ export async function CharacterSheet({
           resources={resources}
           permissions={permissions}
           variant={variant}
+          deleteCard={ownerDeleteCard}
         />
-        {ownerDeleteCard}
       </>
     ) : (
       <ErrorState
@@ -434,8 +439,8 @@ export async function CharacterSheet({
           sheet={sheet}
           permissions={permissions}
           variant={variant}
+          deleteCard={ownerDeleteCard}
         />
-        {ownerDeleteCard}
       </>
     ) : (
       <ErrorState
@@ -467,8 +472,8 @@ export async function CharacterSheet({
           rules={parseSdsCampaignRules(campaign?.characterRules)}
           permissions={permissions}
           variant={variant}
+          deleteCard={ownerDeleteCard}
         />
-        {ownerDeleteCard}
       </>
     ) : (
       <ErrorState

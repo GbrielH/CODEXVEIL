@@ -15,6 +15,7 @@ import {
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { SpeechBalloon } from '@/components/ui/speech-balloon';
 import { cx } from '@/lib/cx';
 import { campaignPath, characterPath, sessionPath } from '@/lib/routes';
 
@@ -127,6 +128,19 @@ export function BlockRenderer({
         );
         break;
       }
+      case 'speech':
+        body = (
+          <SpeechBalloon
+            speaker={content.data.speaker || 'Alguém fala'}
+            color={content.data.color}
+            className="max-w-2xl"
+          >
+            <p className="font-serif text-lg leading-relaxed whitespace-pre-line">
+              {content.data.text}
+            </p>
+          </SpeechBalloon>
+        );
+        break;
       case 'callout': {
         const style = calloutStyles[content.data.tone];
         body = (

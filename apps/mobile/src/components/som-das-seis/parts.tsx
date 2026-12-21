@@ -11,7 +11,6 @@ import {
   SDS_WEAPONS,
   SDS_WEAPON_MODS,
   bountyFor,
-  defaultRandom,
   reputationLabel,
   sdsAbilityByKey,
   sdsWeaponByKey,
@@ -23,6 +22,7 @@ import {
 import Storage from 'expo-sqlite/kv-store';
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
+import { TokenImageCard } from '@/components/characters/token-image-card';
 import { Button } from '@/components/ui/button';
 import { CheckRow, Chip, ChipRow } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
@@ -40,6 +40,9 @@ interface Part {
   canEditPlay: boolean;
   canEditSheet: boolean;
 }
+
+/** Rola no mural da campanha (ou no aparelho, sem campanha). `null` = não rolou. */
+export type RollDice = (label: string, count?: number) => Promise<number[] | null>;
 
 // -------------------------------------------------------------------------- Ajustes do teste
 
@@ -114,7 +117,13 @@ export function Pips({
 
 // -------------------------------------------------------------------- Defesa, estado e armas
 
-export function DefenseCard({ sheet, save, canEditPlay, canEditSheet }: Part) {
+export function DefenseCard({
+  sheet,
+  save,
+  canEditPlay,
+  canEditSheet,
+  rollDice,
+}: Part & { rollDice: RollDice }) {
   const toast = useToast();
   return (
     <Card>
@@ -152,8 +161,10 @@ export function DefenseCard({ sheet, save, canEditPlay, canEditSheet }: Part) {
           compact
           variant="secondary"
           disabled={!canEditPlay}
-          onPress={() => {
-            const total = defaultRandom(6) + defaultRandom(6);
+          onPress={async () => {
+            const values = await rollDice('Nível de Porre', 2);
+            if (!values) return;
+            const total = values[0]! + values[1]!;
             toast({
               tone: 'info',
               title: `Nível de Porre ${total}`,
@@ -166,8 +177,9 @@ export function DefenseCard({ sheet, save, canEditPlay, canEditSheet }: Part) {
           compact
           variant="secondary"
           disabled={!canEditPlay}
-          onPress={() => {
-            const value = defaultRandom(6);
+          onPress={async () => {
+            const value = (await rollDice('Mãos ao Alto'))?.[0];
+            if (value === undefined) return;
             toast({
               tone: 'info',
               title: `Mãos ao Alto: ${value}`,
@@ -520,6 +532,7 @@ export function CharacterTab({
           />
         ) : null}
       </Card>
+      {canEditSheet ? <TokenImageCard characterId={characterId} /> : null}
       <Card>
         <AppText variant="heading">Quem ela é</AppText>
         {(

@@ -27,6 +27,16 @@ describe('base do Tomo', () => {
     expect(sds).not.toContain('eurodólares');
   });
 
+  it('leva o guia rápido e as tabelas dos dois sistemas da mesa', () => {
+    const cyberpunk = tomoKnowledge({ systemId: 'cyberpunk-red' });
+    expect(cyberpunk).toContain('Ações NET por turno');
+    expect(cyberpunk).toContain('Trauma Team');
+    const sds = tomoKnowledge({ systemId: 'som-das-seis' });
+    expect(sds).toContain('Light My Fire');
+    expect(sds).not.toContain('só a Juíza): [');
+    expect(tomoKnowledge({ systemId: 'som-das-seis', isGm: true })).toContain('Reações de NPC');
+  });
+
   it('manda guardar o segredo da Humanidade quando quem pergunta é jogador', () => {
     expect(tomoKnowledge({ systemId: 'cyberpunk-red', isGm: false })).toContain(
       'segredo do mestre',

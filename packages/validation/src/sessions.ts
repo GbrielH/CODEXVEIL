@@ -7,6 +7,7 @@ import {
   CALLOUT_TONES,
   CONTENT_REF_KINDS,
   SHARED_VISIBILITIES,
+  SPEECH_COLORS,
   type SessionBlockContent,
 } from '@codexveil/domain';
 import { z } from 'zod';
@@ -103,6 +104,14 @@ const blockSchemas = [
       dc: z.number().int().min(0).max(100).nullable(),
       expression: z.string().trim().max(60).nullable(),
       result: blockText,
+    }),
+  }),
+  z.object({
+    type: z.literal('speech'),
+    data: z.object({
+      speaker: z.string().trim().max(120),
+      text: blockText,
+      color: z.enum(SPEECH_COLORS),
     }),
   }),
 ] as const;

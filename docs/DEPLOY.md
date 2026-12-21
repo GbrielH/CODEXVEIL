@@ -115,6 +115,29 @@ ambientes em que a call estiver ligada e faça um novo deploy. Não use prefixo 
 `LIVEKIT_API_KEY` e `LIVEKIT_API_SECRET` continuam exclusivamente no servidor e nunca são
 devolvidas pela rota.
 
+**Vídeos (só web):** `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT` e `R2_BUCKET` ligam as
+cutscenes. Estão cadastradas na Vercel em Production; em Preview e no computador, as rotas de vídeo
+respondem 503 com o aviso de que o armazenamento não está ligado. O bucket `codexveil-videos` precisa
+aceitar o envio pelo navegador. No painel da Cloudflare: R2 → `codexveil-videos` → Settings → CORS Policy:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://codexveil.vercel.app"],
+    "AllowedMethods": ["PUT", "GET", "HEAD"],
+    "AllowedHeaders": ["content-type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+O bucket `insuma-anexos`, na mesma conta, é de outro projeto: não mexer.
+
+**Correções de dependências indiretas:** os `overrides` do `pnpm-workspace.yaml` trocam versões com aviso de
+segurança que o Expo e o ESLint ainda pedem; `patches/query-string@7.1.3.patch` adapta um pacote a uma delas.
+Antes e depois de mexer, rode `npx @expo/fingerprint fingerprint:generate` em `apps/mobile` e compare o
+`hash`: se mudar, o OTA deixa de chegar aos aparelhos atuais.
+
 ## 4. Site (Next.js)
 
 ### Vercel (em uso)

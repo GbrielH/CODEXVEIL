@@ -13,8 +13,10 @@ import {
   Eye,
   EyeOff,
   Frame,
+  GitBranch,
   ImagePlus,
   Maximize,
+  MessageCircle,
   Minus,
   Plus,
   Redo2,
@@ -31,6 +33,9 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { BranchButtons, BranchEditor } from '@/components/sessions/branch-buttons';
+import { SpeechBalloon, speechColorLabels } from '@/components/ui/speech-balloon';
+import { boardOptions, type BranchOption } from '@/lib/branches';
 import { failureMessage } from '@/lib/client-errors';
 import { prepareImageForUpload } from '@/lib/images';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
@@ -86,7 +91,7 @@ function imageSize(file: File): Promise<{ w: number; h: number }> {
 }
 
 /**
- * Quadro livre (estilo Miro): notas, textos, molduras e setas que o mestre arrasta à vontade.
+ * Quadro livre (estilo Miro): notas, textos, falas (balão), molduras e setas que o mestre arrasta à vontade.
  * Arrastar o fundo move a visão; a roda do mouse aproxima. Salva sozinho, um instante depois de
  * cada mudança. Ctrl+Z desfaz e Ctrl+Shift+Z (ou Ctrl+Y) refaz. Imagens entram pelo botão ou
  * colando (Ctrl+V). Shift ou Ctrl + clique seleciona vários; Ctrl+A seleciona tudo; Ctrl+C copia,
@@ -96,7 +101,11 @@ function imageSize(file: File): Promise<{ w: number; h: number }> {
  */
 export function BoardCanvas({
   campaignId,
+  sessionId,
   boardId,
+  boardTitle,
+  branchOptions,
+  focusItem = null,
   initialItems,
   initialImageUrls,
   initialVersion,
@@ -104,7 +113,13 @@ export function BoardCanvas({
   handouts = {},
 }: {
   campaignId: string;
+  sessionId: string;
   boardId: string;
+  boardTitle: string;
+  /** Destinos fora deste quadro para os botões de ramificação. */
+  branchOptions: BranchOption[];
+  /** Cartão a centralizar e destacar ao abrir (chegou por um botão de ramificação). */
+  focusItem?: string | null;
   initialItems: BoardItem[];
   /** Endereços assinados das imagens já no quadro, por caminho. */
   initialImageUrls: Record<string, string>;
@@ -484,6 +499,29 @@ export function BoardCanvas({
     });
   };
 
+  /** Centraliza o cartão na tela e o faz brilhar. `false` se ele não está neste quadro. */
+  const [flash, setFlash] = useState<string | null>(null);
+  const focusOn = useCallback((id: string) => {
+    const item = itemsRef.current.find((entry) => entry.id === id);
+    const rect = surface.current?.getBoundingClientRect();
+    if (!item || item.type === 'arrow' || !rect) return false;
+    const zoom = clampZoom(Math.min(1, (rect.width - 80) / item.w, (rect.height - 80) / item.h));
+    setView({
+      zoom,
+      x: rect.width / 2 - (item.x + item.w / 2) * zoom,
+      y: rect.height / 2 - (item.y + item.h / 2) * zoom,
+    });
+    surface.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setFlash(id);
+    window.setTimeout(() => setFlash((current) => (current === id ? null : current)), 3000);
+    return true;
+  }, []);
+  useEffect(() => {
+    if (!focusItem) return;
+    const timer = window.setTimeout(() => focusOn(focusItem), 100);
+    return () => window.clearTimeout(timer);
+  }, [focusItem, focusOn]);
+
   const fit = () => {
     const boxes = items.filter((item): item is BoxItem => item.type !== 'arrow');
     const rect = surface.current?.getBoundingClientRect();
@@ -503,8 +541,9 @@ export function BoardCanvas({
   };
 
   // ---- Criação ----
+  const [branching, setBranching] = useState(false);
   const [paint, setPaint] = useState<BoardColor>('amber');
-  const add = (type: 'note' | 'text' | 'frame') => {
+  const add = (type: 'note' | 'text' | 'speech' | 'frame') => {
     const rect = surface.current?.getBoundingClientRect();
     const center = toWorld(
       (rect?.left ?? 0) + (rect?.width ?? 800) / 2,
@@ -516,16 +555,28 @@ export function BoardCanvas({
         ? { id, type, x: center.x - 100, y: center.y - 70, w: 200, h: 140, color: paint, text: '' }
         : type === 'text'
           ? { id, type, x: center.x - 120, y: center.y - 30, w: 240, h: 60, text: '', size: 'md' }
-          : {
-              id,
-              type,
-              x: center.x - 250,
-              y: center.y - 175,
-              w: 500,
-              h: 350,
-              color: paint,
-              title: 'Moldura',
-            };
+          : type === 'speech'
+            ? {
+                id,
+                type,
+                x: center.x - 150,
+                y: center.y - 70,
+                w: 300,
+                h: 140,
+                color: paint,
+                speaker: '',
+                text: '',
+              }
+            : {
+                id,
+                type,
+                x: center.x - 250,
+                y: center.y - 175,
+                w: 500,
+                h: 350,
+                color: paint,
+                title: 'Moldura',
+              };
     change((list) => (type === 'frame' ? [item, ...list] : [...list, item]));
     setSelected(id);
     if (type !== 'frame') setEditing(id);
@@ -626,14 +677,21 @@ export function BoardCanvas({
   const frames = items.filter((item) => item.type === 'frame');
   const others = items.filter(
     (item): item is BoxItem =>
-      item.type === 'note' || item.type === 'text' || item.type === 'image',
+      item.type === 'note' ||
+      item.type === 'text' ||
+      item.type === 'speech' ||
+      item.type === 'image',
   );
   const arrows = items.filter((item) => item.type === 'arrow');
 
   // ---- Liberar aos jogadores ----
   const isReleased = (item: BoxItem) => Boolean(item.handoutId && released[item.handoutId]);
   const releasable = (item: BoardItem | undefined): item is BoxItem =>
-    !!item && (item.type === 'image' || item.type === 'note' || item.type === 'text');
+    !!item &&
+    (item.type === 'image' ||
+      item.type === 'note' ||
+      item.type === 'text' ||
+      item.type === 'speech');
 
   const release = async (item: BoxItem) => {
     if (
@@ -722,7 +780,7 @@ export function BoardCanvas({
       <div
         key={item.id}
         style={{ left: item.x, top: item.y, width: item.w, height: item.h }}
-        className={`absolute touch-none ${item.type === 'frame' ? '' : 'z-10'} ${readOnly ? '' : 'cursor-grab active:cursor-grabbing'}`}
+        className={`absolute touch-none ${flash === item.id ? 'branch-target rounded-lg' : ''} ${item.type === 'frame' ? '' : 'z-10'} ${readOnly ? '' : 'cursor-grab active:cursor-grabbing'}`}
         onPointerDown={(event) => startMove(event, item)}
         onContextMenu={(event) => menuFor(event, item)}
         onDoubleClick={(event) => {
@@ -763,6 +821,57 @@ export function BoardCanvas({
               <p className="p-3 text-xs text-fg-muted">Imagem indisponível</p>
             )}
           </div>
+        ) : item.type === 'speech' ? (
+          <SpeechBalloon
+            fill
+            color={item.color}
+            className={ring && `rounded-[1.75rem] ${ring}`}
+            speaker={
+              isEditing ? (
+                <input
+                  value={item.speaker}
+                  maxLength={120}
+                  aria-label="Quem fala"
+                  placeholder="Quem fala"
+                  onChange={(event) => patch(item.id, { speaker: event.target.value }, false)}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.closest('figure')?.contains(event.relatedTarget))
+                      setEditing(null);
+                  }}
+                  className="min-w-0 flex-1 border-b border-ink-900/40 bg-transparent font-bold outline-none placeholder:text-ink-900/50"
+                />
+              ) : (
+                <span className="truncate">{item.speaker || 'Quem fala?'}</span>
+              )
+            }
+          >
+            {isEditing ? (
+              <textarea
+                autoFocus
+                value={item.text}
+                maxLength={5000}
+                aria-label="Fala"
+                placeholder="O que ele diz…"
+                onChange={(event) => patch(item.id, { text: event.target.value }, false)}
+                onPointerDown={(event) => event.stopPropagation()}
+                onBlur={(event) => {
+                  if (!event.currentTarget.closest('figure')?.contains(event.relatedTarget))
+                    setEditing(null);
+                }}
+                className="min-h-0 w-full flex-1 resize-none bg-transparent font-serif text-base outline-none placeholder:text-ink-900/50"
+              />
+            ) : (
+              <p className="min-h-0 flex-1 overflow-hidden font-serif text-base leading-snug break-words whitespace-pre-wrap select-none">
+                {item.text ||
+                  (readOnly ? (
+                    ''
+                  ) : (
+                    <span className="opacity-60">Clique duas vezes para escrever a fala</span>
+                  ))}
+              </p>
+            )}
+          </SpeechBalloon>
         ) : (
           <div
             className={`h-full w-full overflow-hidden rounded-md ${
@@ -796,6 +905,15 @@ export function BoardCanvas({
             )}
           </div>
         )}
+        {item.buttons?.length ? (
+          <BranchButtons
+            campaignId={campaignId}
+            sessionId={sessionId}
+            buttons={item.buttons.filter((button) => button.label.trim() && button.target)}
+            onCard={(board, id) => board === boardId && focusOn(id)}
+            className={`absolute top-full left-0 z-20 w-max max-w-md ${item.type === 'speech' ? 'mt-7' : 'mt-2'}`}
+          />
+        ) : null}
         {isReleased(item) ? (
           <span className="pointer-events-none absolute -top-2.5 left-2 z-20 inline-flex items-center gap-1 rounded-full border border-verdigris-400/60 bg-surface px-2 py-0.5 text-[11px] font-semibold text-verdigris-300 shadow">
             <Eye className="h-3 w-3" aria-hidden="true" /> Liberado
@@ -833,6 +951,14 @@ export function BoardCanvas({
           <button type="button" className={toolButton} onClick={() => add('text')}>
             <Type className="h-4 w-4" aria-hidden="true" /> Texto
           </button>
+          <button
+            type="button"
+            className={toolButton}
+            onClick={() => add('speech')}
+            title="Balão de fala de um NPC"
+          >
+            <MessageCircle className="h-4 w-4" aria-hidden="true" /> Fala
+          </button>
           <button type="button" className={toolButton} onClick={() => add('frame')}>
             <Frame className="h-4 w-4" aria-hidden="true" /> Moldura
           </button>
@@ -869,13 +995,16 @@ export function BoardCanvas({
               <button
                 key={name}
                 type="button"
-                aria-label={`Cor ${name}`}
+                aria-label={`Cor: ${speechColorLabels[name]}`}
+                title={speechColorLabels[name]}
                 aria-pressed={paint === name}
                 onClick={() => {
                   setPaint(name);
                   if (
                     selectedItem &&
-                    (selectedItem.type === 'note' || selectedItem.type === 'frame')
+                    (selectedItem.type === 'note' ||
+                      selectedItem.type === 'speech' ||
+                      selectedItem.type === 'frame')
                   )
                     patch(selectedItem.id, { color: name });
                 }}
@@ -916,6 +1045,17 @@ export function BoardCanvas({
           >
             <Redo2 className="h-4 w-4" aria-hidden="true" />
           </button>
+          {selectedItem && selectedItem.type !== 'arrow' ? (
+            <button
+              type="button"
+              className={toolButton}
+              aria-pressed={branching}
+              onClick={() => setBranching((current) => !current)}
+              title="Botões que levam você a outro cartão, conforme a escolha dos jogadores"
+            >
+              <GitBranch className="h-4 w-4" aria-hidden="true" /> Ramificações
+            </button>
+          ) : null}
           {releasable(selectedItem) ? (
             isReleased(selectedItem) ? (
               <button
@@ -950,11 +1090,23 @@ export function BoardCanvas({
           </span>
         </div>
       )}
+      {!readOnly && branching && selectedItem && selectedItem.type !== 'arrow' ? (
+        <BranchEditor
+          buttons={selectedItem.buttons ?? []}
+          options={[
+            ...boardOptions({ id: boardId, title: boardTitle }, items).filter(
+              (option) => option.target !== `quadro:${boardId}:${selectedItem.id}`,
+            ),
+            ...branchOptions,
+          ]}
+          onChange={(buttons) => patch(selectedItem.id, { buttons })}
+        />
+      ) : null}
       {!readOnly && connectFrom === undefined ? (
         <p className="text-xs text-fg-muted">
           {multi.length
             ? `${multi.length + (selected ? 1 : 0)} blocos selecionados: arraste para mover juntos, Delete apaga, Ctrl+C copia e Ctrl+D duplica.`
-            : 'Dica: botão direito numa imagem, nota ou texto libera para os jogadores. Shift ou Ctrl + clique seleciona vários; Ctrl+C e Ctrl+V copiam e colam (até entre quadros).'}
+            : 'Dica: botão direito numa imagem, nota, texto ou fala libera para os jogadores. Shift ou Ctrl + clique seleciona vários; Ctrl+C e Ctrl+V copiam e colam (até entre quadros).'}
         </p>
       ) : null}
       {connectFrom !== undefined ? (
@@ -1084,7 +1236,7 @@ export function BoardCanvas({
           <p className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-fg-muted">
             {readOnly
               ? 'O quadro está vazio.'
-              : 'Quadro vazio. Use Nota, Texto, Moldura ou Imagem acima (ou cole uma imagem); arraste o fundo para mover a visão.'}
+              : 'Quadro vazio. Use Nota, Texto, Fala, Moldura ou Imagem acima (ou cole uma imagem); arraste o fundo para mover a visão.'}
           </p>
         ) : null}
       </div>

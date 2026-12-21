@@ -1,6 +1,7 @@
 import {
   getCampaignTurn,
   getOpenEncounter,
+  getSessionCast,
   getSessionState,
   listCampaignCharacters,
   listCampaignNotes,
@@ -13,6 +14,7 @@ import {
   listNpcCharacterCandidates,
   listSceneEntities,
   listSessionBlocks,
+  listSessionMentions,
   listSessions,
   pickCurrentSession,
   signedMediaUrls,
@@ -41,12 +43,14 @@ import {
   GmCombat,
   GmNotes,
   GmParty,
+  GmSanity,
   GmScene,
   GmScript,
   GmTableProvider,
   type LibraryOption,
 } from '@/components/gm/gm-table';
-import { SanityPanel } from '@/components/gm/sanity-panel';
+import { DeathSaveNote, WoundLine } from '@/components/gm/wound-line';
+import { characterCombatState } from '@/lib/combat-state';
 import { MapManager } from '@/components/map/map-manager';
 import { MapView } from '@/components/map/map-view';
 import { Badge } from '@/components/ui/badge';
@@ -64,8 +68,8 @@ export const metadata: Metadata = { title: 'Jogo' };
 
 /**
  * Aba Jogo: o antigo "Jogo" e a "Mesa do mestre" numa tela só, na organização C. O mapa ocupa a
- * tela e os painéis flutuam por cima (combate ou "Minha ficha" à esquerda, mural de rolagens com a
- * mesa de dados à direita), com a iniciativa e os chips embaixo. Vale para todos os sistemas;
+ * tela e os painéis flutuam por cima ("Minha ficha" à esquerda; à direita o mural de rolagens, a mesa
+ * de dados embaixo dele e o combate junto), com a iniciativa e os chips embaixo. Vale para todos os sistemas;
  * só a cor muda.
  */
 export default async function GamePage({ params }: PageProps<'/campanhas/[campaignId]/jogo'>) {
@@ -92,10 +96,11 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
       limit={30}
     />
   );
-  const diceTable: StagePanel = {
+  const diceTable: StagePanel & { size: 'fit' } = {
+    size: 'fit',
     id: 'mesa-de-dados',
     title: 'Mesa de dados',
-    content: <DiceTable campaignId={campaign.id} />,
+    content: <DiceTable campaignId={campaign.id} compact />,
   };
   const call = callsEnabled() ? (
     <ButtonLink href="/call" size="sm" variant="ghost">
@@ -111,6 +116,7 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
     const attributes = own ? characterAttributeBonuses(campaign.systemId, own.sheet) : [];
     const cpSheet =
       own && cyberpunk ? (cyberpunkSheetSchema.safeParse(own.sheet).data ?? null) : null;
+    const ownWound = own ? characterCombatState(campaign.systemId, own) : null;
     const canRoll = sessionState.playing && !sessionState.physicalDice;
 
     const sheet: StagePanel = {
@@ -145,6 +151,12 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
                   {computeCyberpunkDerived(cpSheet).sp.head}
                 </strong>
               </div>
+              {ownWound ? (
+                <div>
+                  <WoundLine status={ownWound} />
+                  <DeathSaveNote status={ownWound} self />
+                </div>
+              ) : null}
               {/* Só a frase: o número de Humanidade nunca aparece para o jogador. */}
               <div className="rounded-md border border-line bg-sunken/50 px-3 py-2">
                 <p className="text-[0.65rem] tracking-[0.18em] text-fg-accent uppercase">
@@ -203,30 +215,33 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
             )
           }
           left={sheet}
-          right={{
-            id: 'mural',
-            title: 'Mural de rolagens',
-            content: (
-              <div className="flex flex-col gap-3">
-                {feed}
-                {canRoll ? (
-                  <DicePanel
-                    isGm={false}
-                    characterName={own?.name ?? null}
-                    skills={skills}
-                    attributes={attributes}
-                    systemId={campaign.systemId}
-                  />
-                ) : (
-                  <p className="text-xs text-fg-muted">
-                    {sessionState.physicalDice
-                      ? 'Esta sessão usa dados presenciais.'
-                      : 'Os dados abrem quando a sessão começar.'}
-                  </p>
-                )}
-              </div>
-            ),
-          }}
+          right={[
+            {
+              id: 'mural',
+              title: 'Mural de rolagens',
+              content: (
+                <div className="flex flex-col gap-3">
+                  {feed}
+                  {canRoll ? (
+                    <DicePanel
+                      isGm={false}
+                      characterName={own?.name ?? null}
+                      skills={skills}
+                      attributes={attributes}
+                      systemId={campaign.systemId}
+                    />
+                  ) : (
+                    <p className="text-xs text-fg-muted">
+                      {sessionState.physicalDice
+                        ? 'Esta sessão usa dados presenciais.'
+                        : 'Os dados abrem quando a sessão começar.'}
+                    </p>
+                  )}
+                </div>
+              ),
+            },
+            diceTable,
+          ]}
           strip={
             <TurnStatus
               campaignId={campaign.id}
@@ -269,7 +284,6 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
                 </div>
               ),
             },
-            diceTable,
           ]}
         />
       </DiceProvider>
@@ -293,36 +307,45 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
     );
   }
 
-  const [creatures, notes, npcs, npcSheets, entities, encounter, blocks, portraits] =
+  const [creatures, notes, npcs, npcSheets, entities, encounter, blocks, cast, portraits] =
     await Promise.all([
       listCreatures(client, campaign.id),
       listCampaignNotes(client, campaign.id),
       listNpcCharacterCandidates(client, user.id, campaign.id, campaign.systemId).catch(() => []),
-      cyberpunk ? listCampaignNpcSheets(client, campaign.id).catch(() => []) : Promise.resolve([]),
+      listCampaignNpcSheets(client, campaign.id).catch(() => []),
       listSceneEntities(client, session.id),
       getOpenEncounter(client, session.id),
       listSessionBlocks(client, session.id),
+      getSessionCast(client, session.id).catch(() => ({ creatureIds: [], characterIds: [] })),
       signedMediaUrls(
         client,
         party.map((character) => character.portraitPath),
       ),
     ]);
-  const [stats, reveal] = await Promise.all([
+  const [stats, reveal, mentions] = await Promise.all([
     listCreatureStats(
       client,
       creatures.map((creature) => creature.id),
     ),
     loadRevealBlocks(client, blocks),
+    listSessionMentions(client, session.id, [...creatures, ...npcSheets]).catch(() => []),
   ]);
+  // Da sessão: anexados à mão ou citados no roteiro/quadro. Aparecem primeiro nas listas.
+  const featured = [...new Set([...cast.creatureIds, ...cast.characterIds, ...mentions])];
 
   // Valores iniciais da instância na cena, calculados pelo módulo do sistema da campanha.
-  const library: LibraryOption[] = creatures.map((creature) => ({
-    id: creature.id,
-    name: creature.name,
-    subtitle: creature.subtitle,
-    kind: creature.kind,
-    ...sceneDefaults(campaign.systemId, stats[creature.id]),
-  }));
+  const inSession = (id: string) => Number(featured.includes(id));
+  const library: LibraryOption[] = creatures
+    .filter((creature) => !creature.archivedAt)
+    .sort((a, b) => inSession(b.id) - inSession(a.id))
+    .map((creature) => ({
+      featured: featured.includes(creature.id),
+      id: creature.id,
+      name: creature.name,
+      subtitle: creature.subtitle,
+      kind: creature.kind,
+      ...sceneDefaults(campaign.systemId, stats[creature.id]),
+    }));
   const outline = blocks
     .filter(
       (block) =>
@@ -362,15 +385,7 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
           {
             id: 'sanidade',
             title: 'Sanidade',
-            content: (
-              <SanityPanel
-                canManage={isActive}
-                entries={[
-                  ...party.map((character) => ({ character, kind: 'pc' as const })),
-                  ...npcSheets.map((character) => ({ character, kind: 'npc' as const })),
-                ]}
-              />
-            ),
+            content: <GmSanity />,
           },
         ]
       : []),
@@ -391,7 +406,6 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
         />
       ),
     },
-    diceTable,
     ...(assimilacao
       ? [
           {
@@ -432,6 +446,9 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
         isActive={isActive}
         turnSettings={campaign.turnSettings}
         initialParty={party}
+        initialNpcSheets={npcSheets}
+        creatureStats={stats}
+        featured={featured}
         initialEntities={entities}
         initialEncounter={encounter}
       >
@@ -463,21 +480,24 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
               canManage={isActive}
             />
           }
-          left={{
-            id: 'combate',
-            title: sds ? 'Combate da Juíza' : 'Combate',
-            content: <GmCombat />,
-          }}
-          right={{
-            id: 'mural',
-            title: 'Mural de rolagens',
-            content: (
-              <div className="flex flex-col gap-3">
-                {feed}
-                {isActive ? <DicePanel isGm systemId={campaign.systemId} /> : null}
-              </div>
-            ),
-          }}
+          right={[
+            {
+              id: 'mural',
+              title: 'Mural de rolagens',
+              content: (
+                <div className="flex flex-col gap-3">
+                  {feed}
+                  {isActive ? <DicePanel isGm systemId={campaign.systemId} /> : null}
+                </div>
+              ),
+            },
+            diceTable,
+            {
+              id: 'combate',
+              title: sds ? 'Combate da Juíza' : 'Combate',
+              content: <GmCombat />,
+            },
+          ]}
           chips={chips}
         />
       </GmTableProvider>

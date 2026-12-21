@@ -73,6 +73,7 @@ export function MapBoard({
   namedTokenId = null,
   activeTokenId = null,
   freeMovement = false,
+  speeds = {},
   colorOfCharacter,
   onTapCell,
   maxHeight = 520,
@@ -97,6 +98,8 @@ export function MapBoard({
   activeTokenId?: string | null;
   /** Fora de combate: os movimentos não deixam rastro com metros. */
   freeMovement?: boolean;
+  /** Deslocamento de cada token, em metros: o rastro fica vermelho ao passar dele. */
+  speeds?: Record<string, number>;
   colorOfCharacter: (characterId: string | null) => string | null;
   onTapCell: (x: number, y: number) => void;
   /** Altura máxima da área rolável (na tela cheia, a altura da tela). */
@@ -346,13 +349,16 @@ export function MapBoard({
             {(freeMovement ? [] : trails)
               .filter((trail) => visible.some((token) => token.id === trail.id))
               .map((trail) => {
-                const text = `${trail.label ? `${trail.label}: ` : ''}${formatMeters(trail.meters)}`;
+                const limit = speeds[trail.id];
+                const over = limit !== undefined && trail.meters > limit;
+                const tone = over ? '#ef4444' : '#f3e2b3';
+                const text = `${trail.label ? `${trail.label}: ` : ''}${formatMeters(trail.meters)}${over ? ` de ${formatMeters(limit)} · passou` : ''}`;
                 const width = Math.max(1.2, text.length * 0.2 + 0.3);
                 return (
                   <G key={`rastro-${trail.id}`}>
-                    <Line x1={trail.fx + trail.half} y1={trail.fy + trail.half} x2={trail.tx + trail.half} y2={trail.ty + trail.half} stroke="#f3e2b3" strokeWidth={0.06} strokeDasharray={[0.2, 0.14]} />
-                    <Rect x={trail.tx + trail.half - width / 2} y={trail.ty - 0.65} width={width} height={0.42} rx={0.12} fill="rgba(20,16,12,0.9)" stroke="#f3e2b3" strokeWidth={0.03} />
-                    <SvgText x={trail.tx + trail.half} y={trail.ty - 0.35} textAnchor="middle" fontSize={0.26} fontWeight="700" fill="#f3e2b3">
+                    <Line x1={trail.fx + trail.half} y1={trail.fy + trail.half} x2={trail.tx + trail.half} y2={trail.ty + trail.half} stroke={tone} strokeWidth={over ? 0.1 : 0.06} strokeDasharray={[0.2, 0.14]} />
+                    <Rect x={trail.tx + trail.half - width / 2} y={trail.ty - 0.65} width={width} height={0.42} rx={0.12} fill="rgba(20,16,12,0.9)" stroke={tone} strokeWidth={0.03} />
+                    <SvgText x={trail.tx + trail.half} y={trail.ty - 0.35} textAnchor="middle" fontSize={0.26} fontWeight="700" fill={over ? '#fca5a5' : tone}>
                       {text}
                     </SvgText>
                   </G>

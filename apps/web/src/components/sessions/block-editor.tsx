@@ -2,6 +2,7 @@
 
 import {
   CAMPAIGN_MEDIA_BUCKET,
+  saveBlockBranches,
   sessionImagePath,
   signedMediaUrls,
   updateSessionBlock,
@@ -10,24 +11,31 @@ import {
 import {
   CALLOUT_TONES,
   blockTypeLabels,
+  SPEECH_COLORS,
   isAlwaysPrivate,
+  parseBranchButtons,
+  type BranchButton,
   type CalloutTone,
   type SessionBlockContent,
   type SharedVisibility,
+  type SpeechColor,
 } from '@codexveil/domain';
 import { IMAGE_EXTENSIONS, sessionBlockSchema } from '@codexveil/validation';
-import { ArrowDown, ArrowUp, GripVertical, ImageUp, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, GitBranch, GripVertical, ImageUp, Plus, Trash2, X } from 'lucide-react';
 import { useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { SaveStatus } from '@/components/ui/save-status';
 import { Select } from '@/components/ui/select';
+import { speechColorLabels } from '@/components/ui/speech-balloon';
+import type { BranchOption } from '@/lib/branches';
 import { cx } from '@/lib/cx';
 import { failureMessage } from '@/lib/client-errors';
 import { prepareImage } from '@/lib/images';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useAutosave } from '@/lib/use-autosave';
 import { calloutToneLabels } from './block-renderer';
+import { BranchEditor } from './branch-buttons';
 
 export interface EditorOptions {
   creatures: { id: string; name: string; subtitle: string; kind: 'npc' | 'monster' }[];
@@ -62,6 +70,9 @@ interface BlockEditorProps {
   campaignId: string;
   sessionId: string;
   options: EditorOptions;
+  /** Botões de ramificação já gravados neste bloco e os destinos possíveis. */
+  branches: BranchButton[];
+  branchOptions: BranchOption[];
   imageUrls: Record<string, string>;
   autoFocus: boolean;
   isDragTarget: boolean;
@@ -193,6 +204,15 @@ export function BlockEditor(props: BlockEditorProps) {
 
       <ContentFields {...props} content={draft.content} onChange={setContent} />
 
+      {draft.content.type === 'divider' ? null : (
+        <BlockBranches
+          campaignId={props.campaignId}
+          blockId={block.id}
+          initial={props.branches}
+          options={props.branchOptions.filter((option) => option.target !== `bloco:${block.id}`)}
+        />
+      )}
+
       <div className="mt-3 flex justify-center opacity-70 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
         <Button
           size="sm"
@@ -204,6 +224,62 @@ export function BlockEditor(props: BlockEditorProps) {
         </Button>
       </div>
     </li>
+  );
+}
+
+/** Ramificações do bloco: gravam sozinhas (só os botões completos), numa tabela só do mestre. */
+function BlockBranches({
+  campaignId,
+  blockId,
+  initial,
+  options,
+}: {
+  campaignId: string;
+  blockId: string;
+  initial: BranchButton[];
+  options: BranchOption[];
+}) {
+  const [open, setOpen] = useState(initial.length > 0);
+  const autosave = useAutosave<BranchButton[]>({
+    initial,
+    version: 0,
+    delayMs: 700,
+    save: async (buttons) => {
+      await saveBlockBranches(
+        getSupabaseBrowserClient(),
+        campaignId,
+        blockId,
+        parseBranchButtons(buttons),
+      );
+      return 0;
+    },
+  });
+  if (!open)
+    return (
+      <Button
+        size="sm"
+        variant="ghost"
+        className="mt-2"
+        icon={<GitBranch className="h-4 w-4" aria-hidden="true" />}
+        onClick={() => setOpen(true)}
+      >
+        Ramificações
+      </Button>
+    );
+  return (
+    <div className="mt-3 flex flex-col gap-1">
+      <BranchEditor
+        buttons={autosave.value}
+        options={options}
+        onChange={(next) => autosave.update(() => next)}
+      />
+      <SaveStatus status={autosave.state.status} className="self-end" />
+      {autosave.state.status === 'error' ? (
+        <p className="text-xs text-danger" role="alert">
+          {autosave.state.message}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -377,6 +453,60 @@ function ContentFields(props: ContentFieldsProps) {
                 onChange({ type: 'callout', data: { ...content.data, text: event.target.value } })
               }
               className={cx(inputClass, 'py-2 font-serif leading-relaxed')}
+            />
+          </Labeled>
+        </div>
+      );
+    case 'speech':
+      return (
+        <div className="flex flex-col gap-3">
+          <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
+            <Labeled label="Quem fala" htmlFor={`${id}-speaker`}>
+              <input
+                id={`${id}-speaker`}
+                autoFocus={autoFocus}
+                value={content.data.speaker}
+                maxLength={120}
+                placeholder="Ex.: Sra. Kuroda"
+                onChange={(event) =>
+                  onChange({
+                    type: 'speech',
+                    data: { ...content.data, speaker: event.target.value },
+                  })
+                }
+                className={cx(inputClass, 'h-11')}
+              />
+            </Labeled>
+            <Labeled label="Cor do balão" htmlFor={`${id}-color`}>
+              <Select
+                id={`${id}-color`}
+                value={content.data.color}
+                onChange={(event) =>
+                  onChange({
+                    type: 'speech',
+                    data: { ...content.data, color: event.target.value as SpeechColor },
+                  })
+                }
+              >
+                {SPEECH_COLORS.map((color) => (
+                  <option key={color} value={color}>
+                    {speechColorLabels[color]}
+                  </option>
+                ))}
+              </Select>
+            </Labeled>
+          </div>
+          <Labeled label="O que ele diz" htmlFor={`${id}-text`}>
+            <textarea
+              id={`${id}-text`}
+              value={content.data.text}
+              maxLength={20000}
+              rows={3}
+              placeholder="A fala, para você ler na voz do NPC."
+              onChange={(event) =>
+                onChange({ type: 'speech', data: { ...content.data, text: event.target.value } })
+              }
+              className={cx(inputClass, 'py-2 font-serif text-lg leading-relaxed')}
             />
           </Labeled>
         </div>

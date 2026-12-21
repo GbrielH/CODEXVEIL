@@ -9,6 +9,10 @@ import {
   CP_STATS,
   CYBERPUNK_RESOURCE_KEYS,
   computeCyberpunkDerived,
+  cyberpunkSheetSchema,
+  moveNow,
+  penaltyParts,
+  signed,
   cpStatLabels,
   humanityBand,
   initiativeBreakdown,
@@ -33,6 +37,7 @@ import { TokenImageCard } from '@/components/characters/token-image-card';
 import { DiceProvider, useDice } from '@/components/dice/dice-roller';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { CheckboxField } from '@/components/ui/field';
 import { Tabs } from '@/components/ui/tabs';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/client-errors';
@@ -60,23 +65,55 @@ interface Props {
   book: CpBook;
   permissions: { canEditSheet: boolean; canEditPlay: boolean; isGm?: boolean };
   variant?: 'full' | 'campaign';
+  /** Ficha de NPC/Inimigo do mestre: as rolagens vão para a campanha dela. */
+  npc?: { campaignId: string } | null;
+  /** Excluir a ficha: só na aba Evolução. */
+  deleteCard?: ReactNode;
 }
 
 /** Ficha do Cyberpunk RED: as abas de `CP_SHEET_TABS`, iguais no site e no app. */
 export function CyberpunkSheetScreen(props: Props) {
+  const { npc = null, character } = props;
+  // O mestre rola pelo NPC sem entregar nada: oculto até ele querer mostrar à mesa.
+  const [open, setOpen] = useState(false);
   return (
     <DiceProvider
-      campaignId={props.variant === 'campaign' ? (props.character.campaign?.id ?? null) : null}
-      characterId={props.character.id}
+      campaignId={
+        npc
+          ? npc.campaignId
+          : props.variant === 'campaign'
+            ? (character.campaign?.id ?? null)
+            : null
+      }
+      characterId={npc ? null : character.id}
+      speaker={npc ? { name: character.name, secret: !open } : null}
       enabled={props.permissions.canEditPlay}
-      sessionGate={props.variant === 'campaign'}
+      sessionGate={!npc && props.variant === 'campaign'}
     >
+      {npc ? (
+        <div className="mb-4 rounded-md border border-line bg-sunken p-3">
+          <CheckboxField
+            id="npc-rolagem-aberta"
+            label="Mostrar as rolagens deste NPC aos jogadores"
+            description="Desligado: só você vê, no mural da campanha. Ligado: aparecem para a mesa com o nome dele."
+            checked={open}
+            onChange={(event) => setOpen(event.target.checked)}
+          />
+        </div>
+      ) : null}
       <SheetBody {...props} />
     </DiceProvider>
   );
 }
 
-function SheetBody({ character, sheet: initial, resources: tracks, book, permissions }: Props) {
+function SheetBody({
+  character,
+  sheet: initial,
+  resources: tracks,
+  book,
+  permissions,
+  deleteCard,
+}: Props) {
   const { toast } = useToast();
   const dice = useDice();
   const [sheet, setSheet] = useState(initial);
@@ -89,6 +126,7 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
     luck: 0,
     penalty: true,
     secret: false,
+    active: [],
   });
   // Histórico de testes da sessão: guardado na aba do navegador (some ao fechá-la).
   const historyKey = `codexveil:cp-rolagens:${character.id}`;
@@ -114,6 +152,14 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
       }
       return next;
     });
+  const clearChecks = () => {
+    setChecks([]);
+    try {
+      window.sessionStorage.removeItem(historyKey);
+    } catch {
+      // Sem armazenamento: nada guardado para apagar.
+    }
+  };
   // Cliques seguidos gravam em fila, sempre sobre a última versão salva.
   const saved = useRef({ sheet: initial, version: character.version, resources: tracks });
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -166,9 +212,12 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
           saved.current.version,
           { sheet: next },
         );
-        saved.current.sheet = next;
+        // O banco rola a perda do implante em segredo e devolve a ficha como ficou.
+        const stored = result.sheet === undefined ? next : cyberpunkSheetSchema.parse(result.sheet);
+        saved.current.sheet = stored;
         saved.current.version = result.version;
-        await syncMaximums(next);
+        if (stored !== next) setSheet(stored);
+        await syncMaximums(stored);
         return true;
       } catch (error) {
         setSheet(before);
@@ -224,12 +273,15 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
       toast({ tone, title, ...(description ? { description } : {}) }),
     checks,
     record,
+    clearChecks,
     goTo: (next) => {
       setTab(next);
       if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
     },
   };
   const wound = cpWoundLabels[woundState(hp, derived.maxHp)];
+  const penalties = penaltyParts(sheet, hp, derived.maxHp);
+  const move = moveNow(sheet, hp, derived.maxHp);
   const sign = humanitySign(sheet);
   const band = humanityBand(sheet);
   const speed = speedwareOf(sheet);
@@ -268,12 +320,12 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
         ) : null}
       </>
     ),
-    evolucao: <EvolutionTab api={api} />,
+    evolucao: <EvolutionTab api={api} deleteCard={deleteCard} />,
   };
 
   return (
-    <div className="cp-theme flex flex-col gap-6">
-      {/* O card fixo falha mais conforme a frase de Humanidade piora (só ele; as abas ficam limpas). */}
+    <div className={`cp-theme cp-strain-${derived.cyberpsycho ? 6 : band} flex flex-col gap-6`}>
+      {/* O card fixo é o que mais falha conforme a frase de Humanidade piora. */}
       <header ref={card} className={`cp-grid ${glitch} rounded-lg border border-line p-5`}>
         {character.portraitUrl ? (
           <Portrait
@@ -341,6 +393,20 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
           />
         </dl>
         <StatRollGrid api={api} checks={checks} onRoll={rollStat} />
+        {penalties.length || move.reduced ? (
+          <div className="mt-3 flex flex-wrap gap-2" aria-label="Penalidades de agora">
+            {penalties.map((part) => (
+              <Badge key={part.label} tone="danger">
+                {part.label}: {signed(part.value)} em todos os testes e ataques
+              </Badge>
+            ))}
+            {move.reduced ? (
+              <Badge tone="danger">
+                Movimento {move.move} ({move.meters} m por turno)
+              </Badge>
+            ) : null}
+          </div>
+        ) : null}
         {derived.armorPenalty ? (
           <div className="mt-3">
             <Badge tone="warning">
@@ -374,6 +440,16 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
             value: `${luck}/${derived.stats.luck}`,
             title: 'Pontos que somam nos testes; enchem a cada sessão',
           },
+          ...(penalties.length
+            ? [
+                {
+                  label: 'Ferido',
+                  value: signed(penalties.reduce((total, part) => total + part.value, 0)),
+                  title: `Já descontado em todos os testes: ${penalties.map((part) => `${part.label} ${signed(part.value)}`).join(', ')}`,
+                  alert: true,
+                },
+              ]
+            : []),
           { label: 'Iniciativa', value: initiative, title: initiativeBreakdown(sheet) },
           {
             label: 'Dinheiro',
@@ -410,7 +486,7 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
           value: item.value,
           label: item.label,
           content: (
-            <div className="flex flex-col gap-4">
+            <div className="cp-tab-glitch flex flex-col gap-4">
               <p className="text-sm text-fg-muted">{item.hint}</p>
               {content[item.value]}
             </div>

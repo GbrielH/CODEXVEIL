@@ -2,6 +2,7 @@ import {
   getCampaign,
   getSession,
   inRevealOrder,
+  listBlockBranches,
   listSessionBlocks,
   publishSession,
   setCreatureVisibility,
@@ -12,10 +13,12 @@ import {
   type BlockReferences,
   type StoredSessionBlock,
 } from '@codexveil/database';
+import { parseBranchTarget, type BranchButton } from '@codexveil/domain';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Eye, EyeOff, Lock } from 'lucide-react-native';
-import { useState } from 'react';
-import { Alert, Image, Pressable, View } from 'react-native';
+import { CornerDownRight, Eye, EyeOff, Lock } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { Alert, Image, Linking, Pressable, type ScrollView, View } from 'react-native';
+import { SpeechBalloon } from '@/components/campaign/speech-balloon';
 import { AttendanceCard } from '@/components/sessions/attendance';
 import { Button } from '@/components/ui/button';
 import { AppText, Badge, Card, Divider } from '@/components/ui/primitives';
@@ -23,7 +26,7 @@ import { Screen } from '@/components/ui/screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { useAsyncData, useRealtimeRefresh } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
-import { getSupabase } from '@/lib/supabase';
+import { getSupabase, siteUrl } from '@/lib/supabase';
 import { colors, palette, radii } from '@/lib/theme';
 
 function BlockView({
@@ -48,6 +51,12 @@ function BlockView({
       return <AppText variant="heading">{content.data.text}</AppText>;
     case 'paragraph':
       return <AppText variant="serif">{content.data.text}</AppText>;
+    case 'speech':
+      return (
+        <SpeechBalloon speaker={content.data.speaker || 'Alguém fala'} color={content.data.color}>
+          {content.data.text}
+        </SpeechBalloon>
+      );
     case 'gm_note':
       return (
         <View
@@ -242,15 +251,25 @@ export default function SessionScreen() {
       listSessionBlocks(supabase, session.id),
       getCampaign(supabase, session.campaignId, userId),
     ]);
-    const [references, imageUrls] = await Promise.all([
+    const isGm = campaign?.role === 'gm';
+    const [references, imageUrls, branches] = await Promise.all([
       resolveBlockReferences(supabase, blocks),
       signedMediaUrls(
         supabase,
         blocks.map((block) => (block.content?.type === 'image' ? block.content.data.path : null)),
       ),
+      // Botões de ramificação: só o mestre tem.
+      isGm
+        ? listBlockBranches(supabase, blocks.map((block) => block.id)).catch(
+            (): Record<string, BranchButton[]> => ({}),
+          )
+        : Promise.resolve<Record<string, BranchButton[]>>({}),
     ]);
-    return { session, blocks, references, imageUrls, campaignName: campaign?.name ?? null, isPlayer: campaign?.role === 'player', isGm: campaign?.role === 'gm', active: campaign?.status === 'active' };
+    return { session, blocks, references, imageUrls, branches, campaignName: campaign?.name ?? null, isPlayer: campaign?.role === 'player', isGm, active: campaign?.status === 'active' };
   }, `${id}:${userId}`);
+  const scroll = useRef<ScrollView>(null);
+  /** Altura de cada bloco na tela, para a ramificação rolar até ele. */
+  const positions = useRef<Record<string, number>>({});
   // Trechos liberados pelo mestre durante a sessão chegam na hora.
   useRealtimeRefresh(
     `sessao:${id}`,
@@ -271,7 +290,7 @@ export default function SessionScreen() {
     );
   }
 
-  const { session, blocks, references, imageUrls, campaignName, isPlayer, isGm, active } = data;
+  const { session, blocks, references, imageUrls, branches, campaignName, isPlayer, isGm, active } = data;
   const shown = isPlayer ? inRevealOrder(blocks) : blocks;
   return (
     <Screen
@@ -281,6 +300,7 @@ export default function SessionScreen() {
       title={session.title}
       refreshing={refreshing}
       onRefresh={reload}
+      scrollRef={scroll}
     >
       <Stack.Screen options={{ title: `Sessão ${session.number}` }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -332,6 +352,25 @@ export default function SessionScreen() {
               canRelease={isGm && active}
               references={references}
               imageUrls={imageUrls}
+              branches={branches[block.id] ?? []}
+              onPlaced={(y) => {
+                positions.current[block.id] = y;
+              }}
+              onBranch={(target) => {
+                const to = parseBranchTarget(target);
+                const y = to?.kind === 'bloco' ? positions.current[to.blockId] : undefined;
+                if (y !== undefined) {
+                  scroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+                  return;
+                }
+                // Cartão de um quadro: o quadro mora no site.
+                if (to?.kind === 'quadro')
+                  void Linking.openURL(
+                    `${siteUrl}/campanhas/${session.campaignId}/sessoes/${session.id}/editar?aba=quadro&quadro=${to.boardId}&cartao=${encodeURIComponent(to.itemId)}`,
+                  ).catch(() => undefined);
+                else
+                  Alert.alert('Esse cartão não existe mais', 'Ajuste o botão em Editar roteiro, no site.');
+              }}
               onChanged={() => void reload()}
             />
           ))}
@@ -347,6 +386,9 @@ function GmBlock({
   canRelease,
   references,
   imageUrls,
+  branches,
+  onPlaced,
+  onBranch,
   onChanged,
 }: {
   block: StoredSessionBlock;
@@ -355,6 +397,10 @@ function GmBlock({
   canRelease: boolean;
   references: BlockReferences;
   imageUrls: Record<string, string>;
+  /** Ramificações: levam o mestre ao cartão da escolha, sem liberar nada. */
+  branches: readonly BranchButton[];
+  onPlaced: (y: number) => void;
+  onBranch: (target: string) => void;
   onChanged: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -386,6 +432,7 @@ function GmBlock({
 
   return (
     <Pressable
+      onLayout={(event) => onPlaced(event.nativeEvent.layout.y)}
       onLongPress={canRelease && !privateOnly ? () => void toggle() : undefined}
       delayLongPress={450}
       accessibilityHint={
@@ -423,6 +470,20 @@ function GmBlock({
         ) : null}
       </View>
       <BlockView block={block} references={references} imageUrls={imageUrls} />
+      {branches.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {branches.map((button) => (
+            <Button
+              key={button.id}
+              compact
+              variant="secondary"
+              label={button.label}
+              icon={<CornerDownRight size={16} color={colors.fgAccent} />}
+              onPress={() => onBranch(button.target)}
+            />
+          ))}
+        </View>
+      ) : null}
     </Pressable>
   );
 }

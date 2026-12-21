@@ -44,7 +44,7 @@ export default async function SrdMonsterPage({ params }: Props) {
         {monster.namePt !== monster.name ? <p className="text-sm text-fg-subtle">{monster.name}</p> : null}
         <p className="text-fg-secondary">{describeSrdMonster(monster)}</p>
       </header>
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-3">
           <StatBlockView name={monster.name} statBlock={statBlock} />
           <p className="text-xs text-fg-subtle">

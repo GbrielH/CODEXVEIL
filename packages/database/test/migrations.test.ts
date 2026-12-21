@@ -92,6 +92,7 @@ describe('migrações', () => {
       'call_invites',
       'call_participants',
       'call_rooms',
+      'campaign_cutscenes',
       'campaign_handouts',
       'campaign_members',
       'campaign_turns',

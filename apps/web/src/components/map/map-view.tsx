@@ -43,7 +43,7 @@ export function MapView({ campaignId, systemId, myCharacterId }: { campaignId: s
       <CardHeader
         icon={<MapIcon className="h-5 w-5" aria-hidden="true" />}
         title={map.name}
-        description={`${mine ? 'Arraste o seu token para se mover. Cada quadrado = 1,5 m.' : 'Cada quadrado = 1,5 m. O mestre ainda não colocou o seu personagem no mapa.'} Use a roda do mouse para aproximar ou afastar.`}
+        description={`${mine ? 'Arraste o seu token para se mover.' : 'O mestre ainda não colocou o seu personagem no mapa.'}${map.showGrid ? ' Cada quadrado = 1,5 m.' : ''} Use a roda do mouse para aproximar ou afastar.`}
         action={
           <div className="flex items-center gap-1">
             <Button size="icon" variant="ghost" aria-label="Diminuir o zoom" onClick={() => setZoom((value) => Math.max(0.4, value - 0.2))}>

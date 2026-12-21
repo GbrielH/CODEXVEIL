@@ -45,6 +45,7 @@ export interface CpSheetApi {
   /** Testes rolados nesta ficha durante a sessão, do mais novo ao mais antigo. */
   checks: CpCheckEntry[];
   record: (entry: CpCheckEntry) => void;
+  clearChecks: () => void;
 }
 
 /** Campo de texto que grava ao sair dele, e só se mudou. */

@@ -4,6 +4,7 @@ import { uuidSchema } from '@codexveil/validation';
 import { z } from 'zod';
 import { assistantEnabled } from '@/lib/env';
 import { sessionFrom } from '@/lib/api-session';
+import { tomoBookPassages } from '@/lib/tomo-books';
 import { tomoKnowledge } from '@/lib/tomo-knowledge';
 
 /**
@@ -53,6 +54,15 @@ export async function POST(request: Request): Promise<Response> {
     .map((message) => `${message.fromTomo ? 'Tomo' : message.senderName}: ${message.body}`)
     .join('\n');
 
+  const books = await tomoBookPassages(supabase, {
+    // A conversa é lida pela mesa toda: mesmo chamado pelo mestre (dono dos livros), só entra o que
+    // o jogador lê.
+    userId: '',
+    campaign: campaign ? { ...campaign, role: 'player' } : null,
+    systemId: campaign?.systemId,
+    question: [...messages].reverse().find((message) => !message.fromTomo)?.body ?? '',
+  });
+
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   let answer = '';
   for (const model of MODELS) {
@@ -64,7 +74,7 @@ export async function POST(request: Request): Promise<Response> {
             role: 'user',
             parts: [
               {
-                text: `${tomoKnowledge({ systemId: campaign?.systemId, isGm: false })}\n\n${context}\n\nConversa (mais recente por último):\n${transcript}`,
+                text: `${tomoKnowledge({ systemId: campaign?.systemId, isGm: false })}${books ? `\n\n${books}` : ''}\n\n${context}\n\nConversa (mais recente por último):\n${transcript}`,
               },
             ],
           },

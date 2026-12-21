@@ -60,3 +60,25 @@ export function livekitMonthlyMinutes(): number {
 export function callsEnabled(): boolean {
   return process.env.CALLS_ENABLED?.trim() === '1';
 }
+
+/**
+ * Cloudflare R2 dos vídeos (cutscenes). Só no servidor; sem as quatro variáveis, a tela explica que
+ * o armazenamento de vídeo não está ligado naquele ambiente.
+ */
+export function r2Config(): {
+  endpoint: string;
+  bucket: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+} | null {
+  const bucket = process.env.R2_BUCKET?.trim();
+  const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim();
+  // O painel da Cloudflare mostra o endereço com e sem o bucket no fim: os dois servem.
+  const endpoint = process.env.R2_ENDPOINT?.trim()
+    .replace(/\/+$/, '')
+    .replace(new RegExp(`/${bucket ?? ''}$`), '');
+  return endpoint && bucket && accessKeyId && secretAccessKey
+    ? { endpoint, bucket, accessKeyId, secretAccessKey }
+    : null;
+}

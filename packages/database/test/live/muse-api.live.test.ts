@@ -186,7 +186,12 @@ describe.skipIf(!live)('API do Muse no Supabase real', () => {
       notes: '',
       secrets: 'Segredo do mestre',
     });
-    const mapId = await createSessionMap(client, { campaignId, sessionId, name: 'Taverna' });
+    const mapId = await createSessionMap(client, {
+      campaignId,
+      sessionId,
+      name: 'Taverna',
+      showGrid: true,
+    });
     await addMapToken(client, {
       mapId,
       campaignId,

@@ -4,6 +4,7 @@
  * pacote importado.
  */
 import type { CpBook, CpPackageOption } from './books/pack';
+import { canBeMedical } from './effects';
 import {
   CP_SKILLS,
   CP_STATS,
@@ -74,6 +75,10 @@ export interface CpCartLine {
   quantity: number;
   /** Local da armadura (`body`/`head`), calibre da munição ou perícia do Chip de Habilidade. */
   detail?: string;
+  /** `id` da peça instalada em que a opção entra (compra feita por um espaço dela). */
+  host?: string;
+  /** Prótese de classe médica (p. 227): vem no tratamento, sem preço e sem Humanidade. */
+  grade?: 'comum' | 'medica';
 }
 
 type SkillEntry = CyberpunkSheet['skills'][number];
@@ -99,7 +104,20 @@ export interface CpCreation {
   identity: { age: string; appearance: string; personality: string; backstory: string };
   /** Campos guiados da habilidade do papel (equipe, contatos, veículo…); vão para `abilities.notes`. */
   roleNotes?: Record<string, string>;
+  /**
+   * Só na ficha de NPC do mestre: posto do papel (1 a 10) e dinheiro com que ele aparece. As
+   * compras do NPC não gastam dinheiro nem têm limite.
+   */
+  npc?: { rank: number; money: number };
 }
+
+/** Limites da ficha de NPC: os da própria ficha, não os de personagem inicial. */
+export const CP_NPC_LIMITS = { statMin: 1, statMax: 14, skillMax: 10, rankMax: 10 } as const;
+/** Ponto de partida do NPC: monta à mão, no posto 4 e com pouco dinheiro no bolso. */
+export const createCpNpcCreation = (): CpCreation => ({
+  ...createCpCreation('completo'),
+  npc: { rank: CP_CREATION.roleRank, money: 100 },
+});
 
 export function basicSkills(): SkillEntry[] {
   return CP_SKILLS.filter((item) => item.basic).map((item) => ({
@@ -159,6 +177,7 @@ export function chooseBasis(
     ...fresh,
     role,
     skills,
+    ...(creation.npc ? { npc: creation.npc } : {}),
     language: creation.language,
     origin: creation.origin,
     identity: creation.identity,
@@ -249,7 +268,7 @@ export function findOffer(book: CpBook, line: Pick<CpCartLine, 'kind' | 'key'>):
 /** O Chip de Habilidade custa mais quando a perícia é (x2). */
 export function lineCost(book: CpBook, line: CpCartLine): number {
   const offer = findOffer(book, line);
-  if (!offer) return 0;
+  if (!offer || line.grade === 'medica') return 0;
   const chip = line.kind === 'cp_cyberware' && findCpSkill(line.detail ?? '')?.double;
   const max = chip ? book.cyberware.find((item) => item.key === line.key)?.data.costMax : 0;
   const pair = line.kind === 'cp_cyberware' && line.detail === 'par' ? 2 : 1;
@@ -265,6 +284,10 @@ export interface CpBudget {
   left: number;
 }
 export function creationBudget(creation: CpCreation, book: CpBook): CpBudget {
+  if (creation.npc) {
+    const { money } = creation.npc;
+    return { total: money, fashion: 0, spent: 0, fashionSpent: 0, left: money };
+  }
   const complete = creation.method === 'completo';
   const total = complete ? CP_CREATION.completeMoney : CP_CREATION.packageMoney;
   const fashion = complete ? CP_CREATION.fashionMoney : 0;
@@ -294,7 +317,7 @@ export function acquireItem(
   sheet: CyberpunkSheet,
   book: CpBook,
   line: CpCartLine & { name?: string },
-  options: { humanity?: number } = {},
+  options: { humanity?: number; dice?: string } = {},
 ): CyberpunkSheet {
   if (line.kind === 'cp_cyberware') {
     const item = book.cyberware.find((entry) => entry.key === line.key);
@@ -307,6 +330,10 @@ export function acquireItem(
     for (let index = 0; index < pieces; index += 1)
       next = installCyberware(next, item, options.humanity ?? item.data.humanity, {
         skill: item.key === 'chip-de-habilidade' ? line.detail : '',
+        book,
+        ...(line.host ? { host: line.host } : {}),
+        ...(line.grade && canBeMedical(item.key) ? { grade: line.grade } : {}),
+        ...(options.dice ? { dice: options.dice } : {}),
         ...(where.limb ? { limb: where.limb } : {}),
         ...(where.side
           ? { side: where.side }
@@ -445,7 +472,7 @@ export function buildCyberpunkSheet(creation: CpCreation, book: CpBook): Cyberpu
       origin: creation.origin.trim().slice(0, 200),
       ...creation.identity,
     },
-    roles: [{ role: creation.role ?? 'solo', rank: CP_CREATION.roleRank }],
+    roles: [{ role: creation.role ?? 'solo', rank: creation.npc?.rank ?? CP_CREATION.roleRank }],
     stats,
     skills,
     humanity: { current: stats.emp * 10, permanentLoss: 0, log: [] },
@@ -513,12 +540,13 @@ export function creationIssues(
 ): CpCreationIssue[] {
   const issues: CpCreationIssue[] = [];
   const add = (step: CpCreationIssue['step'], message: string) => issues.push({ step, message });
-  if (!rules.methods.includes(creation.method))
+  if (!creation.npc && !rules.methods.includes(creation.method))
     add('metodo', `A campanha não usa o método ${cpMethodLabels[creation.method].name}.`);
   if (!creation.role) {
     add('metodo', 'Escolha o papel do personagem.');
     return issues;
   }
+  if (creation.npc) return npcCreationIssues(creation, book);
   if (creation.method === 'completo') {
     const spent = statPointsSpent(creation.stats);
     if (spent < rules.statPoints)
@@ -599,6 +627,29 @@ export function creationIssues(
     );
   if (sheet.humanity.current < 0)
     add('compras', 'Cromo demais: o personagem começaria em cyberpsicose. Tire algum implante.');
+  return issues;
+}
+
+/**
+ * NPC e Inimigo do mestre não são personagens iniciais: nada de pontos, dinheiro ou história
+ * obrigatória. Só o que deixaria a ficha sem sentido impede de criar.
+ */
+function npcCreationIssues(creation: CpCreation, book: CpBook): CpCreationIssue[] {
+  const issues: CpCreationIssue[] = [];
+  if (CP_STATS.some((key) => creationStats(creation, book)[key] < 1))
+    issues.push({ step: 'stats', message: 'Role ou escolha a linha do modelo de STATs.' });
+  for (const item of creation.skills)
+    if (findCpSkill(item.skill)?.specialty && item.level > 0 && !item.specialty.trim())
+      issues.push({
+        step: 'pericias',
+        message: `Diga qual é a especialidade de ${findCpSkill(item.skill)!.label}.`,
+      });
+  for (const line of creation.cart)
+    if (line.key === 'chip-de-habilidade' && !line.detail)
+      issues.push({ step: 'compras', message: 'Escolha a perícia do Chip de Habilidade.' });
+  const sheet = buildCyberpunkSheet(creation, book);
+  for (const message of roleAbilityIssues(sheet)) issues.push({ step: 'papel', message });
+  for (const message of cyberwareIssues(sheet)) issues.push({ step: 'compras', message });
   return issues;
 }
 

@@ -1,0 +1,13 @@
+diff --git a/index.js b/index.js
+--- a/index.js
++++ b/index.js
+@@ -1,6 +1,8 @@
+ 'use strict';
+ const strictUriEncode = require('strict-uri-encode');
+-const decodeComponent = require('decode-uri-component');
++const decodeModule = require('decode-uri-component');
++// decode-uri-component 0.5 (corrigido) é módulo ES: a função vem em `default`.
++const decodeComponent = decodeModule.default || decodeModule;
+ const splitOnFirst = require('split-on-first');
+ const filterObject = require('filter-obj');
+ 

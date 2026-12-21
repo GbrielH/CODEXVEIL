@@ -1,6 +1,6 @@
 'use server';
 
-import { createSession, deleteSession, duplicateSession, notifySessionScheduled, setSessionStatus } from '@codexveil/database';
+import { createSession, createSessionMap, deleteSession, duplicateSession, notifySessionScheduled, setSessionStatus } from '@codexveil/database';
 import { fieldErrorsFrom, sessionCreateSchema, uuidSchema } from '@codexveil/validation';
 import type { Route } from 'next';
 import { revalidatePath } from 'next/cache';
@@ -31,10 +31,15 @@ export async function createSessionAction(
     physicalDice: formData.get('physicalDice') === 'on',
   };
   const parsed = sessionCreateSchema.safeParse(raw);
-  if (!parsed.success) {
+  // Com grid, sem grid ou sem mapa: a escolha é do mestre, sem padrão silencioso.
+  const map = z.enum(['grid', 'livre', 'nenhum']).safeParse(formData.get('mapa'));
+  if (!parsed.success || !map.success) {
     return {
       status: 'error',
-      fieldErrors: fieldErrorsFrom(parsed.error),
+      fieldErrors: {
+        ...(parsed.success ? {} : fieldErrorsFrom(parsed.error)),
+        ...(map.success ? {} : { mapa: 'Escolha: com grid, sem grid ou sem mapa por enquanto.' }),
+      },
       values: { title: raw.title, scheduledAt: readText(formData, 'scheduledAt') },
     };
   }
@@ -43,6 +48,13 @@ export async function createSessionAction(
   try {
     const supabase = await createSupabaseServerClient();
     sessionId = await createSession(supabase, campaignId, parsed.data);
+    if (map.data !== 'nenhum')
+      await createSessionMap(supabase, {
+        campaignId,
+        sessionId,
+        name: 'Mapa da sessão',
+        showGrid: map.data === 'grid',
+      });
     // Sessão publicada com data: avisa os jogadores no app (falhas não impedem a criação).
     if (parsed.data.isPublished && parsed.data.scheduledAt) await notifySessionScheduled(supabase, sessionId);
   } catch (error) {

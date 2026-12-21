@@ -52,7 +52,7 @@ export default function LibraryScreen() {
     );
   }
   const { campaign, creatures, items, images } = data;
-  const shown = creatures.filter((creature) => creature.kind === tab);
+  const shown = creatures.filter((creature) => creature.kind === tab && !creature.archivedAt);
 
   return (
     <Screen theme={theme} eyebrow={campaign.name} title="Biblioteca" refreshing={refreshing} onRefresh={reload}>

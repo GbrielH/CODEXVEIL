@@ -5,12 +5,10 @@ import {
   CP_SPEEDWARE_HELP,
   CP_THERAPY_COST,
   CP_THERAPY_HELP,
-  actionPenaltyFor,
   addInjury,
   afterAttack,
   applyDamage,
   applyHealing,
-  attackBreakdown,
   attackModes,
   attackOptions,
   cpAttackModeLabels,
@@ -18,6 +16,10 @@ import {
   deathSave,
   initiativeBreakdown,
   listSkills,
+  moveNow,
+  partsText,
+  partsTotal,
+  penaltyParts,
   planAttack,
   quickSkills,
   reloadWeapon,
@@ -29,11 +31,15 @@ import {
   skillRollParts,
   rollTherapy,
   signed,
+  situationParts,
+  situationalModifiers,
+  setEmbeddedLoaded,
   soloEffect,
   speedwareOf,
   CRITICAL_INJURY_DAMAGE,
   type CpBook,
   chromeInUse,
+  chromePassives,
   toggleChromeUse,
   CP_SP_RULE,
   therapyBlock,
@@ -60,8 +66,10 @@ export interface CpSituation {
   dv: number;
   modifier: number;
   luck: number;
-  /** Desconta a penalidade atual de ferimento e lesões. */
+  /** Desconta ferimento e lesões. Sempre ligado; dá para ignorar numa rolagem só. */
   penalty: boolean;
+  /** Situações marcadas para o próximo teste (ouvindo, cantando, usa a mão ferida…). */
+  active: readonly string[];
   /** Próxima rolagem secreta: só quem rolou e o mestre veem no mural. Volta a pública depois. */
   secret: boolean;
 }
@@ -78,8 +86,23 @@ interface TabProps {
   situation: CpSituation;
   onSituation: (value: CpSituation) => void;
 }
-export const penaltyOf = (api: CpSheetApi, situation: CpSituation): number =>
-  situation.penalty ? actionPenaltyFor(api.sheet, api.hp, api.derived.maxHp) : 0;
+/** O próximo teste volta ao normal depois de cada rolagem. */
+export const afterRoll = (situation: CpSituation): CpSituation => ({
+  ...situation,
+  luck: 0,
+  secret: false,
+  penalty: true,
+  active: [],
+});
+/** Sorte, modificador, situações e ferimentos do próximo teste, cada um com nome. */
+const extraParts = (api: CpSheetApi, situation: CpSituation, skill = ''): CpRollPart[] =>
+  situationParts(
+    api.sheet,
+    api.hp,
+    api.derived.maxHp,
+    { ...situation, luck: Math.min(situation.luck, api.luck?.current ?? 0) },
+    skill,
+  );
 
 /**
  * Rola um teste com a situação atual, gasta a Sorte e devolve o resultado. `parts` abre a conta
@@ -88,40 +111,35 @@ export const penaltyOf = (api: CpSheetApi, situation: CpSituation): number =>
 export function useCheck({ api, situation, onSituation }: TabProps) {
   const [last, setLast] = useState<CpCheckEntry | null>(null);
   const luck = Math.min(situation.luck, api.luck?.current ?? 0);
-  const penalty = penaltyOf(api, situation);
-  const extra = situation.modifier + luck - penalty;
-  const test = (label: string, base: number, parts?: CpRollPart[]) =>
+  const extraFor = (skill = '') => partsTotal(extraParts(api, situation, skill));
+  const test = (label: string, base: number, parts?: CpRollPart[], skill = '') =>
     void api.run(async () => {
+      const added = extraParts(api, situation, skill);
       const check = await rollCheck(api.roll, {
         label: situation.secret ? `${label} (secreta)` : label,
-        bonus: base + extra,
+        bonus: base + partsTotal(added),
         target: situation.dv || null,
       });
       if (!check) return;
       const entry: CpCheckEntry = {
         check: { ...check, label },
-        parts: [
-          ...(parts ?? [{ label, value: base }]),
-          ...(luck ? [{ label: 'Sorte', value: luck }] : []),
-          ...(situation.modifier ? [{ label: 'Modificador', value: situation.modifier }] : []),
-          ...(penalty ? [{ label: 'Ferimentos', value: -penalty }] : []),
-        ],
+        parts: [...(parts ?? [{ label, value: base }]), ...added],
         secret: situation.secret,
         at: new Date().toISOString(),
       };
       setLast(entry);
       api.record(entry);
       if (luck) await api.adjust('sorte', 'spend', luck);
-      onSituation({ ...situation, luck: 0, secret: false });
+      onSituation(afterRoll(situation));
     });
-  return { last, test, extra };
+  return { last, test, extraFor };
 }
 
 /** Resumo do próximo teste nas abas que rolam; os ajustes ficam na aba Jogo. */
 export function SituationSummary({ api, situation }: { api: CpSheetApi; situation: CpSituation }) {
   const dv = CP_DIFFICULTIES.find((item) => item.dv === situation.dv);
-  const penalty = penaltyOf(api, situation);
   const luck = Math.min(situation.luck, api.luck?.current ?? 0);
+  const wounds = situation.penalty ? penaltyParts(api.sheet, api.hp, api.derived.maxHp) : [];
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-sunken px-4 py-3 text-sm">
       <p className="min-w-0 flex-1 basis-60 text-fg-secondary">
@@ -131,7 +149,8 @@ export function SituationSummary({ api, situation }: { api: CpSheetApi; situatio
         </strong>
         {situation.modifier ? ` · modificador ${signed(situation.modifier)}` : ''}
         {luck ? ` · Sorte +${luck}` : ''}
-        {penalty ? ` · ferimentos −${penalty}` : ''}. A DV quem diz é o mestre.
+        {wounds.map((part) => ` · ${part.label} ${signed(part.value)}`).join('')}. A DV quem diz é o
+        mestre.
       </p>
       <Button size="sm" variant="ghost" onClick={() => api.goTo('jogo')}>
         Ajustar na aba Jogo
@@ -150,7 +169,8 @@ export function SituationCard({
 }: TabProps & { withDv?: boolean }) {
   const id = useId();
   const luck = api.luck?.current ?? 0;
-  const wound = actionPenaltyFor(api.sheet, api.hp, api.derived.maxHp);
+  const wounds = penaltyParts(api.sheet, api.hp, api.derived.maxHp);
+  const situations = situationalModifiers(api.sheet);
   return (
     <Card>
       <CardHeader
@@ -202,17 +222,22 @@ export function SituationCard({
         />
       </div>
       <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-        <CheckboxField
-          id={`${id}-penalty`}
-          label={
-            wound
-              ? `Descontar ferimentos (−${wound})`
-              : 'Sem penalidade: só aparece quando ferido ou com lesão'
-          }
-          checked={situation.penalty && wound > 0}
-          disabled={!wound}
-          onChange={(event) => onSituation({ ...situation, penalty: event.target.checked })}
-        />
+        {situations.map((item) => (
+          <CheckboxField
+            key={item.id}
+            id={`${id}-${item.id}`}
+            label={`${item.label} (${item.source} ${signed(item.value)})`}
+            checked={situation.active.includes(item.id)}
+            onChange={(event) =>
+              onSituation({
+                ...situation,
+                active: event.target.checked
+                  ? [...situation.active, item.id]
+                  : situation.active.filter((entry) => entry !== item.id),
+              })
+            }
+          />
+        ))}
         <CheckboxField
           id={`${id}-secret`}
           label="Próxima rolagem secreta (só você e o mestre veem no mural)"
@@ -220,6 +245,26 @@ export function SituationCard({
           onChange={(event) => onSituation({ ...situation, secret: event.target.checked })}
         />
       </div>
+      {wounds.length ? (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-ember-400/45 bg-danger-bg px-3 py-2 text-sm">
+          <p className="min-w-0 flex-1 basis-60 text-fg">
+            {situation.penalty ? 'Já descontado em todo teste e ataque: ' : 'Ignorado só agora: '}
+            <strong>
+              {wounds.map((part) => `${part.label} ${signed(part.value)}`).join(' · ')}
+            </strong>
+          </p>
+          <CheckboxField
+            id={`${id}-penalty`}
+            label="Ignorar só na próxima rolagem (se o mestre mandar)"
+            checked={!situation.penalty}
+            onChange={(event) => onSituation({ ...situation, penalty: !event.target.checked })}
+          />
+        </div>
+      ) : (
+        <p className="mt-3 text-xs text-fg-muted">
+          Ferimentos e lesões entram sozinhos na conta quando existirem.
+        </p>
+      )}
     </Card>
   );
 }
@@ -272,6 +317,7 @@ export function PlayTab(props: TabProps) {
       <VitalsCard api={props.api} />
       <SpeedwareCard api={props.api} />
       <ChromeUseCard api={props.api} />
+      <PassivesCard api={props.api} />
       <AttackCard {...props} />
       <TherapyCard api={props.api} />
       <InjuriesCard api={props.api} />
@@ -301,7 +347,7 @@ export function PlayTab(props: TabProps) {
 /** As perícias de toda cena e as melhores do personagem, com o total já somado. */
 function QuickTestsCard(props: TabProps) {
   const { api } = props;
-  const { last, test, extra } = useCheck(props);
+  const { last, test, extraFor } = useCheck(props);
   const skills = quickSkills(listSkills(api.sheet));
   return (
     <Card>
@@ -322,9 +368,9 @@ function QuickTestsCard(props: TabProps) {
             size="sm"
             variant="secondary"
             disabled={!api.canPlay || api.busy}
-            onClick={() => test(item.label, item.total, skillRollParts(item))}
+            onClick={() => test(item.label, item.total, skillRollParts(item), item.key)}
           >
-            {item.label} {signed(item.total + extra)}
+            {item.label} {signed(item.total + extraFor(item.key))}
           </Button>
         ))}
       </div>
@@ -337,23 +383,43 @@ function QuickTestsCard(props: TabProps) {
   );
 }
 
+const RECENT_CHECKS = 5;
 /** Rolagens feitas nesta ficha durante a sessão (fica guardado até fechar a aba do navegador). */
 function HistoryCard({ api }: { api: CpSheetApi }) {
+  const [open, setOpen] = useState(false);
   if (!api.checks.length) return null;
+  const older = api.checks.length - RECENT_CHECKS;
+  const shown = open ? api.checks : api.checks.slice(0, RECENT_CHECKS);
   return (
     <Card>
       <CardHeader
         icon={<Dices className="h-5 w-5" aria-hidden="true" />}
         title={`Rolagens desta sessão (${api.checks.length})`}
-        description="A conta inteira de cada teste, do mais novo para o mais antigo. Fica até você fechar esta aba do navegador."
+        description="As 5 últimas, com a conta inteira de cada teste. Fica até você limpar ou fechar esta aba do navegador."
+        action={
+          <Button size="sm" variant="ghost" onClick={api.clearChecks}>
+            Limpar
+          </Button>
+        }
       />
-      <ol className="flex max-h-80 flex-col gap-2 overflow-y-auto pr-1">
-        {api.checks.map((entry) => (
+      <ol className={`flex flex-col gap-2 pr-1 ${open ? 'max-h-80 overflow-y-auto' : ''}`}>
+        {shown.map((entry) => (
           <li key={entry.at} className="rounded-md border border-line px-3 py-2">
             <CheckResult check={entry.check} parts={entry.parts} secret={entry.secret} />
           </li>
         ))}
       </ol>
+      {older > 0 ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="mt-2"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? 'Mostrar só as 5 últimas' : `Ver as ${older} anteriores`}
+        </Button>
+      ) : null}
     </Card>
   );
 }
@@ -377,12 +443,12 @@ function TherapyCard({ api }: { api: CpSheetApi }) {
         showHumanity
           ? `${paid}Terapia ${kind === 'extrema' ? 'extrema' : 'padrão'}: Humanidade ${before} → ${next.humanity.current}.`
           : paid +
-              (next.humanity.current > before
-                ? 'Uma semana de terapia depois, o mundo parece um pouco mais perto. Você se reconhece melhor no espelho.'
-                : 'A semana de terapia passou, mas você não sente diferença. O que o metal levou não volta sem tirar implantes.'),
+              'Uma semana de terapia depois, o mundo parece um pouco mais perto. A frase "Como você se sente", no topo da ficha, já conta com isso.',
       );
     });
-  const full = derived.humanity >= derived.humanityMax;
+  const full = sheet.humanity.masked
+    ? sheet.humanity.healable === false
+    : derived.humanity >= derived.humanityMax;
   return (
     <Card>
       <CardHeader
@@ -538,6 +604,29 @@ function ChromeUseCard({ api }: { api: CpSheetApi }) {
   );
 }
 
+/** Implantes sem número no livro, mas que mudam o que o personagem percebe, resiste ou consegue. */
+function PassivesCard({ api }: { api: CpSheetApi }) {
+  const pieces = chromePassives(api.sheet);
+  if (!pieces.length) return null;
+  return (
+    <Card>
+      <CardHeader
+        icon={<Zap className="h-5 w-5" aria-hidden="true" />}
+        title="Sempre ligado no seu corpo"
+        description="Implantes que funcionam sozinhos. Não somam número: lembre a mesa quando a cena pedir. Os que somam já estão na conta dos testes, da iniciativa, dos PV e da proteção."
+      />
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {pieces.map((piece) => (
+          <li key={piece.key} className="rounded-md border border-line px-3 py-2 text-sm">
+            <span className="font-medium text-fg">{piece.name}</span>
+            <span className="block text-xs text-fg-secondary">{piece.text}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 function VitalsCard({ api }: { api: CpSheetApi }) {
   const id = useId();
   const { sheet, derived, hp, canPlay, busy } = api;
@@ -550,6 +639,7 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
   const [report, setReport] = useState<string | null>(null);
   const state = woundState(hp, derived.maxHp);
   const wound = cpWoundLabels[state];
+  const move = moveNow(sheet, hp, derived.maxHp);
   const deflection = soloEffect(sheet, 'deflection');
   const luck = api.luck?.current ?? 0;
   const implantWorn = sheet.cyberware.some((piece) => piece.sp < piece.maxSp);
@@ -566,12 +656,21 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
         critical,
         deflected: !first,
       });
-      if (!(await api.update(() => result.sheet))) return;
+      // Mortalmente ferido e atingido: a lesão crítica vem sozinha, já rolada na tabela (p. 187).
+      const injury = result.autoInjury ? await rollInjury(api.roll, api.book, location) : undefined;
+      const hurt = injury ? addInjury(result.sheet, injury) : result.sheet;
+      if (!(await api.update(() => hurt))) return;
       if (result.taken > 0) await api.adjust('pv', 'damage', result.taken);
       setReport(
         `Armadura ${result.armor}: ${result.taken} de dano nos PV${
           result.ablated ? `, SP reduzida em ${piercing ? 2 : 1}` : ''
-        }.`,
+        }.${
+          result.autoInjury
+            ? ` Você já estava mortalmente ferido: lesão crítica automática${
+                injury ? ` (${injury.name})` : ' (role na tabela do livro)'
+              }, com +${CRITICAL_INJURY_DAMAGE} direto nos PV, e o Teste de Morte ficou 1 mais difícil.`
+            : ''
+        }`,
       );
       setCritical(false);
       setFirst(false);
@@ -650,11 +749,18 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
       <dl className="grid grid-cols-3 gap-2">
         <Stat label="Gravemente ferido abaixo de" value={`${derived.seriousThreshold} PV`} />
         <Stat label="Teste de Morte: tirar menos que" value={derived.deathSave} />
-        <Stat label="Movimento por turno" value={`${derived.moveMeters} m`} />
+        <Stat label="Movimento por turno" value={`${move.meters} m`} />
       </dl>
+      {move.reduced ? (
+        <p className="mt-2 text-xs text-fg-brand">
+          Movimento reduzido: {partsText(move.parts)} = MOVE {move.move} (nunca abaixo de 1), ou{' '}
+          {move.meters} m por turno.
+        </p>
+      ) : null}
       <p className="mt-2 text-xs text-fg-muted">
         Iniciativa: 1d10 + {initiativeBreakdown(sheet)}. Gravemente ferido: metade dos PV,
-        arredondada para cima. Teste de Morte = CORPO. A Sorte volta cheia a cada sessão.
+        arredondada para cima. Teste de Morte = CORPO. Correr gasta a Ação e dá mais{' '}
+        {move.runMeters} m. A Sorte volta cheia a cada sessão.
         {derived.sp.head === 0 ? ' Cabeça sem armadura: um tiro na cabeça entra inteiro.' : ''}
       </p>
 
@@ -824,13 +930,14 @@ interface LastAttack {
   option: CpAttackOption;
   mode: CpAttackMode;
   check: CpCheck;
+  parts: CpRollPart[];
   damage: CpDamageRoll | null;
 }
 
 function AttackCard({ api, situation, onSituation }: TabProps) {
   const id = useId();
   const { sheet, book, canPlay, busy } = api;
-  const options = attackOptions(sheet);
+  const options = attackOptions(sheet, book);
   const [chosen, setChosen] = useState(options[0]!.id);
   const [mode, setMode] = useState<CpAttackMode>('normal');
   const [meters, setMeters] = useState(6);
@@ -846,7 +953,7 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
     meters,
     defense: defense.trim() ? Number(defense) : null,
     modifier: situation.modifier + luck,
-    penalty: penaltyOf(api, situation),
+    penalties: situation.penalty ? penaltyParts(sheet, api.hp, api.derived.maxHp) : [],
   });
   const weakness = soloEffect(sheet, 'weakness');
   const index = option.index;
@@ -860,11 +967,17 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
         ignoreFumble: soloEffect(sheet, 'fumble') > 0,
       });
       if (!check) return;
-      setLast({ option, mode: activeMode, check, damage: null });
-      if (plan.shots && index !== null)
+      setLast({ option, mode: activeMode, check, parts: plan.parts, damage: null });
+      api.record({
+        check,
+        parts: plan.parts,
+        secret: situation.secret,
+        at: new Date().toISOString(),
+      });
+      if (plan.shots && (index !== null || option.weapon.magazine === 1))
         await api.update((current) => afterAttack(current, option, plan.shots));
       if (luck) await api.adjust('sorte', 'spend', luck);
-      onSituation({ ...situation, luck: 0 });
+      onSituation(afterRoll(situation));
     });
   const damage = () =>
     api.run(async () => {
@@ -881,7 +994,10 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
     });
   const reload = () =>
     api.run(async () => {
-      if (index === null) return;
+      if (index === null) {
+        await api.update((current) => setEmbeddedLoaded(current, option.id, true));
+        return;
+      }
       const result = reloadWeapon(sheet, index);
       if (result.message) {
         api.notify('warning', 'Não recarregou', result.message);
@@ -947,9 +1063,7 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
         {cpAttackModeLabels[activeMode].hint} CDT {option.weapon.rof} (ataques por Ação)
         {option.weapon.hands === 2 ? ' · duas mãos' : ''}
         {option.halfArmor ? ' · ignora metade da armadura' : ''}
-        {index !== null && option.weapon.magazine
-          ? ` · ${option.weapon.loaded}/${option.weapon.magazine} balas`
-          : ''}
+        {option.weapon.magazine ? ` · ${option.weapon.loaded}/${option.weapon.magazine} balas` : ''}
       </p>
       {weakness ? (
         <CheckboxField
@@ -961,14 +1075,7 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
         />
       ) : null}
       <p className="mt-2 text-xs text-fg-secondary">
-        Conta do ataque: 1d10 +{' '}
-        {attackBreakdown(sheet, option.weapon, {
-          autofire: activeMode === 'automatico' || activeMode === 'supressivo',
-          aimed: activeMode === 'mirado',
-          modifier: situation.modifier + luck,
-          penalty: penaltyOf(api, situation),
-        })}{' '}
-        = 1d10 {signed(plan.bonus)}
+        Conta do ataque: 1d10 + {partsText(plan.parts)} = 1d10 {signed(plan.bonus)}
         {plan.target !== null
           ? `, contra ${plan.target} ${option.weapon.mode === 'ranged' && !defense.trim() ? `(alvo a ${meters} m)` : '(defesa do alvo)'}.`
           : '.'}
@@ -978,7 +1085,7 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
           Atacar {signed(plan.bonus)}
           {plan.target !== null ? ` contra ${plan.target}` : ''}
         </Button>
-        {index !== null && option.weapon.magazine ? (
+        {option.weapon.magazine && (index !== null || option.weapon.magazine === 1) ? (
           <Button
             variant="ghost"
             disabled={!canPlay || busy || option.weapon.loaded >= option.weapon.magazine}
@@ -991,7 +1098,7 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
       </div>
       {last ? (
         <div className="mt-4 flex flex-col gap-3 rounded-md border border-line bg-sunken p-3">
-          <CheckResult check={last.check} />
+          <CheckResult check={last.check} parts={last.parts} />
           {last.mode !== 'supressivo' && last.check.success !== false ? (
             <div className="flex flex-wrap items-center gap-3">
               <Button

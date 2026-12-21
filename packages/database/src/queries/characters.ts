@@ -54,6 +54,8 @@ export interface CharacterDetail {
   /** Nível liberado pelo mestre (campanha); 0 = nenhum. */
   grantedLevel: number;
   campaign: CharacterCampaignRef | null;
+  /** NPC de ficha completa: campanha em cuja Biblioteca ele está guardado (só o dono recebe). */
+  npc: { campaignId: string; kind: 'npc' | 'monster'; archivedAt: string | null } | null;
   /** Relação de quem está consultando com o personagem. */
   viewer: { isOwner: boolean; membership: CampaignMembership | null };
 }
@@ -154,6 +156,15 @@ export interface PartyCharacter {
   conditions: CharacterCondition[];
 }
 
+/** NPC/inimigo de ficha completa na Biblioteca. */
+export interface NpcSheet extends PartyCharacter {
+  npcKind: 'npc' | 'monster';
+  /** Morto/arquivado pelo mestre: fora da lista principal, ficha inteira. */
+  archivedAt: string | null;
+}
+
+const npcKind = (value: string): 'npc' | 'monster' => (value === 'monster' ? 'monster' : 'npc');
+
 // ---------------------------------------------------------------------------
 // Mapeamentos
 // ---------------------------------------------------------------------------
@@ -181,6 +192,33 @@ export function toCharacterResource(row: ResourceRow): CharacterResource {
     recovery: row.recovery,
     display: isResourceDisplay(row.display) ? row.display : 'pool',
     sortOrder: row.sort_order,
+  };
+}
+
+/**
+ * Números que só o mestre lê (`character_secrets`; hoje, a Humanidade do Cyberpunk RED). O RLS só
+ * entrega a linha a ele: para o jogador vem vazia e a ficha segue com a projeção (`masked`).
+ */
+const SECRET_COLUMNS = 'secrets:character_secrets(data)' as const;
+type SecretRow = { data: Json } | null;
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+/** Ficha do mestre: a projeção trocada pelos números guardados, com a marca `full`. */
+export function withSecrets(sheet: unknown, secret: SecretRow | undefined): unknown {
+  if (!isRecord(sheet) || !isRecord(sheet.humanity) || !isRecord(secret?.data)) return sheet;
+  const { lost, ...numbers } = secret.data;
+  const costs = isRecord(lost) ? lost : {};
+  return {
+    ...sheet,
+    humanity: { ...numbers, rev: sheet.humanity.rev, full: true },
+    ...(Array.isArray(sheet.cyberware)
+      ? {
+          cyberware: sheet.cyberware.map((piece: unknown) =>
+            isRecord(piece) ? { ...piece, humanityLost: costs[String(piece.id)] ?? 0 } : piece,
+          ),
+        }
+      : {}),
   };
 }
 
@@ -357,7 +395,7 @@ export async function getCharacter(
   const { data, error } = await client
     .from('characters')
     .select(
-      'id, owner_id, campaign_id, system_id, name, portrait_path, token_path, share_portrait, dice_id, sheet, version, updated_at, live_updated_at, granted_level, npc_campaign_id, owner:profiles!characters_owner_id_fkey(display_name), campaign:campaigns!characters_campaign_id_fkey(id, name, status, owner_id, party_sheets_visible, players_can_edit_sheets)',
+      'id, owner_id, campaign_id, system_id, name, portrait_path, token_path, share_portrait, dice_id, sheet, version, updated_at, live_updated_at, granted_level, npc_campaign_id, npc_kind, npc_archived_at, secrets:character_secrets(data), owner:profiles!characters_owner_id_fkey(display_name), campaign:campaigns!characters_campaign_id_fkey(id, name, status, owner_id, party_sheets_visible, players_can_edit_sheets)',
     )
     .eq('id', characterId)
     .maybeSingle();
@@ -398,11 +436,19 @@ export async function getCharacter(
     tokenPath: data.token_path,
     sharePortrait: data.share_portrait,
     diceId: data.dice_id,
-    sheet: data.sheet,
+    sheet: withSecrets(data.sheet, data.secrets),
     version: data.version,
     updatedAt: data.updated_at,
     liveUpdatedAt: data.live_updated_at,
     grantedLevel: data.granted_level,
+    npc:
+      data.npc_campaign_id && data.owner_id === userId
+        ? {
+            campaignId: data.npc_campaign_id,
+            kind: npcKind(data.npc_kind),
+            archivedAt: data.npc_archived_at,
+          }
+        : null,
     campaign: data.campaign
       ? {
           id: data.campaign.id,
@@ -433,14 +479,14 @@ export async function getCharacterSheetState(
 ): Promise<CharacterSheetState | null> {
   const { data, error } = await client
     .from('characters')
-    .select('name, sheet, version, portrait_path')
+    .select(`name, sheet, version, portrait_path, ${SECRET_COLUMNS}`)
     .eq('id', characterId)
     .maybeSingle();
   if (error) throw toAppError(error);
   return data
     ? {
         name: data.name,
-        sheet: data.sheet,
+        sheet: withSecrets(data.sheet, data.secrets),
         version: data.version,
         portraitPath: data.portrait_path,
       }
@@ -450,6 +496,11 @@ export async function getCharacterSheetState(
 export interface SheetSaveResult {
   version: number;
   updatedAt: string;
+  /**
+   * Ficha como ficou no banco, só quando ele mudou algo ao gravar (a ficha do jogador no Cyberpunk
+   * RED: a perda do implante é rolada lá, em segredo).
+   */
+  sheet?: unknown;
 }
 
 /**
@@ -471,11 +522,18 @@ export async function saveCharacterSheet(
     })
     .eq('id', characterId)
     .eq('version', expectedVersion)
-    .select('version, updated_at');
+    .select('version, updated_at, sheet');
   if (error) throw toAppError(error);
 
   const saved = data[0];
-  if (saved) return { version: saved.version, updatedAt: saved.updated_at };
+  if (saved) {
+    const sent = isRecord(patch.sheet) ? patch.sheet.humanity : undefined;
+    return {
+      version: saved.version,
+      updatedAt: saved.updated_at,
+      ...(isRecord(sent) && !sent.full ? { sheet: saved.sheet } : {}),
+    };
+  }
 
   const { data: current, error: currentError } = await client
     .from('characters')
@@ -600,7 +658,7 @@ export async function listCampaignCharacters(
   const { data, error } = await client
     .from('characters')
     .select(
-      `id, name, owner_id, system_id, portrait_path, share_portrait, sheet, live_updated_at, owner:profiles!characters_owner_id_fkey(display_name), resources:character_resources(${RESOURCE_COLUMNS}), conditions:character_conditions(${CONDITION_COLUMNS})`,
+      `id, name, owner_id, system_id, portrait_path, share_portrait, sheet, live_updated_at, ${SECRET_COLUMNS}, owner:profiles!characters_owner_id_fkey(display_name), resources:character_resources(${RESOURCE_COLUMNS}), conditions:character_conditions(${CONDITION_COLUMNS})`,
     )
     .eq('campaign_id', campaignId)
     .order('name', { ascending: true });
@@ -614,7 +672,7 @@ export async function listCampaignCharacters(
     systemId: row.system_id,
     portraitPath: row.portrait_path,
     sharePortrait: row.share_portrait,
-    sheet: row.sheet,
+    sheet: withSecrets(row.sheet, row.secrets),
     liveUpdatedAt: row.live_updated_at,
     resources: row.resources.map(toCharacterResource).sort(byResourceOrder),
     conditions: row.conditions.map(toCharacterCondition),
@@ -628,11 +686,11 @@ export async function listCampaignCharacters(
 export async function listCampaignNpcSheets(
   client: CodexveilClient,
   campaignId: string,
-): Promise<PartyCharacter[]> {
+): Promise<NpcSheet[]> {
   const { data, error } = await client
     .from('characters')
     .select(
-      `id, name, owner_id, system_id, portrait_path, token_path, share_portrait, sheet, live_updated_at, owner:profiles!characters_owner_id_fkey(display_name), resources:character_resources(${RESOURCE_COLUMNS}), conditions:character_conditions(${CONDITION_COLUMNS})`,
+      `id, name, owner_id, system_id, portrait_path, token_path, share_portrait, npc_kind, npc_archived_at, sheet, live_updated_at, ${SECRET_COLUMNS}, owner:profiles!characters_owner_id_fkey(display_name), resources:character_resources(${RESOURCE_COLUMNS}), conditions:character_conditions(${CONDITION_COLUMNS})`,
     )
     .eq('npc_campaign_id', campaignId)
     .is('campaign_id', null)
@@ -643,10 +701,12 @@ export async function listCampaignNpcSheets(
     name: row.name,
     ownerId: row.owner_id,
     ownerName: row.owner?.display_name ?? 'Mestre',
+    npcKind: npcKind(row.npc_kind),
+    archivedAt: row.npc_archived_at,
     systemId: row.system_id,
     portraitPath: row.token_path ?? row.portrait_path,
     sharePortrait: row.share_portrait,
-    sheet: row.sheet,
+    sheet: withSecrets(row.sheet, row.secrets),
     liveUpdatedAt: row.live_updated_at,
     resources: row.resources.map(toCharacterResource).sort(byResourceOrder),
     conditions: row.conditions.map(toCharacterCondition),
@@ -1287,6 +1347,8 @@ export interface NpcCharacterItem {
   npcCampaignId: string | null;
   /** Também aparece em "Meus personagens". */
   npcListed: boolean;
+  /** Morto/arquivado: fora do mapa, do combate e da lista principal. */
+  archivedAt: string | null;
 }
 
 /**
@@ -1301,7 +1363,7 @@ export async function listNpcCharacterCandidates(
 ): Promise<NpcCharacterItem[]> {
   const { data, error } = await client
     .from('characters')
-    .select('id, name, portrait_path, token_path, npc_campaign_id, npc_listed')
+    .select('id, name, portrait_path, token_path, npc_campaign_id, npc_listed, npc_archived_at')
     .eq('owner_id', userId)
     .eq('system_id', systemId)
     .is('campaign_id', null)
@@ -1315,6 +1377,7 @@ export async function listNpcCharacterCandidates(
     portraitPath: row.token_path ?? row.portrait_path,
     npcCampaignId: row.npc_campaign_id,
     npcListed: row.npc_listed,
+    archivedAt: row.npc_archived_at,
   }));
 }
 
@@ -1328,6 +1391,20 @@ export async function setCharacterNpcCampaign(
     p_character_id: characterId,
     // A função aceita NULL para tirar; o gerador de tipos não expressa isso.
     p_campaign_id: campaignId as string,
+  });
+  if (error) throw toAppError(error);
+}
+
+/** Troca NPC e inimigo, ou marca como morto/arquivado, sem mexer na ficha. */
+export async function setCharacterNpcState(
+  client: CodexveilClient,
+  characterId: string,
+  changes: { kind?: 'npc' | 'monster'; archived?: boolean },
+): Promise<void> {
+  const { error } = await client.rpc('set_character_npc_state', {
+    p_character_id: characterId,
+    ...(changes.kind === undefined ? {} : { p_kind: changes.kind }),
+    ...(changes.archived === undefined ? {} : { p_archived: changes.archived }),
   });
   if (error) throw toAppError(error);
 }

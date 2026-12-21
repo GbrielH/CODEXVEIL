@@ -23,10 +23,14 @@ import {
   roleRank,
   seriousThreshold,
   skillValue,
+  slotsOf,
+  slotsUsed,
   soloEffect,
+  type CpPart,
 } from './rules';
 import { fixCpItemText } from './books/pack';
 import { chromeImagePath } from './chrome-looks';
+import { isMedical } from './effects';
 import type { CpWeapon, CyberpunkSheet } from './sheet';
 
 // --- Glossário -------------------------------------------------------------------------------------
@@ -573,6 +577,9 @@ export const CP_MONEY_HELP = (method: CpMethod): string =>
   method === 'completo'
     ? `Você tem ${CP_CREATION.completeMoney.toLocaleString('pt-BR')}eb (eurodólares) para tudo e mais ${CP_CREATION.fashionMoney}eb só para roupas e Fashionware; o que sobrar dos ${CP_CREATION.fashionMoney} de moda se perde. O resto que sobrar fica com o personagem.`
     : `Armas, armadura e implantes já vêm no pacote do papel. Você ainda tem ${CP_CREATION.packageMoney}eb (eurodólares) para extras; o que sobrar fica com o personagem.`;
+/** Mestre montando NPC: a loja não cobra. */
+export const CP_NPC_MONEY_HELP =
+  'Monte o NPC com o que a história pedir: nada aqui desconta dinheiro nem é obrigatório. O campo abaixo é só o dinheiro que ele carrega no bolso.';
 export const CP_DAMAGE_HELP =
   'Dano "2d6" = role dois dados de 6 faces e some. A arma vem descarregada: compre munição do calibre dela (vem em lotes de 10).';
 export const CP_ESSENTIALS = [
@@ -659,6 +666,8 @@ export function humanityStrain(sheet: Pick<CyberpunkSheet, 'stats' | 'humanity'>
 }
 /** Índice da faixa (0 = você mesmo … 5 = por um fio). */
 export function humanityBand(sheet: Pick<CyberpunkSheet, 'stats' | 'humanity'>): number {
+  // Ficha do jogador: a faixa já vem pronta do banco, porque o número não vem.
+  if (sheet.humanity.masked && sheet.humanity.band !== undefined) return sheet.humanity.band;
   const strain = humanityStrain(sheet);
   if (strain <= 0) return 0;
   let band = 1;
@@ -690,6 +699,29 @@ export function humanitySign(sheet: Pick<CyberpunkSheet, 'stats' | 'humanity'>):
       text: 'Cyberpsicose. Você não está mais no controle: o mestre conduz o personagem até a recuperação.',
     };
   return HUMANITY_SIGNS[humanityBand(sheet)]!;
+}
+
+/**
+ * O que a ficha do jogador guarda no lugar dos números: a dezena (a EMP que ele já vê), a faixa da
+ * frase e só o sinal de quais peças custam. É a mesma conta que o banco faz (`private.cp_mask_*`).
+ */
+export function maskHumanity(sheet: CyberpunkSheet): CyberpunkSheet {
+  const { current } = sheet.humanity;
+  return {
+    ...sheet,
+    humanity: {
+      current: current < 0 ? -1 : Math.floor(current / 10) * 10,
+      permanentLoss: 0,
+      log: [],
+      band: humanityBand(sheet),
+      healable: current < humanityMax(sheet),
+      masked: true,
+    },
+    cyberware: sheet.cyberware.map((piece) => ({
+      ...piece,
+      humanityLost: piece.humanityLost > 0 ? 1 : 0,
+    })),
+  };
 }
 
 /** Linha para o mestre: números e a conta do máximo. */
@@ -855,6 +887,17 @@ export function attackBreakdown(
   if (input.penalty) text += ` − ${input.penalty} (ferimentos)`;
   return text;
 }
+
+/** Parcelas por extenso: "Reflexos 7 + Armas de uma Mão 6 − tiro mirado 8 − Gravemente ferido 2". */
+export const partsText = (parts: readonly CpPart[]): string =>
+  parts
+    .filter((part, index) => index < 2 || part.value !== 0)
+    .map((part, index) =>
+      index === 0
+        ? `${part.label} ${part.value}`
+        : `${part.value < 0 ? '−' : '+'} ${part.label} ${Math.abs(part.value)}`,
+    )
+    .join(' ');
 
 /** Iniciativa por extenso: REF + habilidade do Solo + speedware. */
 export function initiativeBreakdown(sheet: CyberpunkSheet): string {
@@ -1170,6 +1213,38 @@ export function chromeRegion(
   return chromeKeyRegion(piece.key, piece.group);
 }
 
+/** Peças instaladas direto no corpo (as opções aparecem só dentro da peça em que estão). */
+export const chromeRoots = (sheet: Pick<CyberpunkSheet, 'cyberware'>) =>
+  sheet.cyberware.filter(
+    (piece) =>
+      !piece.host ||
+      piece.host === piece.id ||
+      !sheet.cyberware.some((item) => item.id === piece.host),
+  );
+export const chromeOptionsIn = (sheet: Pick<CyberpunkSheet, 'cyberware'>, id: string) =>
+  sheet.cyberware.filter((piece) => piece.host === id && piece.id !== id);
+/** Peças do corpo e opções dentro delas, por região (a opção conta onde a peça dela está). */
+export function chromeRegionCounts(
+  sheet: Pick<CyberpunkSheet, 'cyberware'>,
+): Record<CpBodyRegion, { pieces: number; options: number }> {
+  const out = Object.fromEntries(
+    CP_BODY_REGIONS.map((region) => [region.id, { pieces: 0, options: 0 }]),
+  ) as Record<CpBodyRegion, { pieces: number; options: number }>;
+  const inside = (id: string, depth = 0): number =>
+    depth > 5
+      ? 0
+      : chromeOptionsIn(sheet, id).reduce(
+          (total, piece) => total + 1 + inside(piece.id, depth + 1),
+          0,
+        );
+  for (const piece of chromeRoots(sheet)) {
+    const spot = out[chromeRegion(sheet, piece)];
+    spot.pieces += 1;
+    spot.options += inside(piece.id);
+  }
+  return out;
+}
+
 /** Blindagem implantada protege corpo e cabeça (uma SP só para os dois). */
 export const chromeCoversHead = (piece: CyberpunkSheet['cyberware'][number]) => piece.maxSp > 0;
 
@@ -1269,14 +1344,14 @@ export function chromeCounts(
   return counts;
 }
 
-/** Quantas peças há de cada lado nas regiões de dois lados, para o mapa ("1 dir. · 2 esq."). */
+/** Peças de cada lado nas regiões de dois lados, sem as opções dentro delas ("1 dir. · 2 esq."). */
 export function chromeSides(
   sheet: Pick<CyberpunkSheet, 'cyberware'>,
 ): Partial<Record<CpBodyRegion, string>> {
   const sides: Partial<Record<CpBodyRegion, string>> = {};
   for (const { id } of CP_BODY_REGIONS) {
     const count = (side: string) =>
-      sheet.cyberware.filter(
+      chromeRoots(sheet).filter(
         (piece) => chromeRegion(sheet, piece) === id && pieceSide(sheet, piece) === side,
       ).length;
     const parts = [
@@ -1298,12 +1373,11 @@ export function chromeState(
   piece: CyberpunkSheet['cyberware'][number],
 ): string {
   const host = sheet.cyberware.find((item) => item.id === piece.host);
-  const used = sheet.cyberware
-    .filter((item) => item.host === piece.id)
-    .reduce((total, item) => total + item.uses, 0);
+  const slots = slotsOf(sheet, piece);
   return [
+    isMedical(piece) ? 'classe médica' : '',
     host ? `instalado em ${host.name}` : '',
-    piece.gives ? `${used} de ${piece.gives} espaços para opções usados` : '',
+    slots ? `${slotsUsed(sheet, piece.id)} de ${slots} espaços para opções usados` : '',
     piece.paired ? 'metade de um par (um de cada lado)' : '',
     piece.maxSp ? `proteção ${piece.sp} de ${piece.maxSp}, no corpo e na cabeça` : '',
     piece.key === 'sandevistan' ? (piece.active ? 'ligado' : 'desligado') : '',

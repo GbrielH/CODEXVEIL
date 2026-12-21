@@ -1,27 +1,35 @@
 import {
+  getSessionCast,
   inRevealOrder,
+  listBlockBranches,
   listCampaignAttendance,
   listCampaignHandouts,
   listCampaignMembers,
+  listCampaignNpcSheets,
   listConflictObjectives,
+  listCreatures,
   listPartyFaces,
   listShownCards,
   listSessionBlocks,
+  listSessionMentions,
   listSessions,
   resolveBlockReferences,
   sessionStatusLabels,
   signedMediaUrls,
+  type CodexveilClient,
 } from '@codexveil/database';
-import { CalendarClock, EyeOff, NotebookPen, Plus, ScrollText } from 'lucide-react';
+import { CalendarClock, Clapperboard, EyeOff, NotebookPen, Plus, ScrollText } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { ShownCards } from '@/components/assimilacao/shown-cards';
 import { DiceProvider } from '@/components/dice/dice-roller';
 import { ConflictObjectivesCard } from '@/components/gm/conflict-objectives';
 import { SessionScript, type ScriptBlock } from '@/components/gm/session-script';
+import { VideoLibrary } from '@/components/videos/video-library';
 import { HandoutsBoard } from '@/components/handouts/handouts-board';
 import { AttendanceButtons } from '@/components/sessions/attendance-buttons';
 import { BlockRenderer } from '@/components/sessions/block-renderer';
+import { SessionPeople, type SessionPerson } from '@/components/sessions/session-people';
 import { Badge } from '@/components/ui/badge';
 import { ButtonLink } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -32,12 +40,55 @@ import { loadCampaignOrNotFound } from '@/lib/campaigns';
 import { cx } from '@/lib/cx';
 import { formatDateTime } from '@/lib/format';
 import { revealMeta } from '@/lib/reveal-blocks';
-import { campaignPath, sessionPath } from '@/lib/routes';
+import { campaignPath, characterPath, sessionPath } from '@/lib/routes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { NewSessionForm } from '../sessoes/new-session-form';
 import { LiveRefresh } from './live-refresh';
 
 export const metadata: Metadata = { title: 'Sessão' };
+
+/** Quem está na sessão: anexado à mão ou citado no roteiro/quadro (só o mestre pede). */
+async function loadSessionPeople(
+  client: CodexveilClient,
+  campaignId: string,
+  sessionId: string,
+): Promise<SessionPerson[]> {
+  const [creatures, sheets, cast] = await Promise.all([
+    listCreatures(client, campaignId),
+    listCampaignNpcSheets(client, campaignId),
+    getSessionCast(client, sessionId),
+  ]);
+  const mentions = await listSessionMentions(client, sessionId, [...creatures, ...sheets]);
+  const wanted = new Set([...cast.creatureIds, ...cast.characterIds, ...mentions]);
+  const people = [
+    ...sheets
+      .filter((sheet) => wanted.has(sheet.id))
+      .map((sheet) => ({
+        id: sheet.id,
+        name: sheet.name,
+        subtitle: `${sheet.npcKind === 'monster' ? 'Inimigo' : 'NPC'} · ficha completa${sheet.archivedAt ? ' · arquivado' : ''}`,
+        path: sheet.portraitPath,
+        href: characterPath(sheet.id),
+      })),
+    ...creatures
+      .filter((creature) => wanted.has(creature.id))
+      .map((creature) => ({
+        id: creature.id,
+        name: creature.name,
+        subtitle: `${creature.subtitle || (creature.kind === 'monster' ? 'Inimigo' : 'NPC')}${creature.archivedAt ? ' · arquivado' : ''}`,
+        path: creature.imagePath,
+        href: campaignPath(campaignId, `/biblioteca/${creature.id}`),
+      })),
+  ];
+  const urls = await signedMediaUrls(
+    client,
+    people.map((person) => person.path),
+  );
+  return people.map(({ path, ...person }) => ({
+    ...person,
+    portraitUrl: path ? (urls[path] ?? null) : null,
+  }));
+}
 
 /**
  * Aba Sessão: a antiga "Sessão" e a lista "Sessões" juntas. Em cima, as sessões da campanha
@@ -77,7 +128,7 @@ export default async function SessionTabPage({
   const shown = inRevealOrder(blocks);
   // O mestre recebe todos os blocos (o RLS só entrega os liberados ao jogador).
   const drawn = isGm ? blocks : shown;
-  const [references, imageUrls, handoutImages] = await Promise.all([
+  const [references, imageUrls, handoutImages, branches, people] = await Promise.all([
     resolveBlockReferences(supabase, drawn),
     signedMediaUrls(
       supabase,
@@ -87,6 +138,15 @@ export default async function SessionTabPage({
       supabase,
       handouts.map((handout) => handout.imagePath),
     ),
+    isGm
+      ? listBlockBranches(
+          supabase,
+          blocks.map((block) => block.id),
+        )
+      : Promise.resolve({}),
+    isGm && selected
+      ? loadSessionPeople(supabase, campaign.id, selected.id).catch(() => [])
+      : Promise.resolve([]),
   ]);
   const players = members.filter((member) => member.role === 'player');
   const script: ScriptBlock[] = isGm
@@ -263,6 +323,10 @@ export default async function SessionTabPage({
           ) : null}
 
           {isGm ? (
+            <SessionPeople people={people} libraryHref={campaignPath(campaign.id, '/biblioteca')} />
+          ) : null}
+
+          {isGm ? (
             <DiceProvider
               campaignId={campaign.id}
               characterId={null}
@@ -273,10 +337,30 @@ export default async function SessionTabPage({
                 sessionId={selected.id}
                 isPublished={selected.isPublished}
                 isActive={campaign.status === 'active'}
+                campaignId={campaign.id}
+                branches={branches}
                 blocks={script}
                 editHref={canManage ? sessionPath(campaign.id, selected.id, '/editar') : null}
               />
             </DiceProvider>
+          ) : null}
+
+          {isGm ? (
+            <details className="rounded-lg border border-line bg-card p-4 shadow-card">
+              <summary className="flex cursor-pointer items-center gap-2 font-display text-lg text-fg">
+                <Clapperboard className="h-5 w-5 text-parchment-300" aria-hidden="true" />
+                Vídeos em tela cheia (cutscenes)
+              </summary>
+              <div className="mt-4">
+                <VideoLibrary
+                  key={selected.id}
+                  campaignId={campaign.id}
+                  sessions={all.map(({ id, number, title }) => ({ id, number, title }))}
+                  sessionId={selected.id}
+                  canManage={canManage}
+                />
+              </div>
+            </details>
           ) : null}
 
           <Divider

@@ -3,61 +3,89 @@
 import {
   CP_BODY_REGIONS,
   CP_CHROME_TERMS,
-  chromeCounts,
-  chromeSides,
-  chromeCoversHead,
-  chromeLook,
-  isSideMissing,
-  pieceSideLabel,
-  setCyberwareSide,
-  withPieceSide,
+  CP_MEDICAL_HELP,
+  chromeKeyRegion,
   chromeRegion,
-  chromeState,
-  chromeSummary,
-  cpCyberwareGroupHelp,
+  chromeRegionCounts,
+  chromeRoots,
+  chromeSides,
   cyberwareIssues,
-  findCpSkill,
-  fixCpItemText,
   gmAdjustHumanity,
   humanityGmLine,
-  removeCyberware,
-  removalNote,
+  optionsForHost,
+  pieceSideLabel,
+  slotsOf,
+  slotsUsed,
   type CpBodyRegion,
+  type CpCatalogItem,
   type CpCyberware,
 } from '@codexveil/rpg-systems/cyberpunk-red';
-import { Cpu, ImageIcon, Trash2 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { Cpu } from 'lucide-react';
+import { useId, useMemo, useRef, useState } from 'react';
+import { CyberpunkCatalog } from '@/components/cyberpunk-red/catalog';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
-import { TextField } from '@/components/ui/field';
+import { CheckboxField, TextField } from '@/components/ui/field';
 import { useConfirm } from '@/components/ui/use-confirm';
 import { SavedNumber, type CpSheetApi } from './api';
-import { BodyMap, chromeImageSrc } from './body-map';
+import { BodyMap } from './body-map';
+import { ChromePiece } from './chrome-piece';
 import { ChromePromptCard } from './chrome-prompt';
+import { usePurchase } from './purchase';
 
 /**
- * Cromo: o corpo com cada implante no lugar dele. O jogador vê o que instalou, nunca quanto ainda
- * aguenta; a Humanidade em números (e os botões de perder e recuperar) é só da vista do mestre.
+ * Cromo: o corpo com cada implante no lugar dele, os espaços de cada peça e a loja de implantes.
+ * O jogador vê o que instalou, nunca quanto ainda aguenta; a Humanidade em números (e os botões de
+ * perder e recuperar) é só da vista do mestre.
  */
 export function CromoTab({ api }: { api: CpSheetApi }) {
   const id = useId();
-  const { sheet, derived, canPlay, busy, showHumanity } = api;
+  const { sheet, derived, book, canPlay, busy, showHumanity } = api;
   const [amount, setAmount] = useState(1);
   const [reason, setReason] = useState('');
   const [region, setRegion] = useState<CpBodyRegion | 'all'>('all');
   const [photo, setPhoto] = useState<{ piece: CpCyberware; mode: 'add' | 'remove' } | null>(null);
+  /** Loja aberta: a região escolhida (ou tudo), ou um espaço de uma peça. */
+  const [shop, setShop] = useState<{ host?: string } | null>(null);
+  // NPC costuma não ter dinheiro: para o mestre, a loja já abre sem cobrar em vez de toda travada.
+  const [free, setFree] = useState(showHumanity && sheet.money === 0);
+  const shopRef = useRef<HTMLDivElement>(null);
   const [confirm, confirmDialog] = useConfirm();
+  const purchase = usePurchase(api);
   const issues = cyberwareIssues(sheet);
-  const counts = chromeCounts(sheet);
+  const counts = chromeRegionCounts(sheet);
   const sides = chromeSides(sheet);
   const total = sheet.cyberware.length;
+  const roots = chromeRoots(sheet);
   const regionInfo = region === 'all' ? null : CP_BODY_REGIONS.find((item) => item.id === region);
   const pieces =
-    region === 'all'
-      ? sheet.cyberware
-      : sheet.cyberware.filter((piece) => chromeRegion(sheet, piece) === region);
+    region === 'all' ? roots : roots.filter((piece) => chromeRegion(sheet, piece) === region);
+  const host = shop?.host ? sheet.cyberware.find((piece) => piece.id === shop.host) : undefined;
+  const hosted = Boolean(host);
+  const hostSide = host ? pieceSideLabel(sheet, host) : '';
+  const fits = host
+    ? optionsForHost(book, sheet, host.id)
+        .map((item) => item.key)
+        .join('|')
+    : '';
+  // Função estável: a loja só refaz a lista quando a região ou a peça mudam.
+  const filter = useMemo(() => {
+    const keys = new Set(fits.split('|'));
+    return (item: CpCatalogItem) =>
+      item.kind === 'cp_cyberware' &&
+      (hosted
+        ? keys.has(item.key)
+        : region === 'all' ||
+          chromeKeyRegion(item.key, item.group.replace(/^cyber-/, '')) === region);
+  }, [fits, region, hosted]);
+  const openShop = (next: { host?: string }) => {
+    setShop(next);
+    window.setTimeout(
+      () => shopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      50,
+    );
+  };
   // Todo ajuste do mestre passa pelo registro com motivo obrigatório, para a mesa saber o que mudou.
   const adjustHumanity = (change: { current?: number; max?: number }) =>
     void api.run(async () => {
@@ -68,6 +96,7 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
   return (
     <div className="flex flex-col gap-6">
       {confirmDialog}
+      {purchase.extras}
       {issues.length ? (
         <Alert tone="warning" title="Instalação incompleta">
           <ul className="list-disc pl-4">
@@ -81,7 +110,22 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
         <CardHeader
           icon={<Cpu className="h-5 w-5" aria-hidden="true" />}
           title={`Seu cromo: ${total} ${total === 1 ? 'peça' : 'peças'}`}
-          description={`${CP_CHROME_TERMS} Toque numa região para ver o que está ali. Cada peça conta 1, as opções também; o que vem em par (um em cada olho, uma em cada perna) conta 2. Compre e instale na aba Equipamento.`}
+          description={`${CP_CHROME_TERMS} Toque numa região do corpo, depois numa peça, depois nos slots dela: as opções aparecem dentro da peça em que estão.`}
+          action={
+            book.cyberware.length ? (
+              <Button
+                size="sm"
+                variant={shop && !host ? 'ghost' : 'primary'}
+                onClick={() => (shop && !host ? setShop(null) : openShop({}))}
+              >
+                {shop && !host
+                  ? 'Fechar a loja'
+                  : regionInfo
+                    ? `Comprar para: ${regionInfo.label}`
+                    : 'Comprar implantes'}
+              </Button>
+            ) : undefined
+          }
         />
         {photo ? (
           <div className="mb-4">
@@ -102,13 +146,9 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
                 aria-pressed={region === 'all'}
                 onClick={() => setRegion('all')}
               >
-                Tudo ({total})
+                Corpo todo ({total})
               </Button>
-              {regionInfo ? (
-                <h3 className="text-base">
-                  {regionInfo.label} ({counts[regionInfo.id]})
-                </h3>
-              ) : null}
+              {regionInfo ? <h3 className="text-base">{regionInfo.label}</h3> : null}
             </div>
             {regionInfo ? <p className="text-xs text-fg-muted">{regionInfo.hint}</p> : null}
             {!pieces.length ? (
@@ -119,150 +159,84 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
               </p>
             ) : null}
             <ul className="flex flex-col gap-2">
-              {pieces.map((piece) => {
-                const state = chromeState(sheet, piece);
-                const where = CP_BODY_REGIONS.find(
-                  (item) => item.id === chromeRegion(sheet, piece),
-                );
-                return (
-                  <li key={piece.id}>
-                    <details className="group rounded-md border border-line bg-sunken/60">
-                      <summary className="flex cursor-pointer list-none items-center gap-3 p-2 [&::-webkit-details-marker]:hidden">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- imagem estática */}
-                        <img
-                          src={chromeImageSrc(sheet, piece)}
-                          alt=""
-                          aria-hidden="true"
-                          width={56}
-                          height={56}
-                          className="h-14 w-14 shrink-0 rounded-md bg-black object-cover mix-blend-screen"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-fg">
-                              {piece.name}
-                              {pieceSideLabel(sheet, piece)
-                                ? ` (${pieceSideLabel(sheet, piece)})`
-                                : ''}
-                            </span>
-                            {region === 'all' && where ? <Badge>{where.label}</Badge> : null}
-                            {piece.active ? <Badge tone="success">Ligado</Badge> : null}
-                          </span>
-                          <span className="block truncate text-xs text-fg-secondary">
-                            {chromeSummary(piece)}
-                          </span>
-                          {state ? (
-                            <span className="block text-xs text-fg-muted">{state}</span>
-                          ) : null}
-                        </span>
-                      </summary>
-                      <div className="flex flex-col gap-2 border-t border-line p-3 text-sm">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {piece.skill ? (
-                            <Badge tone="info">{findCpSkill(piece.skill)?.label}</Badge>
-                          ) : null}
-                          {chromeCoversHead(piece) ? (
-                            <Badge>Protege o corpo e a cabeça</Badge>
-                          ) : null}
-                          {showHumanity && piece.humanityLost ? (
-                            <Badge tone="danger">Humanidade −{piece.humanityLost}</Badge>
-                          ) : null}
-                          <span className="ml-auto flex items-center gap-1">
-                            {chromeLook(piece) ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                icon={<ImageIcon className="h-4 w-4" aria-hidden="true" />}
-                                onClick={() =>
-                                  setPhoto({ piece: withPieceSide(sheet, piece), mode: 'add' })
-                                }
-                              >
-                                Prompt para a foto
-                              </Button>
-                            ) : null}
-                            {piece.key === 'sandevistan' ? (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                disabled={!canPlay || busy}
-                                onClick={() =>
-                                  void api.update((current) => ({
-                                    ...current,
-                                    cyberware: current.cyberware.map((item) =>
-                                      item.id === piece.id
-                                        ? { ...item, active: !item.active }
-                                        : item,
-                                    ),
-                                  }))
-                                }
-                              >
-                                {piece.active ? 'Desligar' : 'Ativar (+3 Iniciativa)'}
-                              </Button>
-                            ) : null}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-                              disabled={!canPlay || busy}
-                              onClick={() =>
-                                void confirm({
-                                  title: `Remover ${piece.name}?`,
-                                  description: `${removalNote(piece, api.book).text} O que estiver instalado nele sai junto. O que o cromo levou da sua mente não volta sozinho: só com terapia.`,
-                                  confirmLabel: 'Remover',
-                                  tone: 'danger',
-                                }).then(async (ok) => {
-                                  if (!ok) return;
-                                  const done = await api.update((current) =>
-                                    removeCyberware(current, piece.id),
-                                  );
-                                  if (done && chromeLook(piece))
-                                    setPhoto({
-                                      piece: withPieceSide(sheet, piece),
-                                      mode: 'remove',
-                                    });
-                                })
-                              }
-                            >
-                              Remover
-                            </Button>
-                          </span>
-                        </div>
-                        {isSideMissing(sheet, piece) ? (
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
-                            <span>
-                              De que lado do corpo está? A ficha ainda não sabe; anote para o mapa,
-                              o prompt da foto e a loja acertarem.
-                            </span>
-                            {(['direito', 'esquerdo'] as const).map((side) => (
-                              <Button
-                                key={side}
-                                size="sm"
-                                variant="secondary"
-                                disabled={!canPlay || busy}
-                                onClick={() =>
-                                  void api.update((current) =>
-                                    setCyberwareSide(current, piece.id, side),
-                                  )
-                                }
-                              >
-                                Lado {side}
-                              </Button>
-                            ))}
-                          </div>
-                        ) : null}
-                        <p className="whitespace-pre-wrap text-fg-secondary">
-                          {(piece.text && fixCpItemText(piece.key, piece.text)) ||
-                            cpCyberwareGroupHelp[piece.group]}
-                        </p>
-                      </div>
-                    </details>
-                  </li>
-                );
-              })}
+              {pieces.map((piece) => (
+                <li key={piece.id}>
+                  <ChromePiece
+                    api={api}
+                    piece={piece}
+                    where={
+                      region === 'all'
+                        ? CP_BODY_REGIONS.find((item) => item.id === chromeRegion(sheet, piece))
+                            ?.label
+                        : undefined
+                    }
+                    confirm={confirm}
+                    onPhoto={(shown, mode) => setPhoto({ piece: shown, mode })}
+                    onPickSlot={(slot) => openShop({ host: slot.id })}
+                  />
+                </li>
+              ))}
             </ul>
           </section>
         </div>
       </Card>
+      {!book.cyberware.length ? (
+        <Alert tone="info" title="Sem a loja de implantes">
+          Os implantes à venda vêm do livro do Cyberpunk RED: a loja abre aqui quando ele estiver
+          importado e liberado para esta ficha.
+        </Alert>
+      ) : null}
+      {shop && (host || !shop.host) ? (
+        <div ref={shopRef} className="scroll-mt-40">
+          <Card>
+            <CardHeader
+              title={
+                host
+                  ? `Opções para ${host.name}${hostSide ? ` (${hostSide})` : ''}`
+                  : regionInfo
+                    ? `Loja de implantes: ${regionInfo.label}`
+                    : 'Loja de implantes'
+              }
+              description={
+                host
+                  ? `Só o que cabe nesta peça. Slots ${slotsUsed(sheet, host.id)}/${slotsOf(sheet, host)} em uso. Ao instalar, o efeito já entra na ficha.`
+                  : `Compra descontando do dinheiro (${sheet.money.toLocaleString('pt-BR')}eb) e já instala; o efeito entra na ficha sozinho. ${showHumanity ? 'A perda de Humanidade é rolada em segredo: só você vê.' : 'O preço na mente você sente, não vê.'}`
+              }
+              action={
+                <Button size="sm" variant="ghost" onClick={() => setShop(null)}>
+                  Fechar a loja
+                </Button>
+              }
+            />
+            <p className="mb-3 rounded-md border border-line bg-sunken px-3 py-2 text-xs text-fg-secondary">
+              <strong className="text-fg">Comum ou médica?</strong> {CP_MEDICAL_HELP}
+            </p>
+            {showHumanity ? (
+              <CheckboxField
+                id={`${id}-free`}
+                className="mb-3"
+                label="Instalar sem cobrar dinheiro (mestre: a história pediu). A Humanidade continua sendo cobrada."
+                checked={free}
+                onChange={(event) => setFree(event.target.checked)}
+              />
+            ) : null}
+            <CyberpunkCatalog
+              key={host?.id ?? region}
+              book={book}
+              addLabel="Instalar"
+              disabled={!canPlay || busy}
+              showHumanity={showHumanity}
+              {...(free ? {} : { limit: sheet.money })}
+              sheet={sheet}
+              gm={showHumanity}
+              filter={filter}
+              {...(host ? { host: host.id } : {})}
+              hideTerms
+              onAdd={(line, item, check) => void purchase.buy(line, item, check, { free })}
+            />
+          </Card>
+        </div>
+      ) : null}
       {showHumanity ? (
         <Card>
           <CardHeader

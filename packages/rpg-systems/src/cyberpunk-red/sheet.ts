@@ -46,6 +46,8 @@ const weapon = cpWeaponSchema.extend({
   key: text(80),
   quality: z.enum(CP_QUALITIES).default('padrao'),
   loaded: count(999),
+  /** `id` do cyberbraço em que a arma está embutida ('' = na mão ou no coldre). */
+  host: text(40),
   notes: text(1000),
 });
 
@@ -65,7 +67,17 @@ const cyberware = z.object({
   key: text(80),
   name: z.string().trim().min(1).max(160),
   group: z.enum(CP_CYBERWARE_GROUPS).default('fashionware'),
+  /** Classe médica (p. 227): substituto sem espaços, sem perda de Humanidade e sem opções. */
+  grade: z.enum(['comum', 'medica']).default('comum'),
   humanityLost: count(200),
+  /**
+   * Só na gravação do jogador: o dado da perda ("2d6", "1d6/2"). O banco rola, guarda o número
+   * onde só o mestre lê e apaga este campo (`docs/DATABASE.md`).
+   */
+  humanityDice: z
+    .string()
+    .regex(/^\d{1,2}d\d{1,2}(\/2)?$/)
+    .optional(),
   gives: count(20),
   uses: count(20),
   base: text(80),
@@ -134,7 +146,7 @@ export const cyberpunkSheetSchema = z.object({
   /** Humanidade atual e perda permanente do máximo fora do cyberware instalado. */
   humanity: z
     .object({
-      current: z.number().int().min(-200).max(100).default(50),
+      current: z.number().int().min(-200).max(200).default(50),
       permanentLoss: count(100),
       /** Ajustes manuais do mestre (o mais novo primeiro). Só a vista do mestre mostra. */
       log: z
@@ -146,6 +158,20 @@ export const cyberpunkSheetSchema = z.object({
         )
         .max(40)
         .default([]),
+      /**
+       * Ficha sem os números (a que o jogador recebe): `current` vem arredondado para a dezena, que é
+       * a EMP que ele já vê, e a faixa da frase vem pronta. O valor exato só o mestre lê.
+       */
+      masked: z.boolean().optional(),
+      band: z.number().int().min(0).max(5).optional(),
+      /** A terapia ainda tem o que devolver (para o jogador não pagar à toa). */
+      healable: z.boolean().optional(),
+      /** Conta as mudanças escondidas, para a versão da ficha andar junto. */
+      rev: z.number().int().min(0).optional(),
+      /** Ficha completa, lida pelo mestre: a gravação substitui os números guardados. */
+      full: z.boolean().optional(),
+      /** Pedido de terapia do jogador: o banco rola e soma. */
+      therapy: z.enum(['padrao', 'extrema']).optional(),
     })
     .prefault({}),
   cyberware: z.array(cyberware).max(80).default([]),

@@ -30,6 +30,7 @@ import {
   ChevronUp,
   ScrollText,
   Gamepad2,
+  Zap,
 } from 'lucide-react-native';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import {
@@ -369,6 +370,16 @@ export default function CampaignScreen() {
             router.push({ pathname: '/campanha/[id]/biblioteca', params: { id: campaign.id } })
           }
         />
+        {campaign.systemId === 'cyberpunk-red' ? (
+          <NavTile
+            icon={<Zap size={20} color={colors.fgAccent} />}
+            label="Guia rápido"
+            hint="Regras do Cyberpunk RED em cartões, com busca"
+            onPress={() =>
+              router.push({ pathname: '/campanha/[id]/guia', params: { id: campaign.id } })
+            }
+          />
+        ) : null}
         <NavTile
           icon={<NotebookPen size={20} color={colors.fgAccent} />}
           label="Anotações"

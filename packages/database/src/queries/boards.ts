@@ -31,6 +31,24 @@ export async function listBoards(client: CodexveilClient, campaignId: string, se
   return data.map((row) => ({ id: row.id, title: row.title, updatedAt: row.updated_at }));
 }
 
+/** Quadros da sessão com os cartões, para listar destinos dos botões de ramificação. */
+export async function listBoardsWithItems(
+  client: CodexveilClient,
+  sessionId: string,
+): Promise<{ id: string; title: string; items: unknown[] }[]> {
+  const { data, error } = await client
+    .from('campaign_boards')
+    .select('id, title, items')
+    .eq('session_id', sessionId)
+    .order('created_at');
+  if (error) throw toAppError(error);
+  return data.map((row) => ({
+    id: row.id,
+    title: row.title,
+    items: Array.isArray(row.items) ? row.items : [],
+  }));
+}
+
 export async function getBoard(client: CodexveilClient, boardId: string): Promise<Board | null> {
   const { data, error } = await client
     .from('campaign_boards')

@@ -2,6 +2,7 @@ import { callsEnabled } from '@/lib/env';
 import {
   findCallRoom,
   getCallRoom,
+  getCampaign,
   listFriends,
   listRecentEndedCalls,
   listTranscript,
@@ -13,6 +14,7 @@ import { requireSessionUser } from '@/lib/auth';
 import { callPath } from '@/lib/routes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { EndedCallTranscripts } from '@/components/call/ended-call-transcripts';
+import { CutscenePlayer } from '@/components/videos/cutscene-player';
 import { CallRoomView } from './call-room';
 
 export const metadata: Metadata = { title: 'Call' };
@@ -37,15 +39,22 @@ export default async function CallRoomPage({ params }: PageProps<'/call/[slug]'>
     getCallRoom(supabase, slug).catch(() => null),
     listFriends(supabase, user.id).catch(() => []),
   ]);
+  // Call de campanha: a cutscene do mestre também abre aqui.
+  const campaign = room?.campaignId
+    ? await getCampaign(supabase, room.campaignId, user.id).catch(() => null)
+    : null;
   return (
-    <CallRoomView
-      room={summary}
-      isOwner={room?.ownerId === user.id}
-      transcriptionEnabled={room?.transcriptionEnabled ?? false}
-      userId={user.id}
-      friends={friends
-        .filter((friend) => friend.status === 'accepted')
-        .map((friend) => ({ id: friend.userId, name: friend.displayName }))}
-    />
+    <>
+      {campaign ? <CutscenePlayer campaignId={campaign.id} isGm={campaign.role === 'gm'} /> : null}
+      <CallRoomView
+        room={summary}
+        isOwner={room?.ownerId === user.id}
+        transcriptionEnabled={room?.transcriptionEnabled ?? false}
+        userId={user.id}
+        friends={friends
+          .filter((friend) => friend.status === 'accepted')
+          .map((friend) => ({ id: friend.userId, name: friend.displayName }))}
+      />
+    </>
   );
 }

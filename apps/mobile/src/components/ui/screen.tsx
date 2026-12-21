@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -24,6 +24,8 @@ interface ScreenProps {
   /** Bordas protegidas pela área segura (o cabeçalho de navegação já cobre o topo). */
   edges?: Edge[];
   scroll?: boolean;
+  /** Para rolar até um ponto da tela. */
+  scrollRef?: Ref<ScrollView>;
   /** Tema do sistema da campanha (`useCampaignTheme`). */
   theme?: SystemTheme;
 }
@@ -42,6 +44,7 @@ export function Screen({
   onRefresh,
   edges = ['bottom'],
   scroll = true,
+  scrollRef,
   theme = null,
 }: ScreenProps) {
   const cyberpunk = theme === 'cyberpunk';
@@ -86,6 +89,7 @@ export function Screen({
         >
           {scroll ? (
             <ScrollView
+              ref={scrollRef}
               contentContainerStyle={styles.content}
               keyboardShouldPersistTaps="handled"
               refreshControl={

@@ -43,6 +43,20 @@
 pgrst.db_pre_request; notify pgrst, 'reload config';`. As chamadas com bilhete passam a cair como
   `anon` e o RLS recusa tudo; o resto do Codexveil segue igual.
 
+## Humanidade e vídeos (2026-12-21)
+
+- **Humanidade do Cyberpunk RED:** o número não chega mais ao navegador, ao app nem à chave do jogador.
+  Fica em `character_secrets`, com RLS para o mestre. Um jogador que tente gravar outro valor na ficha não
+  muda nada: o gatilho mantém o guardado. Coberto por `character-secrets.test.ts` e pelo teste ao vivo.
+- **Vídeos (Cloudflare R2):** bucket privado `codexveil-videos`, sem endereço público. As chaves ficam só
+  nas variáveis de servidor da Vercel e assinam endereços temporários: envio com método, tipo e tamanho
+  exatos, reprodução por até 6 horas. O caminho do arquivo é escolhido pelo banco. Só o mestre envia, toca,
+  controla, edita e apaga; o participante recebe só o endereço do vídeo em curso, depois de o banco conferir
+  que ele é da campanha.
+- **Limite de um endereço assinado:** quem está na campanha e assiste pode copiar o endereço e abrir o vídeo
+  até ele vencer. O vídeo é feito para essa pessoa ver, então o risco foi aceito.
+- **Dependências:** `pnpm audit` sem avisos. As correções ficam em `overrides` no `pnpm-workspace.yaml`.
+
 ## Call (revisão de 2026-11-03)
 
 A migração `20261102110000_call_security_hardening.sql` separa localizar uma sala de

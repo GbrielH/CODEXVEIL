@@ -409,6 +409,7 @@ export async function executeTomoAction(
           name: data.nome,
           cols: data.colunas,
           rows: data.linhas,
+          showGrid: data.grid,
         });
         if (data.ativar) await setActiveMap(supabase, campaign.id, mapId);
         const href = campaignPath(campaign.id, '/mapa');

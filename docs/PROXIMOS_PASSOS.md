@@ -1,14 +1,23 @@
 # Próximos passos
 
+## 2026-12-21 (tarde) — Cutscene, Biblioteca, NPC completo, cromo e ferimento
+
+1. [x] As 43 entregas do prompt. Resumo em `PROGRESS.md`.
+2. [ ] Conferir na produção o envio de vídeo ao R2, a Call com duas pessoas e a transcrição pela API.
+3. [ ] Gabriel: antes da próxima mesa, subir a cutscene em Biblioteca → Vídeos e usar "Prévia (só você)".
+4. [ ] Gabriel: pedir aos jogadores para abrir o app e aceitar "Atualização pronta".
+5. [ ] Próximo APK: ícone novo, ícone monocromático e correções nativas do Expo, tudo junto.
+6. [x] Humanidade escondida também na chave da API do jogador: vale para tudo, por decisão desta rodada.
+
 ## 2026-12-21 — Sessão, Call, API completa, visual e outros sistemas
 
 1. [x] Partes 1 a 7 do prompt e o conserto do "Vincular" (site, app e API). Resumo em `PROGRESS.md`.
-2. [ ] Gabriel: confirmar que a chave de um jogador não deve ver a Humanidade do próprio personagem.
+2. [x] (Decidido: escondida.) Gabriel: confirmar que a chave de um jogador não deve ver a Humanidade do próprio personagem.
 3. [ ] Gabriel: na próxima mesa, conferir na tela o botão direito no Quadro, a borracha e a tela cheia
        do mapa, o crítico com várias abas e os efeitos de voz com alguém ouvindo.
 4. [ ] Gabriel: na campanha Terras de Santa Cruz, vincular o Tomás Badalo em Grupo → "Adicionar
        personagem existente" (não mexi em dados reais).
-5. [ ] Próximas: Humanidade fora da ficha do jogador no banco; ícone nativo novo no próximo APK;
+5. [x] (Feito na tarde de 2026-12-21; o ícone fica para o próximo APK.) Próximas: Humanidade fora da ficha do jogador no banco; ícone nativo novo no próximo APK;
        dependências indiretas do Expo; introdução por etapa no assistente do D&D.
 
 ## 2026-12-20 (noite) — API do Muse e teste completo

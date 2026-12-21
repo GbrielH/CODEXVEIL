@@ -20,6 +20,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Copy, Dices, MessageCircleQuestion, Share2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { TokenImageCard } from '@/components/characters/token-image-card';
 import { Button } from '@/components/ui/button';
 import { CheckRow } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
@@ -284,7 +285,7 @@ function DiceCard({ characterId, summary }: { characterId: string; summary: stri
 
 /**
  * Parte comum da aba Personagem das fichas do app (D&D, T20 e Assimilação): respostas ao mestre,
- * prompts de retrato e token, compartilhar com amigos e o dado do personagem.
+ * prompts de retrato e token, imagem do token, compartilhar com amigos e o dado do personagem.
  */
 export function CharacterExtras({
   characterId,
@@ -317,6 +318,7 @@ export function CharacterExtras({
             hint="Anexe o retrato na IA de imagens e cole este prompt."
             prompt={characterTokenPrompt(imageInput)}
           />
+          <TokenImageCard characterId={characterId} />
           <DiceCard characterId={characterId} summary={summary} />
           <ShareCard characterId={characterId} />
         </>

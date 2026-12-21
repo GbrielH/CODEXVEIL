@@ -1,19 +1,14 @@
 import {
   listCampaignNpcSheets,
   listCreatures,
+  listLibraryFolders,
   signedMediaUrls,
-  type CreatureSummary,
 } from '@codexveil/database';
 import { summarizeSheet } from '@codexveil/rpg-systems';
-import { ZoomableImage } from '@/components/ui/zoomable-image';
-import { creatureKindLabels } from '@codexveil/validation';
-import { BookOpen, EyeOff, Search, Skull, UserRound } from 'lucide-react';
-import type { Metadata, Route } from 'next';
-import Link from 'next/link';
+import { BookOpen, Search } from 'lucide-react';
+import type { Metadata } from 'next';
 import { LibraryNav } from '@/components/library/library-nav';
-import { NpcSheetRelease } from '@/components/library/npc-sheet-release';
-import { VisibilityToggle } from '@/components/library/visibility-toggle';
-import { Badge } from '@/components/ui/badge';
+import { NpcShelf, type ShelfCard } from '@/components/library/npc-shelf';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
 import { EmptyState } from '@/components/ui/states';
@@ -26,65 +21,6 @@ import { QuickMonster } from './quick-monster';
 import { QuickNpc } from './quick-npc';
 
 export const metadata: Metadata = { title: 'Biblioteca' };
-
-interface CreatureCardProps {
-  creature: CreatureSummary;
-  imageUrl: string | null;
-  campaignId: string;
-  isGm: boolean;
-  /** Mostra o botão de ocultar/liberar (mestre de campanha ativa). */
-  canManage: boolean;
-}
-
-function CreatureCard({ creature, imageUrl, campaignId, isGm, canManage }: CreatureCardProps) {
-  return (
-    <div className="flex h-full items-start gap-1 rounded-lg border border-line bg-card shadow-card transition-colors hover:border-parchment-400/40 hover:bg-raised">
-      <Link
-        href={campaignPath(campaignId, `/biblioteca/${creature.id}`) as Route}
-        className="flex min-w-0 flex-1 gap-3 rounded-lg p-3"
-      >
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-wine-950 text-parchment-300">
-          {imageUrl ? (
-            <ZoomableImage
-              src={imageUrl}
-              alt={creature.name}
-              className="h-full w-full object-cover"
-            />
-          ) : creature.kind === 'npc' ? (
-            <UserRound className="h-7 w-7" aria-hidden="true" />
-          ) : (
-            <Skull className="h-7 w-7" aria-hidden="true" />
-          )}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-display text-lg text-fg-accent">
-            {creature.name}
-          </span>
-          {creature.subtitle ? (
-            <span className="block truncate text-sm text-fg-secondary">{creature.subtitle}</span>
-          ) : null}
-          <span className="mt-1 flex flex-wrap gap-1.5">
-            <Badge tone="neutral">{creatureKindLabels[creature.kind]}</Badge>
-            {isGm && creature.visibility === 'gm' ? (
-              <Badge tone="warning" icon={<EyeOff className="h-3 w-3" aria-hidden="true" />}>
-                Oculto
-              </Badge>
-            ) : null}
-          </span>
-        </span>
-      </Link>
-      {canManage ? (
-        <div className="shrink-0 p-2">
-          <VisibilityToggle
-            creatureId={creature.id}
-            name={creature.name}
-            visibility={creature.visibility}
-          />
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 export default async function LibraryPage({
   params,
@@ -114,24 +50,59 @@ export default async function LibraryPage({
     creatures.map((creature) => creature.imagePath),
   );
   // NPCs de ficha completa (fichas pessoais do mestre guardadas nesta campanha): só o dono vê.
-  const npcSheets =
-    isGm && (!kind || kind === 'npc')
-      ? (await listCampaignNpcSheets(supabase, campaign.id).catch(() => [])).filter(
-          (sheet) => !term || sheet.name.toLocaleLowerCase('pt-BR').includes(term),
-        )
-      : [];
+  const npcSheets = isGm
+    ? (await listCampaignNpcSheets(supabase, campaign.id).catch(() => [])).filter(
+        (sheet) =>
+          (!kind || sheet.npcKind === kind) &&
+          (!term || sheet.name.toLocaleLowerCase('pt-BR').includes(term)),
+      )
+    : [];
   const sheetPortraits = await signedMediaUrls(
     supabase,
     npcSheets.map((sheet) => sheet.portraitPath),
   );
   const linked = (characterId: string) =>
     everyCreature.find((creature) => creature.npcCharacterId === characterId) ?? null;
-  const released = (characterId: string) => linked(characterId)?.visibility === 'members';
+  const groups = isGm
+    ? (await listLibraryFolders(supabase, campaign.id).catch(() => [])).filter(
+        (folder) => folder.kind === 'grupo',
+      )
+    : [];
+  const cards: ShelfCard[] = [
+    ...npcSheets.map((sheet) => ({
+      id: sheet.id,
+      full: true,
+      kind: sheet.npcKind,
+      name: sheet.name,
+      subtitle: summarizeSheet(campaign.systemId, sheet.sheet).subtitle,
+      imageUrl: sheet.portraitPath ? (sheetPortraits[sheet.portraitPath] ?? null) : null,
+      href: characterPath(sheet.id),
+      archived: sheet.archivedAt !== null,
+      visibility: linked(sheet.id)?.visibility ?? ('gm' as const),
+      publicCardId: linked(sheet.id)?.id ?? null,
+    })),
+    ...creatures.map((creature) => ({
+      id: creature.id,
+      full: false,
+      kind: creature.kind,
+      name: creature.name,
+      subtitle: creature.subtitle,
+      imageUrl: creature.imagePath ? (images[creature.imagePath] ?? null) : null,
+      href: campaignPath(campaign.id, `/biblioteca/${creature.id}`),
+      archived: creature.archivedAt !== null,
+      visibility: isGm ? creature.visibility : ('members' as const),
+      publicCardId: null,
+    })),
+  ];
 
   return (
     <div className="flex flex-col gap-6">
       <Notice value={query.aviso} />
-      <div className={canManage ? 'grid gap-6 lg:grid-cols-[1fr_20rem]' : 'flex flex-col gap-6'}>
+      <div
+        className={
+          canManage ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]' : 'flex flex-col gap-6'
+        }
+      >
         <section aria-label="Registros da biblioteca" className="flex flex-col gap-4">
           <LibraryNav
             campaignId={campaign.id}
@@ -174,73 +145,14 @@ export default async function LibraryPage({
               }
             />
           ) : (
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {npcSheets.map((sheet) => (
-                <li key={sheet.id}>
-                  <div className="flex h-full items-start gap-1 rounded-lg border border-line bg-card shadow-card transition-colors hover:border-parchment-400/40 hover:bg-raised">
-                    <Link
-                      href={characterPath(sheet.id) as Route}
-                      className="flex min-w-0 flex-1 gap-3 rounded-lg p-3"
-                    >
-                      <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-wine-950 text-parchment-300">
-                        {sheet.portraitPath && sheetPortraits[sheet.portraitPath] ? (
-                          // eslint-disable-next-line @next/next/no-img-element -- URL assinada do Storage.
-                          <img
-                            src={sheetPortraits[sheet.portraitPath]}
-                            alt={sheet.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <UserRound className="h-7 w-7" aria-hidden="true" />
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-display text-lg text-fg-accent">
-                          {sheet.name}
-                        </span>
-                        <span className="mt-1 flex flex-wrap gap-1.5">
-                          <Badge tone="neutral">NPC</Badge>
-                          <Badge tone="neutral">Ficha completa</Badge>
-                          {released(sheet.id) ? (
-                            <Badge tone="success">Liberado (só nome e descrição)</Badge>
-                          ) : (
-                            <Badge
-                              tone="warning"
-                              icon={<EyeOff className="h-3 w-3" aria-hidden="true" />}
-                            >
-                              Oculto
-                            </Badge>
-                          )}
-                        </span>
-                      </span>
-                    </Link>
-                    {canManage ? (
-                      <div className="shrink-0 p-2">
-                        <NpcSheetRelease
-                          campaignId={campaign.id}
-                          characterId={sheet.id}
-                          name={sheet.name}
-                          subtitle={summarizeSheet(campaign.systemId, sheet.sheet).subtitle}
-                          creatureId={linked(sheet.id)?.id ?? null}
-                          released={released(sheet.id)}
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-              {creatures.map((creature) => (
-                <li key={creature.id}>
-                  <CreatureCard
-                    creature={creature}
-                    imageUrl={creature.imagePath ? (images[creature.imagePath] ?? null) : null}
-                    campaignId={campaign.id}
-                    isGm={isGm}
-                    canManage={canManage}
-                  />
-                </li>
-              ))}
-            </ul>
+            <NpcShelf
+              campaignId={campaign.id}
+              cards={cards}
+              groups={groups}
+              monsterLabel={terms.monster}
+              canManage={canManage}
+              searching={term !== ''}
+            />
           )}
         </section>
         {canManage ? (

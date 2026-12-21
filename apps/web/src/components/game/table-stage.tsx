@@ -49,8 +49,9 @@ export interface StagePanel {
 type Saved = { closed: string[]; chip: string | null };
 
 /**
- * Aba Jogo na organização C: o mapa ocupa a tela e os painéis flutuam por cima (combate ou
- * "Minha ficha" à esquerda, mural de rolagens com a mesa de dados à direita), com a faixa de
+ * Aba Jogo na organização C: o mapa ocupa a tela e os painéis flutuam por cima (para o jogador,
+ * "Minha ficha" à esquerda; à direita, em coluna, o mural de rolagens, a mesa de dados embaixo dele e
+ * o combate logo em seguida, sem um cobrir o outro), com a faixa de
  * iniciativa e os chips (grupo, cena, roteiro…) embaixo. Cada painel recolhe e o estado fica
  * guardado por campanha. Em telas estreitas (ou sem mapa), os mesmos painéis ficam empilhados
  * abaixo do mapa. Só a cor muda de sistema para sistema; a organização é a mesma.
@@ -67,7 +68,8 @@ export function TableStage({
   storageKey: string;
   map: ReactNode;
   left?: StagePanel | null;
-  right?: StagePanel | null;
+  /** Coluna da direita, de cima para baixo. */
+  right: (StagePanel & { size?: 'fit' })[];
   /** Faixa de iniciativa, centralizada embaixo do mapa. */
   strip?: ReactNode;
   chips: StagePanel[];
@@ -109,17 +111,17 @@ export function TableStage({
     }));
   const openChip = chips.find((chip) => chip.id === saved.chip) ?? null;
 
-  const floating = (panel: StagePanel, side: 'left' | 'right') => {
+  /** `fit`: a altura do conteúdo (mesa de dados); os demais dividem o resto e rolam por dentro. */
+  const floating = (panel: StagePanel & { size?: 'fit' }) => {
     const closed = saved.closed.includes(panel.id);
-    const position = side === 'left' ? 'top-2 left-2' : 'top-24 right-2';
     if (closed)
       return (
         <button
+          key={panel.id}
           type="button"
           onClick={() => toggle(panel.id)}
           className={cx(
-            'pointer-events-auto absolute flex items-center gap-1 rounded-full border border-line bg-card/95 px-3 py-1.5 text-xs font-semibold tracking-wide text-fg-accent uppercase shadow-lg backdrop-blur',
-            position,
+            'pointer-events-auto flex shrink-0 items-center gap-1 rounded-full border border-line bg-card/95 px-3 py-1.5 text-xs font-semibold tracking-wide text-fg-accent uppercase shadow-lg backdrop-blur',
           )}
         >
           {panel.title}
@@ -128,10 +130,11 @@ export function TableStage({
       );
     return (
       <section
+        key={panel.id}
         aria-label={panel.title}
         className={cx(
-          'pointer-events-auto absolute flex max-h-[calc(100%-6.5rem)] w-[22rem] flex-col rounded-lg border border-line bg-card/95 shadow-2xl backdrop-blur',
-          position,
+          'pointer-events-auto flex w-full flex-col rounded-lg border border-line bg-card/95 shadow-2xl backdrop-blur',
+          panel.size === 'fit' ? 'shrink-0' : 'min-h-24 flex-initial',
         )}
       >
         <header className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
@@ -181,9 +184,21 @@ export function TableStage({
 
   const overlay = (
     <>
-      {left ? floating(left, 'left') : null}
-      {right ? floating(right, 'right') : null}
-      <div className="pointer-events-none absolute inset-x-2 bottom-2 flex flex-col items-center gap-2">
+      {left ? (
+        <div className="pointer-events-none absolute top-2 bottom-24 left-2 flex w-[22rem] flex-col items-start">
+          {floating(left)}
+        </div>
+      ) : null}
+      {/* Uma coluna só: mural, mesa de dados e combate dividem a altura e nunca se cobrem. */}
+      <div className="pointer-events-none absolute top-14 right-2 bottom-2 flex w-[22rem] flex-col items-end gap-2">
+        {right.map(floating)}
+      </div>
+      <div
+        className={cx(
+          'pointer-events-none absolute right-[23.5rem] bottom-2 flex flex-col items-center gap-2',
+          left ? 'left-[23.5rem]' : 'left-2',
+        )}
+      >
         {openChip ? (
           <section
             aria-label={openChip.title}
@@ -220,11 +235,11 @@ export function TableStage({
   const stacked = (
     <div className="flex flex-col gap-3">
       {strip}
-      {[left, right, ...chips]
+      {[left, ...right, ...chips]
         .filter((panel): panel is StagePanel => Boolean(panel))
         .map((panel) => {
           // Combate/ficha e mural abrem por padrão; os chips só o escolhido.
-          const isChip = panel !== left && panel !== right;
+          const isChip = chips.includes(panel);
           const isOpen = isChip ? saved.chip === panel.id : !saved.closed.includes(panel.id);
           return (
             <details

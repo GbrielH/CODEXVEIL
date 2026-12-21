@@ -84,6 +84,8 @@ export const tomoActionSchema = z.discriminatedUnion('acao', [
     acao: z.literal('criar_mapa'),
     sessao: z.number().int().min(1).max(100000),
     nome: required(80),
+    /** Com quadradinhos ou só a imagem: sem padrão silencioso. */
+    grid: z.boolean(),
     colunas: z.number().int().min(5).max(100).catch(30),
     linhas: z.number().int().min(5).max(100).catch(20),
     ativar: z.boolean().catch(false),
@@ -207,7 +209,7 @@ export function describeTomoAction(action: TomoAction): { title: string; detail:
     case 'criar_mapa':
       return {
         title: `Criar mapa: ${action.nome}`,
-        detail: `Sessão ${action.sessao} · grade ${action.colunas}×${action.linhas}${action.ativar ? ' · fica ativo para a mesa' : ''}. A imagem de fundo você envia na aba Mapa.`,
+        detail: `Sessão ${action.sessao} · ${action.grid ? 'com grid' : 'sem grid'} · ${action.colunas}×${action.linhas}${action.ativar ? ' · fica ativo para a mesa' : ''}. A imagem de fundo você envia na aba Mapa.`,
       };
     case 'criar_item':
       return {
@@ -308,7 +310,7 @@ export function tomoActionsPrompt(scope: {
       '- criar_encontro: {"acao":"criar_encontro","titulo":"...","criaturas":[{"nome":"...","tipo":"monstro","quantidade":2,"tamanho":"medium","descricao":"...","estatisticas":{...}}],"sessao":<número, opcional>}: cria as criaturas, põe os tokens no mapa ativo e cita no roteiro da sessão.',
       '- bloco_no_roteiro: {"acao":"bloco_no_roteiro","sessao":<número>,"tipo":"paragrafo"|"titulo"|"nota_do_mestre","texto":"..."}: acrescenta um bloco no fim do roteiro (nota_do_mestre só o mestre vê).',
       '- editar_bloco_roteiro: {"acao":"editar_bloco_roteiro","sessao":<número>,"trecho":"parte do texto atual do bloco","novo_texto":"..."}: troca o texto de um bloco que já está no roteiro (título, parágrafo ou nota). Use um trecho que só aquele bloco tem.',
-      '- criar_mapa: {"acao":"criar_mapa","sessao":<número>,"nome":"...","colunas":30,"linhas":20,"ativar":false}: cria um mapa vazio com grade na sessão (a imagem o mestre envia na aba Mapa); "ativar" mostra para a mesa.',
+      '- criar_mapa: {"acao":"criar_mapa","sessao":<número>,"nome":"...","grid":<true ou false>,"colunas":30,"linhas":20,"ativar":false}: cria um mapa vazio na sessão; "grid" é obrigatório (true = quadradinhos para medir; false = só a imagem, cheia na tela): se o mestre não disse, pergunte antes (a imagem o mestre envia na aba Mapa); "ativar" mostra para a mesa.',
       '- criar_item: {"acao":"criar_item","nome":"...","categoria":"weapon|armor|gear|consumable|tool|treasure|other","raridade":"...","valor":"...","descricao":"...","visivel_ao_grupo":false} na biblioteca da campanha.',
       '- criar_sessao: {"acao":"criar_sessao","titulo":"..."} (fica não publicada).',
       '- nota_na_sessao: {"acao":"nota_na_sessao","sessao":<número da lista de sessões>,"texto":"..."}: nota privada do mestre no fim do roteiro.',

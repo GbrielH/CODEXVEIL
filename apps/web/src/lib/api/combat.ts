@@ -39,6 +39,7 @@ import { conditionLabel, conditionsLeftAfter, findSystem } from '@codexveil/rpg-
 import { uuidSchema } from '@codexveil/validation';
 import { z } from 'zod';
 import { sceneDefaults } from '@/lib/scene-defaults';
+import { characterCombatState, creatureCombatState } from '@/lib/combat-state';
 import { requireScope, type ApiContext } from './auth';
 import { ApiError, invalid, notFound, parseWith } from './http';
 
@@ -57,6 +58,8 @@ interface Entry {
   hidden: boolean;
   character: PartyCharacter | null;
   entity: SceneEntity | null;
+  /** Bloco do registro da Biblioteca (só o Cyberpunk RED usa, para o ferimento). */
+  stats: unknown;
 }
 
 interface Table {
@@ -84,6 +87,11 @@ async function loadTable({ client, userId }: ApiContext, sessionId: string): Pro
     listSceneEntities(client, session.id),
   ]);
   const known = [...party, ...npcSheets];
+  const creatureIds = [...new Set(entities.flatMap((item) => item.creatureId ?? []))];
+  const stats =
+    campaign.systemId === 'cyberpunk-red' && creatureIds.length
+      ? await listCreatureStats(client, creatureIds)
+      : {};
   const entries = (encounter?.combatants ?? []).flatMap((combatant): Entry[] => {
     const entity = entities.find((item) => item.id === combatant.sessionEntityId) ?? null;
     const character = known.find((item) => item.id === combatant.characterId) ?? null;
@@ -100,6 +108,7 @@ async function loadTable({ client, userId }: ApiContext, sessionId: string): Pro
         hidden: combatant.isHidden,
         character,
         entity,
+        stats: entity?.creatureId ? (stats[entity.creatureId] ?? null) : null,
       },
     ];
   });
@@ -125,6 +134,13 @@ const STATUS = {
 
 function describeEntry(entry: Entry, encounter: Encounter, systemId: string) {
   const track = entry.character ? healthOf(entry.character) : null;
+  const wound = entry.character
+    ? characterCombatState(systemId, entry.character)
+    : (creatureCombatState(
+        systemId,
+        entry.stats,
+        entry.entity ? { current: entry.entity.hpCurrent, max: entry.entity.hpMax } : null,
+      )?.status ?? null);
   const conditions = entry.character
     ? entry.character.conditions.map((item) => ({
         key: item.key,
@@ -156,6 +172,20 @@ function describeEntry(entry: Entry, encounter: Encounter, systemId: string) {
       : track
         ? { atual: track.current, max: track.max, temporario: track.temp }
         : null,
+    ...(wound
+      ? {
+          ferimento: {
+            estado: wound.state,
+            nome: wound.name,
+            penalidade: wound.penalty,
+            conta: wound.parts.map((part) => ({ origem: part.label, valor: part.value })),
+            movimento: { move: wound.move.move, metros: wound.move.meters },
+            teste_de_morte: wound.deathSave
+              ? { abaixo_de: wound.deathSave.target, somar: wound.deathSave.penalty }
+              : null,
+          },
+        }
+      : {}),
     condicoes: conditions.map((item) => ({
       chave: item.key,
       nome: conditionLabel(systemId, item.key, item.level),

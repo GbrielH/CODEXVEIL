@@ -11,7 +11,7 @@ import type { CodexveilClient } from '@codexveil/database';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { failureMessage } from '@/lib/actions';
-import { keepAsNpc, npcCampaignIdFrom } from '@/lib/npc-creation';
+import { keepAsNpc, npcCampaignIdFrom, npcKindFrom, npcCreationCampaign } from '@/lib/npc-creation';
 import { routes } from '@/lib/routes';
 
 export type CreateAssimilacaoCharacterResult =
@@ -78,8 +78,15 @@ export async function createAssimilacaoCharacter(
     return { ok: false, message: failureMessage(error) };
   }
 
-  sheet = { ...sheet, experience: { ...sheet.experience, total: experience } };
-  const issues = creationIssues(sheet, experience);
+  // NPC do mestre: a ficha vale como veio, sem os limites de personagem inicial.
+  const npc = await npcCreationCampaign(supabase, user.id, input, 'assimilacao').catch(
+    (error: unknown) => ({
+      message: failureMessage(error),
+    }),
+  );
+  if ('message' in npc) return { ok: false, message: npc.message };
+  if (!npc.campaign) sheet = { ...sheet, experience: { ...sheet.experience, total: experience } };
+  const issues = npc.campaign ? [] : creationIssues(sheet, experience);
   if (issues.length > 0) return { ok: false, message: `Ainda há pendências: ${issues[0]}` };
   const base = characterCreateSchema.safeParse({
     name: parsed.data.name,
@@ -103,7 +110,12 @@ export async function createAssimilacaoCharacter(
     return { ok: false, message: failureMessage(error) };
   }
   // Ficha de NPC criada pela biblioteca: fica só na campanha, fora de "Meus personagens".
-  const npcFailure = await keepAsNpc(supabase, characterId, npcCampaignIdFrom(input));
+  const npcFailure = await keepAsNpc(
+    supabase,
+    characterId,
+    npcCampaignIdFrom(input),
+    npcKindFrom(input),
+  );
   if (npcFailure) return npcFailure;
   revalidatePath(routes.characters);
   if (campaignId) revalidatePath(`/campanhas/${campaignId}`, 'layout');

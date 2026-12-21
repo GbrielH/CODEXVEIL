@@ -11,6 +11,8 @@ export function blockPreview(block: StoredSessionBlock, references: BlockReferen
     case 'subheading':
     case 'gm_note':
       return content.data.text;
+    case 'speech':
+      return [content.data.speaker, content.data.text].filter(Boolean).join(': ');
     case 'callout':
       return [content.data.title, content.data.text].filter(Boolean).join(': ');
     case 'image':

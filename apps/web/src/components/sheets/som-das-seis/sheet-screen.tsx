@@ -88,7 +88,7 @@ import {
   type SdsTestResult,
   type SdsWeaponEntry,
 } from '@codexveil/rpg-systems/som-das-seis';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Portrait } from '@/components/characters/portrait';
 import { PortraitCard } from '@/components/characters/portrait-card';
 import { TokenImageCard } from '@/components/characters/token-image-card';
@@ -123,6 +123,8 @@ interface Props {
   rules: SdsCampaignRules;
   permissions: { canEditSheet: boolean; canEditPlay: boolean; isGm: boolean; isOwner: boolean };
   variant?: 'full' | 'campaign';
+  /** Excluir a ficha: só na aba Evolução. */
+  deleteCard?: ReactNode;
 }
 
 /** As mesmas abas do app (fonte única em `sheet-tabs.ts`). */
@@ -146,7 +148,7 @@ export function SomDasSeisSheetScreen(props: Props) {
   );
 }
 
-function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) {
+function SdsSheetBody({ character, sheet: initial, rules, permissions, deleteCard }: Props) {
   const { toast } = useToast();
   const dice = useDice();
   const [sheet, setSheet] = useState(initial);
@@ -339,7 +341,12 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
       ) : null}
       {tab === 'habilidades' ? <AbilitiesTab {...shared} /> : null}
       {tab === 'montaria' ? <MountTab {...shared} /> : null}
-      {tab === 'evolucao' ? <ProgressTab {...shared} rules={rules} /> : null}
+      {tab === 'evolucao' ? (
+        <div className="flex flex-col gap-5">
+          <ProgressTab {...shared} rules={rules} />
+          {deleteCard}
+        </div>
+      ) : null}
       {tab === 'duelo' ? <DuelTab {...shared} /> : null}
       {tab === 'personagem' ? (
         <div className="flex flex-col gap-5">

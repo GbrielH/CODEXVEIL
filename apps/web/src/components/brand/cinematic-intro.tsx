@@ -11,9 +11,13 @@ const EXIT_MS = 700;
 
 /**
  * Roda antes da página aparecer (no <head>): quem já viu a abertura neste navegador, ou pede menos
- * movimento (no sistema ou nos efeitos do perfil), nem chega a vê-la (sem piscar).
+ * movimento (no sistema ou nos efeitos do perfil), nem chega a vê-la (sem piscar). Quem já está com
+ * a conta aberta também não: não é a primeira visita, mesmo que o navegador tenha limpado a marca
+ * (o Safari apaga o armazenamento do site depois de sete dias sem visita).
  */
-export const INTRO_HEAD_SCRIPT = `try{var m=localStorage.getItem('${MOTION_STORAGE_KEY}');if(m)document.documentElement.dataset.motion=m;if(m==='reduce'||m==='light'||localStorage.getItem('${INTRO_STORAGE_KEY}')||sessionStorage.getItem('${INTRO_STORAGE_KEY}')||matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.intro='off'}catch(e){document.documentElement.dataset.intro='off'}`;
+const SEEN_COOKIE = 'codexveil-abertura';
+
+export const INTRO_HEAD_SCRIPT = `try{var m=localStorage.getItem('${MOTION_STORAGE_KEY}');if(m)document.documentElement.dataset.motion=m;if(m==='reduce'||m==='light'||localStorage.getItem('${INTRO_STORAGE_KEY}')||sessionStorage.getItem('${INTRO_STORAGE_KEY}')||/(^|; )(${SEEN_COOKIE}=1|sb-[^=]+-auth-token)/.test(document.cookie)||matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.intro='off'}catch(e){document.documentElement.dataset.intro='off'}`;
 
 const TITLE = 'CODEXVEIL';
 
@@ -46,8 +50,13 @@ export function CinematicIntro() {
 
   useEffect(() => {
     // Já vista neste navegador (ou movimento reduzido): o CSS a esconde (`data-intro="off"`).
-    if (document.documentElement.dataset.intro === 'off') return;
+    if (document.documentElement.dataset.intro === 'off') {
+      // Sai da página de vez: só o CSS não basta se o React redesenhar o <html>.
+      const gone = window.setTimeout(() => setPhase('done'), 0);
+      return () => window.clearTimeout(gone);
+    }
     try {
+      document.cookie = `${SEEN_COOKIE}=1; path=/; max-age=34560000; samesite=lax`;
       localStorage.setItem(INTRO_STORAGE_KEY, '1');
     } catch {
       // Sem armazenamento: a abertura pode repetir ao recarregar.

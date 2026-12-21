@@ -7,6 +7,7 @@ import { extractTomoActions } from '@/lib/tomo-actions';
 import { Copy, Paperclip, Send, Trash2, X } from 'lucide-react';
 import { prepareImageForUpload } from '@/lib/images';
 import Image from 'next/image';
+import { TomoAvatar } from '@/components/brand/tomo-avatar';
 import { usePathname } from 'next/navigation';
 import {
   useRef,
@@ -153,13 +154,7 @@ export function AssistantCard({ compact = false }: { compact?: boolean }) {
             : 'flex w-full items-center gap-3 rounded-lg border border-line bg-card px-3 py-2.5 text-left hover:border-line-strong hover:bg-hover'
         }
       >
-        <Image
-          src="/mestre/icone.webp"
-          alt=""
-          width={36}
-          height={36}
-          className={compact ? 'h-8 w-8 rounded-md' : 'h-9 w-9 shrink-0 rounded-md'}
-        />
+        <TomoAvatar size={40} />
         {compact ? null : (
           <span className="min-w-0">
             <span className="block text-sm font-medium text-fg">{MASCOT_NAME}, o Mestre</span>
@@ -325,13 +320,7 @@ function AssistantPanel({
           title="Arraste para mover"
           className="flex cursor-grab touch-none items-center gap-2 border-b border-line px-4 py-3 select-none active:cursor-grabbing"
         >
-          <Image
-            src="/mestre/icone.webp"
-            alt=""
-            width={28}
-            height={28}
-            className="h-7 w-7 rounded-md"
-          />
+          <TomoAvatar size={34} />
           <h2 className="flex-1 text-sm font-medium text-fg">{MASCOT_NAME}, o Mestre</h2>
           {messages.length ? (
             <button

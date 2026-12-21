@@ -3,11 +3,13 @@
 import {
   getOpenEncounter,
   listCampaignCharacters,
+  listCampaignNpcSheets,
   listSceneEntities,
   sessionStatusLabels,
   type CampaignNote,
   type CampaignTurnSettings,
   type Encounter,
+  type NpcSheet,
   type PartyCharacter,
   type SceneEntity,
   type SessionStatus,
@@ -29,6 +31,7 @@ import { useRealtimeRefresh } from '@/lib/use-realtime';
 import { CombatTracker } from './combat-tracker';
 import { PartyStatus } from './party-status';
 import { RevealPanel, type RevealBlock } from './reveal-panel';
+import { SanityPanel } from './sanity-panel';
 import { ScenePanel } from './scene-panel';
 
 export interface LibraryOption {
@@ -36,6 +39,8 @@ export interface LibraryOption {
   name: string;
   subtitle: string;
   kind: 'npc' | 'monster';
+  /** Da sessão (anexado ou citado no roteiro/quadro): vem primeiro na lista. */
+  featured: boolean;
   hitPoints: number | null;
   armorClass: number | null;
   initiativeBonus: number;
@@ -57,6 +62,12 @@ export interface GmTableContext {
   turnSettings: CampaignTurnSettings;
   canManage: boolean;
   party: PartyCharacter[];
+  /** NPCs e inimigos de ficha completa da campanha (podem entrar no combate). */
+  npcSheets: NpcSheet[];
+  /** Bloco de cada registro básico da Biblioteca (id → estatísticas). */
+  creatureStats: Record<string, unknown>;
+  /** Ids (Biblioteca ou ficha completa) anexados à sessão ou citados no roteiro/quadro. */
+  featured: string[];
   entities: SceneEntity[];
   encounter: Encounter | null;
   setParty: (update: (current: PartyCharacter[]) => PartyCharacter[]) => void;
@@ -88,6 +99,9 @@ export function GmTableProvider({
   isActive,
   turnSettings,
   initialParty,
+  initialNpcSheets,
+  creatureStats,
+  featured,
   initialEntities,
   initialEncounter,
   children,
@@ -98,26 +112,32 @@ export function GmTableProvider({
   isActive: boolean;
   turnSettings: CampaignTurnSettings;
   initialParty: PartyCharacter[];
+  initialNpcSheets: NpcSheet[];
+  creatureStats: Record<string, unknown>;
+  featured: string[];
   initialEntities: SceneEntity[];
   initialEncounter: Encounter | null;
   children: ReactNode;
 }) {
   const { toast } = useToast();
   const [party, setPartyState] = useState(initialParty);
+  const [npcSheets, setNpcSheets] = useState(initialNpcSheets);
   const [entities, setEntitiesState] = useState(initialEntities);
   const [encounter, setEncounter] = useState(initialEncounter);
 
   const reload = useCallback(async () => {
     const client = getSupabaseBrowserClient();
     try {
-      const [nextParty, nextEntities, nextEncounter] = await Promise.all([
+      const [nextParty, nextEntities, nextEncounter, nextSheets] = await Promise.all([
         listCampaignCharacters(client, campaignId),
         listSceneEntities(client, session.id),
         getOpenEncounter(client, session.id),
+        listCampaignNpcSheets(client, campaignId),
       ]);
       setPartyState(nextParty);
       setEntitiesState(nextEntities);
       setEncounter(nextEncounter);
+      setNpcSheets(nextSheets);
     } catch (error) {
       console.error('[codexveil] falha ao recarregar a mesa', error);
     }
@@ -144,6 +164,9 @@ export function GmTableProvider({
     turnSettings,
     canManage: isActive,
     party,
+    npcSheets,
+    creatureStats,
+    featured,
     entities,
     encounter,
     live,
@@ -179,6 +202,27 @@ export function GmParty({
   currentUserId: string;
 }) {
   return <PartyStatus context={useGmTable()} portraits={portraits} currentUserId={currentUserId} />;
+}
+
+/** Sanidade (Cyberpunk RED): o grupo e os NPCs, com quem está em cena no topo. */
+export function GmSanity() {
+  const { party, npcSheets, encounter, featured, canManage } = useGmTable();
+  const fighting = new Set(encounter?.combatants.map((entry) => entry.characterId) ?? []);
+  return (
+    <SanityPanel
+      canManage={canManage}
+      entries={[
+        ...party.map((character) => ({ character, kind: 'pc' as const, now: true })),
+        ...npcSheets
+          .filter((character) => !character.archivedAt)
+          .map((character) => ({
+            character,
+            kind: 'npc' as const,
+            now: fighting.has(character.id) || featured.includes(character.id),
+          })),
+      ]}
+    />
+  );
 }
 
 /** Cena: NPCs e monstros postos na cena desta sessão. */

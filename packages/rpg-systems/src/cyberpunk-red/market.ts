@@ -13,18 +13,25 @@ import {
   type CpCatalogItem,
 } from './creation';
 import { CP_MARKET_ALIASES } from './market-aliases';
+import { CP_MEDICAL_HELP, canBeMedical, isMedical } from './effects';
 import {
   currentEmp,
   cyberwareBase,
   cyberwareIssues,
   cyberwareLimb,
+  freeSide,
+  hostBase,
   isCyberpsycho,
+  isHostFor,
   isMeatLimbPiece,
   isSidedCyberware,
   limbSideLabel,
   pieceLimb,
   pieceSide,
   pieceSideLabel,
+  removeCyberware,
+  slotsOf,
+  slotsUsed,
   type CpSide,
 } from './rules';
 import type { CpCyberware, CyberpunkSheet } from './sheet';
@@ -141,13 +148,17 @@ const nameOf = (book: CpBook, key: string) =>
  * para o jogador ela fica barrada, em linguagem de história, sem número de Humanidade.
  */
 export function chromePurchaseCheck(
-  sheet: CyberpunkSheet,
+  owned: CyberpunkSheet,
   book: CpBook,
-  line: Pick<CpCartLine, 'key' | 'detail'>,
+  line: Pick<CpCartLine, 'key' | 'detail' | 'host' | 'grade'>,
   options: { gm?: boolean } = {},
 ): CpChromeCheck | null {
   const item = book.cyberware.find((entry) => entry.key === line.key);
   if (!item) return null;
+  if (line.grade === 'medica') return medicalCheck(owned, item, line);
+  // A peça comum entra no lugar da prótese médica daquele lado: a troca já vem no mesmo preço.
+  const replaced = replacedMedical(owned, item.key, line.detail);
+  const sheet = replaced.reduce((current, piece) => removeCyberware(current, piece.id), owned);
   const installed = sheet.cyberware.filter((piece) => piece.key === item.key).length;
   const result: CpChromeCheck = {
     blocked: null,
@@ -162,6 +173,26 @@ export function chromePurchaseCheck(
     blocked: text,
     needs,
   });
+
+  if (replaced.length)
+    result.lines.push(
+      `Entra no lugar da prótese de classe médica (${replaced.map((piece) => pieceSideLabel(owned, piece) || piece.name).join(' e ')}).`,
+    );
+  // Comprada por um espaço: a peça escolhida tem de aceitar esta opção e ter lugar.
+  if (line.host) {
+    const host = sheet.cyberware.find((piece) => piece.id === line.host);
+    if (!host || !isHostFor(host, hostBase(item)))
+      return block(
+        host && isMedical(host)
+          ? `${host.name} de classe médica não aceita opções. Troque pela peça comum, que custa Humanidade e abre espaços.`
+          : `${item.name} não cabe nesta peça.`,
+      );
+    const free = slotsOf(sheet, host) - slotsUsed(sheet, host.id);
+    if (slotsOf(sheet, host) && item.data.uses > free)
+      return block(
+        `Sem espaço livre: ${item.name} ocupa ${item.data.uses} e ${host.name} tem ${free}. Tire uma opção antes.`,
+      );
+  }
 
   // Mente no limite: o jogador não compra; o mestre pode, sabendo do risco.
   const broken = isCyberpsycho(sheet.humanity.current) || currentEmp(sheet.humanity.current) <= 0;
@@ -223,13 +254,24 @@ export function chromePurchaseCheck(
         : [isSidedCyberware(base) ? base : limb];
     const hostsAt = (side: CpSide) =>
       sheet.cyberware.filter(
-        (piece) => hostKeys.includes(piece.key) && (!piece.side || piece.side === side),
+        (piece) =>
+          hostKeys.includes(piece.key) && !isMedical(piece) && (!piece.side || piece.side === side),
+      );
+    const medicalAt = (side: CpSide) =>
+      sheet.cyberware.some(
+        (piece) =>
+          hostKeys.includes(piece.key) && isMedical(piece) && (!piece.side || piece.side === side),
       );
     for (const side of sides) {
       const hosts = hostsAt(side);
       const same = sameAt(side);
       if ((isSidedCyberware(base) || base === 'limb') && !hosts.length) {
         const needsKey = hostKeys[0]!;
+        if (medicalAt(side))
+          return block(
+            `A prótese ${inPart(partOf(side))} é de classe médica e não aceita opções. Troque pela peça comum (${nameOf(book, needsKey)}), que custa Humanidade e abre espaços.`,
+            { key: needsKey, name: nameOf(book, needsKey) },
+          );
         return block(
           `${item.name} é instalado em ${nameOf(book, base === 'limb' ? needsKey : base)}, e você não tem um ${limb === 'limb' && !where.limb ? `no lado ${side}` : inPart(partOf(side))}. ${
             sheet.cyberware.some((piece) => hostKeys.includes(piece.key))
@@ -282,9 +324,7 @@ export function chromePurchaseCheck(
 
   // Base e espaço.
   if (base) {
-    const hosts = sheet.cyberware.filter((piece) =>
-      base === 'limb' ? ['cyberbraco', 'cyberperna'].includes(piece.key) : piece.key === base,
-    );
+    const hosts = sheet.cyberware.filter((piece) => isHostFor(piece, base));
     const needsKey = base === 'limb' ? 'cyberbraco' : base;
     if (!hosts.length && !(item.data.flesh && base !== 'link-neural'))
       return block(
@@ -305,9 +345,7 @@ export function chromePurchaseCheck(
   const fresh = cyberwareIssues(after).filter((issue) => !before.has(issue));
   const stray = base ? added.find((piece) => !piece.host && !piece.flesh) : undefined;
   if (stray) {
-    const hosts = sheet.cyberware.filter((piece) =>
-      base === 'limb' ? ['cyberbraco', 'cyberperna'].includes(piece.key) : piece.key === base,
-    );
+    const hosts = sheet.cyberware.filter((piece) => isHostFor(piece, base));
     const host = hosts.find((piece) => sides.length && piece.side === stray.side) ?? hosts[0];
     const chip = base === 'soquete-para-chipware';
     return block(
@@ -343,8 +381,8 @@ export function chromePurchaseCheck(
       .reduce((total, piece) => total + piece.uses, 0);
     const side = host.side ? ` (${host.side})` : '';
     result.lines.push(
-      host.gives
-        ? `Vai no ${host.name}${side}: ocupa ${item.data.uses} espaço${item.data.uses === 1 ? '' : 's'}; ficam ${used} de ${host.gives} ocupados.`
+      slotsOf(after, host)
+        ? `Vai no ${host.name}${side}: ocupa ${item.data.uses} espaço${item.data.uses === 1 ? '' : 's'}; ficam ${used} de ${slotsOf(after, host)} ocupados.`
         : `Vai no ${host.name}${side}.`,
     );
   }
@@ -366,6 +404,75 @@ export function chromePurchaseCheck(
   if (pair) result.lines.push('Par: um de cada lado, preço dobrado.');
   result.lines.push(installNote(item));
   return result;
+}
+
+const sidesOf = (sheet: CyberpunkSheet, key: string, detail?: string): CpSide[] => {
+  const where = parseSideDetail(detail);
+  if (where.pair) return ['direito', 'esquerdo'];
+  const side = where.side || freeSide(sheet, key);
+  return side ? [side] : [];
+};
+/** Próteses médicas que a peça comum substitui no lado escolhido. */
+const replacedMedical = (sheet: CyberpunkSheet, key: string, detail?: string): CpCyberware[] =>
+  canBeMedical(key)
+    ? sheet.cyberware.filter(
+        (piece) =>
+          piece.key === key &&
+          isMedical(piece) &&
+          (!piece.side || sidesOf(sheet, key, detail).includes(piece.side)),
+      )
+    : [];
+
+/** Prótese de classe médica: uma por parte perdida, sem preço, sem Humanidade e sem espaços. */
+function medicalCheck(
+  sheet: CyberpunkSheet,
+  item: CpBook['cyberware'][number],
+  line: Pick<CpCartLine, 'detail'>,
+): CpChromeCheck {
+  const installed = sheet.cyberware.filter((piece) => piece.key === item.key);
+  const sides = sidesOf(sheet, item.key, line.detail);
+  const full = !sides.length || installed.some((piece) => sides.includes(piece.side as CpSide));
+  return {
+    blocked: !canBeMedical(item.key)
+      ? `${item.name} não existe em classe médica: só braço, perna, olho, mão e pé.`
+      : full
+        ? `${item.name} já está neste lado. Tire a peça de lá antes ou escolha o outro lado.`
+        : null,
+    needs: null,
+    installed: installed.length,
+    duplicate: null,
+    lines: [
+      CP_MEDICAL_HELP,
+      'Sem preço à parte: a prótese faz parte do tratamento da lesão no hospital.',
+    ],
+    danger: null,
+  };
+}
+
+/** Opções do livro que cabem numa peça instalada (vazio quando ela não tem espaços). */
+export function optionsForHost(
+  book: CpBook,
+  sheet: CyberpunkSheet,
+  id: string,
+): CpBook['cyberware'][number][] {
+  const host = sheet.cyberware.find((piece) => piece.id === id);
+  if (!host) return [];
+  return book.cyberware.filter((item) => isHostFor(host, hostBase(item)));
+}
+/** Escolha de lado de uma compra feita por um espaço: o lado (e o membro) da própria peça. */
+export function detailForHost(
+  sheet: CyberpunkSheet,
+  book: CpBook,
+  id: string,
+  key: string,
+): string | undefined {
+  const host = sheet.cyberware.find((piece) => piece.id === id);
+  const options = purchaseDetail(book, { kind: 'cp_cyberware', key })?.options ?? [];
+  if (!host || !options.length) return undefined;
+  return options.find((option) => {
+    const where = parseSideDetail(option.value);
+    return where.side === host.side && (!where.limb || where.limb === host.key);
+  })?.value;
 }
 
 /** Escolha que já vem marcada na loja: o primeiro lado livre que serve, ou a primeira opção. */

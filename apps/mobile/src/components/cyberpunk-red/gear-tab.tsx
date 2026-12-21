@@ -1,45 +1,37 @@
 import {
-  CP_CHROME_WARNING,
   CP_GEAR_TYPES,
   CP_QUALITIES,
-  buyItem,
-  chromeConfirmCopy,
-  chromeLook,
   cpGearTypeLabels,
   cpQualityLabels,
   findCpSkill,
-  humanitySign,
-  purchaseCost,
-  withPieceSide,
+  type CpCatalogItem,
   type CpQuality,
   type CyberpunkSheet,
-  type CpCyberware,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Button } from '@/components/ui/button';
-import { useConfirm } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { PickerField } from '@/components/ui/picker';
-import { AppText } from '@/components/ui/primitives';
+import { AppText, Badge } from '@/components/ui/primitives';
 import { fonts, spacing } from '@/lib/theme';
 import { CyberpunkCatalog } from './catalog';
-import { ChromePromptCard } from './chrome-image';
+import { usePurchase } from './purchase';
 import { Box, NeonCard, Row, SavedField, SavedNumberField, eb, type CpMobileApi } from './ui';
 
 type Weapon = CyberpunkSheet['weapons'][number];
 type Item = CyberpunkSheet['inventory'][number];
 const qualityOptions = CP_QUALITIES.map((item) => ({ value: item, label: cpQualityLabels[item] }));
+/** Implantes ficam só na loja da aba Cromo. */
+const notChrome = (item: CpCatalogItem) => item.kind !== 'cp_cyberware';
 const magazineNames = ['padrão', 'estendido', 'tambor'];
 
 export function GearTab({ api }: { api: CpMobileApi }) {
   const { sheet, canPlay, busy } = api;
-  const confirm = useConfirm();
+  const purchase = usePurchase(api);
   const [text, setText] = useState('');
   const [quality, setQuality] = useState<CpQuality>('padrao');
   const [shopOpen, setShopOpen] = useState(false);
-  /** Último cromo visível instalado: oferece o prompt para pôr na foto. */
-  const [installed, setInstalled] = useState<CpCyberware | null>(null);
   const cash = Math.min(1_000_000, Math.max(0, Math.trunc(Number(text) || 0)));
   const locked = !canPlay || busy;
   const setWeapon = (index: number, values: Partial<Weapon>) =>
@@ -105,6 +97,7 @@ export function GearTab({ api }: { api: CpMobileApi }) {
         {sheet.weapons.map((weapon, index) => (
           <Box key={index}>
             <AppText style={{ fontFamily: fonts.sansSemiBold }}>{weapon.name}</AppText>
+            {weapon.host ? <Badge label="Dentro do cyberbraço" /> : null}
             <AppText variant="small">
               {weapon.damage} · {findCpSkill(weapon.skill)?.label} · CDT {weapon.rof} (ataques por
               Ação)
@@ -286,12 +279,14 @@ export function GearTab({ api }: { api: CpMobileApi }) {
       {api.book.gear.length ? (
         <NeonCard
           title="Mercado noturno"
-          description={
-            api.showHumanity
-              ? 'Compra descontando do dinheiro. Cyberware rola a perda de Humanidade (em segredo, só você vê) e já fica instalado.'
-              : 'Compra descontando do dinheiro (eb = eurodólares). Implantes já ficam instalados; o preço na mente você sente, não vê.'
-          }
+          description="Armas, armadura, munição, veículos e o resto, descontando do dinheiro (eb = eurodólares). Implantes são comprados na aba Cromo, no próprio corpo."
         >
+          <Button
+            compact
+            variant="ghost"
+            label="Comprar implantes"
+            onPress={() => api.goTo('cromo')}
+          />
           <Button
             compact
             variant={shopOpen ? 'ghost' : 'secondary'}
@@ -310,65 +305,10 @@ export function GearTab({ api }: { api: CpMobileApi }) {
                 book={api.book}
                 addLabel="Comprar"
                 disabled={locked}
-                showHumanity={api.showHumanity}
                 limit={sheet.money}
-                sheet={sheet}
-                gm={api.showHumanity}
-                onAdd={(line, item, check) =>
-                  void api.run(async () => {
-                    const copy = chromeConfirmCopy(item.name, check);
-                    if (
-                      line.kind === 'cp_cyberware' &&
-                      !(await confirm({
-                        title: copy.title,
-                        message: [
-                          copy.warning,
-                          ...(check?.lines ?? []).map((text) => `• ${text}`),
-                          api.showHumanity ? '' : CP_CHROME_WARNING,
-                        ]
-                          .filter(Boolean)
-                          .join('\n'),
-                        confirmLabel: copy.confirmLabel,
-                      }))
-                    )
-                      return;
-                    const cost = purchaseCost(api.book, line, quality);
-                    if (cost > sheet.money) {
-                      api.notify(
-                        'warning',
-                        'Dinheiro insuficiente',
-                        `${item.name} custa ${eb(cost)}.`,
-                      );
-                      return;
-                    }
-                    const bought = await buyItem(
-                      line.kind === 'cp_cyberware' ? api.hiddenRoll : api.roll,
-                      sheet,
-                      api.book,
-                      line,
-                      quality,
-                    );
-                    if (!bought || !(await api.update(() => bought.sheet))) return;
-                    const before = new Set(sheet.cyberware.map((piece) => piece.id));
-                    const fresh = bought.sheet.cyberware.find(
-                      (piece) => !before.has(piece.id) && chromeLook(piece),
-                    );
-                    if (fresh) setInstalled(withPieceSide(bought.sheet, fresh));
-                    api.notify(
-                      'success',
-                      `${item.name}: −${eb(bought.cost)}`,
-                      !bought.humanity
-                        ? undefined
-                        : api.showHumanity
-                          ? `Humanidade −${bought.humanity}.`
-                          : humanitySign(bought.sheet).text,
-                    );
-                  })
-                }
+                filter={notChrome}
+                onAdd={(line, item) => void purchase.buy(line, item, null, { quality })}
               />
-              {installed ? (
-                <ChromePromptCard piece={installed} mode="add" onClose={() => setInstalled(null)} />
-              ) : null}
             </>
           ) : null}
         </NeonCard>

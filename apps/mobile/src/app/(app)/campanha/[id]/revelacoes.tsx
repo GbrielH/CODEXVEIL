@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { ScrollText } from 'lucide-react-native';
 import { Image, View } from 'react-native';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
+import { SpeechBalloon } from '@/components/campaign/speech-balloon';
 import { Screen } from '@/components/ui/screen';
 import { useCampaignTheme } from '@/components/ui/system-theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
@@ -59,7 +60,7 @@ export default function HandoutsScreen() {
         return (
           <Card key={handout.id} ornate>
             <View style={{ gap: 4 }}>
-              <AppText variant="heading">{handout.title}</AppText>
+              {handout.speechColor ? null : <AppText variant="heading">{handout.title}</AppText>}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                 {handout.audience === 'characters' ? <Badge label="Só para você" tone="brand" /> : null}
                 {handout.revealedAt ? <AppText variant="small">{dateFormat.format(new Date(handout.revealedAt))}</AppText> : null}
@@ -73,7 +74,13 @@ export default function HandoutsScreen() {
                 resizeMode="contain"
               />
             ) : null}
-            {handout.body ? <AppText variant="serif">{handout.body}</AppText> : null}
+            {handout.speechColor ? (
+              <SpeechBalloon speaker={handout.title} color={handout.speechColor}>
+                {handout.body}
+              </SpeechBalloon>
+            ) : handout.body ? (
+              <AppText variant="serif">{handout.body}</AppText>
+            ) : null}
           </Card>
         );
       })}

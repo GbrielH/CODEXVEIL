@@ -23,6 +23,13 @@ interface DiceBoxInternals {
 }
 
 /**
+ * Faxinas à espera do fim da jogada em andamento. A biblioteca guarda a posição de cada dado na lista;
+ * tirar um dado antigo no meio de outra jogada quebrava a leitura, e o resultado só saía pelo limite
+ * de tempo.
+ */
+const cleanupsAfterThrow = new WeakMap<DiceBox, (() => void)[]>();
+
+/**
  * Joga os dados sem apagar os que já estão na mesa (a rolagem de outra pessoa não some com a
  * sua) e, depois de `lifetimeMs`, tira só os dados desta rolagem.
  */
@@ -61,21 +68,27 @@ export async function throwDice(
         )
       : null;
   let timer = 0;
+  const waiting: (() => void)[] = [];
+  cleanupsAfterThrow.set(box, waiting);
   await Promise.race([
     (box as unknown as { add(text: string): Promise<unknown> }).add(notation),
     new Promise((resolve) => {
       timer = window.setTimeout(resolve, SETTLE_TIMEOUT_MS);
     }),
-  ]).finally(() => window.clearTimeout(timer));
+  ]).finally(() => {
+    window.clearTimeout(timer);
+    cleanupsAfterThrow.delete(box);
+  });
   const mine = (internals.diceList ?? []).filter((die) => !before.has(die));
   settled = mine;
+  for (const cleanup of waiting) cleanup();
   const fresh = live.stillLive();
   live.stop();
   if (fresh && options.aura && options.critical)
     void playAuraBurst(options.aura, 'critical', options.owner);
   else if (fresh && options.aura && options.fumble)
     void playAuraBurst(options.aura, 'fumble', options.owner);
-  window.setTimeout(() => {
+  const cleanup = () => {
     stopAura?.();
     for (const die of mine) {
       const index = internals.diceList.indexOf(die);
@@ -85,6 +98,11 @@ export async function throwDice(
       if (die.body) internals.world.removeBody(die.body);
     }
     internals.renderer.render(internals.scene, internals.camera);
+  };
+  window.setTimeout(() => {
+    const busy = cleanupsAfterThrow.get(box);
+    if (busy) busy.push(cleanup);
+    else cleanup();
   }, lifetimeMs);
 }
 

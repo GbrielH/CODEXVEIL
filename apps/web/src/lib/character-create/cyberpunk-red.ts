@@ -12,7 +12,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { failureMessage } from '@/lib/actions';
 import { campaignBookPacks, loadCyberpunkBook, ownReadyBookPacks } from '@/lib/books';
-import { keepAsNpc, npcCampaignIdFrom } from '@/lib/npc-creation';
+import { keepAsNpc, npcCampaignIdFrom, npcKindFrom, npcCreationCampaign } from '@/lib/npc-creation';
 import { routes } from '@/lib/routes';
 import { sheetErrorMessage } from '@/lib/sheet-errors';
 
@@ -46,7 +46,14 @@ export async function createCyberpunkCharacter(
   const { campaignId, answers } = parsed.data;
 
   let rules = parseCyberpunkCampaignRules({});
+  // NPC do mestre: vale o limite da ficha (STAT 14, perícia 10, posto 10), não o de criação.
+  let isNpc = false;
   try {
+    const npc = await npcCreationCampaign(supabase, user.id, input, 'cyberpunk-red');
+    if ('message' in npc) return { ok: false, message: npc.message };
+    isNpc = npc.campaign !== null;
+    if (isNpc && campaignId)
+      return { ok: false, message: 'Mande `campaignId` nulo quando a ficha for de NPC.' };
     let packs;
     if (campaignId) {
       const campaign = await getCampaign(supabase, campaignId, user.id);
@@ -68,14 +75,18 @@ export async function createCyberpunkCharacter(
         return { ok: false, message: 'Responda a todas as perguntas do mestre.' };
       rules = parseCyberpunkCampaignRules(campaign.characterRules);
       packs = await campaignBookPacks(supabase, campaign);
-    } else packs = await ownReadyBookPacks(supabase, user.id);
+    } else
+      packs = [
+        ...(npc.campaign ? await campaignBookPacks(supabase, npc.campaign) : []),
+        ...(await ownReadyBookPacks(supabase, user.id)),
+      ].filter((pack, index, all) => all.findIndex((item) => item.id === pack.id) === index);
     if (!isCpBookReady(await loadCyberpunkBook(supabase, packs)))
       return { ok: false, message: 'O livro do Cyberpunk RED não está disponível aqui.' };
   } catch (error) {
     return { ok: false, message: failureMessage(error) };
   }
 
-  const issues = cyberpunkNewSheetIssues(sheet, rules);
+  const issues = isNpc ? [] : cyberpunkNewSheetIssues(sheet, rules);
   if (issues.length > 0) return { ok: false, message: `Ainda há pendências: ${issues[0]}` };
   const base = characterCreateSchema.safeParse({
     name: parsed.data.name,
@@ -98,7 +109,12 @@ export async function createCyberpunkCharacter(
   } catch (error) {
     return { ok: false, message: failureMessage(error) };
   }
-  const npcFailure = await keepAsNpc(supabase, characterId, npcCampaignIdFrom(input));
+  const npcFailure = await keepAsNpc(
+    supabase,
+    characterId,
+    npcCampaignIdFrom(input),
+    npcKindFrom(input),
+  );
   if (npcFailure) return npcFailure;
   revalidatePath(routes.characters);
   if (campaignId) revalidatePath(`/campanhas/${campaignId}`, 'layout');

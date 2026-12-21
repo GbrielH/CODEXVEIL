@@ -40,7 +40,7 @@ export async function removeCampaignMedia(client: CodexveilClient, campaignId: s
   const root = `campaigns/${campaignId}`;
   const paths: string[] = [];
 
-  for (const folder of ['cover', 'creatures']) {
+  for (const folder of ['cover', 'creatures', 'maps', 'boards']) {
     const { data } = await bucket.list(`${root}/${folder}`, { limit: 1000 });
     for (const file of data ?? []) {
       if (file.id) paths.push(`${root}/${folder}/${file.name}`);

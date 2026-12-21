@@ -38,7 +38,7 @@ import {
   type CpRole,
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { ImagePromptCard } from '@/components/characters/image-prompt-card';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -418,7 +418,7 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
 }
 
 /** Evolução: Pontos de Melhoria, posto, perícias e reputação. */
-export function EvolutionTab({ api }: { api: CpSheetApi }) {
+export function EvolutionTab({ api, deleteCard }: { api: CpSheetApi; deleteCard?: ReactNode }) {
   const id = useId();
   const { sheet, canPlay } = api;
   return (
@@ -441,6 +441,7 @@ export function EvolutionTab({ api }: { api: CpSheetApi }) {
       </Card>
       {/* A explicação de "não tem nível" fica como nota no fim, não como abertura da aba. */}
       <p className="text-xs text-fg-muted">Nota: {CP_NO_LEVEL}</p>
+      {deleteCard}
     </div>
   );
 }

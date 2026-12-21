@@ -23,6 +23,7 @@ import { CheckboxField, TextareaField, TextField } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
 import { LiveBadge } from '@/components/ui/save-status';
 import { EmptyState } from '@/components/ui/states';
+import { SpeechBalloon } from '@/components/ui/speech-balloon';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/client-errors';
 import { formatRelative } from '@/lib/format';
@@ -114,7 +115,7 @@ export function HandoutsBoard({ campaignId, handouts, images, isGm, canWrite, pa
                   <div className="flex flex-col gap-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h2 className="text-xl">{handout.title}</h2>
+                        <h2 className="text-xl">{handout.speechColor ? `Fala de ${handout.title}` : handout.title}</h2>
                         <p className="text-xs text-fg-muted">
                           {handout.isRevealed && handout.revealedAt ? `Revelada ${formatRelative(handout.revealedAt)}` : 'Preparada: só o mestre vê'}
                         </p>
@@ -139,7 +140,11 @@ export function HandoutsBoard({ campaignId, handouts, images, isGm, canWrite, pa
                         <img src={imageUrl} alt={handout.title} className="max-h-[28rem] w-full object-contain bg-sunken" />
                       </a>
                     ) : null}
-                    {handout.body ? <p className="whitespace-pre-wrap font-serif text-base leading-relaxed text-fg">{handout.body}</p> : null}
+                    {handout.speechColor ? (
+                      <SpeechBalloon speaker={handout.title} color={handout.speechColor}>
+                        <p className="font-serif text-lg leading-relaxed whitespace-pre-wrap">{handout.body}</p>
+                      </SpeechBalloon>
+                    ) : handout.body ? <p className="whitespace-pre-wrap font-serif text-base leading-relaxed text-fg">{handout.body}</p> : null}
                     {isGm && canWrite ? (
                       <div className="flex flex-wrap gap-2 border-t border-line pt-3">
                         <Button

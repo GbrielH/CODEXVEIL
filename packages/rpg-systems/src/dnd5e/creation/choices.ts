@@ -89,6 +89,30 @@ export const dnd5eStepLabels: Record<Dnd5eStep, string> = {
   review: 'Revisão',
 };
 
+/** Uma frase no topo de cada etapa, para quem nunca jogou: o que se decide ali e para que serve. */
+export const dnd5eStepIntros: Record<Dnd5eStep, string> = {
+  start:
+    'Aqui você dá um nome ao personagem e diz em qual campanha ele vai jogar; o nível mede a experiência dele e quem está começando fica no 1º.',
+  class:
+    'A classe é o que o personagem sabe fazer numa aventura (lutar, curar, se esconder, lançar magias): é a escolha que mais muda o seu jeito de jogar.',
+  background:
+    'O antecedente é a vida que ele levava antes de se aventurar: dá perícias, melhora atributos e já traz um talento.',
+  species:
+    'A espécie é o povo em que ele nasceu (humano, elfo, anão…): define tamanho, deslocamento e alguns dons naturais.',
+  proficiencies:
+    'Aqui você escolhe as línguas que ele fala e as perícias que treinou; na perícia treinada, o dado sempre recebe um bônus.',
+  abilities:
+    'Os seis atributos dizem no que ele é bom ou ruim de nascença: ponha os maiores números nos que a sua classe mais usa.',
+  spells:
+    'Escolha as magias que ele já conhece: os truques podem ser usados à vontade, as outras gastam espaços que voltam com descanso.',
+  equipment:
+    'Decida com o que ele começa: o pacote pronto da classe ou moedas para comprar armas, armadura e itens.',
+  details:
+    'Aqui ele vira uma pessoa: o alinhamento resume os valores dele, e aparência e história ajudam você a interpretar.',
+  review:
+    'Confira tudo antes de criar: o que ainda falta aparece no topo, com um botão que leva direto para a etapa certa.',
+};
+
 export interface ChoiceOption {
   id: string;
   name: string;

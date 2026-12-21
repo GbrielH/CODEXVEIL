@@ -1,6 +1,6 @@
-import { getActiveMap, getCampaign, getCampaignTurn, listCampaignCharacters, listMapTokens, moveMyToken, signedMediaUrls, updateMapToken, tokenImagePaths, type MapToken } from '@codexveil/database';
+import { getActiveMap, getCampaign, getCampaignTurn, listCampaignCharacters, listMapTokens, moveMyToken, signedMediaUrls, updateMapToken, tokenImagePaths, tokenSpeedSources, type MapToken } from '@codexveil/database';
 import { activeTurnTokenId, formatMeters, gridDistance, movementCrossesWall, tokenSizeSquares } from '@codexveil/domain';
-import { characterSpeedMeters } from '@codexveil/rpg-systems';
+import { tokenSpeedMeters } from '@codexveil/rpg-systems';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { Maximize2, X, ZoomIn, ZoomOut } from 'lucide-react-native';
@@ -57,8 +57,12 @@ export default function CampaignMapScreen() {
     // Só em combate valem o limite de deslocamento e os metros; fora dele, movimentação livre.
     const inCombat = turn?.mode === 'combat' && turn.status === 'active';
     const own = party.find((character) => character.ownerId === userId) ?? null;
-    if (!map) return { campaign, map: null, tokens: [] as MapToken[], imageUrl: null as string | null, tokenImages: {}, layers: [] as MapLayer[], own, inCombat, turn };
+    if (!map) return { campaign, map: null, tokens: [] as MapToken[], imageUrl: null as string | null, tokenImages: {}, layers: [] as MapLayer[], own, inCombat, turn, speeds: {} };
     const tokens = await listMapTokens(client, map.id);
+    // O deslocamento já vem com armadura, lesões e ferimento de agora.
+    const speeds = await tokenSpeedSources(client, tokens, map.sessionId)
+      .then((sources) => tokenSpeedMeters(tokens, sources))
+      .catch((): Record<string, number> => ({}));
     const paths = await tokenImagePaths(client, tokens).catch((): Record<string, string> => ({}));
     const urls = await signedMediaUrls(client, [map.imagePath, ...map.images.map((layer) => layer.path), ...Object.values(paths)]);
     // Imagens (camadas) com a proporção de cada uma, para desenhar na largura escolhida pelo mestre.
@@ -78,7 +82,7 @@ export default function CampaignMapScreen() {
       }),
     );
     const tokenImages = Object.fromEntries(Object.entries(paths).flatMap(([tokenId, path]) => (urls[path] ? [[tokenId, urls[path]]] : [])));
-    return { campaign, map, tokens, imageUrl: map.imagePath ? (urls[map.imagePath] ?? null) : null, tokenImages, layers, own, inCombat, turn };
+    return { campaign, map, tokens, imageUrl: map.imagePath ? (urls[map.imagePath] ?? null) : null, tokenImages, layers, own, inCombat, turn, speeds };
   }, `${id}:${userId}`);
 
   useRealtimeRefresh(
@@ -87,6 +91,8 @@ export default function CampaignMapScreen() {
       { table: 'session_maps', filter: `campaign_id=eq.${id}` },
       { table: 'map_tokens', filter: `campaign_id=eq.${id}` },
       { table: 'campaign_turns', filter: `campaign_id=eq.${id}` },
+      // Ferimento muda o deslocamento.
+      { table: 'character_resources' },
     ],
     reload,
   );
@@ -106,7 +112,7 @@ export default function CampaignMapScreen() {
     );
   }
 
-  const { map, tokens, imageUrl, tokenImages, layers, own, inCombat, turn } = data;
+  const { map, tokens, imageUrl, tokenImages, layers, own, inCombat, turn, speeds } = data;
   const myToken = tokens.find((token) => token.characterId !== null && token.characterId === own?.id) ?? null;
   const activeTokenId = activeTurnTokenId(tokens, turn);
   const myTurn = turn?.status === 'active' && turn.mode === 'combat' && turn.activeCharacterId === own?.id;
@@ -153,12 +159,16 @@ export default function CampaignMapScreen() {
     const mineMoving = movingToken.id === myToken?.id;
     if (inCombat && mineMoving) {
       const walked = gridDistance(movingToken, { x: nx, y: ny }, data.campaign.systemId);
-      const limit = own ? characterSpeedMeters(data.campaign.systemId, own.sheet) : null;
+      const limit = speeds[movingToken.id] ?? null;
       const over = limit !== null && walked.meters > limit;
       toast({
         tone: over ? 'danger' : 'info',
         title: `Você andou ${formatMeters(walked.meters)}${limit !== null ? ` de ${formatMeters(limit)}` : ''}`,
-        description: over ? 'Passou do seu deslocamento (o movimento foi feito; combine com o mestre).' : `${walked.squares} ${walked.squares === 1 ? 'quadrado' : 'quadrados'} de 1,5 m.`,
+        description: over
+          ? 'Passou do seu deslocamento de agora, que já conta armadura, lesões e ferimento (o movimento foi feito; combine com o mestre).'
+          : map.showGrid
+            ? `${walked.squares} ${walked.squares === 1 ? 'quadrado' : 'quadrados'} de 1,5 m.`
+            : 'Dentro do seu deslocamento.',
       });
     }
     mutate((current) => (current ? { ...current, tokens: current.tokens.map((token) => (token.id === movingToken.id ? { ...token, x: nx, y: ny } : token)) } : current));
@@ -184,12 +194,12 @@ export default function CampaignMapScreen() {
           ) : null}
           <AppText variant="small">
             {movingToken
-              ? `Agora toque no quadrado para onde ${movingToken.id === myToken?.id ? 'quer ir' : `levar ${movingToken.label || 'o token'}`}.`
+              ? `Agora toque ${map.showGrid ? 'no quadrado' : 'no lugar'} para onde ${movingToken.id === myToken?.id ? 'quer ir' : `levar ${movingToken.label || 'o token'}`}.`
               : isGm
-                ? 'Mestre: toque em qualquer token e depois no quadrado de destino. Cada quadrado = 1,5 m.'
+                ? `Mestre: toque em qualquer token e depois ${map.showGrid ? 'no quadrado de destino. Cada quadrado = 1,5 m.' : 'no lugar de destino.'}`
                 : myToken
-                  ? 'Toque no seu token (borda branca) e depois no quadrado de destino. Toque em outro token para ver o nome. Cada quadrado = 1,5 m.'
-                  : 'Cada quadrado = 1,5 m. O mestre ainda não colocou o seu personagem no mapa.'}
+                  ? `Toque no seu token (borda branca) e depois ${map.showGrid ? 'no quadrado' : 'no lugar'} de destino. Toque em outro token para ver o nome.${map.showGrid ? ' Cada quadrado = 1,5 m.' : ''}`
+                  : 'O mestre ainda não colocou o seu personagem no mapa.'}
           </AppText>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 6 }}>
             <IconButton icon={<Maximize2 size={18} color={colors.fg} />} accessibilityLabel="Mapa em tela cheia" onPress={() => setFullscreen(true)} />
@@ -210,6 +220,7 @@ export default function CampaignMapScreen() {
             namedTokenId={named}
             activeTokenId={activeTokenId}
             freeMovement={!inCombat}
+            speeds={speeds}
             colorOfCharacter={(characterId) => palette.colorOfCharacter(characterId)}
             onTapCell={tap}
           />
@@ -230,6 +241,7 @@ export default function CampaignMapScreen() {
               namedTokenId={named}
               activeTokenId={activeTokenId}
               freeMovement={!inCombat}
+              speeds={speeds}
               colorOfCharacter={(characterId) => palette.colorOfCharacter(characterId)}
               onTapCell={tap}
               maxHeight={window.height}

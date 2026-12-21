@@ -25,7 +25,7 @@ import { Box, NeonCard, Row, SavedField, SavedNumberField, Stat, Stepper, neon }
 
 export function SkillsTab(props: SituationProps) {
   const { api } = props;
-  const { last, test, extra } = useCheck(props);
+  const { last, test, extraFor } = useCheck(props);
   const [learnedOnly, setLearnedOnly] = useState(false);
   const [search, setSearch] = useState('');
   const plain = (text: string) =>
@@ -78,9 +78,9 @@ export function SkillsTab(props: SituationProps) {
                 <Pressable
                   key={`${item.key}:${item.specialty}`}
                   disabled={disabled}
-                  onPress={() => test(item.label, item.total, skillRollParts(item))}
+                  onPress={() => test(item.label, item.total, skillRollParts(item), item.key)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Rolar ${item.label}, ${signed(item.total + extra)}`}
+                  accessibilityLabel={`Rolar ${item.label}, ${signed(item.total + extraFor(item.key))}`}
                   style={({ pressed }) => ({
                     minHeight: minTouchTarget,
                     flexDirection: 'row',
@@ -109,7 +109,7 @@ export function SkillsTab(props: SituationProps) {
                     </AppText>
                   </View>
                   <AppText style={{ color: neon.cyan, fontFamily: fonts.sansSemiBold }}>
-                    {signed(item.total + extra)}
+                    {signed(item.total + extraFor(item.key))}
                   </AppText>
                 </Pressable>
               ))}
@@ -124,7 +124,7 @@ export function SkillsTab(props: SituationProps) {
 export function NetTab(props: SituationProps) {
   const { api } = props;
   const { sheet, derived, canPlay, busy } = api;
-  const { last, test, extra } = useCheck(props);
+  const { last, test, extraFor } = useCheck(props);
   const locked = !canPlay || busy;
   const net = sheet.netrunning;
   const setNet = (values: Partial<typeof net>) =>
@@ -158,7 +158,7 @@ export function NetTab(props: SituationProps) {
               key={action}
               compact
               variant="secondary"
-              label={`${action} ${signed(interfaceBonus(sheet, action) + extra)}`}
+              label={`${action} ${signed(interfaceBonus(sheet, action) + extraFor())}`}
               disabled={locked || !derived.netActions}
               onPress={() => test(`NET: ${action}`, interfaceBonus(sheet, action))}
             />

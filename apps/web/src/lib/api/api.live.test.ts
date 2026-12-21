@@ -220,6 +220,7 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
 
     const map = await call(key.gm, 'POST', `sessoes/${sessionId}/mapas`, {
       name: 'Praia',
+      showGrid: true,
       cols: 10,
       rows: 8,
     });
@@ -350,7 +351,10 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
     expect([file.status, file.headers.get('content-type')]).toEqual([200, 'image/png']);
     expect((await call(key.gm, 'GET', `npcs/${npcId}`)).body.imagePath).toBe(sent.caminho);
 
-    const map = await call(key.gm, 'POST', `sessoes/${sessionId}/mapas`, { name: '[TESTE] Fundo' });
+    const map = await call(key.gm, 'POST', `sessoes/${sessionId}/mapas`, {
+      name: '[TESTE] Fundo',
+      showGrid: false,
+    });
     const background = await call(key.gm, 'POST', 'imagens', {
       uso: 'mapa',
       id: map.body.id,
@@ -476,13 +480,13 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
       200,
       expect.not.stringMatching(/"humanity/),
     ]);
-    const { data: stored } = await player.client
-      .from('characters')
-      .select('sheet')
-      .eq('id', characterId)
-      .single();
-    const kept = cyberpunkSheetSchema.parse(stored?.sheet);
-    expect([kept.humanity.current, kept.cyberware[0]?.humanityLost]).toEqual([37, 9]);
+    // Os números moram na tabela do mestre: a conta do jogador não os lê nem pelo banco.
+    const secret = (client: CodexveilClient) =>
+      client.from('character_secrets').select('data').eq('character_id', characterId);
+    expect((await secret(player.client)).data).toEqual([]);
+    expect((await secret(admin)).data).toMatchObject([
+      { data: { current: 37, lost: { x: 9 } } },
+    ]);
     expect((await call(key.player, 'DELETE', `personagens/${characterId}`)).status).toBe(204);
   }, 60_000);
 

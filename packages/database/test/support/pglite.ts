@@ -67,11 +67,13 @@ export class TestDatabase {
     this.pg = pg;
   }
 
-  static async create(options: { seed?: boolean } = {}): Promise<TestDatabase> {
+  /** `before`: para antes desta migração (testa a conversão de dados que ela faz). */
+  static async create(options: { seed?: boolean; before?: string } = {}): Promise<TestDatabase> {
     const pg = await PGlite.create({ extensions: { pgcrypto } });
     await pg.exec(readFileSync(new URL('./supabase-shim.sql', import.meta.url), 'utf8'));
 
     for (const file of listMigrationFiles()) {
+      if (options.before && file >= options.before) break;
       try {
         await pg.exec(readFileSync(join(migrationsDirectory, file), 'utf8'));
       } catch (error) {
@@ -85,6 +87,11 @@ export class TestDatabase {
       await pg.exec(readFileSync(join(repositoryRoot, 'supabase', 'seed.sql'), 'utf8'));
     }
     return new TestDatabase(pg);
+  }
+
+  /** Aplica uma migração deixada de fora por `before`. */
+  async migrate(file: string): Promise<void> {
+    await this.pg.exec(readFileSync(join(migrationsDirectory, file), 'utf8'));
   }
 
   /** Executa `fn` numa transação com o papel e o JWT do ator. Erros desfazem tudo. */

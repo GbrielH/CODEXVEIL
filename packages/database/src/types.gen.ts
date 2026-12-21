@@ -684,6 +684,51 @@ export type Database = {
           },
         ];
       };
+      campaign_cutscenes: {
+        Row: {
+          campaign_id: string;
+          position_seconds: number;
+          run_id: string;
+          since: string;
+          state: string;
+          updated_at: string;
+          video_id: string | null;
+        };
+        Insert: {
+          campaign_id: string;
+          position_seconds?: number;
+          run_id?: string;
+          since?: string;
+          state: string;
+          updated_at?: string;
+          video_id?: string | null;
+        };
+        Update: {
+          campaign_id?: string;
+          position_seconds?: number;
+          run_id?: string;
+          since?: string;
+          state?: string;
+          updated_at?: string;
+          video_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'campaign_cutscenes_campaign_id_fkey';
+            columns: ['campaign_id'];
+            isOneToOne: true;
+            referencedRelation: 'campaigns';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'campaign_cutscenes_video_id_fkey';
+            columns: ['video_id'];
+            isOneToOne: false;
+            referencedRelation: 'campaign_videos';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       campaign_handouts: {
         Row: {
           audience: string;
@@ -696,6 +741,7 @@ export type Database = {
           image_path: string | null;
           is_revealed: boolean;
           revealed_at: string | null;
+          speech_color: string | null;
           title: string;
           updated_at: string;
         };
@@ -710,6 +756,7 @@ export type Database = {
           image_path?: string | null;
           is_revealed?: boolean;
           revealed_at?: string | null;
+          speech_color?: string | null;
           title: string;
           updated_at?: string;
         };
@@ -724,6 +771,7 @@ export type Database = {
           image_path?: string | null;
           is_revealed?: boolean;
           revealed_at?: string | null;
+          speech_color?: string | null;
           title?: string;
           updated_at?: string;
         };
@@ -1035,6 +1083,73 @@ export type Database = {
             columns: ['encounter_id'];
             isOneToOne: false;
             referencedRelation: 'encounters';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      campaign_videos: {
+        Row: {
+          campaign_id: string;
+          content_type: string;
+          created_at: string;
+          created_by: string | null;
+          duration_seconds: number | null;
+          id: string;
+          name: string;
+          object_key: string;
+          session_id: string | null;
+          size_bytes: number;
+          status: string;
+          thumbnail: string | null;
+        };
+        Insert: {
+          campaign_id: string;
+          content_type: string;
+          created_at?: string;
+          created_by?: string | null;
+          duration_seconds?: number | null;
+          id?: string;
+          name: string;
+          object_key: string;
+          session_id?: string | null;
+          size_bytes: number;
+          status?: string;
+          thumbnail?: string | null;
+        };
+        Update: {
+          campaign_id?: string;
+          content_type?: string;
+          created_at?: string;
+          created_by?: string | null;
+          duration_seconds?: number | null;
+          id?: string;
+          name?: string;
+          object_key?: string;
+          session_id?: string | null;
+          size_bytes?: number;
+          status?: string;
+          thumbnail?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'campaign_videos_campaign_id_fkey';
+            columns: ['campaign_id'];
+            isOneToOne: false;
+            referencedRelation: 'campaigns';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'campaign_videos_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'campaign_videos_session_id_fkey';
+            columns: ['session_id'];
+            isOneToOne: false;
+            referencedRelation: 'sessions';
             referencedColumns: ['id'];
           },
         ];
@@ -1546,6 +1661,32 @@ export type Database = {
           },
         ];
       };
+      character_secrets: {
+        Row: {
+          character_id: string;
+          data: Json;
+          updated_at: string;
+        };
+        Insert: {
+          character_id: string;
+          data?: Json;
+          updated_at?: string;
+        };
+        Update: {
+          character_id?: string;
+          data?: Json;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'character_secrets_character_id_fkey';
+            columns: ['character_id'];
+            isOneToOne: true;
+            referencedRelation: 'characters';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       character_shares: {
         Row: {
           character_id: string;
@@ -1633,7 +1774,9 @@ export type Database = {
           id: string;
           live_updated_at: string;
           name: string;
+          npc_archived_at: string | null;
           npc_campaign_id: string | null;
+          npc_kind: string;
           npc_listed: boolean;
           owner_id: string;
           portrait_path: string | null;
@@ -1652,7 +1795,9 @@ export type Database = {
           id?: string;
           live_updated_at?: string;
           name: string;
+          npc_archived_at?: string | null;
           npc_campaign_id?: string | null;
+          npc_kind?: string;
           npc_listed?: boolean;
           owner_id?: string;
           portrait_path?: string | null;
@@ -1671,7 +1816,9 @@ export type Database = {
           id?: string;
           live_updated_at?: string;
           name?: string;
+          npc_archived_at?: string | null;
           npc_campaign_id?: string | null;
+          npc_kind?: string;
           npc_listed?: boolean;
           owner_id?: string;
           portrait_path?: string | null;
@@ -1769,6 +1916,7 @@ export type Database = {
       };
       creature_gm_data: {
         Row: {
+          archived_at: string | null;
           campaign_id: string;
           creature_id: string;
           notes: string;
@@ -1777,6 +1925,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          archived_at?: string | null;
           campaign_id: string;
           creature_id: string;
           notes?: string;
@@ -1785,6 +1934,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          archived_at?: string | null;
           campaign_id?: string;
           creature_id?: string;
           notes?: string;
@@ -2203,6 +2353,122 @@ export type Database = {
             columns: ['session_id'];
             isOneToOne: false;
             referencedRelation: 'sessions';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      library_entries: {
+        Row: {
+          body: string;
+          campaign_id: string;
+          character_id: string | null;
+          created_at: string;
+          creature_id: string | null;
+          folder_id: string;
+          id: string;
+          image_path: string | null;
+          item_id: string | null;
+          map_id: string | null;
+          sort_order: number;
+          title: string;
+        };
+        Insert: {
+          body?: string;
+          campaign_id: string;
+          character_id?: string | null;
+          created_at?: string;
+          creature_id?: string | null;
+          folder_id: string;
+          id?: string;
+          image_path?: string | null;
+          item_id?: string | null;
+          map_id?: string | null;
+          sort_order?: number;
+          title?: string;
+        };
+        Update: {
+          body?: string;
+          campaign_id?: string;
+          character_id?: string | null;
+          created_at?: string;
+          creature_id?: string | null;
+          folder_id?: string;
+          id?: string;
+          image_path?: string | null;
+          item_id?: string | null;
+          map_id?: string | null;
+          sort_order?: number;
+          title?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'library_entries_character_id_fkey';
+            columns: ['character_id'];
+            isOneToOne: false;
+            referencedRelation: 'characters';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'library_entries_creature_id_fkey';
+            columns: ['creature_id'];
+            isOneToOne: false;
+            referencedRelation: 'creatures';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'library_entries_folder_id_campaign_id_fkey';
+            columns: ['folder_id', 'campaign_id'];
+            isOneToOne: false;
+            referencedRelation: 'library_folders';
+            referencedColumns: ['id', 'campaign_id'];
+          },
+          {
+            foreignKeyName: 'library_entries_item_id_fkey';
+            columns: ['item_id'];
+            isOneToOne: false;
+            referencedRelation: 'campaign_items';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'library_entries_map_id_fkey';
+            columns: ['map_id'];
+            isOneToOne: false;
+            referencedRelation: 'session_maps';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      library_folders: {
+        Row: {
+          campaign_id: string;
+          created_at: string;
+          id: string;
+          kind: string;
+          name: string;
+          sort_order: number;
+        };
+        Insert: {
+          campaign_id: string;
+          created_at?: string;
+          id?: string;
+          kind: string;
+          name: string;
+          sort_order?: number;
+        };
+        Update: {
+          campaign_id?: string;
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          name?: string;
+          sort_order?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'library_folders_campaign_id_fkey';
+            columns: ['campaign_id'];
+            isOneToOne: false;
+            referencedRelation: 'campaigns';
             referencedColumns: ['id'];
           },
         ];
@@ -2886,6 +3152,42 @@ export type Database = {
             columns: ['user_id'];
             isOneToOne: false;
             referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      session_block_branches: {
+        Row: {
+          block_id: string;
+          buttons: Json;
+          campaign_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          block_id: string;
+          buttons?: Json;
+          campaign_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          block_id?: string;
+          buttons?: Json;
+          campaign_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'session_block_branches_block_id_fkey';
+            columns: ['block_id'];
+            isOneToOne: true;
+            referencedRelation: 'session_blocks';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'session_block_branches_campaign_id_fkey';
+            columns: ['campaign_id'];
+            isOneToOne: false;
+            referencedRelation: 'campaigns';
             referencedColumns: ['id'];
           },
         ];
@@ -3912,6 +4214,12 @@ export type Database = {
         };
         Returns: undefined;
       };
+      clear_video_trash: {
+        Args: {
+          p_keys: string[];
+        };
+        Returns: undefined;
+      };
       close_idle_call_rooms: {
         Args: never;
         Returns: undefined;
@@ -3935,6 +4243,14 @@ export type Database = {
       };
       consume_t20_attribute_dice: {
         Args: never;
+        Returns: undefined;
+      };
+      control_cutscene: {
+        Args: {
+          p_campaign_id: string;
+          p_run_id: string;
+          p_action: string;
+        };
         Returns: undefined;
       };
       create_call_room: {
@@ -3971,6 +4287,12 @@ export type Database = {
       creature_revealed_stats: {
         Args: {
           p_creature_id: string;
+        };
+        Returns: Json;
+      };
+      current_cutscene: {
+        Args: {
+          p_campaign_id: string;
         };
         Returns: Json;
       };
@@ -4122,6 +4444,10 @@ export type Database = {
       list_recent_ended_calls: {
         Args: never;
         Returns: unknown[];
+      };
+      list_video_trash: {
+        Args: never;
+        Returns: string[];
       };
       mark_book_updates_seen: {
         Args: never;
@@ -4294,6 +4620,12 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      play_cutscene: {
+        Args: {
+          p_video_id: string;
+        };
+        Returns: string;
+      };
       publish_book_patch: {
         Args: {
           p_system_id: string;
@@ -4391,6 +4723,15 @@ export type Database = {
         };
         Returns: number;
       };
+      search_book_entries: {
+        Args: {
+          p_pack_ids: string[];
+          p_kinds: string[];
+          p_question: string;
+          p_limit?: number;
+        };
+        Returns: unknown[];
+      };
       session_transcript_expired: {
         Args: {
           p_session_id: string;
@@ -4445,6 +4786,14 @@ export type Database = {
         Args: {
           p_character_id: string;
           p_listed: boolean;
+        };
+        Returns: undefined;
+      };
+      set_character_npc_state: {
+        Args: {
+          p_character_id: string;
+          p_kind?: string;
+          p_archived?: boolean;
         };
         Returns: undefined;
       };
@@ -4534,6 +4883,12 @@ export type Database = {
         };
         Returns: undefined;
       };
+      video_storage_usage: {
+        Args: {
+          p_campaign_id: string;
+        };
+        Returns: Json;
+      };
       vote_schedule: {
         Args: {
           p_option_id: string;
@@ -4552,7 +4907,7 @@ export type Database = {
       friendship_status: 'pending' | 'accepted';
       item_category: 'weapon' | 'armor' | 'gear' | 'consumable' | 'tool' | 'treasure' | 'other';
       resource_recovery: 'manual' | 'short_rest' | 'long_rest';
-      session_block_type: 'paragraph' | 'heading' | 'subheading' | 'callout' | 'gm_note' | 'image' | 'divider' | 'list' | 'checklist' | 'npc_ref' | 'monster_ref' | 'character_ref' | 'content_ref' | 'check';
+      session_block_type: 'paragraph' | 'heading' | 'subheading' | 'callout' | 'gm_note' | 'image' | 'divider' | 'list' | 'checklist' | 'npc_ref' | 'monster_ref' | 'character_ref' | 'content_ref' | 'check' | 'speech';
       session_status: 'planned' | 'in_progress' | 'completed';
     };
     CompositeTypes: {
@@ -4582,7 +4937,7 @@ export const Constants = {
       friendship_status: ['pending', 'accepted'],
       item_category: ['weapon', 'armor', 'gear', 'consumable', 'tool', 'treasure', 'other'],
       resource_recovery: ['manual', 'short_rest', 'long_rest'],
-      session_block_type: ['paragraph', 'heading', 'subheading', 'callout', 'gm_note', 'image', 'divider', 'list', 'checklist', 'npc_ref', 'monster_ref', 'character_ref', 'content_ref', 'check'],
+      session_block_type: ['paragraph', 'heading', 'subheading', 'callout', 'gm_note', 'image', 'divider', 'list', 'checklist', 'npc_ref', 'monster_ref', 'character_ref', 'content_ref', 'check', 'speech'],
       session_status: ['planned', 'in_progress', 'completed'],
     },
   },

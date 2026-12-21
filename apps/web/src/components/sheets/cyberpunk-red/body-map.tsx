@@ -42,13 +42,13 @@ export function BodyMap({
   selected,
   onSelect,
 }: {
-  counts: Record<CpBodyRegion, number>;
+  counts: Record<CpBodyRegion, { pieces: number; options: number }>;
   /** Quantas de cada lado ("1 dir. · 1 esq."), nas regiões que têm dois lados. */
   sides?: Partial<Record<CpBodyRegion, string>>;
   selected: CpBodyRegion | 'all';
   onSelect: (region: CpBodyRegion) => void;
 }) {
-  const regions = CP_BODY_REGIONS.filter((region) => region.id !== 'other' || counts.other);
+  const regions = CP_BODY_REGIONS.filter((region) => region.id !== 'other' || counts.other.pieces);
   return (
     <div
       className="relative mx-auto w-full max-w-xl"
@@ -56,15 +56,25 @@ export function BodyMap({
       role="group"
       aria-label="Mapa do corpo com os implantes"
     >
-      {/* eslint-disable-next-line @next/next/no-img-element -- imagem estática, já otimizada */}
-      <img
-        src="/cyberpunk/avatar-corpo.webp"
-        alt=""
+      {/* O corpo falha junto com a mente: as duas cópias coloridas e o ruído só aparecem com a
+          classe `cp-strain-N` da ficha (globals.css). */}
+      <div
         aria-hidden="true"
-        draggable={false}
-        className="pointer-events-none absolute top-0 h-full mix-blend-screen select-none"
+        className="cp-doll pointer-events-none absolute top-0 h-full select-none"
         style={{ left: pct(CP_BODY_LAYOUT.imageLeft), width: pct(CP_BODY_LAYOUT.imageWidth) }}
-      />
+      >
+        {(['base', 'red', 'cyan'] as const).map((layer) => (
+          // eslint-disable-next-line @next/next/no-img-element -- imagem estática, já otimizada
+          <img
+            key={layer}
+            src="/cyberpunk/avatar-corpo.webp"
+            alt=""
+            draggable={false}
+            className={`cp-doll-${layer} absolute inset-0 h-full w-full mix-blend-screen`}
+          />
+        ))}
+        <span className="cp-doll-noise absolute inset-0" />
+      </div>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="pointer-events-none absolute inset-0 h-full w-full"
@@ -72,7 +82,7 @@ export function BodyMap({
       >
         {regions.map((region) => {
           const spot = CP_BODY_SPOTS[region.id];
-          const count = counts[region.id];
+          const count = counts[region.id].pieces;
           const active = selected === region.id;
           const edge =
             spot.side === 'left'
@@ -112,14 +122,14 @@ export function BodyMap({
       </svg>
       {regions.map((region) => {
         const spot = CP_BODY_SPOTS[region.id];
-        const count = counts[region.id];
+        const { pieces: count, options } = counts[region.id];
         const active = selected === region.id;
         return (
           <button
             key={region.id}
             type="button"
             aria-pressed={active}
-            aria-label={`${region.label}: ${count ? `${count} ${count === 1 ? 'peça' : 'peças'}${sides[region.id] ? ` (${sides[region.id]})` : ''}` : 'nada instalado'}`}
+            aria-label={`${region.label}: ${count ? `${count} ${count === 1 ? 'peça' : 'peças'}${options ? ` com ${options} ${options === 1 ? 'opção' : 'opções'}` : ''}${sides[region.id] ? ` (${sides[region.id]})` : ''}` : 'nada instalado'}`}
             onClick={() => onSelect(region.id)}
             className={cx(
               'absolute flex min-h-11 -translate-y-1/2 items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors sm:text-sm',
@@ -148,6 +158,11 @@ export function BodyMap({
               {region.label}
               {sides[region.id] ? (
                 <span className="block text-[0.65rem] text-fg-muted">{sides[region.id]}</span>
+              ) : null}
+              {options ? (
+                <span className="block text-[0.65rem] text-fg-muted">
+                  +{options} {options === 1 ? 'opção' : 'opções'}
+                </span>
               ) : null}
             </span>
           </button>

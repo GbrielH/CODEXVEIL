@@ -8,24 +8,47 @@ import {
 import {
   CP_GLOSSARY,
   CP_NO_LEVEL,
+  CP_QUICK_GUIDE,
   CP_SP_RULE,
   CP_THERAPY_HELP,
+  cpGuideText,
   cpRoleHelp,
   cpSheetTabs,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { ORDEM2_GUIDE, ORDEM2_TERMS } from '@codexveil/rpg-systems/ordem2';
 import {
+  SDS_ABILITIES,
+  SDS_ANIMALS,
   SDS_BASE_ACTIONS,
   SDS_BASE_DEFENSE,
   SDS_BASE_HP,
   SDS_BASE_INITIATIVE,
   SDS_CREATION_ABILITIES,
   SDS_CREATION_ATTRIBUTE_POINTS,
+  SDS_CRIMES,
+  SDS_CRITICAL_FAIL,
+  SDS_CRITICAL_HIT,
+  SDS_DEFENSE_MODS,
+  SDS_DRUNK,
   SDS_DRUNK_STATE,
   SDS_DUEL_HELP,
   SDS_FATE_PER_SESSION,
+  SDS_HAND_RANKING,
+  SDS_HAZARDS,
   SDS_HOUSE_RULES,
+  SDS_LOYALTY,
+  SDS_MANEUVERS,
+  SDS_NPC_ABILITIES,
+  SDS_NPC_REACTIONS,
+  SDS_PLANTS,
+  SDS_SHOP,
+  SDS_SURRENDER,
+  SDS_SWEET_EMOTION,
   SDS_TERMS,
+  SDS_TORMENTS,
+  SDS_WEAPONS,
+  SDS_WEAPON_MODS,
+  SDS_XP_QUESTIONS,
   sdsAttributeHints,
   sdsAttributeLabels,
 } from '@codexveil/rpg-systems/som-das-seis';
@@ -48,13 +71,18 @@ Taverna (no pé do menu; no app, o botão da caneca): conversas que somem em 24 
 Abas da campanha, nesta ordem: Visão geral, Jogo, Sessão, Mapa, Dados, Biblioteca, e depois Meu personagem (jogador), Livros, Anotações, Momentos, Links; o mestre tem também Convites e Configurações.
 - Visão geral: grupo e personagens. Jogador que já tem personagem do mesmo sistema usa "Adicionar personagem existente" e toca em Vincular; dá para desvincular depois sem apagar a ficha.
 - Jogo: mapa ativo, combate, iniciativa e, para o mestre, a Mesa do mestre. Não existe mais uma aba "Mesa do mestre" separada.
-- Sessão: roteiro, lista de sessões, revelações e anexos juntos. O mestre libera cada trecho para os jogadores; antes de liberar, só ele vê. Não existe mais uma aba "Revelações".
-- Mapa: mapas, névoa e tokens. Dados: rolador e mural (o mestre pode rolar em segredo). Biblioteca: NPCs, criaturas e itens; o jogador só vê o que foi liberado.
+- Guia rápido (só nas campanhas de Cyberpunk RED): nove cartões de consulta das regras, com busca, para mestre e jogadores.
+- Sessão: roteiro, lista de sessões, revelações e anexos juntos; o mestre também envia ali vídeos que abrem em tela cheia para todos (cutscene). O mestre libera cada trecho para os jogadores; antes de liberar, só ele vê. Não existe mais uma aba "Revelações".
+- Mapa: mapas, névoa e tokens. Dados: rolador e mural (o mestre pode rolar em segredo). Biblioteca: NPCs, criaturas e itens; o jogador só vê o que foi liberado. O mestre organiza em grupos, marca mortos e arquivados e tem as abas Personalizada (pastas livres) e Vídeos.
 - Configurações (mestre): capa, aura animada do card, regras da campanha e arquivar.
 Perfil: aparência, nível dos efeitos animados (completo, leve ou desligado) e "Conectar o Muse", que cria uma chave para um assistente de fora ler e montar campanhas pela API. A chave aparece uma vez, tem permissões escolhidas e pode ser revogada ali. Criar a chave é só no site.
 O app do celular tem as mesmas fichas e campanhas; configurar campanha, token e chave do Muse é no site.`;
 
 const list = (entries: readonly string[]) => entries.map((entry) => `- ${entry}`).join('\n');
+
+/** Tabela do sistema em uma linha compacta, sem as chaves internas. */
+const table = (name: string, rows: unknown) =>
+  `${name}: ${JSON.stringify(rows, (key, value: unknown) => (key === 'key' ? undefined : value))}`;
 
 const cyberpunk = (isGm: boolean) =>
   [
@@ -71,10 +99,12 @@ const cyberpunk = (isGm: boolean) =>
     isGm
       ? 'Humanidade: o mestre vê os números no Painel de Sanidade, na aba Jogo, e ajusta com motivo; o jogador só vê a frase "como você se sente".'
       : 'Humanidade: o número é segredo do mestre. NUNCA diga, calcule nem estime a Humanidade ou a perda de cada implante; fale só da frase "como você se sente" e da EMP que aparece na ficha.',
+    'Guia rápido (aba da campanha com o mesmo nome; indique o cartão quando ajudar):',
+    ...CP_QUICK_GUIDE.map(cpGuideText),
     'Os textos do livro vêm do pacote que cada pessoa importou. Se não souber um número, diga em que tela ele aparece em vez de inventar.',
   ].join('\n');
 
-const somDasSeis = () =>
+const somDasSeis = (isGm: boolean) =>
   [
     'O Som das Seis no Codexveil (Ramon Mineiro, CC BY-SA 4.0):',
     list(Object.values(SDS_TERMS)),
@@ -88,6 +118,31 @@ const somDasSeis = () =>
     `Cartas de Sina: a Juíza dá quando o Tormento da personagem entra em cena; no máximo ${SDS_FATE_PER_SESSION} por sessão.`,
     `Duelo: ${SDS_DUEL_HELP}`,
     `Regras da casa do Codexveil (diga que são da casa): ${SDS_HOUSE_RULES.backgroundPoints} ${SDS_HOUSE_RULES.levelUp}`,
+    table('Habilidades', SDS_ABILITIES),
+    table('Manobras', SDS_MANEUVERS),
+    table('Sweet Emotion por nível', SDS_SWEET_EMOTION),
+    table('Tormentos', SDS_TORMENTS),
+    table('Crimes e recompensas', SDS_CRIMES),
+    table('Armas', SDS_WEAPONS),
+    table('Modificações de arma', SDS_WEAPON_MODS),
+    table('Proteções', SDS_DEFENSE_MODS),
+    table('Loja (preços em centavos)', SDS_SHOP),
+    table('Plantas', SDS_PLANTS),
+    table('Lealdade da montaria', SDS_LOYALTY),
+    table('Acerto crítico', SDS_CRITICAL_HIT),
+    table('Falha crítica', SDS_CRITICAL_FAIL),
+    table('Render-se', SDS_SURRENDER),
+    table('Embriaguez', SDS_DRUNK),
+    table('Perigos', SDS_HAZARDS),
+    table('Mãos do duelo', SDS_HAND_RANKING),
+    table('Perguntas de XP', SDS_XP_QUESTIONS),
+    ...(isGm
+      ? [
+          table('Reações de NPC (só a Juíza)', SDS_NPC_REACTIONS),
+          table('Habilidades de NPC (só a Juíza)', SDS_NPC_ABILITIES),
+          table('Animais (só a Juíza)', SDS_ANIMALS),
+        ]
+      : []),
     'A aba Fronteira (só a Juíza) sorteia paisagens, cidades, gangues, procurados e viagens.',
   ].join('\n');
 

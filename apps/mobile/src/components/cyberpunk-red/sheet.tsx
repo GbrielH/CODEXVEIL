@@ -9,6 +9,10 @@ import {
   CP_STATS,
   CYBERPUNK_RESOURCE_KEYS,
   computeCyberpunkDerived,
+  cyberpunkSheetSchema,
+  moveNow,
+  penaltyParts,
+  signed,
   cpStatLabels,
   humanityBand,
   initiativeBreakdown,
@@ -41,7 +45,7 @@ import { NetTab, SkillsTab } from './ability-tabs';
 import { CharacterTab, EvolutionTab } from './character-tab';
 import { CromoTab } from './cromo-tab';
 import { GearTab } from './gear-tab';
-import { GlitchFrame } from './glitch';
+import { CpBandContext, GlitchFrame } from './glitch';
 import { CheckResult, PlayTab, useCheck, type CpCheckEntry, type CpSituation } from './play-tab';
 import { StickySheetBar } from './sticky-bar';
 import { NeonCard, Row, neon, type CpMobileApi } from './ui';
@@ -101,6 +105,7 @@ function Body({
     modifier: 0,
     luck: 0,
     penalty: true,
+    active: [],
     secret: false,
   });
   const [checks, setChecks] = useState<CpCheckEntry[]>([]);
@@ -147,9 +152,12 @@ function Body({
           saved.current.version,
           { sheet: next },
         );
-        saved.current.sheet = next;
+        // O banco rola a perda do implante em segredo e devolve a ficha como ficou.
+        const stored = result.sheet === undefined ? next : cyberpunkSheetSchema.parse(result.sheet);
+        saved.current.sheet = stored;
         saved.current.version = result.version;
-        await syncMaximums(next);
+        if (stored !== next) setSheet(stored);
+        await syncMaximums(stored);
         return true;
       } catch (error) {
         setSheet(before);
@@ -205,6 +213,7 @@ function Body({
       toast({ tone, title, ...(description ? { description } : {}) }),
     checks,
     record: (entry) => setChecks((current) => [entry, ...current].slice(0, 30)),
+    clearChecks: () => setChecks([]),
     goTo: (next) => {
       setTab(next);
       scroll.current?.scrollTo({ y: 0, animated: true });
@@ -225,7 +234,9 @@ function Body({
   const initiative = `1d10 ${derived.initiative >= 0 ? '+' : '−'} ${Math.abs(derived.initiative)}`;
   const wound = cpWoundLabels[woundState(hp, derived.maxHp)];
   const sign = humanitySign(sheet);
-  const band = derived.cyberpsycho ? 5 : humanityBand(sheet);
+  const penalties = penaltyParts(sheet, hp, derived.maxHp);
+  const move = moveNow(sheet, hp, derived.maxHp);
+  const band = derived.cyberpsycho ? 6 : humanityBand(sheet);
   const speed = speedwareOf(sheet);
 
   return (
@@ -349,6 +360,19 @@ function Body({
                 Toque num STAT para rolar STAT + 1d10 (sem perícia), com o próximo teste da aba
                 Jogo.
               </AppText>
+              {penalties.map((part) => (
+                <Badge
+                  key={part.label}
+                  tone="danger"
+                  label={`${part.label}: ${signed(part.value)} em todos os testes e ataques`}
+                />
+              ))}
+              {move.reduced ? (
+                <Badge
+                  tone="danger"
+                  label={`Movimento ${move.move} (${move.meters} m por turno)`}
+                />
+              ) : null}
               {statCheck.last ? (
                 <CheckResult
                   check={statCheck.last.check}
@@ -402,48 +426,53 @@ function Body({
           ))}
         </ChipRow>
         <AppText variant="small">{current.hint}</AppText>
-        {current.value === 'pericias' ? (
-          <SkillsTab {...shared} />
-        ) : current.value === 'cromo' ? (
-          <CromoTab api={api} />
-        ) : current.value === 'net' ? (
-          <NetTab {...shared} />
-        ) : current.value === 'equipamento' ? (
-          <GearTab api={api} />
-        ) : current.value === 'personagem' ? (
-          <>
-            <CharacterTab api={api} />
-            {canEditSheet ? (
-              <NeonCard
-                title="Foto do personagem"
-                description="Aparece no topo da ficha, na lista de personagens e na mesa. Gere com o prompt de Personagem ou os da aba Cromo."
-              >
-                <ImageUploadButtons
-                  preset="portrait"
-                  label="Enviar foto"
-                  currentPath={portraitPath}
-                  pathFor={(fileName) => characterPortraitPath(character.id, fileName)}
-                  apply={async (path) => {
-                    saved.current.version = await setCharacterPortrait(
-                      getSupabase(),
-                      character.id,
-                      path,
-                    );
-                  }}
-                  onDone={() => {
-                    toast({ tone: 'success', title: 'Foto atualizada.' });
-                    onReload?.();
-                  }}
-                />
-              </NeonCard>
-            ) : null}
-            {extras}
-          </>
-        ) : current.value === 'evolucao' ? (
-          <EvolutionTab api={api} />
-        ) : (
-          <PlayTab {...shared} />
-        )}
+        {/* Os títulos das abas falham junto com a mente; o texto corrido fica parado. */}
+        <CpBandContext.Provider value={band}>
+          <View style={{ gap: spacing[4] }}>
+            {current.value === 'pericias' ? (
+              <SkillsTab {...shared} />
+            ) : current.value === 'cromo' ? (
+              <CromoTab api={api} band={band} />
+            ) : current.value === 'net' ? (
+              <NetTab {...shared} />
+            ) : current.value === 'equipamento' ? (
+              <GearTab api={api} />
+            ) : current.value === 'personagem' ? (
+              <>
+                <CharacterTab api={api} />
+                {canEditSheet ? (
+                  <NeonCard
+                    title="Foto do personagem"
+                    description="Aparece no topo da ficha, na lista de personagens e na mesa. Gere com o prompt de Personagem ou os da aba Cromo."
+                  >
+                    <ImageUploadButtons
+                      preset="portrait"
+                      label="Enviar foto"
+                      currentPath={portraitPath}
+                      pathFor={(fileName) => characterPortraitPath(character.id, fileName)}
+                      apply={async (path) => {
+                        saved.current.version = await setCharacterPortrait(
+                          getSupabase(),
+                          character.id,
+                          path,
+                        );
+                      }}
+                      onDone={() => {
+                        toast({ tone: 'success', title: 'Foto atualizada.' });
+                        onReload?.();
+                      }}
+                    />
+                  </NeonCard>
+                ) : null}
+                {extras}
+              </>
+            ) : current.value === 'evolucao' ? (
+              <EvolutionTab api={api} />
+            ) : (
+              <PlayTab {...shared} />
+            )}
+          </View>
+        </CpBandContext.Provider>
       </ScrollView>
       <StickySheetBar
         api={api}
@@ -462,6 +491,15 @@ function Body({
             alert: derived.sp.head === 0,
           },
           { label: 'Sorte', value: `${luck}/${derived.stats.luck}` },
+          ...(penalties.length
+            ? [
+                {
+                  label: 'Ferido',
+                  value: signed(penalties.reduce((total, part) => total + part.value, 0)),
+                  alert: true,
+                },
+              ]
+            : []),
           { label: 'Iniciativa', value: initiative },
           { label: 'Dinheiro', value: `${sheet.money.toLocaleString('pt-BR')}eb` },
         ]}

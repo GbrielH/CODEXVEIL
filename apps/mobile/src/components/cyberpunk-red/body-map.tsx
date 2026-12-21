@@ -6,10 +6,11 @@ import {
   type CpChromeThumb,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Svg, { Circle, G, Line } from 'react-native-svg';
 import { AppText } from '@/components/ui/primitives';
 import { fonts } from '@/lib/theme';
+import { GlitchDoll } from './glitch';
 import { neon } from './ui';
 
 /* Arte própria do Codexveil (as mesmas imagens do site, em `assets/cyberpunk`). */
@@ -40,11 +41,14 @@ const LABEL_HEIGHT = 40;
  */
 export function BodyMap({
   counts,
+  band = 0,
   sides = {},
   selected,
   onSelect,
 }: {
-  counts: Record<CpBodyRegion, number>;
+  counts: Record<CpBodyRegion, { pieces: number; options: number }>;
+  /** Faixa de Humanidade (0 a 6): o corpo falha junto com a mente. */
+  band?: number;
   /** Quantas de cada lado ("1 dir. · 1 esq."), nas regiões que têm dois lados. */
   sides?: Partial<Record<CpBodyRegion, string>>;
   selected: CpBodyRegion | 'all';
@@ -52,7 +56,7 @@ export function BodyMap({
 }) {
   const [width, setWidth] = useState(0);
   const height = width / CP_BODY_LAYOUT.aspect;
-  const regions = CP_BODY_REGIONS.filter((region) => region.id !== 'other' || counts.other);
+  const regions = CP_BODY_REGIONS.filter((region) => region.id !== 'other' || counts.other.pieces);
   const labelWidth = width * (CP_BODY_LAYOUT.imageLeft - 0.01);
   return (
     <View
@@ -79,13 +83,7 @@ export function BodyMap({
               mixBlendMode: 'screen',
             }}
           >
-            <Image
-              source={AVATAR}
-              accessibilityIgnoresInvertColors
-              accessible={false}
-              resizeMode="contain"
-              style={{ width: '100%', height: '100%' }}
-            />
+            <GlitchDoll source={AVATAR} band={band} />
           </View>
           <Svg
             width={width}
@@ -97,7 +95,7 @@ export function BodyMap({
           >
             {regions.map((region) => {
               const spot = CP_BODY_SPOTS[region.id];
-              const count = counts[region.id];
+              const count = counts[region.id].pieces;
               const active = selected === region.id;
               const color = active ? neon.red : count ? neon.cyan : MUTED;
               const edge =
@@ -134,7 +132,7 @@ export function BodyMap({
           </Svg>
           {regions.map((region) => {
             const spot = CP_BODY_SPOTS[region.id];
-            const count = counts[region.id];
+            const { pieces: count, options } = counts[region.id];
             const active = selected === region.id;
             const top = Math.min(
               height - LABEL_HEIGHT,
@@ -146,7 +144,7 @@ export function BodyMap({
                 onPress={() => onSelect(region.id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                accessibilityLabel={`${region.label}: ${count ? `${count} ${count === 1 ? 'peça' : 'peças'}${sides[region.id] ? ` (${sides[region.id]})` : ''}` : 'nada instalado'}`}
+                accessibilityLabel={`${region.label}: ${count ? `${count} ${count === 1 ? 'peça' : 'peças'}${options ? ` com ${options} ${options === 1 ? 'opção' : 'opções'}` : ''}${sides[region.id] ? ` (${sides[region.id]})` : ''}` : 'nada instalado'}`}
                 hitSlop={4}
                 style={({ pressed }) => ({
                   position: 'absolute',
@@ -185,7 +183,7 @@ export function BodyMap({
                   }}
                 >
                   {count
-                    ? (sides[region.id] ?? `${count} ${count === 1 ? 'peça' : 'peças'}`)
+                    ? `${sides[region.id] ?? `${count} ${count === 1 ? 'peça' : 'peças'}`}${options ? ` +${options}` : ''}`
                     : 'vazio'}
                 </AppText>
               </Pressable>

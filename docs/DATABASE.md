@@ -4,6 +4,28 @@
 
 **2026-12-09:** `20261209100000_map_weather.sql` adiciona `session_maps.weather` (`none`, `rain`, `storm`, `snow`, `fog`, `ash`; padrão `none`), com UPDATE de coluna liberado (o RLS de mapas limita ao mestre); aplicada em produção.
 
+## Rodada de 2026-12-21 (tarde)
+
+- `20261222100000_character_secrets.sql`: a Humanidade do Cyberpunk RED (atual, histórico, perda permanente
+  e perda de cada peça) sai de `characters.sheet` para `character_secrets`. O RLS entrega a linha só ao
+  mestre da campanha ou ao mestre dono do NPC; o jogador dono da ficha não lê nada. O gatilho `characters_split_humanity`
+  separa os números ao salvar: o mestre manda os novos com `humanity.full: true`; de qualquer outra pessoa,
+  valem os guardados. A ficha do jogador fica com `masked`, a faixa (`band`) e a Humanidade arredondada para
+  a Empatia que ele já vê. As cópias de segurança passam pelo mesmo corte, e a cópia de antes da migração
+  está em `private.humanity_backup`.
+- `20261222110000_library_folders_videos.sql`:
+  - bloco `speech` (balão) em `session_block_type` e `session_block_branches` (botões de ramificação, só
+    do mestre);
+  - `characters.npc_kind` e `npc_archived_at`, `creatures.archived_at` e `set_character_npc_state`;
+  - `library_folders` (`grupo` ou `pasta`) e `library_entries`, só do mestre, com limite por campanha;
+  - `campaign_videos` (registro; o arquivo mora no R2), `campaign_cutscenes` (uma linha por campanha, no
+    tempo real) e as funções `play_cutscene`, `control_cutscene`, `current_cutscene`,
+    `video_storage_usage`, `list_video_trash` e `clear_video_trash`;
+  - `search_book_entries`: busca do Tomo nos livros que a pessoa pode ler.
+
+Aplicadas em produção depois do dry-run. As 16 fichas de Cyberpunk foram comparadas antes e depois: mesma
+Humanidade em todas.
+
 ## Rodada de 2026-12-21
 
 - `20261221100000_session_block_reveal_order.sql`: `session_blocks.revealed_at`, preenchida pelo banco

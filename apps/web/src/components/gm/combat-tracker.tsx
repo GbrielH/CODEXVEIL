@@ -29,6 +29,7 @@ import {
   type TurnOrderMode,
 } from '@codexveil/domain';
 import { conditionLabel, conditionsLeftAfter, findSystem } from '@codexveil/rpg-systems';
+import type { CpCombatState, CyberpunkStatBlock } from '@codexveil/rpg-systems/cyberpunk-red';
 import { Ordem2Phases } from './ordem2-phases';
 import { dnd5eActions, dnd5eTurnGuides } from '@codexveil/rpg-systems/dnd5e';
 import {
@@ -44,6 +45,8 @@ import {
   Swords,
   X,
 } from 'lucide-react';
+import type { Route } from 'next';
+import Link from 'next/link';
 import { useId, useRef, useState } from 'react';
 import { ColoredName } from '@/components/dice/campaign-colors';
 import { HealthBar } from '@/components/characters/health-bar';
@@ -55,8 +58,11 @@ import { NumberInput } from '@/components/ui/number-input';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { cx } from '@/lib/cx';
+import { characterPath } from '@/lib/routes';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import type { GmTableContext } from './gm-table';
+import { DeathSaveNote, EnemyAttacks, WoundLine } from './wound-line';
+import { characterCombatState, creatureCombatState } from '@/lib/combat-state';
 
 interface RosterEntry extends Combatant {
   source: EncounterCombatant;
@@ -66,6 +72,10 @@ interface RosterEntry extends Combatant {
   armorClass: number | null;
   /** Condições com as rodadas restantes (`null` = até ser removida). */
   conditions: { key: string; label: string; rounds: number | null }[];
+  /** Cyberpunk RED: ferimento, penalidade e movimento pelos PV de agora. */
+  wound: CpCombatState | null;
+  /** Ataques do inimigo básico, para o mestre rolar daqui. */
+  block: CyberpunkStatBlock | null;
 }
 
 const EMPTY_ECONOMY: TurnEconomy = {
@@ -112,6 +122,9 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
     encounter,
     entities,
     party,
+    npcSheets,
+    creatureStats,
+    featured,
     canManage,
     fail,
     reload,
@@ -128,7 +141,7 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
   const isDnd = systemId === 'dnd5e';
 
   const characterTiebreaker = (characterId: string): number => {
-    const character = party.find((entry) => entry.id === characterId);
+    const character = [...party, ...npcSheets].find((entry) => entry.id === characterId);
     if (!character || !system) return 0;
     try {
       return system.initiativeBonus(system.parseSheet(character.sheet));
@@ -142,6 +155,15 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
       if (combatant.sessionEntityId) {
         const entity = entities.find((entry) => entry.id === combatant.sessionEntityId);
         if (!entity) return null;
+        const hp =
+          entity.hpMax === null && entity.hpCurrent === null
+            ? null
+            : { current: entity.hpCurrent, max: entity.hpMax, temp: entity.hpTemp };
+        const state = creatureCombatState(
+          systemId,
+          entity.creatureId ? creatureStats[entity.creatureId] : null,
+          hp,
+        );
         return {
           id: combatant.id,
           name: entity.name,
@@ -151,10 +173,9 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
           sortOrder: combatant.sortOrder,
           source: combatant,
           kind: entity.kind,
-          hp:
-            entity.hpMax === null && entity.hpCurrent === null
-              ? null
-              : { current: entity.hpCurrent, max: entity.hpMax, temp: entity.hpTemp },
+          hp,
+          wound: state?.status ?? null,
+          block: state?.block ?? null,
           armorClass: entity.armorClass,
           conditions: entity.conditions.map((key) => ({
             key,
@@ -163,7 +184,8 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
           })),
         };
       }
-      const character = party.find((entry) => entry.id === combatant.characterId);
+      const npc = npcSheets.find((entry) => entry.id === combatant.characterId);
+      const character = party.find((entry) => entry.id === combatant.characterId) ?? npc;
       if (!character) return null;
       const hp = character.resources.find((resource) => resource.display === 'health');
       return {
@@ -174,7 +196,9 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
         isDefeated: combatant.isDefeated,
         sortOrder: combatant.sortOrder,
         source: combatant,
-        kind: 'character',
+        kind: npc ? npc.npcKind : 'character',
+        wound: characterCombatState(systemId, character),
+        block: null,
         hp: hp ? { current: hp.current, max: hp.max, temp: hp.temp } : null,
         armorClass: null,
         conditions: character.conditions.map((condition) => ({
@@ -317,6 +341,12 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
         ...next,
       });
       await resetEconomy(next.activeCombatantId);
+      const starting = ordered.find((entry) => entry.id === next.activeCombatantId);
+      if (starting?.wound?.deathSave)
+        toast({
+          tone: 'danger',
+          title: `${starting.name} começa o turno com um Teste de Morte.`,
+        });
       if (!ending || !ending.conditions.some((condition) => condition.rounds !== null)) return;
       try {
         const ended = await tickConditions(ending);
@@ -366,6 +396,14 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
     (character) =>
       !encounter?.combatants.some((combatant) => combatant.characterId === character.id),
   );
+  // Fichas completas do mestre: as da sessão primeiro (improviso acontece, então todas aparecem).
+  const missingSheets = npcSheets
+    .filter(
+      (sheet) =>
+        !sheet.archivedAt &&
+        !encounter?.combatants.some((combatant) => combatant.characterId === sheet.id),
+    )
+    .sort((a, b) => Number(featured.includes(b.id)) - Number(featured.includes(a.id)));
   const nextSortOrder = Math.max(0, ...roster.map((entry) => entry.sortOrder)) + 10;
 
   if (!encounter) {
@@ -583,6 +621,7 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
           a vida; você passa o turno quando terminarem.
         </p>
       ) : null}
+      {activeEntry?.wound ? <DeathSaveNote status={activeEntry.wound} /> : null}
 
       <ol className="flex flex-col gap-1.5" aria-label="Ordem dos turnos">
         {ordered.map((entry, index) => {
@@ -592,7 +631,7 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
               key={entry.id}
               aria-current={isTurn ? 'step' : undefined}
               className={cx(
-                'flex items-center gap-3 rounded-md border px-3 py-2 transition-colors',
+                'flex flex-wrap items-center gap-3 rounded-md border px-3 py-2 transition-colors',
                 isTurn ? 'border-parchment-300/70 bg-wine-900/60' : 'border-line bg-raised',
                 entry.isDefeated && 'opacity-55',
               )}
@@ -692,6 +731,18 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
                     className="mt-1"
                   />
                 ) : null}
+                {entry.wound ? <WoundLine status={entry.wound} /> : null}
+                {canManage && isTurn && entry.block && entry.wound ? (
+                  <EnemyAttacks name={entry.name} block={entry.block} status={entry.wound} />
+                ) : null}
+                {isTurn && entry.kind !== 'character' && entry.source.characterId ? (
+                  <Link
+                    href={characterPath(entry.source.characterId) as Route}
+                    className="mt-1 inline-block text-xs text-fg-accent underline underline-offset-4"
+                  >
+                    Abrir a ficha para rolar
+                  </Link>
+                ) : null}
               </div>
               {canManage ? (
                 <div className="flex items-center gap-1">
@@ -754,7 +805,8 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
         })}
       </ol>
 
-      {canManage && (missingEntities.length > 0 || missingCharacters.length > 0) ? (
+      {canManage &&
+      (missingEntities.length > 0 || missingCharacters.length > 0 || missingSheets.length > 0) ? (
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
           <span className="text-xs text-fg-muted">Fora da ordem:</span>
           {missingCharacters.map((character) => (
@@ -801,6 +853,36 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
               {entity.name}
             </Button>
           ))}
+          {missingSheets.length ? (
+            <Select
+              size="sm"
+              aria-label="Pôr um NPC de ficha completa na ordem"
+              value=""
+              disabled={busy}
+              className="min-w-56"
+              onChange={(event) => {
+                const characterId = event.target.value;
+                if (!characterId) return;
+                void run('Não foi possível adicionar', () =>
+                  addCombatants(getSupabaseBrowserClient(), encounter.id, campaignId, [
+                    {
+                      characterId,
+                      initiative: null,
+                      tiebreaker: characterTiebreaker(characterId),
+                      sortOrder: nextSortOrder,
+                    },
+                  ]),
+                );
+              }}
+            >
+              <option value="">Pôr NPC de ficha completa…</option>
+              {missingSheets.map((sheet) => (
+                <option key={sheet.id} value={sheet.id}>
+                  {featured.includes(sheet.id) ? `★ ${sheet.name} (da sessão)` : sheet.name}
+                </option>
+              ))}
+            </Select>
+          ) : null}
         </div>
       ) : null}
 

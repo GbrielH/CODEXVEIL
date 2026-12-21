@@ -77,7 +77,8 @@ const SHOP_CATEGORIES = Object.keys(sdsShopCategoryLabels) as SdsShopCategory[];
 
 export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo | null }) {
   const router = useRouter();
-  const npcCampaignId = useSearchParams().get('npc');
+  const query = useSearchParams();
+  const npcCampaignId = query.get('npc');
   const [name, setName] = useState('');
   const [sheet, setSheet] = useState<SdsSheet>(() => createDefaultSdsSheet());
   const [personalPoints, setPersonalPoints] = useState<4 | 5>(4);
@@ -172,6 +173,7 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
     setError(null);
     const result = await createSomDasSeisCharacterAction({
       npcCampaignId,
+      npcKind: query.get('tipo') === 'inimigo' ? 'monster' : 'npc',
       campaignId: campaign?.id ?? null,
       name,
       sheet: finalSheet,

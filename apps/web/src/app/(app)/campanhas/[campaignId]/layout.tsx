@@ -10,6 +10,7 @@ import { CampaignCover } from '@/components/campaigns/campaign-cover';
 import { TableMoments } from '@/components/campaigns/table-moments';
 import { CampaignColorsProvider } from '@/components/dice/campaign-colors';
 import { CampaignRollEffects } from '@/components/dice/campaign-roll-effects';
+import { CutscenePlayer } from '@/components/videos/cutscene-player';
 import { SectionTabs, type SectionTab } from '@/components/layout/section-tabs';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -47,6 +48,8 @@ export default async function CampaignLayout({
     { href: `${base}/dados` as Route, label: 'Dados' },
     { href: `${base}/biblioteca` as Route, label: 'Biblioteca' },
   ];
+  if (campaign.systemId === 'cyberpunk-red')
+    tabs.push({ href: `${base}/guia` as Route, label: 'Guia rápido' });
   if (!isGm) tabs.push({ href: `${base}/personagem` as Route, label: 'Meu personagem' });
   // WORLD: construção de mundo do Assimilador (Conflitos e Refúgios), só no Assimilação.
   if (isGm && campaign.systemId === 'assimilacao')
@@ -69,6 +72,7 @@ export default async function CampaignLayout({
   return (
     <CampaignColorsProvider campaignId={campaign.id}>
       <CampaignRollEffects campaignId={campaign.id} />
+      <CutscenePlayer campaignId={campaign.id} isGm={isGm} />
       {/* Cyberpunk RED: o tema neon vale em todas as telas da campanha (cores, cartões e letras). */}
       <div
         className={`campaign-theme flex flex-col gap-6${campaign.systemId === 'cyberpunk-red' ? ' cp-theme' : ''}`}

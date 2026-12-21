@@ -186,7 +186,7 @@ export async function startOrdem2MissionAction(campaignId: string, packId: strin
         if (!map) continue;
         const path = await copyBookImage(supabase, pack.bookKey, map.data.image, (file) => campaignMapPath(campaignId, file));
         if (!path) continue;
-        const mapId = await createSessionMap(supabase, { campaignId, sessionId, name: map.name.slice(0, 80) });
+        const mapId = await createSessionMap(supabase, { campaignId, sessionId, name: map.name.slice(0, 80), showGrid: true });
         await updateSessionMap(supabase, mapId, { imagePath: path, showGrid: false });
         // O roteiro só aceita imagens da pasta da sessão (é a que o "Liberar" mostra aos
         // jogadores); a imagem em maps/ só fica visível com o mapa ativo na mesa. Por isso o bloco

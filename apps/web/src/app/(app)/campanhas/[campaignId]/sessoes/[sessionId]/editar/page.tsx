@@ -1,7 +1,9 @@
 import { callsEnabled } from '@/lib/env';
 import {
   getBoard,
-  listBoards,
+  resolveBlockReferences,
+  listBlockBranches,
+  listBoardsWithItems,
   listCampaignHandouts,
   listCampaignCharacters,
   listCampaignNotes,
@@ -20,6 +22,7 @@ import { BoardManager } from '@/components/boards/board-manager';
 import { SessionCoverEditor } from '@/components/sessions/session-cover-editor';
 import { SessionEditor } from '@/components/sessions/session-editor';
 import { EmptyState, ForbiddenState } from '@/components/ui/states';
+import { blockOptions, boardOptions } from '@/lib/branches';
 import { sessionPath } from '@/lib/routes';
 import { loadSessionOrNotFound } from '@/lib/sessions';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -111,9 +114,20 @@ export default async function SessionEditorPage({
   }
 
   if (onBoard) {
-    const boards = await listBoards(supabase, campaign.id, session.id);
+    const [boards, blocks] = await Promise.all([
+      listBoardsWithItems(supabase, session.id),
+      listSessionBlocks(supabase, session.id),
+    ]);
+    // Destinos dos botões de ramificação: os blocos do roteiro e os cartões dos outros quadros.
+    const references = await resolveBlockReferences(supabase, blocks);
     const wanted = typeof query.quadro === 'string' ? query.quadro : null;
     const activeId = boards.find((board) => board.id === wanted)?.id ?? boards[0]?.id ?? null;
+    const branchOptions = [
+      ...blockOptions(blocks, references),
+      ...boards
+        .filter((entry) => entry.id !== activeId)
+        .flatMap((entry) => boardOptions(entry, parseBoardItems(entry.items))),
+    ];
     const board = activeId ? await getBoard(supabase, activeId) : null;
     const items = board ? parseBoardItems(board.items) : [];
     const imagePaths = items.flatMap((item) => (item.type === 'image' ? [item.path] : []));
@@ -146,6 +160,10 @@ export default async function SessionEditorPage({
             key={board.id}
             campaignId={campaign.id}
             boardId={board.id}
+            boardTitle={board.title}
+            sessionId={session.id}
+            branchOptions={branchOptions}
+            focusItem={typeof query.cartao === 'string' ? query.cartao : null}
             initialItems={items}
             initialImageUrls={imageUrls}
             initialVersion={board.version}
@@ -162,13 +180,18 @@ export default async function SessionEditorPage({
     );
   }
 
-  const [blocks, creatures, characters, sessions, notes] = await Promise.all([
+  const [blocks, creatures, characters, sessions, notes, boards] = await Promise.all([
     listSessionBlocks(supabase, session.id),
     listCreatures(supabase, campaign.id),
     listCampaignCharacters(supabase, campaign.id),
     listSessions(supabase, campaign.id),
     listCampaignNotes(supabase, campaign.id),
+    listBoardsWithItems(supabase, session.id),
   ]);
+  const branches = await listBlockBranches(
+    supabase,
+    blocks.map((block) => block.id),
+  );
   const imageUrls = await signedMediaUrls(supabase, [
     ...blocks.map((block) => (block.content?.type === 'image' ? block.content.data.path : null)),
     session.coverPath,
@@ -189,6 +212,8 @@ export default async function SessionEditorPage({
         session={session}
         initialBlocks={blocks}
         initialImageUrls={imageUrls}
+        branches={branches}
+        boardTargets={boards.flatMap((board) => boardOptions(board, parseBoardItems(board.items)))}
         options={{
           creatures: creatures.map((creature) => ({
             id: creature.id,

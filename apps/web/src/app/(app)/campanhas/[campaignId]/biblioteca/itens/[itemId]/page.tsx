@@ -79,7 +79,7 @@ export default async function ItemPage({ params }: Props) {
       </header>
 
       {canManage ? (
-        <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <ItemEditor item={item} />
           <div className="flex flex-col gap-6">
             <GiveItemCard item={item} party={party.map((character) => ({ id: character.id, name: character.name, ownerName: character.ownerName }))} />

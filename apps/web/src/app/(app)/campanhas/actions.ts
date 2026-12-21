@@ -36,6 +36,7 @@ import { requireSessionUser } from '@/lib/auth';
 import { readCampaignRules } from '@/lib/campaign-rules';
 import { siteUrl } from '@/lib/env';
 import { routes } from '@/lib/routes';
+import { sweepVideoTrash } from '@/lib/videos';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const ids = (...values: unknown[]) => values.every((value) => uuidSchema.safeParse(value).success);
@@ -188,6 +189,8 @@ export async function deleteCampaignAction(campaignId: string): Promise<ActionRe
     const supabase = await createSupabaseServerClient();
     await removeCampaignMedia(supabase, campaignId);
     await deleteCampaign(supabase, campaignId);
+    // Os vídeos da campanha saem do R2 junto; se ele não responder, ficam na lista de limpeza.
+    await sweepVideoTrash(supabase).catch(() => undefined);
   } catch (error) {
     return { ok: false, message: failureMessage(error) };
   }

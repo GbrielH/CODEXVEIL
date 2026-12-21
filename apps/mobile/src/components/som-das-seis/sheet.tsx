@@ -38,7 +38,6 @@ import {
   cardLabel,
   confirmCritical,
   createDeck,
-  damageTotal,
   deathRoll,
   defaultRandom,
   defenseItemBreaks,
@@ -54,7 +53,6 @@ import {
   levelUp,
   luckTest,
   mountDerived,
-  parseDamage,
   parseSdsCampaignRules,
   reload,
   resolveAttack,
@@ -86,6 +84,7 @@ import {
 import { sheetTabs, type SheetTab } from '@codexveil/rpg-systems';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image, ScrollView, View } from 'react-native';
+import { DiceProvider, useDice } from '@/components/dice/dice';
 import { Button } from '@/components/ui/button';
 import { CheckRow, Chip, ChipRow } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
@@ -105,6 +104,7 @@ import {
   ReputationCard,
   WeaponsCard,
   useTestSettings,
+  type RollDice,
 } from './parts';
 
 function money(cents: number) {
@@ -136,22 +136,7 @@ type Tab = SheetTab<'som-das-seis'>;
 
 const row = { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 } as const;
 
-/**
- * Ficha de O Som das Seis no app, com as mesmas abas do site (`sheetTabs`): Jogo na frente (PV,
- * testes, ataques), depois Habilidades e Tormento, Sina, Duelo, Montaria e bolsa, Evolução e
- * Personagem (retrato e textos). As rolagens são locais. A Fronteira fica no site.
- */
-export function SomDasSeisMobileSheet({
-  character,
-  sheet: initial,
-  campaignId,
-  canEditPlay,
-  canEditSheet = false,
-  portraitPath = null,
-  portraitUrl = null,
-  onReload,
-  footer,
-}: {
+interface Props {
   character: { id: string; name: string; version: number };
   sheet: SdsSheet;
   campaignId: string | null;
@@ -164,8 +149,40 @@ export function SomDasSeisMobileSheet({
   onReload?: () => void;
   /** Fim da ficha (ex.: excluir personagem, para o dono). */
   footer?: ReactNode;
-}) {
+}
+
+/**
+ * Ficha de O Som das Seis no app, com as mesmas abas do site (`sheetTabs`): Jogo na frente (PV,
+ * testes, ataques), depois Habilidades e Tormento, Sina, Duelo, Montaria e bolsa, Evolução e
+ * Personagem (retrato e textos). Em campanha, cada rolagem sai no mural da mesa, como no site. A
+ * Fronteira fica no site.
+ */
+export function SomDasSeisMobileSheet(props: Props) {
+  return (
+    <DiceProvider
+      campaignId={props.campaignId}
+      characterId={props.character.id}
+      enabled={props.canEditPlay}
+    >
+      <Body {...props} />
+    </DiceProvider>
+  );
+}
+
+function Body({
+  character,
+  sheet: initial,
+  campaignId,
+  canEditPlay,
+  canEditSheet = false,
+  portraitPath = null,
+  portraitUrl = null,
+  onReload,
+  footer,
+}: Props) {
   const toast = useToast();
+  const dice = useDice();
+  const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>('jogo');
   const [sheet, setSheet] = useState(initial);
   const [version, setVersion] = useState(character.version);
@@ -176,8 +193,37 @@ export function SomDasSeisMobileSheet({
   const [last, setLast] = useState<Last | null>(null);
   const [lastTest, setLastTest] = useState<TestSpec | null>(null);
 
+  /** Rola `count`d6 (no mural da mesa, em campanha). Sem resultado, nada muda na ficha. */
+  const rollDice: RollDice = async (label, count = 1) => {
+    if (!dice || busy) return null;
+    setBusy(true);
+    try {
+      const shown = await dice.roll({
+        expression: `${count}d6`,
+        label: `Som das Seis · ${label}`,
+      });
+      const values = shown?.dice.flatMap((group) => [...group.values]) ?? [];
+      return values.length === count ? values : null;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const rollExpression = async (label: string, expression: string): Promise<number | null> => {
+    if (!dice || busy) return null;
+    setBusy(true);
+    try {
+      return (await dice.roll({ expression, label: `Som das Seis · ${label}` }))?.total ?? null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   /** Rola um teste e guarda como foi feito (a Carta de Sina refaz o mesmo). */
-  const runTest = (spec: TestSpec, note = '') => {
+  const runTest = async (spec: TestSpec, note = ''): Promise<boolean> => {
+    const name =
+      spec.kind === 'background' ? sdsBackgroundLabels[spec.key] : sdsAttributeLabels[spec.key];
+    const values = await rollDice(`Teste de ${name}${note}`);
+    if (!values) return false;
     // O aviso aparece na hora, mesmo com o cartão do resultado fora da tela.
     const show = (next: Last) => {
       setLast(next);
@@ -189,7 +235,7 @@ export function SomDasSeisMobileSheet({
     };
     if (spec.kind === 'background') {
       const result = resolveTest({
-        roll: defaultRandom(6),
+        roll: values[0]!,
         bonus: sheet.backgrounds[spec.key] + spec.situation - (sheet.drunk ? 1 : 0),
         target: spec.target,
         forced: spec.forced,
@@ -200,11 +246,7 @@ export function SomDasSeisMobileSheet({
         success: result.success,
       });
     } else {
-      const result = resolveAttributeTest(
-        defaultRandom(6),
-        sheet.attributes[spec.key],
-        spec.situation,
-      );
+      const result = resolveAttributeTest(values[0]!, sheet.attributes[spec.key], spec.situation);
       show({
         title: `${sdsAttributeLabels[spec.key]}${note}`,
         detail: `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra ${result.target}`,
@@ -212,6 +254,7 @@ export function SomDasSeisMobileSheet({
       });
     }
     setLastTest(spec);
+    return true;
   };
   const testLabel = (spec: TestSpec) =>
     spec.kind === 'background'
@@ -269,6 +312,8 @@ export function SomDasSeisMobileSheet({
     canEditPlay,
     canEditSheet,
     characterId: character.id,
+    rollDice,
+    rollExpression,
   };
 
   return (
@@ -323,9 +368,9 @@ export function SomDasSeisMobileSheet({
           {...shared}
           hpMax={derived.hpMax}
           lastTest={lastTest ? { spec: lastTest, label: testLabel(lastTest) } : null}
-          reroll={(index) => {
-            if (!lastTest) return;
-            runTest(lastTest, ' · Carta de Sina');
+          reroll={async (index) => {
+            // A carta só sai da mão se o dado rolou.
+            if (!lastTest || !(await runTest(lastTest, ' · Carta de Sina'))) return;
             void save(spendFate(sheet, index));
             setTab('jogo');
           }}
@@ -362,6 +407,8 @@ interface Shared {
   canEditPlay: boolean;
   canEditSheet: boolean;
   characterId: string;
+  rollDice: RollDice;
+  rollExpression: (label: string, expression: string) => Promise<number | null>;
 }
 
 /** URL assinada (curta) de uma imagem privada da pasta do personagem; refaz quando o caminho muda. */
@@ -392,11 +439,13 @@ function PlayTab({
   last,
   setLast,
   runTest,
+  rollDice,
+  rollExpression,
 }: Shared & {
   hpMax: number;
   last: Last | null;
   setLast: (next: Last | null) => void;
-  runTest: (spec: TestSpec) => void;
+  runTest: (spec: TestSpec) => Promise<boolean>;
 }) {
   const toast = useToast();
   const [settings, setSettings] = useTestSettings(characterId);
@@ -410,15 +459,19 @@ function PlayTab({
   const [far, setFar] = useState(false);
   const [amount, setAmount] = useState('');
   const [pendingCrit, setPendingCrit] = useState<number | null>(null);
+  /** Fórmula de dano do último acerto, à espera do botão "Rolar dano". */
+  const [pendingDamage, setPendingDamage] = useState<string | null>(null);
 
   const testBackground = (key: SdsBackground) => {
     setPendingCrit(null);
-    runTest({ kind: 'background', key, target, forced, situation });
+    setPendingDamage(null);
+    void runTest({ kind: 'background', key, target, forced, situation });
     setForced(false);
   };
   const testAttribute = (key: SdsAttribute) => {
     setPendingCrit(null);
-    runTest({ kind: 'attribute', key, situation });
+    setPendingDamage(null);
+    void runTest({ kind: 'attribute', key, situation });
   };
   const changeSettings = (next: typeof settings, title: string, description?: string) => {
     setSettings(next);
@@ -430,7 +483,7 @@ function PlayTab({
       toast({ tone: 'success', title: `${label}: ${value}`, description: 'Salvo na ficha.' });
   };
 
-  const attack = (weapon: SdsWeaponEntry | null) => {
+  const attack = async (weapon: SdsWeaponEntry | null) => {
     let afterShot = sheet;
     if (weapon) {
       try {
@@ -449,8 +502,10 @@ function PlayTab({
         return;
       }
     }
+    const values = await rollDice(`Ataque${weapon ? ` com ${weapon.name}` : ' desarmado'}`);
+    if (!values) return;
     const result = resolveAttack({
-      roll: defaultRandom(6),
+      roll: values[0]!,
       attackBonus: attackBonus(sheet, weapon, { close }),
       targetDefense: defense,
       cover,
@@ -460,23 +515,25 @@ function PlayTab({
     setSurprised(false);
     setAimed(false);
     let detail = `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra Defesa ${result.defense}`;
-    if (result.hit) {
-      const formula = weaponDamage(sheet, weapon, { far });
-      const parsed = parseDamage(formula);
-      if (parsed) {
-        const values = Array.from({ length: parsed.count }, () => defaultRandom(6));
-        detail += ` · dano ${formula} = ${damageTotal(parsed, values)}`;
-      }
-    }
+    setPendingDamage(result.hit ? weaponDamage(sheet, weapon, { far }) : null);
     if (result.naturalOne) detail += ' · 1 no dado: falha';
     setPendingCrit(result.criticalCandidate || result.fumbleCandidate ? result.roll : null);
     setLast({ title: `Ataque · ${weapon?.name ?? 'Desarmado'}`, detail, success: result.hit });
     if (afterShot !== sheet) void save(afterShot);
   };
 
-  const confirm = () => {
+  const damage = async () => {
+    if (!pendingDamage || !last) return;
+    const total = await rollExpression('Dano', pendingDamage);
+    if (total === null) return;
+    setLast({ ...last, detail: `${last.detail} · dano ${pendingDamage} = ${total}` });
+    setPendingDamage(null);
+  };
+
+  const confirm = async () => {
     if (pendingCrit === null) return;
-    const second = defaultRandom(6);
+    const second = (await rollDice('Confirmação do crítico'))?.[0];
+    if (second === undefined) return;
     const outcome = confirmCritical(pendingCrit, second);
     setPendingCrit(null);
     if (!outcome) {
@@ -487,7 +544,12 @@ function PlayTab({
       });
       return;
     }
-    const table = defaultRandom(6);
+    const table = (
+      await rollDice(
+        outcome === 'critical' ? 'Tabela de acerto crítico' : 'Tabela de falha crítica',
+      )
+    )?.[0];
+    if (table === undefined) return;
     setLast({
       title: outcome === 'critical' ? 'ACERTO CRÍTICO' : 'FALHA CRÍTICA',
       detail: `(${table}) ${pick(outcome === 'critical' ? SDS_CRITICAL_HIT : SDS_CRITICAL_FAIL, table)}`,
@@ -501,19 +563,26 @@ function PlayTab({
       weapons: sheet.weapons.map((entry) => (entry.id === next.id ? next : entry)),
     });
 
-  const finishCombat = () => {
+  const finishCombat = async () => {
     let next = endCombat(sheet);
     const notes: string[] = [];
+    // Um d6 por arma modificada inteira, mais um pelo item de defesa.
+    const modded = sheet.weapons.filter(
+      (entry) => !entry.broken && entry.mods.some((mod) => mod !== 'aparencia'),
+    );
+    const count = modded.length + (sheet.defenseItem ? 1 : 0);
+    const values = count ? await rollDice('Fim do combate: modificações aguentaram?', count) : [];
+    if (!values) return;
     next = {
       ...next,
       weapons: next.weapons.map((entry) => {
-        if (entry.broken || !entry.mods.some((mod) => mod !== 'aparencia')) return entry;
-        if (!weaponBreaks(entry, defaultRandom(6))) return entry;
+        const index = modded.findIndex((item) => item.id === entry.id);
+        if (index < 0 || !weaponBreaks(entry, values[index]!)) return entry;
         notes.push(`${entry.name} quebrou (conserto $500).`);
         return { ...entry, broken: true };
       }),
     };
-    if (sheet.defenseItem && defenseItemBreaks(sheet.defenseItem, defaultRandom(6))) {
+    if (sheet.defenseItem && defenseItemBreaks(sheet.defenseItem, values.at(-1)!)) {
       notes.push(`O item de defesa +${sheet.defenseItem} quebrou.`);
       next = { ...next, defenseItem: 0 };
     }
@@ -525,8 +594,10 @@ function PlayTab({
     });
   };
 
-  const rest = (place: 'mato' | 'cama') => {
-    const heal = restHealing(sheet, place, defaultRandom(6));
+  const rest = async (place: 'mato' | 'cama') => {
+    const value = (await rollDice(place === 'mato' ? 'Descanso no mato' : 'Descanso na cama'))?.[0];
+    if (value === undefined) return;
+    const heal = restHealing(sheet, place, value);
     const hp = Math.min(hpMax, sheet.hp + heal);
     void save({ ...sheet, hp, dying: hp <= 0 });
     toast({ tone: 'success', title: `Recuperou ${heal} PV` });
@@ -601,8 +672,9 @@ function PlayTab({
                 label="Rolar a morte"
                 compact
                 disabled={!canEditPlay}
-                onPress={() => {
-                  const value = defaultRandom(6);
+                onPress={async () => {
+                  const value = (await rollDice('À beira da morte'))?.[0];
+                  if (value === undefined) return;
                   const outcome = deathRoll(value);
                   toast({
                     tone: outcome.survives ? 'success' : 'danger',
@@ -634,14 +706,14 @@ function PlayTab({
             compact
             variant="secondary"
             disabled={!canEditPlay}
-            onPress={() => rest('mato')}
+            onPress={() => void rest('mato')}
           />
           <Button
             label="Descansar na cama (1d6+2)"
             compact
             variant="secondary"
             disabled={!canEditPlay}
-            onPress={() => rest('cama')}
+            onPress={() => void rest('cama')}
           />
         </View>
       </Card>
@@ -706,7 +778,7 @@ function PlayTab({
               variant="secondary"
               label={`${weapon.name} · ${weaponDamage(sheet, weapon, { far })}${weapon.broken ? ' (quebrada)' : ''}`}
               disabled={!canEditPlay || weapon.broken}
-              onPress={() => attack(weapon)}
+              onPress={() => void attack(weapon)}
             />
             <AppText variant="small">{bonusLine(weapon)}</AppText>
             {weapon.ammo !== null ? (
@@ -729,14 +801,14 @@ function PlayTab({
           variant="ghost"
           label={`Desarmado · ${weaponDamage(sheet, null)}`}
           disabled={!canEditPlay}
-          onPress={() => attack(null)}
+          onPress={() => void attack(null)}
         />
         <AppText variant="small">{bonusLine(null)}</AppText>
         <Button
           variant="secondary"
           label="Fim do combate"
           disabled={!canEditPlay}
-          onPress={finishCombat}
+          onPress={() => void finishCombat()}
         />
         <AppText variant="small">
           Fim do combate renova os usos por combate e rola a quebra das armas modificadas.
@@ -756,8 +828,11 @@ function PlayTab({
             <Button
               label={pendingCrit === 6 ? 'Confirmar o crítico' : 'Confirmar a falha crítica'}
               compact
-              onPress={confirm}
+              onPress={() => void confirm()}
             />
+          ) : null}
+          {pendingDamage ? (
+            <Button label={`Rolar dano (${pendingDamage})`} compact onPress={() => void damage()} />
           ) : null}
         </Card>
       ) : null}
@@ -808,9 +883,11 @@ function PlayTab({
           compact
           variant="secondary"
           disabled={!canEditPlay}
-          onPress={() => {
-            const value = defaultRandom(6);
+          onPress={async () => {
+            const value = (await rollDice('Teste de Sorte'))?.[0];
+            if (value === undefined) return;
             setPendingCrit(null);
+            setPendingDamage(null);
             setLast({
               title: `Teste de Sorte: ${luckTest(value) ? 'SIM' : 'NÃO'}`,
               detail: `1d6 ${value}. Par é SIM, ímpar é NÃO.`,
@@ -882,7 +959,7 @@ function PlayTab({
         ))}
       </Card>
 
-      <DefenseCard {...part} />
+      <DefenseCard {...part} rollDice={rollDice} />
       <WeaponsCard {...part} />
     </>
   );
@@ -897,10 +974,11 @@ function FateTab({
   hpMax,
   lastTest,
   reroll,
+  rollDice,
 }: Shared & {
   hpMax: number;
   lastTest: { spec: TestSpec; label: string } | null;
-  reroll: (index: number) => void;
+  reroll: (index: number) => Promise<void>;
 }) {
   const toast = useToast();
   return (
@@ -925,15 +1003,17 @@ function FateTab({
               compact
               variant="secondary"
               disabled={!canEditPlay || !lastTest}
-              onPress={() => reroll(index)}
+              onPress={() => void reroll(index)}
             />
             <Button
               label="Reduzir 1d6 do meu dano"
               compact
               variant="secondary"
               disabled={!canEditPlay}
-              onPress={() => {
-                const result = fateReduceDamage(sheet, index, defaultRandom(6), hpMax);
+              onPress={async () => {
+                const value = (await rollDice('Carta de Sina: reduzir dano'))?.[0];
+                if (value === undefined) return;
+                const result = fateReduceDamage(sheet, index, value, hpMax);
                 void save(result.sheet);
                 toast({
                   tone: 'success',
@@ -947,8 +1027,11 @@ function FateTab({
               compact
               variant="ghost"
               disabled={!canEditPlay}
-              onPress={() => {
-                const value = defaultRandom(6);
+              onPress={async () => {
+                const value = (
+                  await rollDice('Carta de Sina: reduzir dano de uma companheira')
+                )?.[0];
+                if (value === undefined) return;
                 void save(spendFate(sheet, index));
                 toast({
                   tone: 'info',
@@ -990,6 +1073,7 @@ function GrowthTab({
   save,
   tryAction,
   canEditPlay,
+  rollDice,
   xpPerLevel,
   extra,
 }: Shared & { xpPerLevel: number; extra: readonly string[] }) {
@@ -1049,13 +1133,12 @@ function GrowthTab({
                 variant="secondary"
                 label={`+1 ${sdsAttributeLabels[key]}`}
                 disabled={!canEditPlay}
-                onPress={() =>
-                  tryAction(() =>
-                    key === 'fisico'
-                      ? spendAttributePoint(sheet, key, hpRollFromD6(defaultRandom(6)))
-                      : spendAttributePoint(sheet, key),
-                  )
-                }
+                onPress={async () => {
+                  if (key !== 'fisico') return tryAction(() => spendAttributePoint(sheet, key));
+                  const value = (await rollDice('PV do novo ponto de Físico (1d6+2)'))?.[0];
+                  if (value !== undefined)
+                    tryAction(() => spendAttributePoint(sheet, key, hpRollFromD6(value)));
+                }}
               />
             ))}
           </View>
@@ -1276,7 +1359,15 @@ function DuelTab({ sheet, save, canEditPlay }: Shared) {
 
 // ------------------------------------------------------------------------- Montaria e bolsa
 
-function MountTab({ sheet, save, tryAction, canEditPlay, canEditSheet, characterId }: Shared) {
+function MountTab({
+  sheet,
+  save,
+  tryAction,
+  canEditPlay,
+  canEditSheet,
+  characterId,
+  rollDice,
+}: Shared) {
   const toast = useToast();
   const mount = sheet.mount;
   const mountImage = useSignedImage(mount.imagePath);
@@ -1432,7 +1523,10 @@ function MountTab({ sheet, save, tryAction, canEditPlay, canEditSheet, character
             label={mount.lifeRolls.length ? 'Rolar a vida de novo' : 'Rolar a vida'}
             compact
             disabled={!canEditPlay || mount.vigor === 0}
-            onPress={() => void save(rollMountLife(sheet))}
+            onPress={async () => {
+              const values = await rollDice('Vida da montaria (1d6+6 por Vigor)', mount.vigor);
+              if (values) void save(rollMountLife(sheet, () => values.shift()!));
+            }}
           />
           <Button
             label="Não tenho mais montaria"

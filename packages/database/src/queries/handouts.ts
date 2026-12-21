@@ -3,7 +3,7 @@
  * sessão. O RLS decide quem lê (mestres sempre; jogadores só o que foi revelado para eles).
  */
 import type { CodexveilClient } from '../client';
-import { AppError } from '@codexveil/domain';
+import { AppError, SPEECH_COLORS, type SpeechColor } from '@codexveil/domain';
 import { toAppError } from '../errors';
 import { CAMPAIGN_MEDIA_BUCKET } from './storage';
 import type { Tables } from '../types.gen';
@@ -18,6 +18,8 @@ export interface CampaignHandout {
   imagePath: string | null;
   audience: HandoutAudience;
   characterIds: string[];
+  /** Fala de NPC: desenhada como balão (o título é quem fala). `null` nas demais. */
+  speechColor: SpeechColor | null;
   isRevealed: boolean;
   revealedAt: string | null;
   createdAt: string;
@@ -30,13 +32,15 @@ export interface HandoutFields {
   audience: HandoutAudience;
   characterIds: string[];
   isRevealed: boolean;
+  /** Só na criação a partir de uma fala do quadro. */
+  speechColor?: SpeechColor | null;
 }
 
-const COLUMNS = 'id, campaign_id, title, body, image_path, audience, character_ids, is_revealed, revealed_at, created_at, updated_at' as const;
+const COLUMNS = 'id, campaign_id, title, body, image_path, audience, character_ids, speech_color, is_revealed, revealed_at, created_at, updated_at' as const;
 
 type Row = Pick<
   Tables<'campaign_handouts'>,
-  'id' | 'campaign_id' | 'title' | 'body' | 'image_path' | 'audience' | 'character_ids' | 'is_revealed' | 'revealed_at' | 'created_at' | 'updated_at'
+  'id' | 'campaign_id' | 'title' | 'body' | 'image_path' | 'audience' | 'character_ids' | 'speech_color' | 'is_revealed' | 'revealed_at' | 'created_at' | 'updated_at'
 >;
 
 function toHandout(row: Row): CampaignHandout {
@@ -48,6 +52,7 @@ function toHandout(row: Row): CampaignHandout {
     imagePath: row.image_path,
     audience: row.audience === 'characters' ? 'characters' : 'all',
     characterIds: row.character_ids,
+    speechColor: SPEECH_COLORS.find((color) => color === row.speech_color) ?? null,
     isRevealed: row.is_revealed,
     revealedAt: row.revealed_at,
     createdAt: row.created_at,
@@ -74,6 +79,7 @@ function payload(fields: HandoutFields) {
     audience: fields.audience,
     character_ids: fields.audience === 'characters' ? fields.characterIds : [],
     is_revealed: fields.isRevealed,
+    ...(fields.speechColor === undefined ? {} : { speech_color: fields.speechColor }),
   };
 }
 
@@ -130,7 +136,13 @@ export async function setCampaignHandoutImage(client: CodexveilClient, handoutId
 export async function releaseBoardItem(
   client: CodexveilClient,
   campaignId: string,
-  item: { handoutId?: string | undefined; title: string; body: string; imagePath?: string | null | undefined },
+  item: {
+    handoutId?: string | undefined;
+    title: string;
+    body: string;
+    speechColor?: SpeechColor | null | undefined;
+    imagePath?: string | null | undefined;
+  },
 ): Promise<string> {
   if (item.handoutId) {
     try {
@@ -146,6 +158,7 @@ export async function releaseBoardItem(
     audience: 'all',
     characterIds: [],
     isRevealed: false,
+    speechColor: item.speechColor ?? null,
   });
   try {
     if (item.imagePath) {

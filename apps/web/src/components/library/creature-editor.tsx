@@ -363,11 +363,14 @@ function GmDataCard({
   const router = useRouter();
   const { toast } = useToast();
   const id = useId();
-  const [draft, setDraft, clearDraft, draftRestored] = useDraftState(`criatura:${creatureId}:mestre`, {
-    notes: gm.notes,
-    secrets: gm.secrets,
-    stats: statBlock,
-  });
+  const [draft, setDraft, clearDraft, draftRestored] = useDraftState(
+    `criatura:${creatureId}:mestre`,
+    {
+      notes: gm.notes,
+      secrets: gm.secrets,
+      stats: statBlock,
+    },
+  );
   const { notes, secrets, stats } = draft;
   const setNotes = (next: string) => setDraft((current) => ({ ...current, notes: next }));
   const setSecrets = (next: string) => setDraft((current) => ({ ...current, secrets: next }));
@@ -428,7 +431,7 @@ function GmDataCard({
           void save();
         }}
       >
-{draftRestored ? (
+        {draftRestored ? (
           <Alert tone="info">
             Recuperamos o que você tinha preenchido e ainda não salvou. Confira e salve.
           </Alert>

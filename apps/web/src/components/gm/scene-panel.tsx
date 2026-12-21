@@ -24,6 +24,8 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { ConditionApplier, ConditionChip } from './condition-applier';
 import type { GmTableContext, LibraryOption } from './gm-table';
 import { HpQuickAdjust } from './hp-quick-adjust';
+import { WoundLine } from './wound-line';
+import { creatureCombatState } from '@/lib/combat-state';
 
 function formatBonus(value: number): string {
   return value < 0 ? `−${Math.abs(value)}` : `+${value}`;
@@ -142,93 +144,101 @@ export function ScenePanel({
         </p>
       ) : (
         <ul className="flex flex-col divide-y divide-line">
-          {entities.map((entity) => (
-            <li key={entity.id} className="flex flex-col gap-2 py-3">
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 text-fg-brand">
-                  {entity.kind === 'npc' ? (
-                    <UserRound className="h-5 w-5" aria-hidden="true" />
-                  ) : (
-                    <Skull className="h-5 w-5" aria-hidden="true" />
-                  )}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-2">
-                    <span className="truncate font-medium text-fg">{entity.name}</span>
-                    <Badge tone="neutral">{creatureKindLabels[entity.kind]}</Badge>
-                  </p>
-                  <p className="flex flex-wrap gap-3 text-xs text-fg-muted">
-                    {entity.armorClass !== null ? (
+          {entities.map((entity) => {
+            const wound = creatureCombatState(
+              systemId,
+              entity.creatureId ? context.creatureStats[entity.creatureId] : null,
+              { current: entity.hpCurrent, max: entity.hpMax },
+            );
+            return (
+              <li key={entity.id} className="flex flex-col gap-2 py-3">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 text-fg-brand">
+                    {entity.kind === 'npc' ? (
+                      <UserRound className="h-5 w-5" aria-hidden="true" />
+                    ) : (
+                      <Skull className="h-5 w-5" aria-hidden="true" />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className="truncate font-medium text-fg">{entity.name}</span>
+                      <Badge tone="neutral">{creatureKindLabels[entity.kind]}</Badge>
+                    </p>
+                    <p className="flex flex-wrap gap-3 text-xs text-fg-muted">
+                      {entity.armorClass !== null ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Shield className="h-3 w-3" aria-hidden="true" /> CA {entity.armorClass}
+                        </span>
+                      ) : null}
                       <span className="inline-flex items-center gap-1">
-                        <Shield className="h-3 w-3" aria-hidden="true" /> CA {entity.armorClass}
+                        <Zap className="h-3 w-3" aria-hidden="true" /> Iniciativa{' '}
+                        {formatBonus(entity.initiativeBonus)}
                       </span>
+                    </p>
+                    {entity.hpMax !== null || entity.hpCurrent !== null ? (
+                      <HealthBar
+                        current={entity.hpCurrent}
+                        max={entity.hpMax}
+                        temp={entity.hpTemp}
+                        className="mt-1.5"
+                      />
                     ) : null}
-                    <span className="inline-flex items-center gap-1">
-                      <Zap className="h-3 w-3" aria-hidden="true" /> Iniciativa{' '}
-                      {formatBonus(entity.initiativeBonus)}
-                    </span>
-                  </p>
-                  {entity.hpMax !== null || entity.hpCurrent !== null ? (
-                    <HealthBar
-                      current={entity.hpCurrent}
-                      max={entity.hpMax}
-                      temp={entity.hpTemp}
-                      className="mt-1.5"
+                    {wound ? <WoundLine status={wound.status} /> : null}
+                  </div>
+                  {canManage ? (
+                    <div className="flex flex-col items-end gap-1">
+                      <HpQuickAdjust
+                        label={entity.name}
+                        onApply={(operation, amount) => void adjustHp(entity, operation, amount)}
+                      />
+                      <ConfirmDialog
+                        trigger={(open) => (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={open}
+                            icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                          >
+                            Remover
+                          </Button>
+                        )}
+                        title={`Remover ${entity.name} da cena?`}
+                        description="A instância sai da cena e do combate. O registro da biblioteca não é afetado."
+                        confirmLabel="Remover"
+                        onConfirm={() => remove(entity)}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 pl-8">
+                  {entity.conditions.map((key) => (
+                    <ConditionChip
+                      key={key}
+                      systemId={systemId}
+                      conditionKey={key}
+                      label={conditionLabel(systemId, key)}
+                      rounds={entity.conditionRounds[key] ?? null}
+                      onRemove={canManage ? () => void removeCondition(entity, key) : undefined}
+                      removeLabel={`Remover ${conditionLabel(systemId, key)} de ${entity.name}`}
+                    />
+                  ))}
+                  {canManage && entity.conditions.length < 20 && conditions.length > 0 ? (
+                    <ConditionApplier
+                      systemId={systemId}
+                      targetName={entity.name}
+                      appliedKeys={entity.conditions}
+                      allowLevels={false}
+                      onApply={(key, rounds) => addCondition(entity, key, rounds)}
                     />
                   ) : null}
                 </div>
-                {canManage ? (
-                  <div className="flex flex-col items-end gap-1">
-                    <HpQuickAdjust
-                      label={entity.name}
-                      onApply={(operation, amount) => void adjustHp(entity, operation, amount)}
-                    />
-                    <ConfirmDialog
-                      trigger={(open) => (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={open}
-                          icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-                        >
-                          Remover
-                        </Button>
-                      )}
-                      title={`Remover ${entity.name} da cena?`}
-                      description="A instância sai da cena e do combate. O registro da biblioteca não é afetado."
-                      confirmLabel="Remover"
-                      onConfirm={() => remove(entity)}
-                    />
-                  </div>
+                {entity.notes ? (
+                  <p className="pl-8 text-xs text-fg-secondary">{entity.notes}</p>
                 ) : null}
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 pl-8">
-                {entity.conditions.map((key) => (
-                  <ConditionChip
-                    key={key}
-                    systemId={systemId}
-                    conditionKey={key}
-                    label={conditionLabel(systemId, key)}
-                    rounds={entity.conditionRounds[key] ?? null}
-                    onRemove={canManage ? () => void removeCondition(entity, key) : undefined}
-                    removeLabel={`Remover ${conditionLabel(systemId, key)} de ${entity.name}`}
-                  />
-                ))}
-                {canManage && entity.conditions.length < 20 && conditions.length > 0 ? (
-                  <ConditionApplier
-                    systemId={systemId}
-                    targetName={entity.name}
-                    appliedKeys={entity.conditions}
-                    allowLevels={false}
-                    onApply={(key, rounds) => addCondition(entity, key, rounds)}
-                  />
-                ) : null}
-              </div>
-              {entity.notes ? (
-                <p className="pl-8 text-xs text-fg-secondary">{entity.notes}</p>
-              ) : null}
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
       <AddEntityModal
@@ -379,13 +389,14 @@ function AddEntityModal({
             ) : null}
             <SelectField
               id={`${id}-creature`}
-              label="Registro"
+              label="Registro (★ = desta sessão)"
               value={creatureId}
               onChange={(event) => setCreatureId(event.target.value)}
             >
               <option value="">Escolha…</option>
               {library.map((creature) => (
                 <option key={creature.id} value={creature.id}>
+                  {creature.featured ? '★ ' : ''}
                   {creature.name} ({creature.kind === 'npc' ? 'NPC' : 'monstro'}
                   {creature.hitPoints !== null ? ` · ${creature.hitPoints} PV` : ''})
                 </option>

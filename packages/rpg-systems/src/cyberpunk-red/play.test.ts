@@ -124,7 +124,11 @@ describe('ataques', () => {
   });
 
   it('usa a DV do alcance, a penalidade e a munição', () => {
-    const plan = planAttack(sheet, book, gun!, { mode: 'normal', meters: 5, penalty: 2 });
+    const plan = planAttack(sheet, book, gun!, {
+      mode: 'normal',
+      meters: 5,
+      penalties: [{ label: 'Gravemente ferido', value: -2 }],
+    });
     expect(plan).toMatchObject({ bonus: 8, target: 13, shots: 1, blocked: null });
     expect(planAttack(sheet, book, gun!, { mode: 'normal', meters: 10 }).blocked).toMatch(
       'alcance',

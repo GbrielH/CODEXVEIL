@@ -25,7 +25,13 @@ export {
   summarizeSheet,
   type SystemId,
 } from './registry';
-export { characterSpeedMeters, speedTextMeters } from './speed';
+export {
+  blockSpeedMeters,
+  characterSpeedMeters,
+  speedTextMeters,
+  tokenSpeedMeters,
+  type HealthNow,
+} from './speed';
 export {
   characterAttributeBonuses,
   characterSkillBonuses,

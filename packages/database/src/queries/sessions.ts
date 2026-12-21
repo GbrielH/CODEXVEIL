@@ -8,6 +8,9 @@
 import {
   AppError,
   BLOCK_SCHEMA_VERSION,
+  mentionedIds,
+  parseBranchButtons,
+  type BranchButton,
   type SessionBlockContent,
   type SharedVisibility,
 } from '@codexveil/domain';
@@ -613,4 +616,82 @@ export async function listSessionsReferencingCreature(
     });
   }
   return [...seen.values()].sort((a, b) => a.number - b.number);
+}
+
+// ---------------------------------------------------------------------------
+// Ramificações (só o mestre lê) e elenco citado
+// ---------------------------------------------------------------------------
+
+/** Botões de ramificação de cada bloco do roteiro, por id do bloco. */
+export async function listBlockBranches(
+  client: CodexveilClient,
+  blockIds: readonly string[],
+): Promise<Record<string, BranchButton[]>> {
+  if (blockIds.length === 0) return {};
+  const { data, error } = await client
+    .from('session_block_branches')
+    .select('block_id, buttons')
+    .in('block_id', [...blockIds]);
+  if (error) throw toAppError(error);
+  return Object.fromEntries(data.map((row) => [row.block_id, parseBranchButtons(row.buttons)]));
+}
+
+/** Grava os botões do bloco (lista vazia apaga). */
+export async function saveBlockBranches(
+  client: CodexveilClient,
+  campaignId: string,
+  blockId: string,
+  buttons: readonly BranchButton[],
+): Promise<void> {
+  const { error } = buttons.length
+    ? await client.from('session_block_branches').upsert(
+        {
+          block_id: blockId,
+          campaign_id: campaignId,
+          buttons: buttons as unknown as Json,
+        },
+        { onConflict: 'block_id' },
+      )
+    : await client.from('session_block_branches').delete().eq('block_id', blockId);
+  if (error) throw toAppError(error);
+}
+
+/** Todo texto que um JSON de bloco ou quadro guarda. */
+function textsIn(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap(textsIn);
+  if (value && typeof value === 'object')
+    return Object.entries(value).flatMap(([key, entry]) =>
+      key === 'path' || key === 'id' || key === 'target' ? [] : textsIn(entry),
+    );
+  return [];
+}
+
+/**
+ * Quem o roteiro e os quadros da sessão citam (pelo nome ou por referência): entra no elenco da
+ * sessão junto com quem o mestre anexou à mão (`session_cast`).
+ */
+export async function listSessionMentions(
+  client: CodexveilClient,
+  sessionId: string,
+  names: readonly { id: string; name: string }[],
+): Promise<string[]> {
+  if (names.length === 0) return [];
+  const [blocks, boards] = await Promise.all([
+    client.from('session_blocks').select('data').eq('session_id', sessionId),
+    client.from('campaign_boards').select('items').eq('session_id', sessionId),
+  ]);
+  if (blocks.error) throw toAppError(blocks.error);
+  if (boards.error) throw toAppError(boards.error);
+  const texts = [
+    ...blocks.data.map((row) => row.data),
+    ...boards.data.map((row) => row.items),
+  ].flatMap(textsIn);
+  const cited = new Set(texts);
+  return [
+    ...new Set([
+      ...names.filter((entry) => cited.has(entry.id)).map((entry) => entry.id),
+      ...mentionedIds(texts, names),
+    ]),
+  ];
 }

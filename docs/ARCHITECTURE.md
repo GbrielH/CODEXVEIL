@@ -16,6 +16,22 @@
   rota `POST /personagens` chamam o mesmo código: mesma validação, mesmos livros exigidos.
 - **OpenAPI:** não gerado nesta versão; [`API.md`](API.md) e a tabela de rotas são a referência.
 
+## Cutscene sincronizada (2026-12-21)
+
+- **Arquivo fora do Supabase:** o vídeo vai do navegador ao Cloudflare R2 (`lib/r2.ts` assina S3 SigV4 sem
+  SDK). O site nunca recebe os bytes. Imagens e livros continuam no Supabase.
+- **Relógio do banco:** `campaign_cutscenes` guarda estado, posição e instante. O aviso chega pelo tempo
+  real; cada tela pede a posição a `/api/cutscene`, que a calcula com a hora do banco, e anda pelo próprio
+  cronômetro. Diferença maior que 0,6 s é corrigida; pausado, todos param no mesmo quadro.
+- **App:** o mesmo vídeo HTML5 numa WebView (`cutscene-frame.tsx`). Um tocador nativo mudaria o
+  `fingerprint` e tiraria o OTA dos aparelhos atuais.
+- **Hora do servidor no site:** `lib/server-clock.ts` mede a diferença entre o aparelho e o servidor; as
+  rolagens usam isso para saber o que é novo.
+- **Ferimento num lugar só:** `cyberpunk-red/combat-state.ts` devolve as parcelas com nome e o deslocamento;
+  ficha, ataques, mapa e painel do mestre leem dali, no site e no app.
+- **Efeito do cromo:** `cyberpunk-red/effects.ts` diz o que cada uma das 96 peças faz (sempre ligada, botão,
+  arma, espaço ou visual). Peça nova sem entrada ali faz o teste falhar.
+
 ## Momentos da mesa no app (2026-12-11)
 
 - Os avisos do jogador no app ("Sua vez!", capítulo, troca de cena, revelação, personagem caído e PV

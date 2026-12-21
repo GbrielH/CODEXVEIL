@@ -1,5 +1,6 @@
 import { callsEnabled } from '@/lib/env';
 import {
+  listBlockBranches,
   listSessionBlocks,
   resolveBlockReferences,
   sessionStatusLabels,
@@ -11,6 +12,7 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { CreatureSheet } from '@/components/library/creature-sheet';
 import { BlockRenderer } from '@/components/sessions/block-renderer';
+import { BranchButtons } from '@/components/sessions/branch-buttons';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Divider } from '@/components/ui/divider';
@@ -48,6 +50,12 @@ export default async function SessionReaderPage({
   ]);
   const isGm = campaign.role === 'gm';
   const canManage = isGm && campaign.status === 'active';
+  const branches: Awaited<ReturnType<typeof listBlockBranches>> = isGm
+    ? await listBlockBranches(
+        supabase,
+        blocks.map((block) => block.id),
+      )
+    : {};
   const moments = callsEnabled()
     ? await loadSessionHighlights(supabase, campaign.id, session.id, isGm)
     : null;
@@ -127,7 +135,8 @@ export default async function SessionReaderPage({
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
           <Divider label="Roteiro" />
           {blocks.map((block) => {
-            const rendered = (
+            const buttons = branches[block.id] ?? [];
+            const drawn = (
               <BlockRenderer
                 key={block.id}
                 block={block}
@@ -136,6 +145,14 @@ export default async function SessionReaderPage({
                 imageUrls={imageUrls}
                 showVisibility={isGm}
               />
+            );
+            const rendered = buttons.length ? (
+              <div key={block.id} className="flex flex-col gap-2">
+                {drawn}
+                <BranchButtons campaignId={campaign.id} sessionId={session.id} buttons={buttons} />
+              </div>
+            ) : (
+              drawn
             );
             // Mestre: onde o roteiro cita um inimigo ou NPC, a ficha completa vem logo abaixo.
             const creatureId =

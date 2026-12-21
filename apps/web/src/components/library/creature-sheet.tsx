@@ -40,7 +40,11 @@ export async function CreatureSheet({
     case 'ordem2': {
       const parsed = parse(parseOrdem2StatBlock);
       return parsed ? (
-        <Ordem2CreatureView name={creature.name} stats={parsed} setting={parseOrdem2CampaignRules(campaign.characterRules).setting} />
+        <Ordem2CreatureView
+          name={creature.name}
+          stats={parsed}
+          setting={parseOrdem2CampaignRules(campaign.characterRules).setting}
+        />
       ) : null;
     }
     case 'cyberpunk-red': {

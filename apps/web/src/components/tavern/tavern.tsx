@@ -18,6 +18,7 @@ import {
 import { ArrowLeft, Beer, Paperclip, ScrollText, Send, Trash2, Users, X } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { TomoAvatar } from '@/components/brand/tomo-avatar';
 import { TomoChat } from '@/components/layout/assistant-card';
 import { IMAGE_EXTENSIONS } from '@codexveil/validation';
 import { prepareImage } from '@/lib/images';
@@ -592,13 +593,7 @@ function TavernPanel({
                   : 'border-line bg-card/60 text-fg-secondary hover:bg-hover hover:text-fg',
               )}
             >
-              <Image
-                src="/mestre/icone.webp"
-                alt=""
-                width={40}
-                height={40}
-                className="h-10 w-10 shrink-0 rounded-md"
-              />
+              <TomoAvatar size={44} />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium">Falar com o Tomo</span>
                 <span className="block truncate text-xs text-fg-muted">
@@ -676,13 +671,7 @@ function TavernPanel({
                   title="Põe @tomo na sua mensagem. Ele responde aqui, para todos desta conversa."
                   className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-wine-400/50 bg-wine-950/50 px-2 text-xs text-fg hover:bg-wine-900"
                 >
-                  <Image
-                    src="/mestre/icone.webp"
-                    alt=""
-                    width={20}
-                    height={20}
-                    className="h-5 w-5 rounded"
-                  />
+                  <TomoAvatar size={26} />
                   Chamar o Tomo
                 </button>
               ) : null}
@@ -733,13 +722,7 @@ function TavernPanel({
                         className={cx('group flex gap-2', mine && 'flex-row-reverse')}
                       >
                         {message.fromTomo ? (
-                          <Image
-                            src="/mestre/icone.webp"
-                            alt=""
-                            width={32}
-                            height={32}
-                            className="h-8 w-8 shrink-0 rounded-full bg-sunken"
-                          />
+                          <TomoAvatar size={36} />
                         ) : (
                           <Avatar name={message.senderName} icon={message.senderIcon} size="sm" />
                         )}
@@ -817,13 +800,7 @@ function TavernPanel({
                       className="flex items-center gap-1.5 rounded-lg border border-wine-400/50 bg-wine-950/80 px-2 py-1 text-sm text-fg shadow-lg hover:bg-wine-900"
                     >
                       {name === 'Tomo' ? (
-                        <Image
-                          src="/mestre/icone.webp"
-                          alt=""
-                          width={20}
-                          height={20}
-                          className="h-5 w-5 rounded"
-                        />
+                        <TomoAvatar size={26} />
                       ) : (
                         <span className="text-fg-accent">@</span>
                       )}
@@ -1074,13 +1051,7 @@ function TavernWelcome({
       </div>
       <div className="rounded-lg border border-wine-400/40 bg-wine-950/40 p-3">
         <div className="flex items-center gap-3">
-          <Image
-            src="/mestre/icone.webp"
-            alt=""
-            width={48}
-            height={48}
-            className="h-12 w-12 shrink-0 rounded-md"
-          />
+          <TomoAvatar size={56} />
           <div className="min-w-0 flex-1">
             <h4 className="font-semibold text-fg">Tomo, o assistente</h4>
             <p className="text-sm text-fg-secondary">

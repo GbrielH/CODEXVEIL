@@ -1,3 +1,5 @@
+import { parseBranchButtons, type BranchButton, type SpeechColor } from '@codexveil/domain';
+
 /** Blocos do quadro livre. O banco guarda a lista como JSON; aqui ela é conferida ao abrir. */
 
 // As chaves ficam como estão (já gravadas nos quadros); as classes usam a paleta do Codexveil.
@@ -22,6 +24,8 @@ interface BoxBase {
   h: number;
   /** Revelação criada ao liberar este bloco aos jogadores (botão direito → Liberar). */
   handoutId?: string;
+  /** Botões que levam o mestre a outro cartão ("aceitaram" → R3). Não liberam nada. */
+  buttons?: BranchButton[];
 }
 export interface NoteItem extends BoxBase {
   type: 'note';
@@ -32,6 +36,13 @@ export interface TextItem extends BoxBase {
   type: 'text';
   text: string;
   size: 'sm' | 'md' | 'lg';
+}
+/** Fala de NPC, desenhada como balão: não se confunde com anotação do mestre. */
+export interface SpeechItem extends BoxBase {
+  type: 'speech';
+  color: SpeechColor;
+  speaker: string;
+  text: string;
 }
 export interface FrameItem extends BoxBase {
   type: 'frame';
@@ -49,7 +60,7 @@ export interface ArrowItem {
   from: string;
   to: string;
 }
-export type BoxItem = NoteItem | TextItem | FrameItem | ImageItem;
+export type BoxItem = NoteItem | TextItem | SpeechItem | FrameItem | ImageItem;
 export type BoardItem = BoxItem | ArrowItem;
 
 export const MIN_SIZE = 60;
@@ -70,6 +81,7 @@ export function parseBoardItems(raw: unknown): BoardItem[] {
     const value = entry as Record<string, unknown>;
     const id = str(value.id, 64);
     if (!id) continue;
+    const buttons = parseBranchButtons(value.buttons);
     const box = {
       id,
       x: num(value.x, 0),
@@ -77,8 +89,11 @@ export function parseBoardItems(raw: unknown): BoardItem[] {
       w: Math.max(MIN_SIZE, num(value.w, 200)),
       h: Math.max(MIN_SIZE, num(value.h, 140)),
       ...(typeof value.handoutId === 'string' && UUID.test(value.handoutId) ? { handoutId: value.handoutId } : {}),
+      ...(buttons.length ? { buttons } : {}),
     };
     if (value.type === 'note') items.push({ ...box, type: 'note', color: color(value.color), text: str(value.text) });
+    else if (value.type === 'speech')
+      items.push({ ...box, type: 'speech', color: color(value.color), speaker: str(value.speaker, 120), text: str(value.text) });
     else if (value.type === 'text')
       items.push({ ...box, type: 'text', text: str(value.text), size: value.size === 'sm' || value.size === 'lg' ? value.size : 'md' });
     else if (value.type === 'frame') items.push({ ...box, type: 'frame', color: color(value.color), title: str(value.title, 120) });
@@ -103,13 +118,23 @@ export function edgePoint(box: BoxBase, toward: { x: number; y: number }) {
   return { x: cx + dx * scale, y: cy + dy * scale };
 }
 
+/** Como o mestre reconhece o cartão numa lista (destino dos botões de ramificação). */
+export function boardItemLabel(item: BoxItem): string {
+  if (item.type === 'frame') return `Moldura: ${item.title || 'sem título'}`;
+  if (item.type === 'image') return 'Imagem';
+  if (item.type === 'speech')
+    return `Fala de ${item.speaker || 'NPC'}: ${item.text || 'sem texto'}`;
+  const line = item.text.split('\n').find((entry) => entry.trim());
+  return line ?? (item.type === 'note' ? 'Nota vazia' : 'Texto vazio');
+}
+
 export const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
 /**
  * Título e texto da Revelação criada ao liberar um bloco do quadro: nota e texto viram o próprio
  * texto (a primeira linha é o título); imagem leva o título da moldura em que está, se houver.
  */
-export function boardReleaseFields(item: BoxItem, items: readonly BoardItem[]): { title: string; body: string } {
+export function boardReleaseFields(item: BoxItem, items: readonly BoardItem[]): { title: string; body: string; speechColor?: SpeechColor } {
   const clip = (value: string) => {
     const line = value.split('\n').find((entry) => entry.trim())?.trim() ?? '';
     return line.length > 120 ? `${line.slice(0, 117)}…` : line;
@@ -118,6 +143,12 @@ export function boardReleaseFields(item: BoxItem, items: readonly BoardItem[]): 
     const title = clip(item.text) || 'Anotação do mestre';
     return { title, body: item.text.trim() };
   }
+  if (item.type === 'speech')
+    return {
+      title: item.speaker.trim() || 'Alguém fala',
+      body: item.text.trim(),
+      speechColor: item.color,
+    };
   if (item.type === 'frame') return { title: clip(item.title) || 'Moldura', body: '' };
   const cx = item.x + item.w / 2;
   const cy = item.y + item.h / 2;

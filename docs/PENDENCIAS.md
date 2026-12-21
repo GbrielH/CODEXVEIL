@@ -1,33 +1,58 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-21 (tarde) — Cutscene, Biblioteca, NPC completo, cromo e ferimento
+
+As 43 entregas do prompt estão em `PROGRESS.md`. Em aberto:
+
+- [ ] **Conferir na produção:** envio de vídeo do navegador para o R2 (depende do CORS do bucket, ver
+      [`DEPLOY.md`](DEPLOY.md)), Call com duas pessoas e transcrição lida pela chave do mestre. As chaves
+      desses três serviços só existem na Vercel de produção; Preview e Development estão sem as do R2.
+- [ ] **Ícone do app no Android** (símbolo novo e monocromático): só no próximo APK, porque mexer nele
+      muda o `fingerprint` e o OTA deixaria de chegar aos aparelhos atuais. Plano: trocar os arquivos em
+      `apps/mobile/assets`, somar `android.adaptiveIcon.monochromeImage` em `app.config.ts`, gerar o APK
+      pelo EAS e pedir a instalação a quem usa o app.
+- [ ] **Correções do Expo SDK 57 com parte nativa** (`expo`, `expo-router`, `expo-updates`, `expo-sqlite` e
+      outras que o `expo install --check` lista): também mudam o `fingerprint`. Entram junto com o APK do
+      ícone. Nenhum aviso de segurança depende delas.
+- [ ] **Android de verdade:** cutscene, balão, Guia rápido e troca de token no app foram conferidos por
+      código, testes e pacote Hermes, sem aparelho.
+- [ ] **Autoplay com som** varia por navegador: o aviso "Tocar para ligar o som" foi testado no Chrome;
+      Safari e Firefox não.
+- [ ] **Ferimento automático** só no Cyberpunk RED, o sistema do prompt. Os outros seguem com as próprias
+      condições.
+- [ ] **NPC acima dos limites** com assistente próprio só no Cyberpunk RED. Nos outros, o NPC completo
+      nasce pelo assistente normal e o mestre ajusta a ficha.
+- [ ] Nome de peça digitado sem acento no livro importado ("Arma a Distancia Embutida") aparece como no
+      arquivo; corrigir é uma errata do livro.
+
 ## 2026-12-21 — Sessão, Call, API completa, visual e outros sistemas
 
 O que ficou em aberto nesta rodada (o que foi feito está em `PROGRESS.md`):
 
-- [ ] **Gabriel confirma:** a chave de um jogador não mostra mais a Humanidade do próprio personagem
+- [x] (Resolvido na tarde de 2026-12-21.) **Gabriel confirma:** a chave de um jogador não mostra mais a Humanidade do próprio personagem
       (recomendação da Moon). Para voltar atrás, é `hideFromPlayers` em
       `apps/web/src/lib/api/character-view.ts`.
-- [ ] **Clicar na tela** (não há navegador nem Android neste ambiente): botão direito no Quadro e na
+- [x] (Resolvido na tarde de 2026-12-21.) **Clicar na tela** (não há navegador nem Android neste ambiente): botão direito no Quadro e na
       Sessão, zoom do Quadro e do mapa, borracha do mapa, tela cheia, crítico com três abas abertas,
       card fixo rolando, colapso da barra lateral, auras, Taverna, anéis do Tomo, pendência que rola
       até a etapa.
 - [ ] **Voz na Call:** ouvir os efeitos com um microfone de verdade e um segundo participante. Aqui
       não há dispositivo de áudio: só o código e os testes de unidade foram conferidos. Também não foi
       aberta a página da Call com a conta de jogador (o controle só é montado para o mestre).
-- [ ] **Ícone do app no Android:** o símbolo novo já está no site e dentro do app; o ícone na tela
+- [ ] (Plano na seção acima.) **Ícone do app no Android:** o símbolo novo já está no site e dentro do app; o ícone na tela
       inicial do celular é nativo e só muda no próximo APK (mexer nele agora mudaria o `fingerprint` e
       a atualização pelo ar deixaria de chegar aos aparelhos atuais). Falta também o ícone monocromático.
-- [ ] **Humanidade nos dados da página:** a ficha aberta pelo próprio jogador no site e no app não
+- [x] (Resolvido na tarde de 2026-12-21.) **Humanidade nos dados da página:** a ficha aberta pelo próprio jogador no site e no app não
       mostra o número, mas ele vai junto nos dados que a tela carrega (a ficha salva o documento
       inteiro). Quem abrir as ferramentas do navegador acha. Esconder de verdade pede guardar a
       Humanidade fora da ficha do jogador, com migração própria.
-- [ ] **Dependências:** `pnpm audit --prod` ainda lista 42 avisos (1 crítico, 14 altos) em pacotes
+- [x] (Resolvido na tarde de 2026-12-21.) **Dependências:** `pnpm audit --prod` ainda lista 42 avisos (1 crítico, 14 altos) em pacotes
       indiretos: cross-spawn, node-forge, ws, zod, glob, minimatch, semver, css-what,
       decode-uri-component, terser e uuid. A maior parte vem das ferramentas do Expo (usadas para
       montar o app, não dentro dele). Rodada própria: subir o Expo e conferir um a um.
-- [ ] **D&D 5e, introdução por etapa** no assistente: não coube. Cada campo já tem ajuda; falta uma
+- [x] (Resolvido na tarde de 2026-12-21.) **D&D 5e, introdução por etapa** no assistente: não coube. Cada campo já tem ajuda; falta uma
       frase no topo de cada etapa dizendo o que se decide ali.
-- [ ] **Som das Seis no app:** as rolagens da ficha seguem locais (não vão ao mural), como antes; o
+- [x] (Resolvido na tarde de 2026-12-21.) **Som das Seis no app:** as rolagens da ficha seguem locais (não vão ao mural), como antes; o
       token para o mapa se troca pelo site.
 - [ ] Transcrição pela API: conferidos ao vivo "sem transcrição" e a recusa ao jogador; ler falas de
       uma call real pela chave não foi testado ao vivo (não há call gravada numa conta de teste).

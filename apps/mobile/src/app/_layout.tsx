@@ -17,6 +17,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApkCheck } from '@/components/apk-check';
 import { UpdateCheck } from '@/components/update-check';
+import { CutsceneHost } from '@/components/campaign/cutscene';
 import { TableMomentsHost } from '@/components/campaign/table-moments';
 import { BookUpdater } from '@/components/book-updater';
 import { PushBridge } from '@/components/push-bridge';
@@ -69,6 +70,7 @@ function RootNavigator() {
           <Stack.Screen name="(app)/campanha/[id]/anotacoes" options={{ title: 'Anotações' }} />
           <Stack.Screen name="(app)/campanha/[id]/revelacoes" options={{ title: 'Revelações' }} />
           <Stack.Screen name="(app)/campanha/[id]/mapa" options={{ title: 'Mapa' }} />
+          <Stack.Screen name="(app)/campanha/[id]/guia" options={{ title: 'Guia rápido' }} />
           <Stack.Screen
             name="(app)/campanha/nova"
             options={{ title: 'Nova campanha', presentation: 'modal' }}
@@ -92,6 +94,7 @@ function RootNavigator() {
       <ApkCheck />
       <UpdateCheck />
       {signedIn && userId ? <TableMomentsHost userId={userId} /> : null}
+      {signedIn && userId ? <CutsceneHost userId={userId} /> : null}
       {signedIn && userId ? <BookUpdater userId={userId} /> : null}
       {signedIn && userId ? <TavernFloating userId={userId} /> : null}
       {signedIn && userId && callsEnabled ? <CallInviteListener userId={userId} /> : null}

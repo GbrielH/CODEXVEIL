@@ -78,7 +78,8 @@ export function AssimilacaoCreationWizard({
 }) {
   const router = useRouter();
   // Ficha completa de NPC aberta pela biblioteca (`?npc=<campanha>`): nasce como NPC dela.
-  const npcCampaignId = useSearchParams().get('npc');
+  const query = useSearchParams();
+  const npcCampaignId = query.get('npc');
   const startingDetermination = campaign?.rules.startingDetermination ?? 9;
   const experience = campaign?.rules.startingExperience ?? CREATION.experience;
   const [step, setStep] = useState(0);
@@ -122,6 +123,7 @@ export function AssimilacaoCreationWizard({
     setError(null);
     const result = await createAssimilacaoCharacterAction({
       npcCampaignId,
+      npcKind: query.get('tipo') === 'inimigo' ? 'monster' : 'npc',
       campaignId: campaign?.id ?? null,
       name,
       sheet: finalSheet,

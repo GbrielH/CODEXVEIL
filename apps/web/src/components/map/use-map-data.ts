@@ -1,7 +1,7 @@
 'use client';
 
 import { getActiveMap, getCampaignTurn, getSessionMap, listMapTokens, signedMediaUrls, tokenImagePaths, tokenSpeedSources, type CampaignTurn, type MapToken, type SessionMap } from '@codexveil/database';
-import { characterSpeedMeters, speedTextMeters } from '@codexveil/rpg-systems';
+import { tokenSpeedMeters } from '@codexveil/rpg-systems';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
@@ -27,6 +27,15 @@ export interface MapData {
 
 const emptyMapData = (): MapData => ({ map: null, tokens: [], imageUrl: null, tokenImages: {}, layerUrls: {}, tokenSpeeds: {}, inCombat: false, turn: null });
 
+/** Quanto cada token pode andar agora (no Cyberpunk, já com lesões e ferimento). */
+async function loadSpeeds(sessionId: string | null, tokens: MapToken[]): Promise<Record<string, number>> {
+  type SpeedSources = Awaited<ReturnType<typeof tokenSpeedSources>>;
+  const sources = await tokenSpeedSources(getSupabaseBrowserClient(), tokens, sessionId).catch(
+    (): SpeedSources => ({ characters: {}, creatures: {}, scene: [] }),
+  );
+  return tokenSpeedMeters(tokens, sources);
+}
+
 async function load(campaignId: string, mapId: MapSelector): Promise<MapData> {
   const client = getSupabaseBrowserClient();
   if (!mapId) return emptyMapData();
@@ -38,19 +47,7 @@ async function load(campaignId: string, mapId: MapSelector): Promise<MapData> {
   const urls = await signedMediaUrls(client, [map.imagePath, ...map.images.map((layer) => layer.path), ...Object.values(paths)]);
   const tokenImages = Object.fromEntries(Object.entries(paths).flatMap(([id, path]) => (urls[path] ? [[id, urls[path]]] : [])));
   const layerUrls = Object.fromEntries(map.images.flatMap((layer) => (urls[layer.path] ? [[layer.path, urls[layer.path]!]] : [])));
-  type SpeedSources = Awaited<ReturnType<typeof tokenSpeedSources>>;
-  const sources = await tokenSpeedSources(client, tokens).catch((): SpeedSources => ({ characters: {}, creatures: {} }));
-  const tokenSpeeds: Record<string, number> = {};
-  for (const token of tokens) {
-    const character = token.characterId ? sources.characters[token.characterId] : undefined;
-    const creature = token.creatureId ? sources.creatures[token.creatureId] : undefined;
-    const speed = character
-      ? characterSpeedMeters(character.systemId, character.sheet)
-      : creature && typeof creature === 'object' && !Array.isArray(creature) && typeof creature.speed === 'string'
-        ? speedTextMeters(creature.speed)
-        : null;
-    if (speed) tokenSpeeds[token.id] = speed;
-  }
+  const tokenSpeeds = await loadSpeeds(map.sessionId, tokens);
   return { map, tokens, imageUrl: map.imagePath ? (urls[map.imagePath] ?? null) : null, tokenImages, layerUrls, tokenSpeeds, inCombat, turn };
 }
 
@@ -126,6 +123,28 @@ export function useMapData(campaignId: string, mapId: MapSelector) {
       { table: 'campaign_turns', filter: `campaign_id=eq.${campaignId}` },
     ],
     reload,
+  );
+
+  // PV e lesões mudam o quanto cada um anda: só o limite é relido, sem recarregar o mapa.
+  const current = useRef(data);
+  useEffect(() => {
+    current.current = data;
+  }, [data]);
+  useRealtimeRefresh(
+    `grade-deslocamento:${campaignId}`,
+    [
+      { table: 'character_resources' },
+      { table: 'characters', filter: `campaign_id=eq.${campaignId}` },
+      { table: 'session_entities', filter: `campaign_id=eq.${campaignId}` },
+    ],
+    () => {
+      const { map, tokens } = current.current;
+      if (!map) return;
+      void loadSpeeds(map.sessionId, tokens).then((tokenSpeeds) =>
+        setData((value) => (value.map?.id === map.id ? { ...value, tokenSpeeds } : value)),
+      );
+    },
+    data.inCombat,
   );
 
   // Jogadores: quando o mestre esconde o mapa, o banco deixa de enviar a linha (RLS) e o tempo

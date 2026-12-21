@@ -13,7 +13,15 @@ import {
  * Bloco de estatísticas de D&D 5e. O mestre vê tudo; com `only`, os jogadores veem só as partes
  * que o mestre liberou (chaves do bloco).
  */
-export function StatBlockView({ name, statBlock, only }: { name: string; statBlock: Dnd5eStatBlock; only?: ReadonlySet<string> }) {
+export function StatBlockView({
+  name,
+  statBlock,
+  only,
+}: {
+  name: string;
+  statBlock: Dnd5eStatBlock;
+  only?: ReadonlySet<string>;
+}) {
   const show = (key: string) => !only || only.has(key);
   const proficiency = proficiencyBonusForChallenge(statBlock.challengeRating);
   const xp = experienceForChallenge(statBlock.challengeRating);
@@ -58,22 +66,22 @@ export function StatBlockView({ name, statBlock, only }: { name: string; statBlo
       <hr className="my-2 border-wine-700/40" />
       <dl className="grid gap-1 text-sm">
         {show('armorClass') ? (
-        <div>
-          <dt className="inline font-semibold">CA </dt>
-          <dd className="inline">
-            {statBlock.armorClass}
-            {statBlock.armorNote ? ` (${statBlock.armorNote})` : ''}
-          </dd>
-        </div>
+          <div>
+            <dt className="inline font-semibold">CA </dt>
+            <dd className="inline">
+              {statBlock.armorClass}
+              {statBlock.armorNote ? ` (${statBlock.armorNote})` : ''}
+            </dd>
+          </div>
         ) : null}
         {show('hitPoints') ? (
-        <div>
-          <dt className="inline font-semibold">PV </dt>
-          <dd className="inline">
-            {statBlock.hitPoints}
-            {statBlock.hitPointFormula ? ` (${statBlock.hitPointFormula})` : ''}
-          </dd>
-        </div>
+          <div>
+            <dt className="inline font-semibold">PV </dt>
+            <dd className="inline">
+              {statBlock.hitPoints}
+              {statBlock.hitPointFormula ? ` (${statBlock.hitPointFormula})` : ''}
+            </dd>
+          </div>
         ) : null}
         {statBlock.speed && show('speed') ? (
           <div>
@@ -83,20 +91,20 @@ export function StatBlockView({ name, statBlock, only }: { name: string; statBlo
         ) : null}
       </dl>
       {show('abilities') ? (
-      <>
-      <hr className="my-2 border-wine-700/40" />
-      <dl className="grid grid-cols-6 gap-1 text-center text-sm">
-        {ABILITIES.map((ability) => (
-          <div key={ability}>
-            <dt className="font-semibold">{abilityLabels[ability].abbreviation}</dt>
-            <dd className="tabular">
-              {statBlock.abilities[ability]} (
-              {formatModifier(abilityModifier(statBlock.abilities[ability]))})
-            </dd>
-          </div>
-        ))}
-      </dl>
-      </>
+        <>
+          <hr className="my-2 border-wine-700/40" />
+          <dl className="grid grid-cols-6 gap-1 text-center text-sm">
+            {ABILITIES.map((ability) => (
+              <div key={ability}>
+                <dt className="font-semibold">{abilityLabels[ability].abbreviation}</dt>
+                <dd className="tabular">
+                  {statBlock.abilities[ability]} (
+                  {formatModifier(abilityModifier(statBlock.abilities[ability]))})
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </>
       ) : null}
       <hr className="my-2 border-wine-700/40" />
       <dl className="grid gap-1 text-sm">
@@ -109,14 +117,14 @@ export function StatBlockView({ name, statBlock, only }: { name: string; statBlo
             </div>
           ))}
         {show('challengeRating') ? (
-        <div>
-          <dt className="inline font-semibold">Nível de desafio </dt>
-          <dd className="inline">
-            {statBlock.challengeRating}
-            {xp !== null ? ` (${xp.toLocaleString('pt-BR')} XP)` : ''}
-            {proficiency !== null ? ` · proficiência +${proficiency}` : ''}
-          </dd>
-        </div>
+          <div>
+            <dt className="inline font-semibold">Nível de desafio </dt>
+            <dd className="inline">
+              {statBlock.challengeRating}
+              {xp !== null ? ` (${xp.toLocaleString('pt-BR')} XP)` : ''}
+              {proficiency !== null ? ` · proficiência +${proficiency}` : ''}
+            </dd>
+          </div>
         ) : null}
       </dl>
       {sections

@@ -8,6 +8,7 @@ import {
   createDnd5eDraft,
   describeDnd5eCampaignRules,
   dnd5eDraftSchema,
+  dnd5eStepIntros,
   dnd5eStepLabels,
   draftClass,
   draftSubclass,
@@ -160,7 +161,8 @@ export function Dnd5eCreationWizard({
 }: WizardProps) {
   const router = useRouter();
   // Ficha completa de NPC aberta pela biblioteca (`?npc=<campanha>`): nasce como NPC dela.
-  const npcCampaignId = useSearchParams().get('npc');
+  const query = useSearchParams();
+  const npcCampaignId = query.get('npc');
   const [campaignId, setCampaignId] = useState(defaultCampaignId);
   const campaign = campaigns.find((entry) => entry.id === campaignId);
   const context = useMemo(() => contextFor(campaign), [campaign]);
@@ -345,6 +347,7 @@ export function Dnd5eCreationWizard({
         campaignId: campaignId || null,
         draft,
         npcCampaignId: npcCampaignId,
+        npcKind: query.get('tipo') === 'inimigo' ? 'monster' : 'npc',
         answers: answersFor(questions, answerValues),
       });
       if (result.ok) {
@@ -468,9 +471,12 @@ export function Dnd5eCreationWizard({
 
       <div className="grid gap-6 lg:grid-cols-[1fr_17rem]">
         <section aria-labelledby="passo-atual" className="flex min-w-0 flex-col gap-5">
-          <h2 id="passo-atual" className="text-xl">
-            {dnd5eStepLabels[step]}
-          </h2>
+          <div className="flex flex-col gap-1">
+            <h2 id="passo-atual" className="text-xl">
+              {dnd5eStepLabels[step]}
+            </h2>
+            <p className="max-w-2xl text-sm text-fg-secondary">{dnd5eStepIntros[step]}</p>
+          </div>
 
           {step === 'start' ? (
             <div className="flex flex-col gap-5">

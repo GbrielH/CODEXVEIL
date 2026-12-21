@@ -11,7 +11,7 @@ import type { CodexveilClient } from '@codexveil/database';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { failureMessage } from '@/lib/actions';
-import { keepAsNpc, npcCampaignIdFrom } from '@/lib/npc-creation';
+import { keepAsNpc, npcCampaignIdFrom, npcKindFrom, npcCreationCampaign } from '@/lib/npc-creation';
 import { routes } from '@/lib/routes';
 
 const inputSchema = z.object({
@@ -39,7 +39,16 @@ export async function createOrdem2Character(
       message: sheetErrorMessage(cause, 'A ficha do agente tem dados inválidos.'),
     };
   }
-  const pending = ordem2CreationIssues(sheet, { vitalsConfirmed: parsed.data.vitalsConfirmed });
+  // NPC do mestre: a ficha vale como veio, sem os limites de personagem inicial.
+  const npc = await npcCreationCampaign(supabase, user.id, input, 'ordem2').catch(
+    (error: unknown) => ({
+      message: failureMessage(error),
+    }),
+  );
+  if ('message' in npc) return { ok: false, message: npc.message };
+  const pending = npc.campaign
+    ? []
+    : ordem2CreationIssues(sheet, { vitalsConfirmed: parsed.data.vitalsConfirmed });
   if (pending.length) return { ok: false, message: `Ainda há pendências: ${pending[0]}` };
   if (parsed.data.campaignId) {
     const campaign = await getCampaign(supabase, parsed.data.campaignId, user.id);
@@ -74,7 +83,12 @@ export async function createOrdem2Character(
       resources: ordem2DefaultResources(sheet),
       ...(base.data.campaignId ? { answers: parsed.data.answers } : {}),
     });
-    const npcFailure = await keepAsNpc(supabase, characterId, npcCampaignIdFrom(input));
+    const npcFailure = await keepAsNpc(
+      supabase,
+      characterId,
+      npcCampaignIdFrom(input),
+      npcKindFrom(input),
+    );
     if (npcFailure) return npcFailure;
     revalidatePath(routes.characters);
     if (base.data.campaignId) revalidatePath(`/campanhas/${base.data.campaignId}`, 'layout');

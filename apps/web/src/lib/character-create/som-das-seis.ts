@@ -10,7 +10,7 @@ import type { CodexveilClient } from '@codexveil/database';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { failureMessage } from '@/lib/actions';
-import { keepAsNpc, npcCampaignIdFrom } from '@/lib/npc-creation';
+import { keepAsNpc, npcCampaignIdFrom, npcKindFrom, npcCreationCampaign } from '@/lib/npc-creation';
 import { routes } from '@/lib/routes';
 
 const inputSchema = z.object({
@@ -55,7 +55,14 @@ export async function createSomDasSeisCharacter(
     )
       return { ok: false, message: 'Responda a todas as perguntas da Juíza.' };
   }
-  const pending = creationIssues(sheet, { backgroundPoints });
+  // NPC do mestre: a ficha vale como veio, sem os limites de personagem inicial.
+  const npc = await npcCreationCampaign(supabase, user.id, input, 'som-das-seis').catch(
+    (error: unknown) => ({
+      message: failureMessage(error),
+    }),
+  );
+  if ('message' in npc) return { ok: false, message: npc.message };
+  const pending = npc.campaign ? [] : creationIssues(sheet, { backgroundPoints });
   if (pending.length) return { ok: false, message: `Ainda há pendências: ${pending[0]}` };
   const base = characterCreateSchema.safeParse({
     name: parsed.data.name,
@@ -71,7 +78,12 @@ export async function createSomDasSeisCharacter(
       resources: sdsDefaultResources(sheet),
       ...(base.data.campaignId ? { answers: parsed.data.answers } : {}),
     });
-    const npcFailure = await keepAsNpc(supabase, characterId, npcCampaignIdFrom(input));
+    const npcFailure = await keepAsNpc(
+      supabase,
+      characterId,
+      npcCampaignIdFrom(input),
+      npcKindFrom(input),
+    );
     if (npcFailure) return npcFailure;
     revalidatePath(routes.characters);
     if (base.data.campaignId) revalidatePath(`/campanhas/${base.data.campaignId}`, 'layout');

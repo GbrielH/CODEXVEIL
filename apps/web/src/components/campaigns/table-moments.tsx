@@ -11,6 +11,7 @@ import { BookOpen, HeartCrack, MapPinned, ScrollText, Swords } from 'lucide-reac
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SpeechBalloon } from '@/components/ui/speech-balloon';
 import { campaignPath } from '@/lib/routes';
 import { isHpCritical, startedChapter, type Chapter } from '@/lib/table-moments';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
@@ -284,7 +285,9 @@ function MomentView({
         <p className="flex items-center gap-2 text-xs tracking-wider text-fg-muted uppercase">
           <ScrollText className="h-4 w-4" aria-hidden="true" /> O mestre revelou
         </p>
-        <h2 className="font-display text-2xl text-fg">{moment.handout.title}</h2>
+        {moment.handout.speechColor ? null : (
+          <h2 className="font-display text-2xl text-fg">{moment.handout.title}</h2>
+        )}
         {moment.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- URL assinada e temporária.
           <img
@@ -293,7 +296,13 @@ function MomentView({
             className="max-h-[45vh] w-full rounded-md border border-line object-contain"
           />
         ) : null}
-        {moment.handout.body ? (
+        {moment.handout.speechColor ? (
+          <SpeechBalloon speaker={moment.handout.title} color={moment.handout.speechColor}>
+            <p className="font-serif text-lg leading-relaxed whitespace-pre-wrap">
+              {moment.handout.body}
+            </p>
+          </SpeechBalloon>
+        ) : moment.handout.body ? (
           <p className="line-clamp-6 text-sm whitespace-pre-wrap text-fg-secondary">
             {moment.handout.body}
           </p>

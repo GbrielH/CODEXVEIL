@@ -1,12 +1,17 @@
 'use client';
 
 import {
+  CP_CHROME_EFFECTS,
   CP_ITEM_TERMS,
+  CP_MEDICAL_HELP,
+  CP_MEDICAL_SEAL,
   buildCpCatalog,
+  canBeMedical,
   catalogKindLabel,
   chromeImagePath,
   chromePurchaseCheck,
   catalogGroupHelp,
+  detailForHost,
   purchaseDetail,
   searchCatalog,
   suggestedDetail,
@@ -38,10 +43,18 @@ export function CyberpunkCatalog({
   sheet,
   gm = false,
   sections,
+  filter,
+  host,
+  hideTerms = false,
 }: {
   /** Passos guiados da loja (a criação usa `CP_SHOP_SECTIONS`): botões por seção, em ordem. */
   sections?: readonly { title: string; groups: readonly string[] }[];
   book: CpBook;
+  /** Só estes itens aparecem (loja de cromo, opções de uma peça…). Use uma função estável. */
+  filter?: (item: CpCatalogItem) => boolean;
+  /** `id` da peça instalada: a compra entra num espaço dela, no lado dela. */
+  host?: string;
+  hideTerms?: boolean;
   /** Ficha (ou prévia da criação): barra cromo duplicado, sem base ou sem espaço antes de gastar. */
   sheet?: CyberpunkSheet | null;
   /** Mestre: pode instalar mesmo com o personagem em cyberpsicose (com aviso). */
@@ -60,14 +73,19 @@ export function CyberpunkCatalog({
 }) {
   const id = useId();
   const catalog = useMemo(
-    () => buildCpCatalog(book).filter((item) => !skip.includes(item.group)),
-    [book, skip],
+    () =>
+      buildCpCatalog(book).filter(
+        (item) => !skip.includes(item.group) && (!filter || filter(item)),
+      ),
+    [book, skip, filter],
   );
   const groups = useMemo(
     () => [...new Map(catalog.map((item) => [item.group, item.groupLabel]))],
     [catalog],
   );
-  const [group, setGroup] = useState(sections?.[0]?.groups[0] ?? 'weapon');
+  const [chosenGroup, setGroup] = useState(sections?.[0]?.groups[0] ?? 'weapon');
+  const group = groups.some(([key]) => key === chosenGroup) ? chosenGroup : (groups[0]?.[0] ?? '');
+  const [medical, setMedical] = useState<Record<string, boolean>>({});
   const pick = (value: string) => {
     setGroup(value);
     setQuery('');
@@ -79,11 +97,13 @@ export function CyberpunkCatalog({
   const search = query.trim();
   const found = search
     ? searchCatalog(catalog, search)
-    : catalog.filter((item) => item.group === group);
-  const groupHelp = search ? '' : catalogGroupHelp(group);
+    : host
+      ? catalog
+      : catalog.filter((item) => item.group === group);
+  const groupHelp = search || host ? '' : catalogGroupHelp(group);
   return (
     <div className="flex flex-col gap-3">
-      <details className="text-xs text-fg-muted">
+      <details className="text-xs text-fg-muted" hidden={hideTerms}>
         <summary className="cursor-pointer">Termos dos itens (SMG, CH, slots…)</summary>
         <ul className="mt-1 list-disc pl-4">
           {CP_ITEM_TERMS.map((term) => (
@@ -116,7 +136,7 @@ export function CyberpunkCatalog({
         </nav>
       ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
-        {sections ? null : (
+        {sections || host ? null : (
           <SelectField
             id={`${id}-group`}
             label="Grupo"
@@ -147,22 +167,33 @@ export function CyberpunkCatalog({
       <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
         {found.slice(0, shown).map((item) => {
           const itemId = `${item.kind}:${item.key}`;
-          const need = purchaseDetail(book, item);
-          const detail = details[itemId] ?? (need ? suggestedDetail(sheet, book, item) : undefined);
+          const all = purchaseDetail(book, item);
+          // Comprada por um espaço: o lado já é o da peça.
+          const fixed = host && sheet ? detailForHost(sheet, book, host, item.key) : undefined;
+          const need = fixed ? null : all;
+          const detail =
+            fixed ?? details[itemId] ?? (need ? suggestedDetail(sheet, book, item) : undefined);
+          const asMedical = item.kind === 'cp_cyberware' && Boolean(medical[item.key]);
+          const extra = {
+            ...(host ? { host } : {}),
+            ...(asMedical ? { grade: 'medica' as const } : {}),
+          };
           const money = limit === undefined ? Infinity : limit + (item.fashion ? fashionLimit : 0);
           const check =
             sheet && item.kind === 'cp_cyberware'
-              ? chromePurchaseCheck(sheet, book, { key: item.key, detail }, { gm })
+              ? chromePurchaseCheck(
+                  sheet,
+                  book,
+                  { key: item.key, ...(detail ? { detail } : {}), ...extra },
+                  { gm },
+                )
               : null;
           const pairCost = item.kind === 'cp_cyberware' && detail === 'par' ? 2 : 1;
-          const tooExpensive = item.cost * pairCost > money;
-          const facts = [
-            item.facts,
-            item.skill && `usa ${item.skill}`,
-            showHumanity && item.humanity,
-          ]
-            .filter(Boolean)
-            .join(' · ');
+          const tooExpensive = !asMedical && item.cost * pairCost > money;
+          const costsMind =
+            item.kind === 'cp_cyberware' &&
+            Boolean(book.cyberware.find((entry) => entry.key === item.key)?.data.humanity);
+          const facts = [item.facts, item.skill && `usa ${item.skill}`].filter(Boolean).join(' · ');
           return (
             <li key={itemId} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3">
               {item.kind === 'cp_cyberware' || chromeImagePath(item.key.replace(/^gear-/, '')) ? (
@@ -185,13 +216,26 @@ export function CyberpunkCatalog({
                 <p className="text-sm font-medium text-fg">
                   {item.name}{' '}
                   <span className="tabular font-normal text-fg-accent">
-                    {item.cost.toLocaleString('pt-BR')}eb
+                    {asMedical
+                      ? 'incluída no tratamento'
+                      : `${item.cost.toLocaleString('pt-BR')}eb`}
                   </span>
                 </p>
                 <div className="mt-0.5 flex flex-wrap gap-1">
                   <Badge tone={item.kind === 'cp_cyberware' ? 'info' : 'neutral'}>
                     {catalogKindLabel(item)}
                   </Badge>
+                  {item.kind === 'cp_cyberware' ? (
+                    <Badge tone={asMedical ? 'success' : costsMind ? 'danger' : 'neutral'}>
+                      {asMedical
+                        ? CP_MEDICAL_SEAL
+                        : costsMind
+                          ? showHumanity && item.humanity
+                            ? item.humanity
+                            : 'Custa Humanidade'
+                          : 'Sem custo de Humanidade'}
+                    </Badge>
+                  ) : null}
                   {check?.installed ? (
                     <Badge tone="success">
                       Já instalado{check.installed > 1 ? ` (${check.installed})` : ''}
@@ -199,6 +243,10 @@ export function CyberpunkCatalog({
                   ) : null}
                 </div>
                 {facts ? <p className="text-xs text-fg-muted">{facts}</p> : null}
+                {item.kind === 'cp_cyberware' && CP_CHROME_EFFECTS[item.key] && !asMedical ? (
+                  <p className="text-xs text-fg-secondary">{CP_CHROME_EFFECTS[item.key]!.text}</p>
+                ) : null}
+                {asMedical ? <p className="text-xs text-fg-secondary">{CP_MEDICAL_HELP}</p> : null}
                 {check?.blocked ? (
                   <p className="text-xs text-fg-brand">
                     {check.blocked}{' '}
@@ -231,6 +279,20 @@ export function CyberpunkCatalog({
                   </p>
                 </details>
               </div>
+              {item.kind === 'cp_cyberware' && canBeMedical(item.key) && !host ? (
+                <SelectField
+                  id={`${id}-grade-${item.key}`}
+                  label="Classe"
+                  value={asMedical ? 'medica' : 'comum'}
+                  onChange={(event) =>
+                    setMedical({ ...medical, [item.key]: event.target.value === 'medica' })
+                  }
+                  fieldClassName="w-52"
+                >
+                  <option value="comum">Comum (custa Humanidade)</option>
+                  <option value="medica">Médica (prótese, sem opções)</option>
+                </SelectField>
+              ) : null}
               {need ? (
                 <SelectField
                   id={`${id}-${item.kind}-${item.key}`}
@@ -254,7 +316,13 @@ export function CyberpunkCatalog({
                 disabled={disabled || tooExpensive || Boolean(check?.blocked)}
                 onClick={() =>
                   onAdd(
-                    { kind: item.kind, key: item.key, quantity: 1, ...(detail ? { detail } : {}) },
+                    {
+                      kind: item.kind,
+                      key: item.key,
+                      quantity: 1,
+                      ...(detail ? { detail } : {}),
+                      ...extra,
+                    },
                     item,
                     check,
                   )

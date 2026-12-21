@@ -62,3 +62,12 @@ export function keepHiddenNumbers(systemId: string, stored: unknown, incoming: u
       : {}),
   };
 }
+
+/**
+ * O mestre manda a ficha com a Humanidade em números: `full` diz ao banco que eles valem (sem isso
+ * ele guarda os que já tinha, como faz com a ficha que vem do jogador).
+ */
+export function withFullHumanity(systemId: string, sheet: unknown): unknown {
+  if (systemId !== 'cyberpunk-red' || !isRow(sheet) || !isRow(sheet.humanity)) return sheet;
+  return { ...sheet, humanity: { ...sheet.humanity, full: true } };
+}

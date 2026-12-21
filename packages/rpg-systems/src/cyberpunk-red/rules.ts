@@ -13,11 +13,13 @@ import {
   cpCyberwareGroupLabels,
   cpRoleLabels,
   cpSoloLabels,
+  cpStatLabels,
   findCpSkill,
   type CpRole,
   type CpSoloOption,
   type CpStat,
 } from './data';
+import { CP_MEDICAL_HELP, isMedical } from './effects';
 import type { CpCyberware, CpWeapon, CyberpunkSheet } from './sheet';
 
 // --- Papéis -----------------------------------------------------------------------------------
@@ -114,7 +116,23 @@ const CYBER_SKILL_BONUSES: Readonly<Record<string, Readonly<Record<string, numbe
   'aglutinador-de-toxina': { resist: 2 },
   'cobertura-de-supercromo': { wardrobe: 2 },
   medscanner: { 'first-aid': 2, paramedic: 2 },
+  techscanner: {
+    'basic-tech': 2,
+    cybertech: 2,
+    'electronics-security': 2,
+    weaponstech: 2,
+    'land-vehicle-tech': 2,
+    'sea-vehicle-tech': 2,
+    'air-vehicle-tech': 2,
+  },
 };
+/** O aparelho de mão dá o mesmo bônus do implante e não soma com ele (p. 101 e 355). */
+const HANDHELD_SCANNERS: Readonly<Record<string, string>> = {
+  'gear-escaner-medico': 'medscanner',
+  'gear-techscanner': 'techscanner',
+};
+/** Tatuagens Luminosas para o bônus de estilo (p. 110). */
+const TATTOOS_FOR_STYLE = 3;
 
 export function skillBonuses(
   sheet: CyberpunkSheet,
@@ -129,6 +147,16 @@ export function skillBonuses(
       out.push({ source: piece.name, value });
     }
   }
+  for (const item of sheet.inventory) {
+    const twin = HANDHELD_SCANNERS[item.key];
+    const value = twin && item.quantity > 0 ? CYBER_SKILL_BONUSES[twin]?.[skill] : 0;
+    if (twin && value && !used.has(twin)) {
+      used.add(twin);
+      out.push({ source: item.name, value });
+    }
+  }
+  if (skill === 'wardrobe' && amount(sheet, 'tatuagem-luminosa') >= TATTOOS_FOR_STYLE)
+    out.push({ source: 'Três Tatuagens Luminosas', value: 2 });
   if (
     skill === 'personal-grooming' &&
     has(sheet, 'techcabelo') &&
@@ -152,6 +180,26 @@ const TECH_FIELD_SKILLS = [
   'air-vehicle-tech',
 ];
 
+/** Espaços da peça: os dela e os 5 que a Matriz de Sensores abre no Conjunto de Cyberáudio. */
+export const slotsOf = (sheet: Pick<CyberpunkSheet, 'cyberware'>, piece: CpCyberware): number =>
+  isMedical(piece)
+    ? 0
+    : piece.gives +
+      (piece.key === 'conjunto-de-cyberaudio' &&
+      sheet.cyberware.some((item) => item.key === 'matriz-de-sensores')
+        ? SENSOR_ARRAY_SLOTS
+        : 0);
+const SENSOR_ARRAY_SLOTS = 5;
+/** Espaços da peça já ocupados pelas opções instaladas nela. */
+export const slotsUsed = (sheet: Pick<CyberpunkSheet, 'cyberware'>, id: string): number =>
+  sheet.cyberware
+    .filter((piece) => piece.host === id)
+    .reduce((total, piece) => total + piece.uses, 0);
+/** A peça aceita opções daquela base? Classe médica nunca aceita. */
+export const isHostFor = (host: CpCyberware, base: string): boolean =>
+  !isMedical(host) &&
+  (base === 'limb' ? ['cyberbraco', 'cyberperna'].includes(host.key) : host.key === base);
+
 /** Peças que exigem base, slots ou corpo que a ficha não tem (p. 110-116). */
 export function cyberwareIssues(sheet: CyberpunkSheet): string[] {
   const issues: string[] = [];
@@ -162,20 +210,18 @@ export function cyberwareIssues(sheet: CyberpunkSheet): string[] {
   }
   const byId = new Map(sheet.cyberware.map((piece) => [piece.id, piece]));
   for (const piece of sheet.cyberware) {
-    if (piece.gives > 0) {
-      const used = sheet.cyberware
-        .filter((item) => item.host === piece.id)
-        .reduce((total, item) => total + item.uses, 0);
-      if (used > piece.gives)
-        issues.push(`${piece.name}: ${used} slots ocupados de ${piece.gives}.`);
-    }
+    const slots = slotsOf(sheet, piece);
+    const used = slotsUsed(sheet, piece.id);
+    if (slots > 0 && used > slots)
+      issues.push(`${piece.name}: ${used} espaços ocupados de ${slots}.`);
+    if (isMedical(piece) && sheet.cyberware.some((item) => item.host === piece.id))
+      issues.push(
+        `${piece.name} de classe médica não aceita opções: troque pela peça comum ou tire o que está nela.`,
+      );
     if (!piece.base) continue;
     const host = byId.get(piece.host);
-    const limb = piece.base === 'limb';
     const fits = host
-      ? limb
-        ? ['cyberbraco', 'cyberperna'].includes(host.key)
-        : host.key === piece.base
+      ? isHostFor(host, piece.base) || isMedical(host)
       : piece.flesh && (piece.base !== 'link-neural' || has(sheet, 'link-neural'));
     if (!fits) issues.push(`${piece.name}: falta a peça em que ele é instalado.`);
   }
@@ -289,8 +335,9 @@ export function freeSide(sheet: CyberpunkSheet, key: string): CpCyberware['side'
   return !taken.includes('direito') ? 'direito' : !taken.includes('esquerdo') ? 'esquerdo' : '';
 }
 
-const fitsBase = (host: Pick<CpCyberware, 'key'>, base: string) =>
-  base === 'limb' ? ['cyberbraco', 'cyberperna'].includes(host.key) : host.key === base;
+/** Limite de ocupação da base; as que não têm espaços contados (soquetes) aceitam a peça. */
+const roomIn = (sheet: Pick<CyberpunkSheet, 'cyberware'>, host: CpCyberware, uses: number) =>
+  slotsOf(sheet, host) || uses;
 
 /**
  * Opções compradas antes da base ficam soltas (sem `host`). Ao instalar a base, elas são ligadas
@@ -306,8 +353,8 @@ export function relinkOrphanCyberware(sheet: CyberpunkSheet): CyberpunkSheet {
     const host = pieces.find(
       (piece) =>
         piece.id !== orphan.id &&
-        fitsBase(piece, orphan.base) &&
-        used(piece.id) + orphan.uses <= piece.gives + (piece.gives ? 0 : orphan.uses) &&
+        isHostFor(piece, orphan.base) &&
+        used(piece.id) + orphan.uses <= roomIn(sheet, piece, orphan.uses) &&
         !(orphan.side && piece.side && orphan.side !== piece.side) &&
         !(orphan.paired && taken.includes(piece.id)),
     );
@@ -320,7 +367,7 @@ export function relinkOrphanCyberware(sheet: CyberpunkSheet): CyberpunkSheet {
 }
 
 /** Base que a peça ocupa ao ser instalada (garras no cyberbraço também gastam um espaço dele). */
-const hostBase = (item: CpBook['cyberware'][number]): string =>
+export const hostBase = (item: CpBook['cyberware'][number]): string =>
   cyberwareBase(item) ||
   (isMeatLimbPiece({ key: item.key, ...item.data })
     ? cyberwareLimb({ key: item.key, base: '', group: item.data.group })
@@ -334,9 +381,32 @@ export function installCyberware(
   sheet: CyberpunkSheet,
   item: CpBook['cyberware'][number],
   humanityLost: number,
-  options: { skill?: string; side?: CpCyberware['side']; limb?: CpLimb } = {},
+  options: {
+    skill?: string;
+    side?: CpCyberware['side'];
+    limb?: CpLimb;
+    /** `id` da peça escolhida ao comprar por um espaço dela. */
+    host?: string;
+    grade?: CpCyberware['grade'];
+    book?: CpBook;
+    /** Quem compra não vê o número: guarda o dado, e o banco rola. */
+    dice?: string;
+  } = {},
 ): CyberpunkSheet {
-  const data = { ...item.data, base: cyberwareBase(item) };
+  const medical = options.grade === 'medica';
+  // A peça comum entra no lugar da prótese médica daquele lado (e vice-versa não acontece).
+  if (!medical && isSidedCyberware(item.key)) {
+    const side = options.side || freeSide(sheet, item.key);
+    const old = sheet.cyberware.find(
+      (piece) => isMedical(piece) && piece.key === item.key && (!piece.side || piece.side === side),
+    );
+    if (old) sheet = removeCyberware(sheet, old.id);
+  }
+  const data = {
+    ...item.data,
+    base: cyberwareBase(item),
+    ...(medical ? { gives: 0, uses: 0, weapon: undefined } : {}),
+  };
   const used = (id: string) =>
     sheet.cyberware
       .filter((piece) => piece.host === id)
@@ -350,20 +420,21 @@ export function installCyberware(
   const hosts = base
     ? sheet.cyberware.filter(
         (piece) =>
-          fitsBase(piece, base) &&
+          isHostFor(piece, base) &&
           (!options.limb || piece.key === options.limb) &&
-          used(piece.id) + data.uses <= piece.gives + (piece.gives ? 0 : data.uses) &&
+          used(piece.id) + data.uses <= roomIn(sheet, piece, data.uses) &&
           !(data.paired && taken.includes(piece.id)),
       )
     : [];
   // O lado só escolhe o membro quando a base é o membro (a Empunhadura vai no Link Neural).
   const sidedHost = isSidedCyberware(base) || base === 'limb';
   const host =
-    wanted && sidedHost
+    hosts.find((piece) => piece.id === options.host) ??
+    (wanted && sidedHost
       ? (hosts.find((piece) => piece.side === wanted) ??
         hosts.find((piece) => !piece.side) ??
         (data.paired ? hosts[0] : undefined))
-      : hosts[0];
+      : hosts[0]);
   const side = !limb
     ? ''
     : data.paired && host?.side
@@ -373,12 +444,15 @@ export function installCyberware(
   while (sheet.cyberware.some((piece) => piece.id === `c${number}`)) number += 1;
   const armor = /\bSP\s?(\d+)/.exec(data.group === 'external' ? data.text : '');
   const sp = armor ? Number(armor[1]) : 0;
+  const weapon = medical ? undefined : (data.weapon ?? embeddedWeapon(item.key, options.book));
   const piece: CpCyberware = {
     id: `c${number}`,
     key: item.key,
     name: item.name,
     group: data.group,
-    humanityLost,
+    grade: medical ? 'medica' : 'comum',
+    humanityLost: medical ? 0 : humanityLost,
+    ...(options.dice && !medical ? { humanityDice: options.dice } : {}),
     gives: data.gives,
     uses: data.uses,
     base: data.base,
@@ -388,25 +462,105 @@ export function installCyberware(
     skill: options.skill ?? '',
     sp,
     maxSp: sp,
-    active: false,
+    // Disparo único já vem com a carga; o resto começa desligado ou escondido.
+    active: SINGLE_SHOT.includes(item.key),
     side,
-    ...(data.weapon ? { weapon: data.weapon } : {}),
-    text: data.text.slice(0, 2000),
+    ...(weapon ? { weapon } : {}),
+    text: medical ? CP_MEDICAL_HELP : data.text.slice(0, 2000),
   };
-  const next = { ...sheet, cyberware: [...sheet.cyberware, piece] };
+  const next = withPopupShield(
+    { ...sheet, cyberware: [...sheet.cyberware, piece] },
+    piece,
+    options.book,
+  );
   return relinkOrphanCyberware({
     ...next,
-    humanity: { ...sheet.humanity, current: sheet.humanity.current - humanityLost },
+    humanity: { ...sheet.humanity, current: sheet.humanity.current - piece.humanityLost },
   });
 }
 
 /** Remove a peça (e as instaladas nela). A Humanidade perdida só volta com terapia (p. 230). */
 export function removeCyberware(sheet: CyberpunkSheet, id: string): CyberpunkSheet {
+  const gone = new Set(
+    sheet.cyberware.filter((piece) => piece.id === id || piece.host === id).map((p) => p.id),
+  );
+  const shield = sheet.cyberware.some((piece) => gone.has(piece.id) && piece.key === POPUP_SHIELD);
   return {
     ...sheet,
-    cyberware: sheet.cyberware.filter((piece) => piece.id !== id && piece.host !== id),
+    cyberware: sheet.cyberware.filter((piece) => !gone.has(piece.id)),
+    // A arma que estava dentro do braço volta para a mão; o escudo embutido sai com o braço.
+    weapons: sheet.weapons.map((weapon) =>
+      gone.has(weapon.host) ? { ...weapon, host: '' } : weapon,
+    ),
+    armor:
+      shield && sheet.armor.shield?.name === POPUP_SHIELD_NAME
+        ? { ...sheet.armor, shield: null }
+        : sheet.armor,
   };
 }
+
+// --- Armas e escudo embutidos (p. 114-117) --------------------------------------------------------------
+
+const SINGLE_SHOT: readonly string[] = ['dartgun', 'lancador-de-granadas-embutido'];
+export const isSingleShot = (key: string): boolean => SINGLE_SHOT.includes(key);
+/** Implante de disparo único e a arma do livro que ele é. */
+const EMBEDDED_WEAPONS: Readonly<Record<string, string>> = {
+  dartgun: 'weapon-pistola-de-dardos',
+  'lancador-de-granadas-embutido': 'weapon-lancador-de-granadas',
+};
+/** A arma do livro com um tiro só no carregador; `undefined` sem o livro. */
+export function embeddedWeapon(key: string, book?: CpBook): CpWeaponData | undefined {
+  const weapon = book?.gear.find((item) => item.key === EMBEDDED_WEAPONS[key])?.data.weapon;
+  return weapon ? { ...weapon, magazine: 1, magazines: [], hands: 1, conceal: true } : undefined;
+}
+const POPUP_SHIELD = 'escudo-embutido';
+export const POPUP_SHIELD_NAME = 'Escudo Embutido';
+/** O escudo do braço é um Escudo Balístico: entra na ficha com os PV dele, se não houver outro. */
+function withPopupShield(sheet: CyberpunkSheet, piece: CpCyberware, book?: CpBook): CyberpunkSheet {
+  const hp = book?.gear.find((item) => item.key === 'armor-escudo-balistico')?.data.armor?.hp ?? 0;
+  if (piece.key !== POPUP_SHIELD || !hp || sheet.armor.shield) return sheet;
+  return {
+    ...sheet,
+    armor: { ...sheet.armor, shield: { name: POPUP_SHIELD_NAME, hp, maxHp: hp } },
+  };
+}
+
+/** Peças que guardam uma arma do próprio personagem e o tipo de arma que aceitam. */
+const WEAPON_BAYS: Readonly<Record<string, 'ranged' | 'melee'>> = {
+  'arma-a-distancia-embutida': 'ranged',
+  'arma-branca-embutida': 'melee',
+};
+export const isWeaponBay = (key: string): boolean => key in WEAPON_BAYS;
+/** Armas da ficha que cabem na peça: de fogo de uma mão, ou brancas (menos a de punho, a Briga). */
+export function weaponsForBay(
+  sheet: CyberpunkSheet,
+  piece: Pick<CpCyberware, 'id' | 'key'>,
+): { index: number; weapon: CpWeapon }[] {
+  const mode = WEAPON_BAYS[piece.key];
+  return sheet.weapons
+    .map((weapon, index) => ({ index, weapon }))
+    .filter(
+      ({ weapon }) =>
+        weapon.mode === mode &&
+        (mode === 'melee' || weapon.hands === 1) &&
+        (!weapon.host || weapon.host === piece.id),
+    );
+}
+/** Põe a arma escolhida dentro da peça (`null` tira). Cada peça guarda uma. */
+export const setBayWeapon = (
+  sheet: CyberpunkSheet,
+  id: string,
+  index: number | null,
+): CyberpunkSheet => ({
+  ...sheet,
+  weapons: sheet.weapons.map((weapon, position) =>
+    position === index
+      ? { ...weapon, host: id }
+      : weapon.host === id
+        ? { ...weapon, host: '' }
+        : weapon,
+  ),
+});
 
 // --- Ferimentos (p. 186-189) --------------------------------------------------------------------
 
@@ -466,6 +620,24 @@ const deathSaveIncrease = (text: string) =>
 const actionPenalty = (text: string) =>
   Number(/-(\d+) par[^ ]* todas as Ações\s*(?:\.|$)/i.exec(text)?.[1] ?? 0);
 
+/** "-2 para ataques corpo a corpo", "-2 para Ataques a Distância": valem só no ataque daquele tipo. */
+export function injuryAttackPenalty(sheet: CyberpunkSheet, mode: 'ranged' | 'melee'): CpPart[] {
+  const wanted =
+    mode === 'melee' ? /-(\d+) para ataques corpo a corpo/i : /-(\d+) para ataques a dist/i;
+  return sheet.injuries
+    .filter((injury) => !injury.quickFixed)
+    .flatMap((injury) => {
+      const found = wanted.exec(injury.text);
+      return found ? [{ label: injury.name, value: -Number(found[1]) }] : [];
+    });
+}
+
+/** Uma parcela com nome, para a conta aberta na tela. */
+export interface CpPart {
+  label: string;
+  value: number;
+}
+
 export function computeCyberpunkDerived(sheet: CyberpunkSheet): CpDerived {
   const body = bodyWithChrome(sheet);
   const armorPenalty = Math.max(sheet.armor.body?.penalty ?? 0, sheet.armor.head?.penalty ?? 0);
@@ -512,11 +684,65 @@ export function cyberpunkInitiative(sheet: CyberpunkSheet, ref?: number): number
   return base + soloEffect(sheet, 'initiative') + speedware;
 }
 
-/** Penalidade de ferimento + lesões nas ações; o Editor de Dor ignora só "gravemente ferido". */
-export function actionPenaltyFor(sheet: CyberpunkSheet, hp: number, maxHp: number): number {
+/**
+ * De onde vem cada penalidade das ações, com nome: o estado de ferimento e cada lesão. O Editor de
+ * Dor ignora só "gravemente ferido".
+ */
+export function penaltyParts(sheet: CyberpunkSheet, hp: number, maxHp: number): CpPart[] {
   const state = woundState(hp, maxHp);
   const wound = state === 'mortal' ? 4 : state === 'grave' && !has(sheet, 'editor-de-dor') ? 2 : 0;
-  return wound + computeCyberpunkDerived(sheet).injuryPenalty;
+  return [
+    ...(wound ? [{ label: cpWoundLabels[state].name, value: -wound }] : []),
+    ...sheet.injuries
+      .filter((injury) => !injury.quickFixed && actionPenalty(injury.text))
+      .map((injury) => ({ label: injury.name, value: -actionPenalty(injury.text) })),
+  ];
+}
+/** Penalidade total das ações agora (número positivo, para subtrair). */
+export const actionPenaltyFor = (sheet: CyberpunkSheet, hp: number, maxHp: number): number =>
+  penaltyParts(sheet, hp, maxHp).reduce((total, part) => total - part.value, 0);
+
+/** MOVE que o ferimento mortal tira (p. 187). */
+const MORTAL_MOVE = 6;
+/** Patins Embutidos na Ação de Corrida (p. 117). */
+const SKATE_METERS = 6;
+const movePenalty = (text: string) => Number(/-(\d+) no MOVE/i.exec(text)?.[1] ?? 0);
+export interface CpMove {
+  move: number;
+  /** Metros da Ação de Movimento (MOVE × 2). */
+  meters: number;
+  /** O MOVE da ficha e cada redução, para mostrar a conta. */
+  parts: CpPart[];
+  reduced: boolean;
+  /** Metros da Ação de Corrida (outro tanto, e +6 com os patins à mostra). */
+  runMeters: number;
+}
+/**
+ * Movimento de agora: o MOVE da ficha (já com a armadura) menos as lesões e o ferimento mortal. As
+ * reduções nunca levam abaixo de 1.
+ */
+export function moveNow(sheet: CyberpunkSheet, hp: number, maxHp: number): CpMove {
+  const base = computeCyberpunkDerived(sheet).stats.move;
+  const parts: CpPart[] = [
+    { label: cpStatLabels.move.name, value: base },
+    ...sheet.injuries
+      .filter((injury) => !injury.quickFixed && movePenalty(injury.text))
+      .map((injury) => ({ label: injury.name, value: -movePenalty(injury.text) })),
+    ...(woundState(hp, maxHp) === 'mortal'
+      ? [{ label: cpWoundLabels.mortal.name, value: -MORTAL_MOVE }]
+      : []),
+  ];
+  const reduced = parts.length > 1;
+  const sum = parts.reduce((total, part) => total + part.value, 0);
+  const move = reduced ? Math.max(Math.min(1, base), sum) : base;
+  const skates = sheet.cyberware.some((piece) => piece.key === 'patins-embutidos' && piece.active);
+  return {
+    move,
+    meters: move * 2,
+    parts,
+    reduced,
+    runMeters: move * 2 + (skates ? SKATE_METERS : 0),
+  };
 }
 
 // --- Perícias e testes (p. 128-130) -------------------------------------------------------------
@@ -605,18 +831,47 @@ export function rangeDv(
 export function attackBonus(
   sheet: CyberpunkSheet,
   weapon: Pick<CpWeapon, 'skill' | 'quality'>,
-  options: { autofire?: boolean; aimed?: boolean } = {},
+  options: { autofire?: boolean; aimed?: boolean; meters?: number | null } = {},
 ): number {
-  const skill = skillValue(sheet, options.autofire ? 'autofire' : weapon.skill).total;
-  const aimed = options.aimed ? -8 + (has(sheet, 'sensor-de-mira') ? 1 : 0) : 0;
-  return skill + (weapon.quality === 'excelente' ? 1 : 0) + soloEffect(sheet, 'precision') + aimed;
+  return attackParts(sheet, weapon, options).reduce((total, part) => total + part.value, 0);
+}
+/** Alvo a partir desta distância conta com a Lente de Aumento no tiro mirado (p. 112). */
+const TELESCOPIC_RANGE = 51;
+/** Parcelas do ataque: STAT, perícia, bônus, qualidade, Solo e mira. */
+export function attackParts(
+  sheet: CyberpunkSheet,
+  weapon: Pick<CpWeapon, 'skill' | 'quality'>,
+  options: { autofire?: boolean; aimed?: boolean; meters?: number | null } = {},
+): CpPart[] {
+  const skill = skillValue(sheet, options.autofire ? 'autofire' : weapon.skill);
+  const precision = soloEffect(sheet, 'precision');
+  const far = (options.meters ?? 0) >= TELESCOPIC_RANGE;
+  return [
+    {
+      label: cpStatLabels[skill.stat].name,
+      value: computeCyberpunkDerived(sheet).stats[skill.stat],
+    },
+    { label: skill.label, value: skill.level },
+    ...skill.bonuses.map((bonus) => ({ label: bonus.source, value: bonus.value })),
+    ...(weapon.quality === 'excelente' ? [{ label: 'arma excelente', value: 1 }] : []),
+    ...(precision ? [{ label: cpSoloLabels.precision.name, value: precision }] : []),
+    ...(options.aimed ? [{ label: 'tiro mirado', value: -8 }] : []),
+    ...(options.aimed && has(sheet, 'sensor-de-mira')
+      ? [{ label: 'Sensor de Mira', value: 1 }]
+      : []),
+    ...(options.aimed && far && has(sheet, 'lente-de-aumento')
+      ? [{ label: 'Lente de Aumento', value: 1 }]
+      : []),
+  ];
 }
 
 /** Dano de Briga pelo CORPO (p. 176); um Cyberbraço garante pelo menos 2d6. */
 export function brawlingDamage(sheet: CyberpunkSheet): string {
   const body = computeCyberpunkDerived(sheet).stats.body;
   const dice = body <= 4 ? 1 : body <= 6 ? 2 : body <= 10 ? 3 : 4;
-  return `${Math.max(dice, has(sheet, 'cyberbraco') ? 2 : 1)}d6`;
+  // Prótese médica não conta como cyberware para o dano (p. 227).
+  const arm = sheet.cyberware.some((piece) => piece.key === 'cyberbraco' && !isMedical(piece));
+  return `${Math.max(dice, arm ? 2 : 1)}d6`;
 }
 
 /** Disparo Automático: 2d6 vezes a margem sobre a DV, até o multiplicador da arma (p. 173). */
@@ -650,17 +905,27 @@ export interface DamageResult {
   taken: number;
   armor: number;
   ablated: boolean;
+  /** Já estava mortalmente ferido e levou dano: sofre uma lesão crítica automática (p. 187). */
+  autoInjury: boolean;
 }
 
 /** Aplica um dano: armadura do local, dobro na cabeça, desgaste da SP e Pontos de Vida. */
 export function applyDamage(sheet: CyberpunkSheet, input: DamageInput): DamageResult {
+  const mortal = input.hp < 1;
   const full = input.ignoreArmor ? 0 : armorSp(sheet, input.location);
   const armor = input.halfArmor ? Math.ceil(full / 2) : full;
   let through = Math.max(0, input.damage - armor);
   const ablated = through > 0 && !input.ignoreArmor && full > 0;
-  if (input.location === 'head') through *= 2;
+  // Cabeça dobra; com Traumatismo Craniano, triplica (p. 188).
+  if (input.location === 'head')
+    through *= sheet.injuries.some(
+      (injury) => !injury.quickFixed && /multiplica[^.]*por 3/i.test(injury.text),
+    )
+      ? 3
+      : 2;
   if (!input.deflected) through = Math.max(0, through - soloEffect(sheet, 'deflection'));
-  const taken = through + (input.critical ? CRITICAL_INJURY_DAMAGE : 0);
+  const autoInjury = mortal && through > 0 && !input.critical;
+  const taken = through + (input.critical || autoInjury ? CRITICAL_INJURY_DAMAGE : 0);
   const hp = input.hp - taken;
   let next = sheet;
   if (ablated) {
@@ -679,8 +944,8 @@ export function applyDamage(sheet: CyberpunkSheet, input: DamageInput): DamageRe
   }
   if (taken > 0) next = { ...next, stabilized: false };
   // Mortalmente ferido e atingido: a penalidade do Teste de Morte sobe 1 (p. 186).
-  if (taken > 0 && input.hp < 1) next = { ...next, deathPenalty: next.deathPenalty + 1 };
-  return { sheet: next, hp, taken, armor, ablated };
+  if (taken > 0 && mortal) next = { ...next, deathPenalty: next.deathPenalty + 1 };
+  return { sheet: next, hp, taken, armor, ablated, autoInjury };
 }
 
 /** Cura: de volta a 1 PV ou mais, a penalidade de morte zera (fica só a das lesões). */
@@ -692,6 +957,31 @@ export function applyHealing(
 ): { sheet: CyberpunkSheet; hp: number } {
   const next = Math.min(maxHp, hp + Math.max(0, amountHealed));
   return { hp: next, sheet: next >= 1 ? { ...sheet, deathPenalty: 0 } : sheet };
+}
+
+/**
+ * Dano ou cura lançados direto nos PV (atalho do mestre): o que muda na ficha. Atingir quem já
+ * está mortalmente ferido sobe 1 no Teste de Morte e pede uma Lesão Crítica (p. 186); voltar a
+ * 1 PV zera a penalidade. `null` quando a ficha fica igual.
+ */
+export function quickHpChange(
+  sheet: CyberpunkSheet,
+  hpBefore: number,
+  operation: 'damage' | 'heal',
+  amount: number,
+): { sheet: CyberpunkSheet; injuryDue: boolean } | null {
+  if (amount <= 0) return null;
+  if (operation === 'damage') {
+    if (hpBefore >= 1)
+      return sheet.stabilized ? { sheet: { ...sheet, stabilized: false }, injuryDue: false } : null;
+    return {
+      sheet: { ...sheet, stabilized: false, deathPenalty: sheet.deathPenalty + 1 },
+      injuryDue: true,
+    };
+  }
+  return hpBefore + amount >= 1 && sheet.deathPenalty > 0
+    ? { sheet: { ...sheet, deathPenalty: 0 }, injuryDue: false }
+    : null;
 }
 
 /** Um dia de descanso depois de estabilizado recupera o CORPO em PV e 1 SP das blindagens. */
@@ -785,6 +1075,7 @@ export function weaponFromBook(
     key: item.key,
     quality,
     loaded: item.data.weapon.magazine,
+    host: '',
     notes: '',
   };
 }

@@ -10,6 +10,7 @@ import { ChevronDown, ChevronUp, Dices, Lock } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '@/lib/cx';
+import { syncServerClock, toLocalTime } from '@/lib/server-clock';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
 import Link from 'next/link';
@@ -267,13 +268,14 @@ export function DiceTray({
         .eq('campaign_id', campaignId)
         .order('created_at', { ascending: false })
         .limit(10)
-        .then(({ data }) => {
+        .then(async ({ data }) => {
+          await syncServerClock();
           // Várias rolagens quase juntas: os avisos chegam colados e cada busca pode já trazer
           // mais de uma nova, então pega todas as que ainda não passaram (da mais antiga à mais nova).
           const fresh = (data ?? [])
             .filter((row) => row.user_id !== userId && !seen.current.has(row.id))
             // Rolagem de antes de abrir a página: não rola de novo.
-            .filter((row) => new Date(row.created_at).getTime() >= mountedAt - 2000)
+            .filter((row) => toLocalTime(row.created_at) >= mountedAt - 2000)
             .reverse();
           for (const row of fresh)
             enqueue({
@@ -309,6 +311,9 @@ export function DiceTray({
       window.clearTimeout(hide);
     };
   }, [last]);
+  // Sem dado caindo nem resultado novo, fica só a barra: aberta e vazia, ela tampava os botões da
+  // página. Abre sozinha quando alguém rola e volta a encolher depois do resultado.
+  const showing = open && (rolling !== null || bubbleKey !== null);
   const naturalRoll = last ? naturalD20(last.roll) : null;
   // Crítico pela margem da arma (19–20 do Campeão…); falha só no 1 natural.
   const natural =
@@ -419,8 +424,10 @@ export function DiceTray({
                   <strong className="text-fg">{rollHeadline(last.roll)}</strong> · {last.rollerName}
                   {last.roll.label ? ` · ${last.roll.label}` : ''}
                 </>
+              ) : open ? (
+                'Dados da mesa (abre quando alguém rolar)'
               ) : (
-                'Dados da mesa'
+                'Dados da mesa (recolhidos)'
               )}
             </span>
             {palette ? (
@@ -450,24 +457,34 @@ export function DiceTray({
               )}
             </button>
           </div>
-          {/* O canvas da biblioteca fica preso ao tamanho da área (senão ele estica a caixinha). */}
+          {/* O canvas da biblioteca fica preso ao tamanho da área (senão ele estica a caixinha). A
+              área mantém a altura mesmo escondida: a cena 3D nasce do tamanho certo. */}
           <div
-            id={containerId}
             className={cx(
-              'relative h-56 w-full overflow-hidden [&_canvas]:absolute [&_canvas]:inset-0 [&_canvas]:!h-full [&_canvas]:!w-full',
-              !open && 'hidden',
+              'overflow-hidden transition-[max-height] duration-200 motion-reduce:transition-none',
+              showing ? 'max-h-56' : 'max-h-0',
             )}
           >
-            {!ready ? (
-              <p className="absolute inset-0 flex items-center justify-center text-xs text-fg-muted">
-                As rolagens aparecem aqui.
-              </p>
-            ) : null}
+            <div
+              id={containerId}
+              className={cx(
+                'relative h-56 w-full overflow-hidden [&_canvas]:absolute [&_canvas]:inset-0 [&_canvas]:!h-full [&_canvas]:!w-full',
+                !open && 'hidden',
+              )}
+            >
+              {!ready ? (
+                <p className="absolute inset-0 flex items-center justify-center text-xs text-fg-muted">
+                  As rolagens aparecem aqui.
+                </p>
+              ) : null}
+            </div>
           </div>
-          <p className="flex items-center gap-1 border-t border-line px-3 py-1 text-[11px] text-fg-muted">
-            <Lock className="h-3 w-3" aria-hidden="true" /> = rolagem secreta (só quem rolou e o
-            mestre)
-          </p>
+          {showing ? (
+            <p className="flex items-center gap-1 border-t border-line px-3 py-1 text-[11px] text-fg-muted">
+              <Lock className="h-3 w-3" aria-hidden="true" /> = rolagem secreta (só quem rolou e o
+              mestre)
+            </p>
+          ) : null}
         </aside>
       </div>
     </>,

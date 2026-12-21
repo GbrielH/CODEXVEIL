@@ -148,7 +148,8 @@ function d6(): number {
 export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20WizardProps) {
   const router = useRouter();
   // Ficha completa de NPC aberta pela biblioteca (`?npc=<campanha>`): nasce como NPC dela.
-  const npcCampaignId = useSearchParams().get('npc');
+  const query = useSearchParams();
+  const npcCampaignId = query.get('npc');
   const questions = campaign?.questions ?? [];
   const [answerValues, setAnswerValues] = useState<Record<number, string>>({});
   const answersOk = answersComplete(questions, answerValues);
@@ -233,6 +234,7 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
         campaignId: campaign?.id ?? null,
         draft,
         npcCampaignId: npcCampaignId,
+        npcKind: query.get('tipo') === 'inimigo' ? 'monster' : 'npc',
         answers: answersFor(questions, answerValues),
       });
       if (result.ok) {

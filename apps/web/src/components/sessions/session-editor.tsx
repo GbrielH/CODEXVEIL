@@ -13,6 +13,7 @@ import {
 } from '@codexveil/database';
 import {
   blockTypeLabels,
+  type BranchButton,
   createBlockContent,
   defaultVisibilityFor,
   moveItem,
@@ -32,6 +33,7 @@ import {
   List,
   ListChecks,
   Lock,
+  MessageCircle,
   MessageSquareQuote,
   Minus,
   PencilLine,
@@ -50,6 +52,7 @@ import { SessionModeFields, type SessionModeValue } from './session-mode-fields'
 import { SaveStatus } from '@/components/ui/save-status';
 import { EmptyState } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
+import { blockOptions, type BranchOption } from '@/lib/branches';
 import { failureMessage } from '@/lib/client-errors';
 import { fromBrasiliaInput, toBrasiliaInput } from '@/lib/format';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
@@ -62,6 +65,7 @@ const blockMenu: { type: SessionBlockType; icon: ReactNode }[] = [
   { type: 'heading', icon: <Heading1 className="h-4 w-4" aria-hidden="true" /> },
   { type: 'subheading', icon: <Heading2 className="h-4 w-4" aria-hidden="true" /> },
   { type: 'callout', icon: <MessageSquareQuote className="h-4 w-4" aria-hidden="true" /> },
+  { type: 'speech', icon: <MessageCircle className="h-4 w-4" aria-hidden="true" /> },
   { type: 'gm_note', icon: <Lock className="h-4 w-4" aria-hidden="true" /> },
   { type: 'list', icon: <List className="h-4 w-4" aria-hidden="true" /> },
   { type: 'checklist', icon: <ListChecks className="h-4 w-4" aria-hidden="true" /> },
@@ -107,6 +111,9 @@ interface SessionEditorProps {
   initialBlocks: StoredSessionBlock[];
   initialImageUrls: Record<string, string>;
   options: EditorOptions;
+  /** Ramificações gravadas, por bloco, e os cartões dos quadros da sessão. */
+  branches: Record<string, BranchButton[]>;
+  boardTargets: BranchOption[];
 }
 
 export function SessionEditor({
@@ -115,6 +122,8 @@ export function SessionEditor({
   initialBlocks,
   initialImageUrls,
   options,
+  branches,
+  boardTargets,
 }: SessionEditorProps) {
   const { toast } = useToast();
   const [blocks, setBlocks] = useState<StoredSessionBlock[]>(initialBlocks);
@@ -294,6 +303,7 @@ export function SessionEditor({
     </div>
   );
 
+  const branchOptions = [...blockOptions(blocks, previewReferences), ...boardTargets];
   const publicCount = blocks.filter((block) => block.visibility === 'members').length;
 
   return (
@@ -431,6 +441,8 @@ export function SessionEditor({
                         campaignId={campaignId}
                         sessionId={session.id}
                         options={options}
+                        branches={branches[block.id] ?? []}
+                        branchOptions={branchOptions}
                         imageUrls={imageUrls}
                         autoFocus={focusId === block.id}
                         isDragTarget={dragOver === index && dragFrom !== index}

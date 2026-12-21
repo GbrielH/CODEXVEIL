@@ -1,63 +1,93 @@
 import {
   CP_BODY_REGIONS,
   CP_CHROME_TERMS,
-  chromeCounts,
-  chromeSides,
-  chromeCoversHead,
-  chromeLook,
-  isSideMissing,
-  pieceSideLabel,
-  setCyberwareSide,
-  withPieceSide,
+  CP_MEDICAL_HELP,
+  chromeKeyRegion,
   chromeRegion,
-  chromeState,
-  chromeSummary,
-  cpCyberwareGroupHelp,
+  chromeRegionCounts,
+  chromeRoots,
+  chromeSides,
   cyberwareIssues,
-  findCpSkill,
-  fixCpItemText,
   gmAdjustHumanity,
   humanityGmLine,
-  removeCyberware,
-  removalNote,
+  optionsForHost,
+  pieceSideLabel,
+  slotsOf,
+  slotsUsed,
   type CpBodyRegion,
+  type CpCatalogItem,
   type CpCyberware,
 } from '@codexveil/rpg-systems/cyberpunk-red';
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useMemo, useState, type ComponentProps } from 'react';
+import { View } from 'react-native';
 import { Button } from '@/components/ui/button';
-import { Chip, ChipRow } from '@/components/ui/controls';
-import { useConfirm } from '@/components/ui/dialog';
-import { AppText, Badge } from '@/components/ui/primitives';
-import { Notice } from '@/components/ui/states';
-import { fonts, spacing } from '@/lib/theme';
-import { BodyMap } from './body-map';
-import { ChromePromptCard, PieceImage } from './chrome-image';
+import { CheckRow, Chip, ChipRow } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
-import { NeonCard, Row, SavedNumberField, Stepper, neon, type CpMobileApi } from './ui';
+import { AppText } from '@/components/ui/primitives';
+import { Notice } from '@/components/ui/states';
+import { fonts } from '@/lib/theme';
+import { BodyMap } from './body-map';
+import { CyberpunkCatalog } from './catalog';
+import { ChromePromptCard } from './chrome-image';
+import { ChromePiece } from './chrome-piece';
+import { usePurchase } from './purchase';
+import { NeonCard, Row, SavedNumberField, Stepper, eb, type CpMobileApi } from './ui';
+
+/** A loja só com o que interessa: a região do corpo tocada ou o que cabe no espaço da peça. */
+function ChromeCatalog({
+  fits,
+  region,
+  ...props
+}: Omit<ComponentProps<typeof CyberpunkCatalog>, 'filter'> & {
+  /** Chaves que cabem na peça, separadas por `|`; `null` = loja da região. */
+  fits: string | null;
+  region: CpBodyRegion | 'all';
+}) {
+  // Função estável: a lista só é refeita quando a região ou a peça mudam.
+  const filter = useMemo(() => {
+    const keys = fits === null ? null : new Set(fits.split('|'));
+    return (item: CpCatalogItem) =>
+      item.kind === 'cp_cyberware' &&
+      (keys
+        ? keys.has(item.key)
+        : region === 'all' ||
+          chromeKeyRegion(item.key, item.group.replace(/^cyber-/, '')) === region);
+  }, [fits, region]);
+  return <CyberpunkCatalog {...props} filter={filter} />;
+}
 
 /**
- * Cromo no app: o mesmo corpo do site, com cada implante no lugar dele. O jogador vê o que
- * instalou, nunca quanto ainda aguenta; os números de Humanidade são só da vista do mestre.
+ * Cromo no app: o mesmo corpo do site, com cada implante no lugar dele, os espaços de cada peça e a
+ * loja de implantes. O jogador vê o que instalou, nunca quanto ainda aguenta; os números de
+ * Humanidade são só da vista do mestre.
  */
-export function CromoTab({ api }: { api: CpMobileApi }) {
-  const confirm = useConfirm();
-  const { sheet, derived, canPlay, busy, showHumanity } = api;
+export function CromoTab({ api, band = 0 }: { api: CpMobileApi; band?: number }) {
+  const { sheet, derived, book, canPlay, busy, showHumanity } = api;
   const [amount, setAmount] = useState(1);
   const [reason, setReason] = useState('');
   const [region, setRegion] = useState<CpBodyRegion | 'all'>('all');
-  const [open, setOpen] = useState<string | null>(null);
   const [photo, setPhoto] = useState<{ piece: CpCyberware; mode: 'add' | 'remove' } | null>(null);
+  /** Loja aberta: a região escolhida (ou tudo), ou um espaço de uma peça. */
+  const [shop, setShop] = useState<{ host?: string } | null>(null);
+  // NPC costuma não ter dinheiro: para o mestre, a loja já abre sem cobrar em vez de toda travada.
+  const [free, setFree] = useState(showHumanity && sheet.money === 0);
+  const purchase = usePurchase(api);
   const locked = !canPlay || busy;
   const issues = cyberwareIssues(sheet);
-  const counts = chromeCounts(sheet);
+  const counts = chromeRegionCounts(sheet);
   const sides = chromeSides(sheet);
   const total = sheet.cyberware.length;
+  const roots = chromeRoots(sheet);
   const regionInfo = region === 'all' ? null : CP_BODY_REGIONS.find((item) => item.id === region);
   const pieces =
-    region === 'all'
-      ? sheet.cyberware
-      : sheet.cyberware.filter((piece) => chromeRegion(sheet, piece) === region);
+    region === 'all' ? roots : roots.filter((piece) => chromeRegion(sheet, piece) === region);
+  const host = shop?.host ? sheet.cyberware.find((piece) => piece.id === shop.host) : undefined;
+  const hostSide = host ? pieceSideLabel(sheet, host) : '';
+  const fits = host
+    ? optionsForHost(book, sheet, host.id)
+        .map((item) => item.key)
+        .join('|')
+    : null;
   // Todo ajuste do mestre passa pelo registro, com motivo obrigatório, igual ao site.
   const noReason = !reason.trim();
   const adjustHumanity = (change: { current?: number; max?: number }) =>
@@ -65,6 +95,49 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
       if (await api.update((current) => gmAdjustHumanity(current, { ...change, reason })))
         setReason('');
     });
+
+  const store =
+    shop && (host || !shop.host) ? (
+      <NeonCard
+        title={
+          host
+            ? `Opções para ${host.name}${hostSide ? ` (${hostSide})` : ''}`
+            : regionInfo
+              ? `Loja de implantes: ${regionInfo.label}`
+              : 'Loja de implantes'
+        }
+        description={
+          host
+            ? `Só o que cabe nesta peça. Slots ${slotsUsed(sheet, host.id)}/${slotsOf(sheet, host)} em uso. Ao instalar, o efeito já entra na ficha.`
+            : `Compra descontando do dinheiro (${eb(sheet.money)}) e já instala; o efeito entra na ficha sozinho. ${showHumanity ? 'A perda de Humanidade é rolada em segredo: só você vê.' : 'O preço na mente você sente, não vê.'}`
+        }
+      >
+        <Button compact variant="ghost" label="Fechar a loja" onPress={() => setShop(null)} />
+        <AppText variant="small">Comum ou médica? {CP_MEDICAL_HELP}</AppText>
+        {showHumanity ? (
+          <CheckRow
+            label="Instalar sem cobrar dinheiro (mestre: a história pediu). A Humanidade continua sendo cobrada."
+            checked={free}
+            onChange={setFree}
+          />
+        ) : null}
+        <ChromeCatalog
+          fits={fits}
+          region={region}
+          key={host?.id ?? region}
+          book={book}
+          addLabel="Instalar"
+          disabled={locked}
+          showHumanity={showHumanity}
+          {...(free ? {} : { limit: sheet.money })}
+          sheet={sheet}
+          gm={showHumanity}
+          {...(host ? { host: host.id } : {})}
+          hideTerms
+          onAdd={(line, item, check) => void purchase.buy(line, item, check, { free })}
+        />
+      </NeonCard>
+    ) : null;
 
   return (
     <>
@@ -78,176 +151,72 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
       {photo ? (
         <ChromePromptCard piece={photo.piece} mode={photo.mode} onClose={() => setPhoto(null)} />
       ) : null}
+      {purchase.extras}
+      {/* Aberta por um espaço vazio, a loja entra no topo da aba: sem rolar para achar. */}
+      {host ? store : null}
       <NeonCard
         title={`Seu cromo: ${total} ${total === 1 ? 'peça' : 'peças'}`}
-        description={`${CP_CHROME_TERMS} Toque numa região para ver o que está ali. Cada peça conta 1, as opções também; o que vem em par (um em cada olho, uma em cada perna) conta 2. Compre e instale na aba Equipamento.`}
+        description={`${CP_CHROME_TERMS} Toque numa região do corpo, depois numa peça, depois nos slots dela: as opções aparecem dentro da peça em que estão.`}
       >
-        <BodyMap counts={counts} sides={sides} selected={region} onSelect={setRegion} />
+        <BodyMap counts={counts} sides={sides} selected={region} onSelect={setRegion} band={band} />
         <ChipRow>
           <Chip
-            label={`Tudo (${total})`}
+            label={`Corpo todo (${total})`}
             selected={region === 'all'}
             onPress={() => setRegion('all')}
           />
         </ChipRow>
+        {book.cyberware.length ? (
+          <Button
+            compact
+            variant={shop && !host ? 'ghost' : 'primary'}
+            label={
+              shop && !host
+                ? 'Fechar a loja'
+                : regionInfo
+                  ? `Comprar para: ${regionInfo.label}`
+                  : 'Comprar implantes'
+            }
+            onPress={() => setShop(shop && !host ? null : {})}
+          />
+        ) : null}
         {regionInfo ? (
           <View style={{ gap: 2 }}>
-            <AppText style={{ fontFamily: fonts.sansSemiBold }}>
-              {regionInfo.label} ({counts[regionInfo.id]})
-            </AppText>
+            <AppText style={{ fontFamily: fonts.sansSemiBold }}>{regionInfo.label}</AppText>
             <AppText variant="small">{regionInfo.hint}</AppText>
           </View>
         ) : null}
+        {host ? null : store}
         {!pieces.length ? (
           <AppText variant="muted">
             {total ? 'Nada instalado aqui.' : 'Nenhum implante ainda. Seu corpo ainda é todo seu.'}
           </AppText>
         ) : null}
-        {pieces.map((piece) => {
-          const state = chromeState(sheet, piece);
-          const where = CP_BODY_REGIONS.find((item) => item.id === chromeRegion(sheet, piece));
-          const expanded = open === piece.id;
-          return (
-            <View
-              key={piece.id}
-              style={{
-                borderWidth: 1,
-                borderColor: expanded ? neon.cyan : neon.line,
-                borderRadius: 8,
-                backgroundColor: neon.sunken,
-              }}
-            >
-              <Pressable
-                onPress={() => setOpen(expanded ? null : piece.id)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded }}
-                accessibilityLabel={`${piece.name}. ${chromeSummary(piece)}`}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: spacing[3],
-                  padding: spacing[2],
-                }}
-              >
-                <PieceImage sheet={sheet} piece={piece} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <AppText style={{ fontFamily: fonts.sansSemiBold }}>
-                    {piece.name}
-                    {pieceSideLabel(sheet, piece) ? ` (${pieceSideLabel(sheet, piece)})` : ''}
-                  </AppText>
-                  <AppText variant="small" numberOfLines={2}>
-                    {chromeSummary(piece)}
-                  </AppText>
-                  {state ? <AppText variant="small">{state}</AppText> : null}
-                  <Row>
-                    {region === 'all' && where ? <Badge label={where.label} /> : null}
-                    {piece.active ? <Badge label="Ligado" tone="success" /> : null}
-                  </Row>
-                </View>
-              </Pressable>
-              {expanded ? (
-                <View
-                  style={{
-                    gap: spacing[2],
-                    padding: spacing[3],
-                    borderTopWidth: 1,
-                    borderTopColor: neon.line,
-                  }}
-                >
-                  <Row>
-                    {piece.skill ? (
-                      <Badge label={findCpSkill(piece.skill)?.label ?? piece.skill} />
-                    ) : null}
-                    {chromeCoversHead(piece) ? <Badge label="Protege o corpo e a cabeça" /> : null}
-                    {showHumanity && piece.humanityLost ? (
-                      <Badge label={`Humanidade −${piece.humanityLost}`} tone="danger" />
-                    ) : null}
-                  </Row>
-                  {isSideMissing(sheet, piece) ? (
-                    <>
-                      <AppText variant="small">
-                        De que lado do corpo está? A ficha ainda não sabe; anote para o mapa, o
-                        prompt da foto e a loja acertarem.
-                      </AppText>
-                      <Row>
-                        {(['direito', 'esquerdo'] as const).map((side) => (
-                          <Button
-                            key={side}
-                            compact
-                            variant="secondary"
-                            label={`Lado ${side}`}
-                            disabled={locked}
-                            onPress={() =>
-                              void api.update((current) =>
-                                setCyberwareSide(current, piece.id, side),
-                              )
-                            }
-                          />
-                        ))}
-                      </Row>
-                    </>
-                  ) : null}
-                  <AppText variant="muted">
-                    {(piece.text && fixCpItemText(piece.key, piece.text)) ||
-                      cpCyberwareGroupHelp[piece.group]}
-                  </AppText>
-                  <Row>
-                    {chromeLook(piece) ? (
-                      <Button
-                        compact
-                        variant="secondary"
-                        label="Prompt para a foto"
-                        onPress={() =>
-                          setPhoto({ piece: withPieceSide(sheet, piece), mode: 'add' })
-                        }
-                      />
-                    ) : null}
-                    {piece.key === 'sandevistan' ? (
-                      <Button
-                        compact
-                        variant="secondary"
-                        label={piece.active ? 'Desligar' : 'Ativar (+3 Iniciativa)'}
-                        disabled={locked}
-                        onPress={() =>
-                          void api.update((current) => ({
-                            ...current,
-                            cyberware: current.cyberware.map((item) =>
-                              item.id === piece.id ? { ...item, active: !item.active } : item,
-                            ),
-                          }))
-                        }
-                      />
-                    ) : null}
-                    <Button
-                      compact
-                      variant="ghost"
-                      label="Remover"
-                      accessibilityLabel={`Remover ${piece.name}`}
-                      disabled={locked}
-                      onPress={() =>
-                        void (async () => {
-                          const yes = await confirm({
-                            title: `Remover ${piece.name}?`,
-                            message: `${removalNote(piece, api.book).text} O que estiver instalado nele sai junto. O que o cromo levou da sua mente não volta sozinho: só com terapia.`,
-                            confirmLabel: 'Remover',
-                            tone: 'danger',
-                          });
-                          if (!yes) return;
-                          const done = await api.update((current) =>
-                            removeCyberware(current, piece.id),
-                          );
-                          if (done && chromeLook(piece))
-                            setPhoto({ piece: withPieceSide(sheet, piece), mode: 'remove' });
-                        })()
-                      }
-                    />
-                  </Row>
-                </View>
-              ) : null}
-            </View>
-          );
-        })}
+        {pieces.map((piece) => (
+          <ChromePiece
+            key={piece.id}
+            api={api}
+            piece={piece}
+            where={
+              region === 'all'
+                ? CP_BODY_REGIONS.find((item) => item.id === chromeRegion(sheet, piece))?.label
+                : undefined
+            }
+            onPhoto={(shown, mode) => setPhoto({ piece: shown, mode })}
+            onPickSlot={(slot) => {
+              setShop({ host: slot.id });
+              // Volta ao topo da aba, onde a loja do espaço acabou de abrir.
+              api.goTo('cromo');
+            }}
+          />
+        ))}
       </NeonCard>
+      {!book.cyberware.length ? (
+        <Notice
+          title="Sem a loja de implantes"
+          message="Os implantes à venda vêm do livro do Cyberpunk RED: a loja abre aqui quando ele estiver importado e liberado para esta ficha."
+        />
+      ) : null}
       {showHumanity ? (
         <NeonCard
           title={humanityGmLine(sheet)}

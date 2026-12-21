@@ -113,6 +113,42 @@ describe('livros importados', () => {
     ]);
   });
 
+  it('a busca do Tomo respeita o acesso ao livro e ignora acento', async () => {
+    const gm = await db.createUser('mestre-busca@example.com');
+    const player = await db.createUser('jogador-busca@example.com');
+    const outsider = await db.createUser('curioso-busca@example.com');
+    const campaign = await createCampaign(db, gm);
+    await addMember(db, campaign.id, player);
+    const packId = await importBook(gm, 'guia-de-busca');
+    // Livro pronto não aceita mais entradas do dono: a extra entra pelo administrador.
+    await db.as(admin, (s) =>
+      s.query(
+        `insert into public.book_entries (pack_id, kind, key, name, data)
+         values ($1, 'feat', 'lesao-teste', 'Lesão Crítica', '{"summary":"Osso quebrado."}'::jsonb)`,
+        [packId],
+      ),
+    );
+    await releaseBooks(gm, campaign.id, ['guia-de-busca']);
+    const search = (user: TestUser, question: string) =>
+      db
+        .as(user, (s) =>
+          s.query<{ name: string }>(
+            `select name from public.search_book_entries(array[$1]::uuid[], array['species','monster','feat'], $2, 6)`,
+            [packId, question],
+          ),
+        )
+        .then((rows) => rows.map((row) => row.name));
+
+    expect(await search(gm, 'Como funciona a fera?')).toEqual(['Fera de Teste']);
+    // O jogador pede o mesmo e a RLS não devolve o monstro.
+    expect(await search(player, 'Como funciona a fera?')).toEqual([]);
+    expect(await search(player, 'o que e uma lesao critica')).toEqual(['Lesão Crítica']);
+    expect(await search(player, 'o que é uma LESÃO?')).toEqual(['Lesão Crítica']);
+    expect(await search(outsider, 'lesão')).toEqual([]);
+    // Pergunta sem palavra que preste não vira "devolve o livro inteiro".
+    expect(await search(gm, '?? & | !')).toEqual([]);
+  });
+
   it('a mesa não vê livros incompletos e não altera o conteúdo', async () => {
     const gm = await db.createUser('mestre-livros-2@example.com');
     const player = await db.createUser('jogador-livros-2@example.com');

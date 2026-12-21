@@ -9,7 +9,7 @@ describe('ações do Tomo', () => {
       '{"acao":"editar_bloco_roteiro","sessao":2,"trecho":"taverna do porto","novo_texto":"A taverna pega fogo."}',
       '```',
       '```tomo-acao',
-      '{"acao":"criar_mapa","sessao":2,"nome":"Docas","colunas":40,"linhas":25,"ativar":true}',
+      '{"acao":"criar_mapa","sessao":2,"nome":"Docas","grid":false,"colunas":40,"linhas":25,"ativar":true}',
       '```',
     ].join('\n');
     const { text: rest, actions } = extractTomoActions(text);
@@ -20,7 +20,7 @@ describe('ações do Tomo', () => {
 
   it('grade fora do limite volta ao padrão', () => {
     const { actions } = extractTomoActions(
-      '```tomo-acao\n{"acao":"criar_mapa","sessao":1,"nome":"X","colunas":500}\n```',
+      '```tomo-acao\n{"acao":"criar_mapa","sessao":1,"nome":"X","grid":true,"colunas":500}\n```',
     );
     expect(actions[0]).toMatchObject({ colunas: 30, linhas: 20, ativar: false });
   });

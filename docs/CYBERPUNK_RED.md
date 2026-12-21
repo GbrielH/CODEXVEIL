@@ -358,6 +358,43 @@ a tela diz o que acontece e bloqueia o que não pode.
 - **API do Muse e Tomo:** o jogador não recebe o número de Humanidade por nenhum dos dois (a confirmar
   com o Gabriel; ver `API.md`).
 
+## Cromo, ferimento e NPC (2026-12-21, tarde)
+
+### Classe médica e espaços
+
+- **Classe médica** é a prótese do hospital: não custa Humanidade, não tem espaços e não aceita opções. Tem
+  selo próprio na loja, na criação e na ficha. Para ter opções, troca-se pela peça comum.
+- **Slots:** a peça com espaços mostra "Slots 0/4"; abrir mostra os ocupados e os vazios, e o vazio abre a
+  loja só com o que cabe ali. A opção aparece dentro da peça, nunca repetida na lista da região.
+- **Mercado** na aba Cromo, por região do corpo; saiu de Equipamento.
+- **Mestre em NPC pronto:** instala e remove com Humanidade, Empatia e PV recalculados. Tirar uma peça não
+  devolve a Humanidade atual, só a máxima.
+
+### Auditoria dos 96 cyberwares
+
+Todas as peças têm efeito declarado em `effects.ts`. As que antes eram só texto e agora agem na ficha:
+
+- **Perícias e testes:** Tatuagem Luminosa (três peças), Techscanner, Lente de Aumento e Escâner Médico.
+- **Botão para a situação certa:** Audição Amplificada e Audiovox.
+- **Espaços e regras:** Matriz de Sensores (cinco espaços de cyberáudio), Suporte Multi Óptico e a baia das
+  armas embutidas, à distância e brancas.
+- **Combate:** Vampiros de excelente qualidade, Lançador de Granadas Embutido, Dartgun e Escudo Embutido (com
+  PV próprios).
+- **Movimento:** Patins (+6 m ao correr).
+
+As demais já agiam. As puramente visuais dizem isso na ficha, em vez de parecerem quebradas.
+
+### Ferimento
+
+Gravemente ferido dá −2 em tudo; mortalmente ferido, −4 em tudo e −6 em MOVE (mínimo 1). A conta aparece
+inteira: "Reflexos 7 − Gravemente ferido 2 + 1d10 (2) = 7". Dano rápido do mestre em quem já está
+mortalmente ferido soma 1 à penalidade do Teste de Morte e lembra a Lesão Crítica.
+
+### NPC e inimigo de ficha completa
+
+Criado pelo mestre na Biblioteca com STAT até 14, perícia e posto até 10 (`CP_NPC_LIMITS`), compras sem
+custo e história opcional. A regra de criação do jogador é a mesma de antes.
+
 ## Regras da casa e leituras da regra
 
 O livro é omisso ou a ficha simplifica nestes pontos. Cada escolha está aqui para a mesa poder mudar:

@@ -456,7 +456,7 @@ export function MapBoard({
       width={map.cols * CELL * zoom}
       height={map.rows * CELL * zoom}
       className="block touch-none select-none"
-      style={{ background: '#16130f', cursor: tool === 'move' ? 'grab' : 'crosshair' }}
+      style={{ background: map.showGrid || !map.images.length ? '#16130f' : 'transparent', cursor: tool === 'move' ? 'grab' : 'crosshair' }}
       onPointerDown={onBoardDown}
       onPointerMove={onBoardMove}
       onPointerUp={onBoardUp}
@@ -531,6 +531,11 @@ export function MapBoard({
       {map.drawings.map((drawing, index) =>
         drawing.type === 'texture' ? <rect key={`piso-${index}`} x={drawing.x} y={drawing.y} width={drawing.width} height={drawing.height} fill={`url(#${floorPatternId(uid, drawing.texture)})`} /> : null,
       )}
+      {!map.showGrid && !map.images.length && !map.imagePath ? (
+        <text x={map.cols / 2} y={map.rows / 2} textAnchor="middle" fontSize={0.9} fill="#a89f91" style={{ pointerEvents: 'none' }}>
+          {isGm ? 'Mapa sem grid: envie a imagem em “Adicionar imagem”.' : 'O mestre ainda vai colocar a imagem.'}
+        </text>
+      ) : null}
       {map.showGrid ? <rect x="0" y="0" width={map.cols} height={map.rows} fill={`url(#grade-${uid})`} /> : null}
 
       {/* Áreas de magia: quadrados atingidos e contorno. */}
@@ -544,7 +549,7 @@ export function MapBoard({
           <g key={`area-${index}`} style={{ pointerEvents: 'none' }}>
             <path d={cells.map((cell) => `M${cell.x} ${cell.y}h1v1h-1z`).join('')} fill={color} opacity={0.28} />
             <polygon points={outline} fill="none" stroke={color} strokeWidth={0.06} strokeDasharray={local ? '0.2 0.12' : undefined} />
-            <DistanceTag
+            <DistanceTag cols={map.cols}
               x={shape.x}
               y={shape.kind === 'circle' ? shape.y - shape.meters / 1.5 - 0.15 : shape.y - 0.2}
               text={`${formatMeters(shape.meters)} · ${cells.length} quadr.`}
@@ -560,10 +565,14 @@ export function MapBoard({
           event.stopPropagation();
           onRemoveDrawing?.(index, secret);
         };
+        // Borracha: além do clique, apaga o que o arraste encostar (botão ainda apertado).
+        const eraseHandlers = erasing
+          ? { onPointerDown: onErase, onPointerEnter: (event: ReactPointerEvent) => (event.buttons & 1 ? onErase(event) : undefined) }
+          : {};
         if (drawing.type === 'path') {
           const points = drawing.points.map(([x, y]) => `${x},${y}`).join(' ');
           return (
-            <g key={`desenho-${secret ? 's' : 'p'}-${index}`} style={{ pointerEvents: erasing ? 'auto' : 'none', cursor: erasing ? 'pointer' : 'default' }} onPointerDown={erasing ? onErase : undefined}>
+            <g key={`desenho-${secret ? 's' : 'p'}-${index}`} style={{ pointerEvents: erasing ? 'auto' : 'none', cursor: erasing ? 'pointer' : 'default' }} {...eraseHandlers}>
               <polyline points={points} fill="none" stroke={drawing.color} strokeWidth={0.08} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={secret ? '0.25 0.12' : undefined} />
               {erasing ? <polyline points={points} fill="none" stroke="rgba(224,64,64,0.25)" strokeWidth={0.4} /> : null}
             </g>
@@ -580,6 +589,7 @@ export function MapBoard({
               transform={`translate(${iconX} ${iconY})`}
               opacity={secret ? 0.72 : 1}
               style={{ pointerEvents: erasing || movable ? 'auto' : 'none', cursor: erasing ? 'pointer' : movable ? 'move' : 'default' }}
+              onPointerEnter={eraseHandlers.onPointerEnter}
               onPointerDown={erasing ? onErase : movable ? (event) => {
                 event.stopPropagation();
                 svgRef.current?.setPointerCapture(event.pointerId);
@@ -613,6 +623,7 @@ export function MapBoard({
                   }
                 : undefined
             }
+            onPointerEnter={eraseHandlers.onPointerEnter}
             onPointerDown={
               erasing
                 ? onErase
@@ -766,7 +777,7 @@ export function MapBoard({
             const side = tokenSizeSquares[token.size];
             return (
               <g style={{ pointerEvents: 'none' }}>
-                <DistanceTag x={token.x + side / 2} y={token.y - 0.15} text={token.label} />
+                <DistanceTag cols={map.cols} x={token.x + side / 2} y={token.y - 0.15} text={token.label} />
               </g>
             );
           })()
@@ -779,7 +790,7 @@ export function MapBoard({
           <g key={`rastro-${trail.id}`} style={{ pointerEvents: 'none' }}>
             <line x1={trail.from.x + half} y1={trail.from.y + half} x2={trail.to.x + half} y2={trail.to.y + half} stroke="#f3e2b3" strokeWidth={0.06} strokeDasharray="0.2 0.14" />
             <circle cx={trail.from.x + half} cy={trail.from.y + half} r={0.1} fill="#f3e2b3" />
-            <DistanceTag x={trail.to.x + half} y={trail.to.y - 0.15} text={`${trail.label ? `${trail.label}: ` : ''}${formatMeters(trail.meters)}`} />
+            <DistanceTag cols={map.cols} x={trail.to.x + half} y={trail.to.y - 0.15} text={`${trail.label ? `${trail.label}: ` : ''}${formatMeters(trail.meters)}`} />
           </g>
         );
       })}
@@ -796,7 +807,7 @@ export function MapBoard({
               return (
                 <g style={{ pointerEvents: 'none' }}>
                   <rect x={target.x} y={target.y} width={side} height={side} fill="rgba(239,68,68,0.22)" stroke="#ef4444" strokeWidth={0.05} strokeDasharray="0.15 0.1" />
-                  <DistanceTag x={target.x + side / 2} y={target.y - 0.15} color="#ef4444" text={`Não dá: ${blocked}`} />
+                  <DistanceTag cols={map.cols} x={target.x + side / 2} y={target.y - 0.15} color="#ef4444" text={`Não dá: ${blocked}`} />
                 </g>
               );
             // Movimentação livre: só o quadrado de destino, sem linha nem metros.
@@ -813,7 +824,7 @@ export function MapBoard({
               <g style={{ pointerEvents: 'none' }}>
                 <line x1={token.x + side / 2} y1={token.y + side / 2} x2={target.x + side / 2} y2={target.y + side / 2} stroke={tone} strokeWidth={0.06} strokeDasharray="0.2 0.14" />
                 <rect x={target.x} y={target.y} width={side} height={side} fill={over ? 'rgba(239,68,68,0.18)' : 'rgba(243,226,179,0.12)'} stroke={tone} strokeWidth={0.04} strokeDasharray="0.15 0.1" />
-                <DistanceTag
+                <DistanceTag cols={map.cols}
                   x={target.x + side / 2}
                   y={target.y - 0.15}
                   color={tone}
@@ -844,6 +855,9 @@ export function MapBoard({
                     event.stopPropagation();
                     onRemoveWall?.(index);
                   }}
+                  onPointerEnter={(event) => {
+                    if (event.buttons & 1) onRemoveWall?.(index);
+                  }}
                 />
               ) : null}
             </g>
@@ -854,7 +868,7 @@ export function MapBoard({
           <line x1={ruler.start.x} y1={ruler.start.y} x2={ruler.end.x} y2={ruler.end.y} stroke="#4fc3d9" strokeWidth={0.07} />
           <circle cx={ruler.start.x} cy={ruler.start.y} r={0.12} fill="#4fc3d9" />
           <circle cx={ruler.end.x} cy={ruler.end.y} r={0.12} fill="#4fc3d9" />
-          <DistanceTag
+          <DistanceTag cols={map.cols}
             x={ruler.end.x}
             y={ruler.end.y - 0.25}
             text={`${formatMeters(gridDistance(ruler.start, ruler.end, systemId).meters)} (${gridDistance(ruler.start, ruler.end, systemId).squares} quadr.)`}
@@ -882,10 +896,11 @@ export function MapBoard({
 }
 
 /** Etiqueta de distância sobre o mapa (em unidades de quadrado). */
-function DistanceTag({ x, y, text, color = '#f3e2b3' }: { x: number; y: number; text: string; color?: string }) {
+/** Etiqueta de distância. Perto da borda ela desliza para dentro: cortada, "13,5 m" virava "3,5 m". */
+function DistanceTag({ x, y, text, cols, color = '#f3e2b3' }: { x: number; y: number; text: string; cols: number; color?: string }) {
   const width = Math.max(1.2, text.length * 0.2 + 0.3);
   return (
-    <g transform={`translate(${x} ${y})`}>
+    <g transform={`translate(${Math.max(width / 2, Math.min(cols - width / 2, x))} ${Math.max(0.5, y)})`}>
       <rect x={-width / 2} y={-0.5} width={width} height={0.42} rx={0.12} fill="rgba(20,16,12,0.9)" stroke={color} strokeWidth={0.03} />
       <text y={-0.29} textAnchor="middle" dominantBaseline="central" fontSize={0.26} fontWeight={700} fill={color}>
         {text}

@@ -9,20 +9,15 @@ import type {
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import type { CpCheckEntry } from './play-tab';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { AppText, Card } from '@/components/ui/primitives';
 import { fonts, spacing } from '@/lib/theme';
+import { GlitchTitle } from './glitch';
+import { neon } from './neon';
+import type { CpCheckEntry } from './play-tab';
 
-/** Cores do tema de Cyberpunk RED no app (as mesmas do site). */
-export const neon = {
-  cyan: '#7DF3F0',
-  red: '#FF5C78',
-  line: 'rgba(33, 230, 230, 0.28)',
-  card: '#110F18',
-  sunken: '#0B0A12',
-} as const;
+export { neon };
 
 export const eb = (value: number) => `${value.toLocaleString('pt-BR')}eb`;
 
@@ -51,6 +46,7 @@ export interface CpMobileApi {
   /** Rolagens feitas nesta ficha enquanto ela está aberta (mais nova primeiro). */
   checks: CpCheckEntry[];
   record: (entry: CpCheckEntry) => void;
+  clearChecks: () => void;
   /** Leva para outra aba da ficha (cada informação tem uma aba dona). */
   goTo: (tab: CpSheetTab) => void;
 }
@@ -68,17 +64,19 @@ export function NeonCard({
     <Card style={{ backgroundColor: neon.card, borderColor: neon.line, gap: spacing[3] }}>
       {title ? (
         <View style={{ gap: 2 }}>
-          <AppText
-            accessibilityRole="header"
-            style={{
-              fontFamily: fonts.sansSemiBold,
-              color: neon.cyan,
-              textTransform: 'uppercase',
-              letterSpacing: 0.8,
-            }}
-          >
-            {title}
-          </AppText>
+          <GlitchTitle>
+            <AppText
+              accessibilityRole="header"
+              style={{
+                fontFamily: fonts.sansSemiBold,
+                color: neon.cyan,
+                textTransform: 'uppercase',
+                letterSpacing: 0.8,
+              }}
+            >
+              {title}
+            </AppText>
+          </GlitchTitle>
           {description ? <AppText variant="small">{description}</AppText> : null}
         </View>
       ) : null}

@@ -34,7 +34,7 @@ export default async function SrdItemPage({ params }: Props) {
       <Link href={campaignPath(campaign.id, '/biblioteca/srd-itens') as Route} className="text-sm text-fg-muted hover:text-fg">
         ← Itens mágicos SRD
       </Link>
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <article className="parchment ornate min-w-0 rounded-lg px-5 py-4 text-ink">
           <p className="text-xs tracking-[0.18em] text-ink-muted uppercase">SRD 5.2.1</p>
           <h2 className="mt-1 font-display text-2xl text-wine-800">{item.namePt}</h2>

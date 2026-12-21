@@ -20,7 +20,15 @@ describe('ações do Tomo', () => {
     const { text, actions } = extractTomoActions(reply);
     expect(text).toBe('Aqui está o taverneiro.');
     expect(actions).toEqual([
-      { acao: 'criar_criatura', tipo: 'npc', nome: 'Bram', subtitulo: '', descricao: 'Taverneiro', segredos: '', tamanho: 'medium' },
+      {
+        acao: 'criar_criatura',
+        tipo: 'npc',
+        nome: 'Bram',
+        subtitulo: '',
+        descricao: 'Taverneiro',
+        segredos: '',
+        tamanho: 'medium',
+      },
     ]);
   });
 
@@ -29,16 +37,32 @@ describe('ações do Tomo', () => {
   });
 
   it('aceita as ações novas e corrige valores fora da lista', () => {
-    const reply = ['```tomo-acao', '{"acao":"item_no_personagem","nome":"Corda","categoria":"corda","quantidade":0}', '```'].join('\n');
+    const reply = [
+      '```tomo-acao',
+      '{"acao":"item_no_personagem","nome":"Corda","categoria":"corda","quantidade":0}',
+      '```',
+    ].join('\n');
     expect(extractTomoActions(reply).actions).toEqual([
-      { acao: 'item_no_personagem', nome: 'Corda', categoria: 'gear', quantidade: 1, descricao: '' },
+      {
+        acao: 'item_no_personagem',
+        nome: 'Corda',
+        categoria: 'gear',
+        quantidade: 1,
+        descricao: '',
+      },
     ]);
   });
 
   it('só oferece ações de mestre ao mestre', () => {
-    expect(tomoActionsPrompt({ campaignRole: 'player', characterEditable: false })).not.toContain('criar_criatura');
-    expect(tomoActionsPrompt({ campaignRole: 'gm', characterEditable: false })).toContain('criar_criatura');
-    expect(tomoActionsPrompt({ campaignRole: null, characterEditable: false })).toContain('criar_personagem');
+    expect(tomoActionsPrompt({ campaignRole: 'player', characterEditable: false })).not.toContain(
+      'criar_criatura',
+    );
+    expect(tomoActionsPrompt({ campaignRole: 'gm', characterEditable: false })).toContain(
+      'criar_criatura',
+    );
+    expect(tomoActionsPrompt({ campaignRole: null, characterEditable: false })).toContain(
+      'criar_personagem',
+    );
   });
 
   it('lê encontros, blocos de roteiro e ficha de estatísticas da criatura', () => {
@@ -51,14 +75,23 @@ describe('ações do Tomo', () => {
       '```',
     ].join('\n');
     const { actions } = extractTomoActions(reply);
-    expect(actions[0]).toMatchObject({ acao: 'criar_encontro', criaturas: [{ nome: 'Lobo', quantidade: 3, tipo: 'monstro' }] });
+    expect(actions[0]).toMatchObject({
+      acao: 'criar_encontro',
+      criaturas: [{ nome: 'Lobo', quantidade: 3, tipo: 'monstro' }],
+    });
     expect(actions[1]).toMatchObject({ acao: 'bloco_no_roteiro', tipo: 'nota_do_mestre' });
   });
 
   it('mostra o formato de estatísticas do sistema da campanha ao mestre', () => {
-    expect(tomoActionsPrompt({ campaignRole: 'gm', characterEditable: false, systemId: 'tormenta20' })).toContain('"defense"');
-    expect(tomoActionsPrompt({ campaignRole: 'gm', characterEditable: false, systemId: 'assimilacao' })).toContain('"neutralize"');
-    expect(tomoActionsPrompt({ campaignRole: 'gm', characterEditable: false, systemId: 'dnd5e' })).toContain('"armorClass"');
+    expect(
+      tomoActionsPrompt({ campaignRole: 'gm', characterEditable: false, systemId: 'tormenta20' }),
+    ).toContain('"defense"');
+    expect(
+      tomoActionsPrompt({ campaignRole: 'gm', characterEditable: false, systemId: 'assimilacao' }),
+    ).toContain('"neutralize"');
+    expect(
+      tomoActionsPrompt({ campaignRole: 'gm', characterEditable: false, systemId: 'dnd5e' }),
+    ).toContain('"armorClass"');
   });
 });
 

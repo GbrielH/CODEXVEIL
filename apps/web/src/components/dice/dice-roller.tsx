@@ -87,6 +87,8 @@ interface DiceProviderProps {
   /** Caixinha flutuante de dados; desligada nas telas que já têm a mesa grande e o mural. */
   tray?: boolean;
   characterId?: string | null;
+  /** NPC do mestre: o nome dele vai no rótulo e `secret` esconde a rolagem dos jogadores. */
+  speaker?: { name: string; secret: boolean } | null;
   /** Desligado: os botões de rolar somem (ex.: ficha de outro jogador). */
   enabled?: boolean;
   /**
@@ -100,6 +102,7 @@ interface DiceProviderProps {
 function DiceProviderInner({
   campaignId,
   characterId = null,
+  speaker = null,
   enabled = true,
   sessionGate = false,
   tray = true,
@@ -137,6 +140,8 @@ function DiceProviderInner({
     gated,
   );
 
+  const speakerName = speaker?.name ?? null;
+  const speakerSecret = speaker?.secret ?? false;
   const roll = useCallback(
     async (request: RollRequest): Promise<ShownRoll | null> => {
       const mode = request.mode ?? 'normal';
@@ -169,9 +174,11 @@ function DiceProviderInner({
           const row = await rollDice(getSupabaseBrowserClient(), {
             campaignId,
             expression: request.expression,
-            label: request.label ?? '',
+            label: speakerName
+              ? `${speakerName}: ${request.label ?? 'rolagem'}`
+              : (request.label ?? ''),
             mode,
-            visibility: request.secret ? 'gm' : 'members',
+            visibility: request.secret || speakerSecret ? 'gm' : 'members',
             characterId,
           });
           serverId = row.id;
@@ -206,7 +213,7 @@ function DiceProviderInner({
       if (tray || !shown.secret) await waitRevealed(key);
       return shown;
     },
-    [campaignId, characterId, sessionGate, toast, needsColor, tray],
+    [campaignId, characterId, speakerName, speakerSecret, sessionGate, toast, needsColor, tray],
   );
 
   const value = useMemo(

@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { characterAccessInput, getCampaign, getCharacter, listCampaignCharacters, listSessions, type CodexveilClient } from '@codexveil/database';
+import { characterAccessInput, getCampaign, getCharacter, listCampaignCharacters, listSessions, type CampaignDetail, type CodexveilClient } from '@codexveil/database';
 import { canEditCharacterPlayState } from '@codexveil/domain';
 import { uuidSchema } from '@codexveil/validation';
 import { z } from 'zod';
@@ -7,6 +7,7 @@ import { corsHeaders, sessionFrom } from '@/lib/api-session';
 import { assistantEnabled } from '@/lib/env';
 import { hideFromPlayers, playerFeeling } from '@/lib/api/character-view';
 import { tomoActionsPrompt } from '@/lib/tomo-actions';
+import { tomoBookPassages } from '@/lib/tomo-books';
 import { tomoKnowledge } from '@/lib/tomo-knowledge';
 
 /**
@@ -32,7 +33,7 @@ Personalidade: fale como um mestre na mesa, com calor e um toque de narração (
 
 O que você faz: explica regras, tira dúvidas sobre a ficha e a campanha, sugere ideias, ajuda a montar cenas, encontros, NPCs e personagens. Você não altera nada por conta própria (não rola dados, não muda fichas); se pedirem, diga onde a pessoa faz isso. A exceção são as ações que o contexto disser que você pode propor, sempre com a confirmação da pessoa.
 
-Regras do ofício: use o contexto fornecido (base do Codexveil, tela atual, ficha, campanha) e o que sabe das regras; para dizer onde fica um botão, uma aba ou uma tela, siga só a base do Codexveil e nunca invente. Explique como para quem está jogando pela primeira vez: diga o nome da aba e do botão, e traduza as siglas. Se o contexto e a sua memória discordarem, vale o contexto; se faltar informação, diga o que falta. Cite a regra (livro e seção) quando souber e deixe claro quando algo é sugestão sua, não regra. O contexto já vem filtrado pelo que a pessoa pode ver: não especule sobre segredos do mestre da mesa. Para jogadores, nada de spoilers da história; para quem mestra a campanha, pode sugerir ganchos, NPCs e desafios. Como bom mestre, lembre que a palavra final na mesa é de quem mestra a campanha.
+Regras do ofício: use o contexto fornecido (base do Codexveil, trechos dos livros importados, tela atual, ficha, campanha) e o que sabe das regras; para dizer onde fica um botão, uma aba ou uma tela, siga só a base do Codexveil e nunca invente. Explique como para quem está jogando pela primeira vez: diga o nome da aba e do botão, e traduza as siglas. Se o contexto e a sua memória discordarem, vale o contexto; se faltar informação, diga o que falta. Cite a regra (livro e seção) quando souber e deixe claro quando algo é sugestão sua, não regra. O contexto já vem filtrado pelo que a pessoa pode ver: não especule sobre segredos do mestre da mesa. Para jogadores, nada de spoilers da história; para quem mestra a campanha, pode sugerir ganchos, NPCs e desafios. Como bom mestre, lembre que a palavra final na mesa é de quem mestra a campanha.
 
 Imagens: você não gera imagens. Se pedirem um retrato, cena, mapa ou criatura desenhada, diga isso em uma frase e entregue um prompt pronto para copiar num gerador de imagens (ChatGPT, Gemini, Bing Image Creator, Leonardo etc.): um bloco de código com o prompt em inglês, detalhado (aparência, roupa, pose, cenário, luz, estilo artístico, enquadramento), seguido de uma linha em português resumindo o que ele descreve.`;
 
@@ -66,16 +67,19 @@ async function buildContext(
   supabase: CodexveilClient,
   pathname: string,
   userId: string,
+  question: string,
 ): Promise<string> {
   const lines = [`Página atual: ${pathname}`];
   let campaignRole: 'gm' | 'player' | null = null;
   let systemId: string | null = null;
   let characterEditable = false;
   let isGm = false;
+  let bookCampaign: CampaignDetail | null = null;
   const campaignId = /^\/campanhas\/([^/]+)/.exec(pathname)?.[1];
   if (campaignId && uuidSchema.safeParse(campaignId).success) {
     const campaign = await getCampaign(supabase, campaignId, userId);
     if (campaign) {
+      bookCampaign = campaign;
       lines.push(
         `Campanha: ${campaign.name} (sistema ${campaign.systemId}, status ${campaign.status}). Papel da pessoa: ${campaign.role === 'gm' ? 'mestre' : 'jogador'}.`,
       );
@@ -103,6 +107,9 @@ async function buildContext(
       // O jogador não recebe pelo Tomo o que a tela esconde dele (a Humanidade do Cyberpunk).
       const seesAll = character.viewer.membership?.role === 'gm';
       isGm ||= seesAll;
+      // Ficha aberta fora da campanha: os livros são os da mesa dela.
+      if (!bookCampaign && character.campaign)
+        bookCampaign = await getCampaign(supabase, character.campaign.id, userId);
       const sheet = seesAll
         ? character.sheet
         : {
@@ -117,7 +124,13 @@ async function buildContext(
     }
   }
   // A base do Codexveil e as instruções das ações nunca são cortadas.
-  return `${tomoKnowledge({ systemId, isGm })}\n\nAgora:\n${clip(lines.join('\n'), MAX_CONTEXT)}\n${tomoActionsPrompt({ campaignRole, characterEditable, systemId })}`;
+  const books = await tomoBookPassages(supabase, {
+    userId,
+    campaign: bookCampaign,
+    systemId,
+    question,
+  });
+  return `${tomoKnowledge({ systemId, isGm })}${books ? `\n\n${books}` : ''}\n\nAgora:\n${clip(lines.join('\n'), MAX_CONTEXT)}\n${tomoActionsPrompt({ campaignRole, characterEditable, systemId })}`;
 }
 
 const text = (body: string, status: number) =>
@@ -144,7 +157,13 @@ export async function POST(request: Request): Promise<Response> {
   if (last?.role !== 'user') return text('Pergunta inválida.', 400);
   if (last.content.length > MAX_QUESTION) return text(`A pergunta pode ter até ${MAX_QUESTION} caracteres.`, 400);
 
-  const context = await buildContext(session.supabase, pathname, user.id);
+  // Pergunta de continuação ("e com mira?") precisa da anterior para achar o trecho certo.
+  const question = messages
+    .filter((message) => message.role === 'user')
+    .slice(-2)
+    .map((message) => message.content)
+    .join(' ');
+  const context = await buildContext(session.supabase, pathname, user.id, question);
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   const contents = messages.map((message, index) => ({
     role: message.role === 'assistant' ? 'model' : 'user',

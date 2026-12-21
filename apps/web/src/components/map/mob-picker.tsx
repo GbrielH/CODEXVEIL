@@ -1,6 +1,11 @@
 'use client';
 
-import { getSessionCast, setSessionCastMember, type SessionCast } from '@codexveil/database';
+import {
+  getSessionCast,
+  listSessionMentions,
+  setSessionCastMember,
+  type SessionCast,
+} from '@codexveil/database';
 import type { TokenSize } from '@codexveil/domain';
 import { Plus, Search, Star } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -20,8 +25,8 @@ export interface MobEntry {
 const EMPTY: SessionCast = { creatureIds: [], characterIds: [] };
 
 /**
- * NPCs e monstros para pôr no mapa. Por padrão mostra só os separados para a sessão (estrela);
- * "Todos" abre a biblioteca inteira, com busca pelo nome.
+ * NPCs e monstros para pôr no mapa. Por padrão mostra só os da sessão: os separados à mão (estrela)
+ * e os citados no roteiro ou no quadro dela, que entram sozinhos. "Todos" abre a biblioteca inteira, com busca pelo nome.
  */
 export function MobPicker({
   campaignId,
@@ -36,24 +41,32 @@ export function MobPicker({
 }) {
   const { toast } = useToast();
   const [cast, setCast] = useState<SessionCast>(EMPTY);
+  const [mentioned, setMentioned] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState('');
 
   useEffect(() => {
     let alive = true;
-    getSessionCast(getSupabaseBrowserClient(), sessionId)
-      .then((value) => {
+    const client = getSupabaseBrowserClient();
+    Promise.all([
+      getSessionCast(client, sessionId),
+      listSessionMentions(client, sessionId, mobs).catch(() => []),
+    ])
+      .then(([value, cited]) => {
         if (!alive) return;
         setCast(value);
+        setMentioned(cited);
         // Sessão sem elenco ainda: começa mostrando todos.
-        setShowAll(value.creatureIds.length + value.characterIds.length === 0);
+        setShowAll(value.creatureIds.length + value.characterIds.length + cited.length === 0);
       })
       .catch(() => alive && setShowAll(true))
       .finally(() => alive && setLoaded(true));
     return () => {
       alive = false;
     };
+    // A lista de NPCs muda de referência a cada render do mapa; os citados são relidos ao abrir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
   const inCast = (mob: MobEntry) =>
@@ -61,13 +74,16 @@ export function MobPicker({
 
   const shown = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('pt-BR');
-    return mobs.filter(
-      (mob) =>
-        (showAll || term || inCast(mob)) &&
-        (!term || mob.name.toLocaleLowerCase('pt-BR').includes(term)),
-    );
+    const inSession = (mob: MobEntry) => inCast(mob) || mentioned.includes(mob.id);
+    return mobs
+      .filter(
+        (mob) =>
+          (showAll || term || inSession(mob)) &&
+          (!term || mob.name.toLocaleLowerCase('pt-BR').includes(term)),
+      )
+      .sort((a, b) => Number(inSession(b)) - Number(inSession(a)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mobs, query, showAll, cast]);
+  }, [mobs, query, showAll, cast, mentioned]);
 
   const toggleCast = async (mob: MobEntry) => {
     const included = !inCast(mob);
@@ -150,7 +166,7 @@ export function MobPicker({
         <p className="text-xs text-fg-muted">
           {query.trim()
             ? 'Nada encontrado.'
-            : 'Nenhum separado para esta sessão. Em “Todos”, marque a estrela dos que vão aparecer.'}
+            : 'Ninguém citado no roteiro nem separado para esta sessão. Em “Todos”, marque a estrela dos que vão aparecer.'}
         </p>
       ) : null}
       <p className="text-xs text-fg-muted">
@@ -188,6 +204,9 @@ export function MobPicker({
                   {mob.name}
                   {mob.kind === 'character' ? (
                     <span className="ml-1 text-xs text-fg-muted">(ficha completa)</span>
+                  ) : null}
+                  {!starred && mentioned.includes(mob.id) ? (
+                    <span className="ml-1 text-xs text-fg-accent">citado na sessão</span>
                   ) : null}
                 </span>
                 <Plus className="h-3.5 w-3.5 shrink-0 text-fg-muted" aria-hidden="true" />

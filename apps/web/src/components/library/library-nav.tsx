@@ -5,7 +5,15 @@ import { libraryTerms } from '@/lib/library-terms';
 import { campaignPath } from '@/lib/routes';
 
 export type LibraryTab =
-  'all' | 'npc' | 'monster' | 'items' | 'srd-monsters' | 'srd-items' | 'books';
+  | 'all'
+  | 'npc'
+  | 'monster'
+  | 'items'
+  | 'srd-monsters'
+  | 'srd-items'
+  | 'books'
+  | 'custom'
+  | 'videos';
 
 /**
  * Abas da biblioteca: registros da campanha (NPCs, monstros, itens) e, para o mestre, os
@@ -29,6 +37,11 @@ export function LibraryNav({
     { key: 'monster', href: `${base}?tipo=monstros`, label: libraryTerms(systemId).monsters },
     { key: 'items', href: `${base}/itens`, label: 'Itens' },
   ];
+  if (isGm)
+    tabs.push(
+      { key: 'custom', href: `${base}/personalizada`, label: 'Personalizada' },
+      { key: 'videos', href: `${base}/videos`, label: 'Vídeos' },
+    );
   // O SRD é de D&D 5e; nas outras mesas, ameaças e itens vêm dos livros liberados na campanha.
   if (isGm && systemId !== 'dnd5e') {
     tabs.push({

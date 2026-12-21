@@ -1,14 +1,16 @@
 'use client';
 
-import type { SharedVisibility } from '@codexveil/domain';
+import type { BranchButton, SharedVisibility } from '@codexveil/domain';
 import { Dices, Eye, EyeOff, Lock, ScrollText } from 'lucide-react';
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { useDice } from '@/components/dice/dice-roller';
+import { BranchButtons } from '@/components/sessions/branch-buttons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { useContextMenu } from '@/components/ui/context-menu';
 import type { MenuItem } from '@/components/ui/menu';
+import { focusBlock } from '@/lib/branches';
 import { cx } from '@/lib/cx';
 import type { RevealBlock } from './reveal-panel';
 import { useBlockReveal } from './use-block-reveal';
@@ -26,12 +28,17 @@ export interface ScriptBlock extends RevealBlock {
  * botão ou pelo botão direito (os não marcados "Para liberar na mesa" pedem confirmação).
  */
 export function SessionScript({
+  campaignId,
+  branches,
   sessionId,
   isPublished,
   isActive,
   blocks: initial,
   editHref,
 }: {
+  campaignId: string;
+  /** Botões que levam a outro cartão, por bloco (só o mestre recebe). */
+  branches: Record<string, BranchButton[]>;
   sessionId: string;
   isPublished: boolean;
   isActive: boolean;
@@ -51,6 +58,13 @@ export function SessionScript({
       ),
   });
   const [openMenu, menuElement] = useContextMenu();
+  // Veio de um botão de ramificação de outra página: leva ao bloco e o destaca.
+  useEffect(() => {
+    const id = /^#bloco-(.+)$/.exec(window.location.hash)?.[1];
+    if (!id) return;
+    const timer = window.setTimeout(() => focusBlock(id), 150);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const rollCheck = async (block: ScriptBlock) => {
     const check = block.check;
@@ -205,6 +219,12 @@ export function SessionScript({
                 <div className={cx(!open && !block.privateOnly && 'opacity-80')}>
                   {block.content}
                 </div>
+                <BranchButtons
+                  campaignId={campaignId}
+                  sessionId={sessionId}
+                  buttons={branches[block.id] ?? []}
+                  className="mt-3"
+                />
               </li>
             );
           })}

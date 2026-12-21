@@ -16,6 +16,33 @@ describe('quadro livre', () => {
     expect(items[0]).toMatchObject({ w: 60, h: 60, color: 'amber' });
   });
 
+  it('fala de NPC vira balão, com ramificações válidas, e é liberada com quem fala', () => {
+    const items = parseBoardItems([
+      {
+        id: 's',
+        type: 'speech',
+        x: 0,
+        y: 0,
+        w: 300,
+        h: 120,
+        color: 'rose',
+        speaker: 'Kuroda',
+        text: 'Aceitam?',
+        buttons: [
+          { id: '1', label: 'Aceitaram', target: 'bloco:11111111-2222-4333-8444-555555555555' },
+          { id: '2', label: 'Sem destino', target: '' },
+        ],
+      },
+    ]);
+    const speech = items[0] as BoxItem;
+    expect(speech.buttons?.map((button) => button.label)).toEqual(['Aceitaram']);
+    expect(boardReleaseFields(speech, items)).toEqual({
+      title: 'Kuroda',
+      body: 'Aceitam?',
+      speechColor: 'rose',
+    });
+  });
+
   it('aceita imagens só da pasta de quadros', () => {
     const path = 'campaigns/00000000-0000-4000-8000-000000000000/boards/abc.webp';
     expect(parseBoardItems([{ id: 'i', type: 'image', path, x: 0, y: 0, w: 300, h: 200 }])).toEqual([

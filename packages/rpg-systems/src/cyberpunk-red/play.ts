@@ -3,22 +3,28 @@
  * dados (no servidor, com o mural da mesa, ou localmente). Nada aqui grava nem desenha tela.
  */
 import type { CpBook } from './books/pack';
+import { activeSituations, isMedical } from './effects';
 import { acquireItem, lineCost, type CpCartLine } from './creation';
 import {
-  attackBonus,
+  attackParts,
   autofireDamage,
   beats,
   brawlingDamage,
+  embeddedWeapon,
   humanityLossFromRoll,
   humanityMax,
+  injuryAttackPenalty,
   isCriticalInjury,
+  isSingleShot,
   needsSecondD10,
+  penaltyParts,
   qualityCost,
   rangeDv,
   resolveD10,
   roleRank,
   spendAmmo,
   type CpD10Result,
+  type CpPart,
 } from './rules';
 import type { CpWeapon, CyberpunkSheet } from './sheet';
 import { cpStatLabels, type CpStat } from './data';
@@ -42,10 +48,7 @@ export interface CpCheck {
 }
 
 /** Uma parcela da conta aberta de um teste (STAT, perícia, Sorte, modificador…). */
-export interface CpRollPart {
-  label: string;
-  value: number;
-}
+export type CpRollPart = CpPart;
 
 /** Parcelas de uma perícia: o STAT (pelo nome em português), o nível e cada bônus. */
 export function skillRollParts(skill: {
@@ -68,7 +71,10 @@ export function skillRollParts(skill: {
  * "Reflexos 7 + Armas Longas 6 + Sorte 2 + 1d10 (8) = 23". No crítico, o segundo d10 aparece
  * somado (10 + 4) ou subtraído (1 − 3).
  */
-export function describeCheck(check: Pick<CpCheck, 'dice' | 'critical' | 'total'>, parts: readonly CpRollPart[]): string {
+export function describeCheck(
+  check: Pick<CpCheck, 'dice' | 'critical' | 'total'>,
+  parts: readonly CpRollPart[],
+): string {
   const terms = parts
     .filter((part, index) => index === 0 || part.value !== 0)
     .map((part, index) =>
@@ -106,6 +112,36 @@ export async function rollCheck(
   };
 }
 
+/** Ajustes do próximo teste marcados na tela. */
+export interface CpSituationInput {
+  modifier: number;
+  luck: number;
+  /** Desconta ferimento e lesões (o normal); `false` só quando o mestre manda ignorar. */
+  penalty: boolean;
+  /** Situações marcadas (`situationalModifiers`): "ouvindo", "cantando"… */
+  active: readonly string[];
+}
+/** Parcelas que entram em qualquer teste além do STAT e da perícia, cada uma com nome. */
+export function situationParts(
+  sheet: CyberpunkSheet,
+  hp: number,
+  maxHp: number,
+  input: CpSituationInput,
+  skill = '',
+): CpRollPart[] {
+  return [
+    ...activeSituations(sheet, input.active, skill).map((item) => ({
+      label: `${item.source} (${item.label.toLowerCase()})`,
+      value: item.value,
+    })),
+    ...(input.luck ? [{ label: 'Sorte', value: input.luck }] : []),
+    ...(input.modifier ? [{ label: 'Modificador', value: input.modifier }] : []),
+    ...(input.penalty ? penaltyParts(sheet, hp, maxHp) : []),
+  ];
+}
+export const partsTotal = (parts: readonly CpRollPart[]): number =>
+  parts.reduce((total, part) => total + part.value, 0);
+
 // --- Ataques --------------------------------------------------------------------------------------
 
 export interface CpAttackOption {
@@ -135,11 +171,12 @@ const unarmed = (name: string, skill: 'brawling' | 'martial-arts', damage: strin
   key: '',
   quality: 'padrao',
   loaded: 0,
+  host: '',
   notes: '',
 });
 
 /** Armas carregadas, armas implantadas e ataques desarmados da ficha. */
-export function attackOptions(sheet: CyberpunkSheet): CpAttackOption[] {
+export function attackOptions(sheet: CyberpunkSheet, book?: CpBook): CpAttackOption[] {
   const half = (weapon: CpWeapon) => weapon.mode === 'melee' && weapon.skill !== 'brawling';
   const damage = brawlingDamage(sheet);
   const martial = sheet.skills.some((item) => item.skill === 'martial-arts' && item.level > 0);
@@ -152,13 +189,17 @@ export function attackOptions(sheet: CyberpunkSheet): CpAttackOption[] {
       halfArmor: half(weapon),
     })),
     ...sheet.cyberware.flatMap((piece) => {
-      if (!piece.weapon) return [];
+      const data = isMedical(piece) ? undefined : (piece.weapon ?? embeddedWeapon(piece.key, book));
+      if (!data) return [];
       const weapon: CpWeapon = {
-        ...piece.weapon,
+        ...data,
         name: piece.name,
         key: piece.key,
-        quality: 'padrao',
-        loaded: piece.weapon.magazine,
+        // As presas do Vampiros já são de qualidade excelente (p. 114).
+        quality: piece.key === 'vampiros' ? 'excelente' : 'padrao',
+        // Disparo único: `active` é a carga (gasta no tiro, volta ao recarregar).
+        loaded: isSingleShot(piece.key) ? (piece.active ? 1 : 0) : data.magazine,
+        host: '',
         notes: '',
       };
       return [
@@ -227,12 +268,14 @@ export interface CpAttackInput {
   defense?: number | null;
   /** Pontos de Sorte gastos, cobertura, situação… */
   modifier?: number;
-  /** Penalidade atual de ferimento e lesões. */
-  penalty?: number;
+  /** Penalidades de ferimento e lesões de agora (`penaltyParts`), já com nome. */
+  penalties?: readonly CpRollPart[];
 }
 export interface CpAttackPlan {
   label: string;
   bonus: number;
+  /** A conta aberta do bônus: STAT, perícia, qualidade, mira, ferimento, lesões e modificador. */
+  parts: CpRollPart[];
   target: number | null;
   shots: number;
   /** Motivo para não atacar (sem munição ou fora de alcance). */
@@ -248,10 +291,17 @@ export function planAttack(
   const { weapon } = option;
   const auto = input.mode === 'automatico' || input.mode === 'supressivo';
   const shots = weapon.mode === 'ranged' && weapon.magazine ? (auto ? 10 : 1) : 0;
-  const bonus =
-    attackBonus(sheet, weapon, { autofire: auto, aimed: input.mode === 'mirado' }) +
-    (input.modifier ?? 0) -
-    (input.penalty ?? 0);
+  const parts: CpRollPart[] = [
+    ...attackParts(sheet, weapon, {
+      autofire: auto,
+      aimed: input.mode === 'mirado',
+      meters: weapon.mode === 'ranged' ? (input.meters ?? null) : null,
+    }),
+    ...injuryAttackPenalty(sheet, weapon.mode),
+    ...(input.penalties ?? []),
+    ...(input.modifier ? [{ label: 'modificador', value: input.modifier }] : []),
+  ];
+  const bonus = parts.reduce((total, part) => total + part.value, 0);
   let target: number | null = input.defense ?? null;
   let blocked: string | null = null;
   if (weapon.mode === 'ranged' && target === null && input.mode !== 'supressivo') {
@@ -262,9 +312,12 @@ export function planAttack(
     }
   }
   if (shots && !spendAmmo(weapon, shots).enough)
-    blocked = `Faltam balas: ${weapon.loaded} no carregador para ${shots}.`;
+    blocked =
+      option.source === 'cyberware'
+        ? `${weapon.name} já disparou: recarregue antes.`
+        : `Faltam balas: ${weapon.loaded} no carregador para ${shots}.`;
   const mode = input.mode === 'normal' ? '' : ` (${cpAttackModeLabels[input.mode].name})`;
-  return { label: `Ataque: ${weapon.name}${mode}`, bonus, target, shots, blocked };
+  return { label: `Ataque: ${weapon.name}${mode}`, bonus, parts, target, shots, blocked };
 }
 
 /** Gasta a munição do ataque; só armas da lista têm carregador controlado. */
@@ -273,6 +326,8 @@ export function afterAttack(
   option: CpAttackOption,
   shots: number,
 ): CyberpunkSheet {
+  if (option.source === 'cyberware' && shots && isSingleShot(option.weapon.key))
+    return setEmbeddedLoaded(sheet, option.id, false);
   if (option.index === null || !shots) return sheet;
   return {
     ...sheet,
@@ -281,6 +336,18 @@ export function afterAttack(
     ),
   };
 }
+
+/** Carga do implante de disparo único (Dartgun, Lançador de Granadas Embutido). */
+export const setEmbeddedLoaded = (
+  sheet: CyberpunkSheet,
+  id: string,
+  loaded: boolean,
+): CyberpunkSheet => ({
+  ...sheet,
+  cyberware: sheet.cyberware.map((piece) =>
+    piece.id === id ? { ...piece, active: loaded } : piece,
+  ),
+});
 
 export interface CpDamageRoll {
   label: string;
@@ -423,7 +490,8 @@ export const humanityExpression = (dice: string): string | null =>
 
 /**
  * Compra um item e desconta o dinheiro. Cyberware rola a Humanidade (uma rolagem, aplicada a cada
- * peça do par). `null` se a rolagem não aconteceu ou se falta dinheiro.
+ * peça do par). `null` se a rolagem não aconteceu ou se falta dinheiro. Na ficha do jogador (sem os
+ * números), quem rola a perda é o banco, em segredo: a peça só leva o dado.
  */
 export async function buyItem(
   roll: CpRoller,
@@ -431,14 +499,18 @@ export async function buyItem(
   book: CpBook,
   line: CpCartLine,
   quality: CpWeapon['quality'] = 'padrao',
+  /** Mestre pondo cromo num NPC pela história: não cobra. */
+  free = false,
 ): Promise<{ sheet: CyberpunkSheet; cost: number; humanity: number } | null> {
-  const cost = purchaseCost(book, line, quality);
+  const cost = free ? 0 : purchaseCost(book, line, quality);
   if (cost > sheet.money) return null;
   let humanity = 0;
+  let hidden = '';
   const chrome = line.kind === 'cp_cyberware' && book.cyberware.find((i) => i.key === line.key);
   if (chrome) {
     const expression = humanityExpression(chrome.data.dice);
-    if (expression) {
+    if (expression && line.grade !== 'medica' && sheet.humanity.masked) hidden = chrome.data.dice;
+    else if (expression && line.grade !== 'medica') {
       const dice = await roll(expression, `Humanidade: ${chrome.name}`);
       if (!dice?.length) return null;
       humanity = humanityLossFromRoll(
@@ -448,7 +520,7 @@ export async function buyItem(
     }
   }
   const before = sheet.weapons.length;
-  const next = acquireItem(sheet, book, line, chrome ? { humanity } : {});
+  const next = acquireItem(sheet, book, line, chrome ? { humanity, dice: hidden } : {});
   return {
     cost,
     humanity: sheet.humanity.current - next.humanity.current,
@@ -503,6 +575,9 @@ export const CP_THERAPY_COST = { padrao: 500, extrema: 1000 } as const;
 /** Por que a terapia não pode ser marcada agora (null = pode). Sem número de Humanidade. */
 export function therapyBlock(sheet: CyberpunkSheet, kind: 'padrao' | 'extrema'): string | null {
   const cost = CP_THERAPY_COST[kind];
+  const { humanity } = sheet;
+  if (humanity.masked ? humanity.healable === false : humanity.current >= humanityMax(sheet))
+    return 'A terapia não tem mais o que devolver agora: você está inteiro, ou o que falta só volta tirando implantes.';
   if (sheet.money < cost)
     return `Dinheiro insuficiente: a terapia ${kind === 'extrema' ? 'extrema' : 'padrão'} custa ${cost.toLocaleString('pt-BR')}eb e você tem ${sheet.money.toLocaleString('pt-BR')}eb.`;
   return null;
@@ -515,6 +590,13 @@ export async function rollTherapy(
   kind: 'padrao' | 'extrema',
 ): Promise<CyberpunkSheet | null> {
   if (therapyBlock(sheet, kind)) return null;
+  // Ficha do jogador: o banco rola em segredo e soma onde só o mestre lê.
+  if (sheet.humanity.masked)
+    return {
+      ...sheet,
+      money: sheet.money - CP_THERAPY_COST[kind],
+      humanity: { ...sheet.humanity, therapy: kind },
+    };
   const dice = await roll(kind === 'extrema' ? '4d6' : '2d6', `Terapia ${kind}`);
   if (!dice?.length) return null;
   const healed = sheet.humanity.current + dice.reduce((total, value) => total + value, 0);

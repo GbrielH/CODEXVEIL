@@ -18,6 +18,7 @@ import {
   CP_LIFEPATH_ROLL_WARNING,
   CP_METHODS,
   CP_NO_LEVEL,
+  CP_NPC_LIMITS,
   CP_MEDTECH_OPTIONS,
   CP_RECOMMENDED_METHOD,
   CP_RESET_NOTICE,
@@ -31,6 +32,7 @@ import {
   CP_TECH_OPTIONS,
   CP_TEMPLATE_HELP,
   CP_MONEY_HELP,
+  CP_NPC_MONEY_HELP,
   abilityBudget,
   buildCyberpunkSheet,
   chooseBasis,
@@ -48,6 +50,7 @@ import {
   cpSpecialtyLabels,
   cpStatLabels,
   createCpCreation,
+  createCpNpcCreation,
   creationBudget,
   creationIssues,
   creationStats,
@@ -186,9 +189,12 @@ function Counter({ spent, total, unit }: { spent: number; total: number; unit: s
 /** Criação do Cyberpunk RED: os três métodos do livro, explicados para quem nunca jogou. */
 export function CyberpunkCreationWizard({
   campaign,
+  npc = false,
   book,
 }: {
   campaign: CampaignInfo | null;
+  /** NPC do mestre: sem os limites de personagem inicial. */
+  npc?: boolean;
   book: CpBook;
 }) {
   if (!isCpBookReady(book))
@@ -199,25 +205,36 @@ export function CyberpunkCreationWizard({
           : 'Importe o seu exemplar do Cyberpunk RED em "Meus livros" para criar um personagem.'}
       </Alert>
     );
-  return <WizardSteps campaign={campaign} book={book} />;
+  return <WizardSteps campaign={campaign} npc={npc} book={book} />;
 }
 
-function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: CpBook }) {
+function WizardSteps({
+  campaign,
+  npc,
+  book,
+}: {
+  campaign: CampaignInfo | null;
+  npc: boolean;
+  book: CpBook;
+}) {
   const id = useId();
   const router = useRouter();
-  const npcCampaignId = useSearchParams().get('npc');
+  const query = useSearchParams();
+  const npcCampaignId = query.get('npc');
+  const limits = npc ? CP_NPC_LIMITS : { ...CP_CREATION, rankMax: CP_CREATION.roleRank };
   const rules = campaign?.rules ?? { methods: [...CP_METHODS], statPoints: 62 };
   const [step, setStep] = useState(0);
+  const blank = () =>
+    npc
+      ? createCpNpcCreation()
+      : createCpCreation(
+          rules.methods.includes(CP_RECOMMENDED_METHOD)
+            ? CP_RECOMMENDED_METHOD
+            : (rules.methods[0] ?? 'rato'),
+        );
   const [draft, setDraft, clearDraft, restored] = useDraftState(
-    `cyberpunk-red:v1:${campaign?.id ?? npcCampaignId ?? 'pessoal'}`,
-    {
-      name: '',
-      creation: createCpCreation(
-        rules.methods.includes(CP_RECOMMENDED_METHOD)
-          ? CP_RECOMMENDED_METHOD
-          : (rules.methods[0] ?? 'rato'),
-      ),
-    },
+    `cyberpunk-red:${npc ? 'npc' : 'v1'}:${campaign?.id ?? npcCampaignId ?? 'pessoal'}`,
+    { name: '', creation: blank() },
   );
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
@@ -255,6 +272,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     setError(null);
     const result = await createCyberpunkCharacterAction({
       npcCampaignId,
+      npcKind: query.get('tipo') === 'inimigo' ? 'monster' : 'npc',
       campaignId: campaign?.id ?? null,
       name,
       sheet,
@@ -438,11 +456,29 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       <div className="flex flex-col gap-4">
         {statsIntro}
         <p className="text-sm text-fg-secondary">
-          Reparta {rules.statPoints} pontos entre os 10 STATs, cada um de 2 a 8. Pontos não são
-          dinheiro: é só a soma dos valores.
+          {npc ? (
+            <>
+              NPC sem limite de pontos: cada STAT vai de {limits.statMin} a {limits.statMax}. Para
+              comparar, um personagem inicial tem {rules.statPoints} pontos no total e no máximo 8
+              em cada um; quem passa de 8 é gente fora do comum ou muito cromada.
+            </>
+          ) : (
+            <>
+              Reparta {rules.statPoints} pontos entre os 10 STATs, cada um de 2 a 8. Pontos não são
+              dinheiro: é só a soma dos valores.
+            </>
+          )}
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <Counter spent={statPointsSpent(creation.stats)} total={rules.statPoints} unit="pontos" />
+          {npc ? (
+            <Badge tone="parchment">{statPointsSpent(creation.stats)} pontos no total</Badge>
+          ) : (
+            <Counter
+              spent={statPointsSpent(creation.stats)}
+              total={rules.statPoints}
+              unit="pontos"
+            />
+          )}
           {creation.role && rules.statPoints === 62 ? (
             <Button
               size="sm"
@@ -457,9 +493,9 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           <Stepper
             label={cpStatLabels[stat].name}
             value={creation.stats[stat]}
-            min={CP_CREATION.statMin}
-            max={CP_CREATION.statMax}
-            canIncrease={statPointsSpent(creation.stats) < rules.statPoints}
+            min={limits.statMin}
+            max={limits.statMax}
+            canIncrease={npc || statPointsSpent(creation.stats) < rules.statPoints}
             onChange={(value) => patch({ stats: { ...creation.stats, [stat]: value } })}
           />
         ))}
@@ -600,7 +636,13 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       ) : (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-fg-secondary">{CP_SKILL_POINTS_HELP}</p>
-          <Counter spent={spentSkills} total={CP_CREATION.skillPoints} unit="pontos" />
+          {npc ? (
+            <Badge tone="parchment">
+              Sem limite de pontos · cada perícia vai até {limits.skillMax}
+            </Badge>
+          ) : (
+            <Counter spent={spentSkills} total={CP_CREATION.skillPoints} unit="pontos" />
+          )}
         </div>
       )}
       <ul className="grid gap-2 lg:grid-cols-2">
@@ -656,9 +698,11 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                 <Stepper
                   label={definition.label}
                   value={item.level}
-                  min={fixed ? CP_CREATION.skillMin : 0}
-                  max={CP_CREATION.skillMax}
-                  canIncrease={spentSkills + (definition.double ? 2 : 1) <= CP_CREATION.skillPoints}
+                  min={fixed && !npc ? CP_CREATION.skillMin : 0}
+                  max={limits.skillMax}
+                  canIncrease={
+                    npc || spentSkills + (definition.double ? 2 : 1) <= CP_CREATION.skillPoints
+                  }
                   onChange={(level) => setSkill(index, { level })}
                 />
               )}
@@ -733,7 +777,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   );
 
   // --- 4. Habilidade do papel -----------------------------------------------------------------------
-  const rank = CP_CREATION.roleRank;
+  const rank = creation.npc?.rank ?? CP_CREATION.roleRank;
   const ability = abilityBudget(creation.role, creation.abilities, rank);
   const setPoints = (field: 'solo' | 'tech' | 'medtech', key: string, value: number) =>
     patch({
@@ -801,10 +845,29 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   const roleNotes = creation.roleNotes ?? {};
   const roleStep = creation.role ? (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-fg-secondary">
-        Todo papel tem uma habilidade só dele. Você começa no <strong>posto {rank}</strong>: o posto
-        é a força da habilidade e sobe com Pontos de Melhoria ao longo da campanha.
-      </p>
+      {creation.npc ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-line p-3">
+          <p className="min-w-0 flex-1 text-sm text-fg-secondary">
+            Todo papel tem uma habilidade só dele, e o posto é a força dela. Personagem inicial
+            começa no 4; o seu NPC pode ter qualquer posto de 1 a {CP_NPC_LIMITS.rankMax}.
+          </p>
+          <span className="flex items-center gap-2 text-sm text-fg">
+            Posto
+            <Stepper
+              label="Posto do papel"
+              value={rank}
+              min={1}
+              max={CP_NPC_LIMITS.rankMax}
+              onChange={(value) => patch({ npc: { ...creation.npc!, rank: value } })}
+            />
+          </span>
+        </div>
+      ) : (
+        <p className="text-sm text-fg-secondary">
+          Todo papel tem uma habilidade só dele. Você começa no <strong>posto {rank}</strong>: o
+          posto é a força da habilidade e sobe com Pontos de Melhoria ao longo da campanha.
+        </p>
+      )}
       <p className="text-xs text-fg-muted">{CP_NO_LEVEL}</p>
       <Alert tone="info" title={cpRoleLabels[creation.role].ability}>
         {cpRoleHelp[creation.role].ability}
@@ -890,7 +953,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           As armas vêm descarregadas. Compre munição do calibre delas (grupo Munição).
         </Alert>
       ) : null}
-      {budget.left > 0 ? (
+      {budget.left > 0 && !creation.npc ? (
         <Alert tone="info" title={`Você ainda tem ${eb(budget.left)}`}>
           O que sobrar fica com o personagem como dinheiro. Dá para comprar mais agora ou guardar.
         </Alert>
@@ -940,7 +1003,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   const gearStep = (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1 text-sm text-fg-secondary">
-        <p>{CP_MONEY_HELP(creation.method)}</p>
+        <p>{creation.npc ? CP_NPC_MONEY_HELP : CP_MONEY_HELP(creation.method)}</p>
         <p>{CP_DAMAGE_HELP}</p>
       </div>
       <details className="rounded-md border border-line px-4 py-3 text-sm">
@@ -1011,9 +1074,32 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       <section className="flex flex-col gap-3">
         <h3 className="text-base">Compras</h3>
         <div className="flex flex-wrap gap-2">
-          <Badge tone={budget.left < 0 ? 'danger' : 'parchment'}>
-            Dinheiro: {eb(budget.left)} de {eb(budget.total)} livres
-          </Badge>
+          {creation.npc ? (
+            <TextField
+              id={`${id}-npc-money`}
+              label="Dinheiro com ele (eb)"
+              type="number"
+              min={0}
+              max={10_000_000}
+              value={String(creation.npc.money)}
+              hint="As compras do NPC não gastam este valor: coloque o que quiser na ficha."
+              onChange={(event) =>
+                patch({
+                  npc: {
+                    ...creation.npc!,
+                    money: Math.min(
+                      10_000_000,
+                      Math.max(0, Math.trunc(Number(event.target.value) || 0)),
+                    ),
+                  },
+                })
+              }
+            />
+          ) : (
+            <Badge tone={budget.left < 0 ? 'danger' : 'parchment'}>
+              Dinheiro: {eb(budget.left)} de {eb(budget.total)} livres
+            </Badge>
+          )}
           {budget.fashion ? (
             <Badge tone="info">
               Moda: {eb(fashionLeft)} de {eb(budget.fashion)}
@@ -1066,7 +1152,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         <CyberpunkCatalog
           book={book}
           skip={NOT_AT_CREATION}
-          limit={Math.max(0, budget.left)}
+          limit={npc ? Number.MAX_SAFE_INTEGER : Math.max(0, budget.left)}
           fashionLimit={fashionLeft}
           sheet={sheet}
           sections={CP_SHOP_SECTIONS}
@@ -1137,7 +1223,9 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             className="flex flex-col gap-3 rounded-md border border-line p-4"
           >
             <div>
-              <h3 className="text-base">{group.title}</h3>
+              <h3 className="text-base">
+                {creation.npc ? group.title.replace(' (obrigatório)', '') : group.title}
+              </h3>
               {group.hint ? <p className="text-xs text-fg-muted">{group.hint}</p> : null}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -1460,12 +1548,28 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     <div className="cp-theme flex flex-col gap-6">
       {confirmDialog}
       <header className="cp-grid rounded-md border border-line p-5">
-        <p className="eyebrow">Novo edgerunner (mercenário de rua)</p>
+        <p className="eyebrow">
+          {npc ? 'Novo NPC ou Inimigo de ficha completa' : 'Novo edgerunner (mercenário de rua)'}
+        </p>
         <h2 className="mt-1 text-2xl">Night City espera</h2>
         <p className="mt-1 text-sm text-fg-muted">
           Sete passos, todos explicados. Modelos, itens e preços vêm do seu livro importado.
         </p>
       </header>
+      {npc ? (
+        <Alert tone="info" title="NPC do mestre não segue os limites de personagem inicial">
+          <p>
+            Personagem de jogador começa com pontos contados, STAT até 8, perícia até 6 e posto 4. O
+            seu NPC não: STAT até {CP_NPC_LIMITS.statMax}, perícia e posto até{' '}
+            {CP_NPC_LIMITS.rankMax}, compras sem gastar dinheiro e história opcional. Assim dá para
+            criar direto um chefão como o Adam Smasher.
+          </p>
+          <p className="mt-1">
+            Só o nome, o papel e os STATs são obrigatórios. A ficha fica escondida dos jogadores, na
+            Biblioteca da campanha.
+          </p>
+        </Alert>
+      ) : null}
       {restored ? (
         <Alert
           tone="info"
@@ -1474,7 +1578,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
               size="sm"
               variant="ghost"
               onClick={() => {
-                setDraft({ name: '', creation: createCpCreation(CP_RECOMMENDED_METHOD) });
+                setDraft({ name: '', creation: blank() });
                 clearDraft();
                 setStep(0);
               }}

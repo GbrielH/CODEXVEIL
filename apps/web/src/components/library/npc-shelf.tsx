@@ -1,0 +1,595 @@
+'use client';
+
+import {
+  addLibraryEntry,
+  createLibraryFolder,
+  deleteLibraryFolder,
+  removeLibraryEntry,
+  setCharacterNpcState,
+  setCreatureArchived,
+  updateLibraryFolder,
+  type LibraryFolder,
+} from '@codexveil/database';
+import type { SharedVisibility } from '@codexveil/domain';
+import { ChevronDown, EyeOff, FolderPlus, Pencil, Skull, Trash2, UserRound } from 'lucide-react';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react';
+import { NpcSheetRelease } from '@/components/library/npc-sheet-release';
+import { VisibilityToggle } from '@/components/library/visibility-toggle';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { MenuButton, type MenuItem } from '@/components/ui/menu';
+import { useConfirm } from '@/components/ui/use-confirm';
+import { useToast } from '@/components/ui/toast';
+import { ZoomableImage } from '@/components/ui/zoomable-image';
+import { failureMessage } from '@/lib/client-errors';
+import { cx } from '@/lib/cx';
+import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
+
+export interface ShelfCard {
+  id: string;
+  /** Ficha completa (personagem guardado como NPC) ou básica (registro da biblioteca). */
+  full: boolean;
+  kind: 'npc' | 'monster';
+  name: string;
+  subtitle: string;
+  imageUrl: string | null;
+  href: string;
+  archived: boolean;
+  visibility: SharedVisibility;
+  /** Cartão público da ficha completa, quando já foi liberada. */
+  publicCardId: string | null;
+}
+
+// --- Recolhido ou aberto, guardado no navegador de cada mestre ---------------------------------------
+
+const EVENT = 'codexveil:estante';
+const readFolded = (key: string) => {
+  try {
+    return window.localStorage.getItem(key) ?? '';
+  } catch {
+    return '';
+  }
+};
+/** Seções recolhidas de uma tela (ids separados por vírgula no `localStorage`). */
+export function useFolded(scope: string) {
+  const key = `codexveil:recolhido:${scope}`;
+  const raw = useSyncExternalStore(
+    (notify) => {
+      window.addEventListener(EVENT, notify);
+      window.addEventListener('storage', notify);
+      return () => {
+        window.removeEventListener(EVENT, notify);
+        window.removeEventListener('storage', notify);
+      };
+    },
+    () => readFolded(key),
+    () => '',
+  );
+  const folded = new Set(raw.split(',').filter(Boolean));
+  return {
+    isFolded: (id: string) => folded.has(id),
+    toggle: (id: string) => {
+      if (folded.has(id)) folded.delete(id);
+      else folded.add(id);
+      try {
+        window.localStorage.setItem(key, [...folded].join(','));
+      } catch {
+        // Sem armazenamento: vale só enquanto a tela está aberta.
+      }
+      window.dispatchEvent(new Event(EVENT));
+    },
+  };
+}
+
+/** Cabeçalho de grupo ou pasta que recolhe, aceita cartões arrastados e tem as próprias ações. */
+export function ShelfSection({
+  title,
+  count,
+  folded,
+  onToggle,
+  onDrop,
+  actions,
+  hint,
+  children,
+}: {
+  title: ReactNode;
+  count: number;
+  folded: boolean;
+  onToggle: () => void;
+  /** Recebe o que foi solto; ausente, a seção não aceita cartões. */
+  onDrop?: (data: string) => void;
+  actions?: ReactNode;
+  hint?: string;
+  children: ReactNode;
+}) {
+  const [over, setOver] = useState(false);
+  const drop = onDrop
+    ? {
+        onDragOver: (event: DragEvent) => {
+          if (!event.dataTransfer.types.includes('text/codexveil')) return;
+          event.preventDefault();
+          setOver(true);
+        },
+        onDragLeave: () => setOver(false),
+        onDrop: (event: DragEvent) => {
+          event.preventDefault();
+          setOver(false);
+          const data = event.dataTransfer.getData('text/codexveil');
+          if (data) onDrop(data);
+        },
+      }
+    : {};
+  return (
+    <section
+      {...drop}
+      className={cx(
+        'rounded-lg border p-3 transition-colors',
+        over ? 'border-parchment-300 bg-hover' : 'border-line',
+      )}
+    >
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={!folded}
+          onClick={onToggle}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        >
+          <ChevronDown
+            className={cx('h-4 w-4 shrink-0 transition-transform', folded && '-rotate-90')}
+            aria-hidden="true"
+          />
+          <span className="truncate font-display text-lg text-fg">{title}</span>
+          <Badge tone="neutral">{count}</Badge>
+        </button>
+        {actions}
+      </div>
+      {folded ? null : (
+        <div className="mt-3">
+          {hint ? <p className="mb-2 text-xs text-fg-muted">{hint}</p> : null}
+          {children}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Nome novo numa linha só (criar e renomear grupo ou pasta). */
+export function NameForm({
+  label,
+  initial = '',
+  placeholder,
+  submitLabel,
+  onSubmit,
+  onCancel,
+}: {
+  label: string;
+  initial?: string;
+  placeholder?: string;
+  submitLabel: string;
+  onSubmit: (name: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!name.trim() || busy) return;
+        setBusy(true);
+        void onSubmit(name.trim()).finally(() => setBusy(false));
+      }}
+    >
+      <input
+        aria-label={label}
+        autoFocus
+        maxLength={60}
+        value={name}
+        placeholder={placeholder}
+        onChange={(event) => setName(event.target.value)}
+        className="h-9 min-w-48 flex-1 rounded-md border border-line-strong bg-sunken px-3 text-sm text-fg"
+      />
+      <Button size="sm" type="submit" loading={busy} disabled={!name.trim()}>
+        {submitLabel}
+      </Button>
+      <Button size="sm" variant="ghost" type="button" onClick={onCancel}>
+        Cancelar
+      </Button>
+    </form>
+  );
+}
+
+/**
+ * Estante de NPCs e inimigos do mestre: grupos com nome livre, "sem grupo" e, no fim, os mortos e
+ * arquivados. Arrasta-se o cartão até o grupo, ou marcam-se vários e escolhe-se o destino.
+ */
+export function NpcShelf({
+  campaignId,
+  cards,
+  groups,
+  monsterLabel,
+  canManage,
+  searching,
+}: {
+  campaignId: string;
+  cards: ShelfCard[];
+  groups: LibraryFolder[];
+  /** "Inimigo", "Monstro", "Ameaça"… conforme o sistema. */
+  monsterLabel: string;
+  canManage: boolean;
+  searching: boolean;
+}) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [confirm, dialog] = useConfirm();
+  const { isFolded, toggle } = useFolded(`estante:${campaignId}`);
+  const [creating, setCreating] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [selecting, setSelecting] = useState(false);
+
+  const run = async (work: () => Promise<unknown>, done: string) => {
+    try {
+      await work();
+      toast({ tone: 'success', title: done });
+      router.refresh();
+    } catch (error) {
+      toast({
+        tone: 'danger',
+        title: 'Não deu certo',
+        description: failureMessage(error, 'Tente novamente.'),
+      });
+    }
+  };
+  const client = () => getSupabaseBrowserClient();
+
+  const groupOf = (cardId: string) =>
+    groups.find((group) =>
+      group.entries.some((entry) => entry.creatureId === cardId || entry.characterId === cardId),
+    ) ?? null;
+  const move = (ids: readonly string[], groupId: string | null) => {
+    const chosen = cards.filter((card) => ids.includes(card.id));
+    if (!chosen.length) return;
+    const target = groups.find((group) => group.id === groupId) ?? null;
+    void run(
+      async () => {
+        for (const card of chosen) {
+          if (target)
+            await addLibraryEntry(
+              client(),
+              target,
+              card.full ? { characterId: card.id } : { creatureId: card.id },
+            );
+          else {
+            const entry = groups
+              .flatMap((group) => group.entries)
+              .find((item) => item.creatureId === card.id || item.characterId === card.id);
+            if (entry) await removeLibraryEntry(client(), entry.id);
+          }
+        }
+        setPicked(new Set());
+        setSelecting(false);
+      },
+      target
+        ? `${chosen.length === 1 ? chosen[0]!.name : `${chosen.length} fichas`} em “${target.name}”.`
+        : 'Fora dos grupos.',
+    );
+  };
+
+  const setArchived = (card: ShelfCard, archived: boolean) =>
+    run(
+      () =>
+        card.full
+          ? setCharacterNpcState(client(), card.id, { archived })
+          : setCreatureArchived(client(), card.id, archived),
+      archived
+        ? `${card.name} foi para “Mortos e arquivados”. A ficha continua inteira.`
+        : `${card.name} voltou para a lista.`,
+    );
+  const setKind = (card: ShelfCard, kind: 'npc' | 'monster') =>
+    run(
+      () => setCharacterNpcState(client(), card.id, { kind }),
+      `${card.name} agora é ${kind === 'npc' ? 'NPC' : monsterLabel}. A ficha é a mesma.`,
+    );
+
+  const menuOf = (card: ShelfCard): MenuItem[] => [
+    ...(card.full
+      ? [
+          {
+            label: card.kind === 'npc' ? `Virar ${monsterLabel}` : 'Virar NPC',
+            icon:
+              card.kind === 'npc' ? (
+                <Skull className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <UserRound className="h-4 w-4" aria-hidden="true" />
+              ),
+            onSelect: () => void setKind(card, card.kind === 'npc' ? 'monster' : 'npc'),
+          },
+        ]
+      : []),
+    {
+      label: card.archived ? 'Desmarcar morto/arquivado' : 'Marcar como morto (arquivar)',
+      icon: <Skull className="h-4 w-4" aria-hidden="true" />,
+      onSelect: () => void setArchived(card, !card.archived),
+    },
+    ...groups
+      .filter((group) => groupOf(card.id)?.id !== group.id)
+      .slice(0, 12)
+      .map((group) => ({
+        label: `Mover para “${group.name}”`,
+        onSelect: () => move([card.id], group.id),
+      })),
+    ...(groupOf(card.id)
+      ? [{ label: 'Tirar do grupo', onSelect: () => move([card.id], null) }]
+      : []),
+  ];
+
+  const renderCard = (card: ShelfCard) => (
+    <li key={card.id}>
+      <div
+        draggable={canManage && !selecting}
+        onDragStart={(event) => {
+          event.dataTransfer.setData('text/codexveil', card.id);
+          event.dataTransfer.effectAllowed = 'move';
+        }}
+        className={cx(
+          'flex h-full items-start gap-1 rounded-lg border bg-card shadow-card transition-colors hover:bg-raised',
+          picked.has(card.id)
+            ? 'border-parchment-300'
+            : 'border-line hover:border-parchment-400/40',
+          card.archived && 'opacity-70',
+        )}
+      >
+        {selecting ? (
+          <input
+            type="checkbox"
+            aria-label={`Selecionar ${card.name}`}
+            checked={picked.has(card.id)}
+            onChange={() =>
+              setPicked((current) => {
+                const next = new Set(current);
+                if (!next.delete(card.id)) next.add(card.id);
+                return next;
+              })
+            }
+            className="mt-5 ml-3 h-4 w-4 accent-wine-500"
+          />
+        ) : null}
+        <Link href={card.href as Route} className="flex min-w-0 flex-1 gap-3 rounded-lg p-3">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-wine-950 text-parchment-300">
+            {card.imageUrl ? (
+              <ZoomableImage
+                src={card.imageUrl}
+                alt={card.name}
+                className={cx('h-full w-full object-cover', card.archived && 'grayscale')}
+              />
+            ) : card.kind === 'npc' ? (
+              <UserRound className="h-6 w-6" aria-hidden="true" />
+            ) : (
+              <Skull className="h-6 w-6" aria-hidden="true" />
+            )}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="line-clamp-2 font-display text-lg leading-tight break-words text-fg-accent">
+              {card.name}
+            </span>
+            {card.subtitle ? (
+              <span className="block truncate text-sm text-fg-secondary">{card.subtitle}</span>
+            ) : null}
+            <span className="mt-1 flex flex-wrap gap-1.5">
+              <Badge tone="neutral">{card.kind === 'npc' ? 'NPC' : monsterLabel}</Badge>
+              {card.full ? <Badge tone="neutral">Ficha completa</Badge> : null}
+              {card.archived ? <Badge tone="danger">Morto/arquivado</Badge> : null}
+              {card.visibility === 'gm' ? (
+                <Badge tone="warning" icon={<EyeOff className="h-3 w-3" aria-hidden="true" />}>
+                  Oculto
+                </Badge>
+              ) : card.full ? (
+                <Badge tone="success">Liberado (só nome e descrição)</Badge>
+              ) : null}
+            </span>
+          </span>
+        </Link>
+        {canManage ? (
+          <div className="flex shrink-0 flex-col items-end gap-1 p-2">
+            <MenuButton label={`Opções de ${card.name}`} items={menuOf(card)} />
+            {card.full ? (
+              <NpcSheetRelease
+                campaignId={campaignId}
+                characterId={card.id}
+                name={card.name}
+                subtitle={card.subtitle}
+                creatureId={card.publicCardId}
+                released={card.visibility === 'members'}
+              />
+            ) : (
+              <VisibilityToggle
+                creatureId={card.id}
+                name={card.name}
+                visibility={card.visibility}
+              />
+            )}
+          </div>
+        ) : null}
+      </div>
+    </li>
+  );
+  const grid = (list: ShelfCard[], empty: string) =>
+    list.length ? (
+      <ul className="grid gap-3 sm:grid-cols-2">{list.map(renderCard)}</ul>
+    ) : (
+      <p className="text-sm text-fg-muted">{empty}</p>
+    );
+
+  const alive = cards.filter((card) => !card.archived);
+  const archived = cards.filter((card) => card.archived);
+  const loose = alive.filter((card) => !groupOf(card.id));
+
+  return (
+    <div className="flex flex-col gap-3">
+      {dialog}
+      {canManage ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {creating ? (
+            <NameForm
+              label="Nome do grupo"
+              placeholder="Ex.: MaxTac, Equipe rival"
+              submitLabel="Criar grupo"
+              onCancel={() => setCreating(false)}
+              onSubmit={(name) =>
+                run(
+                  () => createLibraryFolder(client(), campaignId, { kind: 'grupo', name }),
+                  `Grupo “${name}” criado. Arraste as fichas para dentro dele.`,
+                ).then(() => setCreating(false))
+              }
+            />
+          ) : (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<FolderPlus className="h-4 w-4" aria-hidden="true" />}
+                onClick={() => setCreating(true)}
+              >
+                Novo grupo
+              </Button>
+              <Button
+                size="sm"
+                variant={selecting ? 'primary' : 'ghost'}
+                aria-pressed={selecting}
+                onClick={() => {
+                  setSelecting(!selecting);
+                  setPicked(new Set());
+                }}
+              >
+                {selecting ? 'Cancelar seleção' : 'Selecionar várias'}
+              </Button>
+              {selecting ? (
+                <select
+                  aria-label="Mover as selecionadas para"
+                  value=""
+                  disabled={!picked.size}
+                  onChange={(event) =>
+                    move([...picked], event.target.value === 'nenhum' ? null : event.target.value)
+                  }
+                  className="h-9 rounded-md border border-line-strong bg-sunken px-2 text-sm text-fg disabled:opacity-60"
+                >
+                  <option value="" disabled>
+                    {picked.size ? `Mover ${picked.size} para…` : 'Marque as fichas'}
+                  </option>
+                  {groups.map((group) => (
+                    <option key={group.id} value={group.id}>
+                      {group.name}
+                    </option>
+                  ))}
+                  <option value="nenhum">Sem grupo</option>
+                </select>
+              ) : (
+                <span className="text-xs text-fg-muted">
+                  Arraste um cartão até o nome do grupo, ou use os três pontinhos.
+                </span>
+              )}
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {groups.map((group) => {
+        const inside = alive.filter((card) => groupOf(card.id)?.id === group.id);
+        // Na busca, só aparece o grupo que tem resultado.
+        if (searching && !inside.length) return null;
+        return renaming === group.id ? (
+          <div key={group.id} className="rounded-lg border border-line p-3">
+            <NameForm
+              label={`Novo nome de ${group.name}`}
+              initial={group.name}
+              submitLabel="Salvar"
+              onCancel={() => setRenaming(null)}
+              onSubmit={(name) =>
+                run(
+                  () => updateLibraryFolder(client(), group.id, { name }),
+                  'Grupo renomeado.',
+                ).then(() => setRenaming(null))
+              }
+            />
+          </div>
+        ) : (
+          <ShelfSection
+            key={group.id}
+            title={group.name}
+            count={inside.length}
+            folded={!searching && isFolded(group.id)}
+            onToggle={() => toggle(group.id)}
+            {...(canManage ? { onDrop: (id: string) => move([id], group.id) } : {})}
+            actions={
+              canManage ? (
+                <MenuButton
+                  label={`Opções do grupo ${group.name}`}
+                  items={[
+                    {
+                      label: 'Renomear',
+                      icon: <Pencil className="h-4 w-4" aria-hidden="true" />,
+                      onSelect: () => setRenaming(group.id),
+                    },
+                    {
+                      label: 'Apagar o grupo',
+                      tone: 'danger',
+                      icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
+                      onSelect: () =>
+                        void confirm({
+                          title: `Apagar o grupo “${group.name}”?`,
+                          description: 'Só o grupo some. As fichas voltam para “Sem grupo”.',
+                          confirmLabel: 'Apagar o grupo',
+                        }).then((ok) => {
+                          if (ok)
+                            void run(
+                              () => deleteLibraryFolder(client(), group.id),
+                              'Grupo apagado. As fichas continuam aqui.',
+                            );
+                        }),
+                    },
+                  ]}
+                />
+              ) : null
+            }
+          >
+            {grid(inside, 'Vazio. Arraste fichas para cá.')}
+          </ShelfSection>
+        );
+      })}
+
+      {groups.length ? (
+        searching && !loose.length ? null : (
+          <ShelfSection
+            title="Sem grupo"
+            count={loose.length}
+            folded={!searching && isFolded('sem-grupo')}
+            onToggle={() => toggle('sem-grupo')}
+            {...(canManage ? { onDrop: (id: string) => move([id], null) } : {})}
+          >
+            {grid(loose, 'Todas as fichas estão em algum grupo.')}
+          </ShelfSection>
+        )
+      ) : (
+        grid(loose, 'Nenhuma ficha ativa nesta lista.')
+      )}
+
+      {archived.length ? (
+        <ShelfSection
+          title="Mortos e arquivados"
+          count={archived.length}
+          // Área própria: começa fechada (o registro guarda quem ABRIU).
+          folded={!searching && !isFolded('arquivados-aberto')}
+          onToggle={() => toggle('arquivados-aberto')}
+          hint="Fora da lista principal, do combate e do mapa. A ficha continua inteira: abra os três pontinhos para trazer de volta."
+        >
+          {grid(archived, '')}
+        </ShelfSection>
+      ) : null}
+    </div>
+  );
+}

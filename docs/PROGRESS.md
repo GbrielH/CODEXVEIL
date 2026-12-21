@@ -1,5 +1,65 @@
 # Progresso do Codexveil
 
+## 2026-12-21 (tarde) — Cutscene, Biblioteca, NPC completo, cromo e ferimento
+
+- **Cutscene em vídeo (Cloudflare R2):** Biblioteca → Vídeos. O mestre arrasta ou escolhe o arquivo
+  (MP4 H.264 ou WebM, até 500 MB; 10 GB no total, com o uso da campanha à vista), que vai do navegador
+  direto ao bucket privado por endereço assinado, com progresso, cancelar e erros em português. "Tocar
+  para todos" abre o vídeo em tela cheia, no mesmo ponto, em qualquer aba da campanha e no app. O
+  mestre pausa, continua e encerra para a mesa; o jogador fecha só para si e reabre; no fim, cada um
+  volta para onde estava. Som bloqueado pelo navegador vira "Tocar para ligar o som".
+- **Humanidade fora dos dados do jogador:** os números saíram da ficha para `character_secrets`, que o
+  jogador não lê. A página dele leva só a faixa e a Empatia que ele já vê.
+- **Quadro e roteiro:** bloco "Fala de NPC (balão)"; botões de ramificação que levam a outro bloco ou a
+  um cartão do Quadro; "NPCs e inimigos desta sessão" (citados no texto ou postos à mão).
+- **Biblioteca:** grupos de NPCs e inimigos (menu, arrastar ou selecionar vários), aba Personalizada com
+  pastas para ficha, item, mapa, imagem e anotação, zoom do retrato, marcar como morto, trocar NPC ↔
+  Inimigo na ficha completa. Voltar da ficha de um NPC cai na Biblioteca daquela campanha.
+- **NPC de ficha completa acima dos limites:** STAT até 14, perícia e posto até 10, sem gastar dinheiro,
+  direto na criação (tela e API), só para o mestre. A validação do jogador não mudou.
+- **Cromo:** classe médica separada e selada; "Slots 0/4" em amarelo que abre os espaços e compra só o que
+  cabe; mercado dentro da aba Cromo, por região; mestre põe e tira cromo de NPC pronto (tela e API);
+  auditoria dos 96 (em `CYBERPUNK_RED.md`); glitch progressivo no boneco; excluir personagem só em Evolução.
+- **Ferimento em toda rolagem:** −2 ou −4 com a conta aberta, e deslocamento reduzido. No mapa, o rastro
+  fica vermelho ao passar do limite atual ("4,5 m de 2 m · passou do deslocamento").
+- **Guia rápido** do Cyberpunk RED com nove cartões e busca, site e app. O **Tomo** consulta os livros
+  importados para responder sobre Cyberpunk RED e O Som das Seis, sem segredo do mestre nem número de
+  Humanidade. A abertura do site aparece só no primeiro acesso.
+- **Mapa e Jogo:** escolha obrigatória de com ou sem grid, com prévia; mapa em primeiro na aba Mapa;
+  painel de Sanidade compacto; "Rolagens desta sessão" com as 5 últimas e Limpar.
+- **D&D 5e:** uma frase no topo de cada etapa da criação. **O Som das Seis no app:** rolagens da ficha vão
+  ao mural e a imagem do token troca pelo app.
+- **Dependências:** `pnpm audit` foi de 42 avisos para nenhum, com o `fingerprint` do app igual (o OTA
+  continua chegando). Detalhes em [`DEPLOY.md`](DEPLOY.md).
+- **API do Muse:** vídeos, pastas e grupos, estado do NPC, cromo, elenco da sessão, ramificações e balão.
+  `showGrid` passou a ser obrigatório ao criar mapa, e o `PATCH` de personagem devolve só versão e data.
+- **Banco:** `20261222100000` (Humanidade à parte) e `20261222110000` (pastas, vídeos, ramificações),
+  aplicadas no projeto do Codexveil depois do dry-run e de cópia de segurança das 16 fichas.
+
+### Falhas achadas clicando e corrigidas
+
+- O nome do personagem sumia nas gavetas Grupo e Sanidade da aba Jogo em tela estreita.
+- A caixinha de dados cobria botões da ficha; agora fica recolhida até alguém rolar.
+- Com o relógio do aparelho errado, rolagens antigas rolavam de novo ao abrir a página.
+- Rolar várias vezes seguidas quebrava o 3D e atrasava o resultado.
+- NPC sem dinheiro travava a loja de cromo do mestre; agora ela já abre sem cobrar.
+- A borracha do mapa só aceitava clique; agora também apaga arrastando. A etiqueta de distância não corta
+  mais na borda.
+- O mapa do corpo contava a opção de dentro do braço como outro braço.
+- A API devolvia a Humanidade ao jogador na resposta de salvar a ficha.
+
+### Verificações
+
+- `pnpm check` (1.130 testes, tipos e lint) e `pnpm build` (site e pacote Android/Hermes).
+- No Chrome, com cliques de verdade no site compilado, um mestre e um jogador descartáveis: cutscene
+  sincronizada (de 0,06 a 0,44 s de diferença; pausada, no mesmo quadro), balão de fala, voltar para a
+  Biblioteca, NPC acima dos limites, ferimento na rolagem, slots, Personalizada, Guia rápido, mapa com e sem
+  grid, borracha, zoom, tela cheia, crítico só na aba em foco, aura, anéis, pendência clicável e barra lateral.
+  O vídeo dessa bateria veio do próprio navegador, porque as chaves do R2 só existem na produção.
+- API e dados da página do jogador conferidos ao vivo: nenhum número de Humanidade chega a ele.
+- R2, Call com duas pessoas e transcrição lida pela API dependem de chaves que só existem na produção: ver
+  [`PENDENCIAS.md`](PENDENCIAS.md).
+
 ## 2026-12-21 — Sessão, Call, API completa, visual, outros sistemas e vincular personagem
 
 - **Vincular personagem existente:** o botão em Grupo → "Adicionar personagem existente" agora vincula

@@ -175,7 +175,12 @@ describe.skipIf(!live)('visão do jogador com segunda conta (site + Supabase rea
     expect(order.every((position) => position >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
 
-    mapId = await createSessionMap(gm.client, { campaignId, sessionId, name: 'Beco' });
+    mapId = await createSessionMap(gm.client, {
+      campaignId,
+      sessionId,
+      name: 'Beco',
+      showGrid: true,
+    });
   }, 90_000);
 
   it('Biblioteca: NPC liberado sem o segredo; o escondido não aparece', async () => {

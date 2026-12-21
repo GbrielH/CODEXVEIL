@@ -85,10 +85,16 @@ import {
 import { z } from 'zod';
 import { parseBoardItems } from '@/components/boards/board-items';
 import { createCharacterFromApi } from '@/lib/api/characters';
+import { sweepVideoTrash } from '@/lib/videos';
 import { linkCharacterToCampaign, unlinkCharacter, type LinkResult } from '@/lib/character-link';
 import { siteUrl } from '@/lib/env';
 import type { ApiContext } from './auth';
-import { hideFromPlayers, keepHiddenNumbers, playerFeeling } from './character-view';
+import {
+  hideFromPlayers,
+  keepHiddenNumbers,
+  playerFeeling,
+  withFullHumanity,
+} from './character-view';
 import {
   addParticipant,
   changeHp,
@@ -101,6 +107,8 @@ import {
 } from './combat';
 import { ApiError, invalid, notFound, paginate, parseWith } from './http';
 import { imageUrl, uploadImage } from './images';
+import { libraryRoutes } from './library-routes';
+import { videoRoutes } from './video-routes';
 
 export type ApiMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
@@ -176,6 +184,8 @@ const NOTE_SEAL = { author: 'Só você', gm: 'Só mestre', members: 'Compartilha
 
 const routes: ApiRoute[] = [];
 const route = (definition: ApiRoute) => routes.push(definition);
+// Rotas da rodada de 21/12/2026 (organização da Biblioteca, cromo de NPC, ramificações, vídeos).
+routes.push(...libraryRoutes, ...videoRoutes);
 
 // Quem é a chave (o "Testar conexão" do assistente e do Muse).
 route({
@@ -262,6 +272,7 @@ route({
         'confirmar',
       );
     await deleteCampaign(call.context.client, current.id);
+    await sweepVideoTrash(call.context.client).catch(() => undefined);
     return ok(null, 204);
   },
 });
@@ -579,7 +590,7 @@ function boardItemsFrom(raw: unknown) {
       return typeof itemId !== 'string' || !kept.has(itemId);
     });
     throw invalid(
-      `O item ${index} do quadro não segue o formato da tela (note, text, frame, image ou arrow entre itens que existem). Veja docs/API.md.`,
+      `O item ${index} do quadro não segue o formato da tela (note, text, speech, frame, image ou arrow entre itens que existem; "buttons" só com destino válido). Veja docs/API.md.`,
       `itens.${index}`,
     );
   }
@@ -890,6 +901,11 @@ route({
         name: z.string().trim().min(1, 'Dê um nome ao mapa.').max(80),
         cols: z.number().int().min(4).max(200).default(30),
         rows: z.number().int().min(4).max(200).default(20),
+        // Sem padrão silencioso, como na tela: quem cria decide se o mapa tem quadradinhos.
+        showGrid: z.boolean({
+          error:
+            'Diga se o mapa tem grid: `"showGrid": true` (quadradinhos para mover e medir) ou `false` (só a imagem, cheia na tela).',
+        }),
       }),
       call.body,
     );
@@ -1037,7 +1053,8 @@ const playerView = <T extends { systemId: string; sheet: unknown }>(character: T
 });
 
 /** Quem mestra a campanha da ficha vê e mexe em tudo; os outros, só no que a tela mostra. */
-const seesAll = (character: CharacterDetail) => character.viewer.membership?.role === 'gm';
+const seesAll = (character: CharacterDetail) =>
+  character.viewer.membership?.role === 'gm' || character.npc !== null;
 
 const characterReply = (character: CharacterDetail) =>
   seesAll(character)
@@ -1127,9 +1144,13 @@ route({
         );
       }
     }
+    if (seesAll(character) && patch.sheet !== undefined)
+      patch.sheet = withFullHumanity(character.systemId, patch.sheet);
     if (!Object.keys(patch).length) throw invalid('Mande `nome` e/ou `ficha` para editar.');
     const result = await saveCharacterSheet(call.context.client, character.id, version, patch);
-    return ok({ id: character.id, resultado: result });
+    // A ficha gravada não volta aqui: para o jogador ela traz campos que a tela esconde dele.
+    const { version: savedVersion, updatedAt } = result;
+    return ok({ id: character.id, resultado: { version: savedVersion, updatedAt } });
   },
 });
 

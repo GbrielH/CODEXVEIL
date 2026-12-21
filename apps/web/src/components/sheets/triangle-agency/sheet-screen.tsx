@@ -18,7 +18,7 @@ import {
   type TriangleQuality,
   type TriangleRoll,
 } from '@codexveil/rpg-systems/triangle-agency';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { DiceProvider, useDice } from '@/components/dice/dice-roller';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -38,6 +38,8 @@ interface Props {
   sheet: TriangleAgencySheet;
   permissions: { canEditSheet: boolean; canEditPlay: boolean; isGm: boolean; isOwner: boolean };
   variant?: 'full' | 'campaign';
+  /** Excluir a ficha: só na aba Vida. */
+  deleteCard?: ReactNode;
 }
 
 export function TriangleAgencySheetScreen(props: Props) {
@@ -53,7 +55,7 @@ export function TriangleAgencySheetScreen(props: Props) {
   );
 }
 
-function TriangleSheetBody({ character, sheet: initial, permissions }: Props) {
+function TriangleSheetBody({ character, sheet: initial, permissions, deleteCard }: Props) {
   const { toast } = useToast();
   const dice = useDice();
   const [sheet, setSheet] = useState(initial);
@@ -403,6 +405,7 @@ function TriangleSheetBody({ character, sheet: initial, permissions }: Props) {
         </>
       ) : null}
 
+      {tab === 'vida' ? deleteCard : null}
       {tab === 'missao' ? (
         <Card>
           <CardHeader title="Relatório de Missão" />

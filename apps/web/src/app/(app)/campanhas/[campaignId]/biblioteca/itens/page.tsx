@@ -60,7 +60,7 @@ export default async function ItemsPage({ params, searchParams }: PageProps<'/ca
   return (
     <div className="flex flex-col gap-6">
       <Notice value={query.aviso} />
-      <div className={canManage ? 'grid gap-6 lg:grid-cols-[1fr_22rem]' : 'flex flex-col gap-6'}>
+      <div className={canManage ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]' : 'flex flex-col gap-6'}>
         <section aria-label="Itens da campanha" className="flex min-w-0 flex-col gap-4">
           <LibraryNav campaignId={campaign.id} active="items" isGm={isGm} systemId={campaign.systemId} />
           <p className="text-sm text-fg-muted">

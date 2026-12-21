@@ -3,7 +3,9 @@
 import {
   adjustCharacterResource,
   applyCharacterCondition,
+  getCharacterSheetState,
   removeCharacterCondition,
+  saveCharacterSheet,
   type PartyCharacter,
 } from '@codexveil/database';
 import { applyTrackOperation } from '@codexveil/domain';
@@ -13,6 +15,7 @@ import {
   findSystem,
   summarizeSheet,
 } from '@codexveil/rpg-systems';
+import { cyberpunkSheetSchema, quickHpChange } from '@codexveil/rpg-systems/cyberpunk-red';
 import { Users } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -20,11 +23,14 @@ import { ColoredName } from '@/components/dice/campaign-colors';
 import { HealthBar } from '@/components/characters/health-bar';
 import { Portrait } from '@/components/characters/portrait';
 import { Card, CardHeader } from '@/components/ui/card';
+import { useToast } from '@/components/ui/toast';
 import { characterPath } from '@/lib/routes';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { ConditionApplier, ConditionChip } from './condition-applier';
 import type { GmTableContext } from './gm-table';
 import { HpQuickAdjust } from './hp-quick-adjust';
+import { WoundLine } from './wound-line';
+import { characterCombatState } from '@/lib/combat-state';
 
 /** Estado resumido do grupo, com dano/cura e condições aplicáveis pelo mestre. */
 export function PartyStatus({
@@ -37,7 +43,30 @@ export function PartyStatus({
   currentUserId: string;
 }) {
   const { party, setParty, fail, reload, canManage, systemId } = context;
+  const { toast } = useToast();
   const conditions = findSystem(systemId)?.conditions ?? [];
+
+  /** Cyberpunk: o golpe em quem já está mortalmente ferido (ou a cura) também muda a ficha. */
+  const settleMortal = async (
+    character: PartyCharacter,
+    hpBefore: number,
+    operation: 'damage' | 'heal',
+    amount: number,
+  ) => {
+    if (systemId !== 'cyberpunk-red') return;
+    const client = getSupabaseBrowserClient();
+    const state = await getCharacterSheetState(client, character.id);
+    const sheet = cyberpunkSheetSchema.safeParse(state?.sheet).data;
+    const change = sheet ? quickHpChange(sheet, hpBefore, operation, amount) : null;
+    if (!state || !change) return;
+    await saveCharacterSheet(client, character.id, state.version, { sheet: change.sheet });
+    if (change.injuryDue)
+      toast({
+        tone: 'warning',
+        title: `${character.name} já estava mortalmente ferido`,
+        description: `Teste de Morte com +1 de penalidade (já está na ficha). Falta a Lesão Crítica automática: +5 de dano e a lesão rolada na aba Jogo da ficha.`,
+      });
+  };
 
   const adjustHp = async (
     character: PartyCharacter,
@@ -80,6 +109,7 @@ export function PartyStatus({
             : entry,
         ),
       );
+      await settleMortal(character, hp.current, operation, amount);
     } catch (error) {
       fail(`${character.name}: vida não alterada`, error);
     }
@@ -130,9 +160,10 @@ export function PartyStatus({
           {party.map((character) => {
             const hp = character.resources.find((resource) => resource.display === 'health');
             const summary = summarizeSheet(character.systemId, character.sheet);
+            const wound = characterCombatState(character.systemId, character);
             return (
               <li key={character.id} className="flex flex-col gap-2 py-3">
-                <div className="flex items-start gap-3">
+                <div className="flex flex-wrap items-start gap-3">
                   <Portrait
                     name={character.name}
                     url={
@@ -140,7 +171,7 @@ export function PartyStatus({
                     }
                     size="sm"
                   />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-36 flex-1">
                     <Link
                       href={characterPath(character.id) as Route}
                       className="block truncate font-medium text-fg-accent underline-offset-4 hover:underline"
@@ -159,6 +190,7 @@ export function PartyStatus({
                         className="mt-1.5"
                       />
                     ) : null}
+                    {wound ? <WoundLine status={wound} /> : null}
                   </div>
                   {hp && canManage ? (
                     <HpQuickAdjust

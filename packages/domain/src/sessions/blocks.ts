@@ -28,11 +28,16 @@ export const SESSION_BLOCK_TYPES = [
   'character_ref',
   'content_ref',
   'check',
+  'speech',
 ] as const;
 export type SessionBlockType = (typeof SESSION_BLOCK_TYPES)[number];
 
 export const CALLOUT_TONES = ['lore', 'info', 'warning', 'danger'] as const;
 export type CalloutTone = (typeof CALLOUT_TONES)[number];
+
+/** Cores do balão de fala (as mesmas dos quadros). */
+export const SPEECH_COLORS = ['amber', 'violet', 'sky', 'emerald', 'rose', 'slate'] as const;
+export type SpeechColor = (typeof SPEECH_COLORS)[number];
 
 export const CONTENT_REF_KINDS = ['session', 'note'] as const;
 export type ContentRefKind = (typeof CONTENT_REF_KINDS)[number];
@@ -64,6 +69,8 @@ export interface SessionBlockDataMap {
    * mestre ficam em blocos `gm_note`.
    */
   check: { skill: string; dc: number | null; expression: string | null; result: string };
+  /** Fala de NPC, desenhada como balão: quem fala e o que diz. */
+  speech: { speaker: string; text: string; color: SpeechColor };
 }
 
 export type SessionBlockContent = {
@@ -93,6 +100,7 @@ export const blockTypeLabels: Record<SessionBlockType, string> = {
   character_ref: 'Referência a personagem',
   content_ref: 'Referência a conteúdo',
   check: 'Teste (perícia e achado)',
+  speech: 'Fala de NPC (balão)',
 };
 
 /** Notas privadas do mestre nunca podem ser públicas (garantido também por CHECK no banco). */
@@ -133,6 +141,8 @@ export function createBlockContent(type: SessionBlockType): SessionBlockContent 
       return { type, data: { kind: 'session', targetId: '', note: null } };
     case 'check':
       return { type, data: { skill: '', dc: null, expression: null, result: '' } };
+    case 'speech':
+      return { type, data: { speaker: '', text: '', color: 'sky' } };
   }
 }
 

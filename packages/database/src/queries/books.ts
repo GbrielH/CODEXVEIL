@@ -297,6 +297,41 @@ export async function listBookEntryIndex(
   return spreadToPacks(listing, map);
 }
 
+/** Trecho de livro achado para uma pergunta (o RLS e `kinds` limitam o que a pessoa pode ler). */
+export interface BookPassage {
+  packId: string;
+  kind: string;
+  name: string;
+  data: unknown;
+}
+
+/** Entradas dos livros que mais falam da pergunta, da mais próxima à menos. */
+export async function searchBookEntries(
+  client: CodexveilClient,
+  packIds: readonly string[],
+  kinds: readonly string[],
+  question: string,
+  limit = 6,
+): Promise<BookPassage[]> {
+  if (packIds.length === 0 || kinds.length === 0 || !question.trim()) return [];
+  const map = await contentPackIds(client, packIds);
+  const { data, error } = await client.rpc('search_book_entries', {
+    p_pack_ids: [...new Set(map.values())],
+    p_kinds: [...kinds],
+    p_question: question,
+    p_limit: limit,
+  });
+  if (error) throw toAppError(error);
+  // O gerador de tipos não descreve funções que devolvem tabela: o formato é o da migração.
+  const rows = data as { pack_id: string; kind: string; name: string; data: Json }[];
+  return rows.map((row) => ({
+    packId: row.pack_id,
+    kind: row.kind,
+    name: fixBookOrdinals(row.name),
+    data: fixBookOrdinalsDeep(row.data),
+  }));
+}
+
 export async function getBookEntry(
   client: CodexveilClient,
   packId: string,

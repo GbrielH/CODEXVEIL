@@ -4,6 +4,7 @@ import type { DiceRoll } from '@codexveil/database';
 import type DiceBox from '@3d-dice/dice-box-threejs';
 import { describeDiceRoll, naturalD20 } from '@codexveil/domain';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { syncServerClock, toLocalTime } from '@/lib/server-clock';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
 import { DICE_COLORS, useCampaignColors } from './campaign-colors';
@@ -21,7 +22,14 @@ const VISIBLE_MS = 10_000;
  * Mesa de dados grande da aba Dados: todos os participantes veem, ao vivo, os dados de cada
  * rolagem aberta caindo (as ocultas, "só para o mestre", não aparecem aqui).
  */
-export function DiceTable({ campaignId }: { campaignId: string }) {
+export function DiceTable({
+  campaignId,
+  compact = false,
+}: {
+  campaignId: string;
+  /** Coluna do Jogo: a mesa baixa deixa o mural (em cima) e o combate (embaixo) à vista. */
+  compact?: boolean;
+}) {
   const containerId = `mesa-dados-${useId().replace(/:/g, '')}`;
   const colors = useCampaignColors();
   const boxRef = useRef<DiceBox | null>(null);
@@ -129,12 +137,13 @@ export function DiceTable({ campaignId }: { campaignId: string }) {
         .eq('campaign_id', campaignId)
         .order('created_at', { ascending: false })
         .limit(10)
-        .then(({ data }) => {
+        .then(async ({ data }) => {
+          await syncServerClock();
           // Rolagens abertas dos últimos 10 s: quem abre a aba logo depois ainda vê os dados.
           const now = Date.now();
           const fresh = (data ?? [])
             .filter((row) => row.visibility !== 'gm' && !seen.current.has(row.id))
-            .filter((row) => now - new Date(row.created_at).getTime() < VISIBLE_MS)
+            .filter((row) => now - toLocalTime(row.created_at) < VISIBLE_MS)
             .reverse();
           for (const row of data ?? []) seen.current.add(row.id);
           if (fresh.length === 0) return;
@@ -146,7 +155,7 @@ export function DiceTable({ campaignId }: { campaignId: string }) {
               characterId: row.character_id,
               rollerName: row.roller_name,
               secret: false,
-              expiresAt: new Date(row.created_at).getTime() + VISIBLE_MS,
+              expiresAt: toLocalTime(row.created_at) + VISIBLE_MS,
               roll: {
                 dice: row.dice as unknown as DiceRoll['dice'],
                 total: row.total,
@@ -164,7 +173,9 @@ export function DiceTable({ campaignId }: { campaignId: string }) {
 
   const shown = current ?? last;
   return (
-    <div className="relative h-[28rem] overflow-hidden rounded-xl border border-parchment-400/25 bg-[radial-gradient(ellipse_at_center,rgb(60_30_90/0.55),rgb(11_11_15/0.95))] shadow-inner">
+    <div
+      className={`relative overflow-hidden rounded-xl border border-parchment-400/25 bg-[radial-gradient(ellipse_at_center,rgb(60_30_90/0.55),rgb(11_11_15/0.95))] shadow-inner ${compact ? 'h-48' : 'h-[28rem]'}`}
+    >
       <div
         id={containerId}
         aria-hidden="true"
@@ -172,7 +183,7 @@ export function DiceTable({ campaignId }: { campaignId: string }) {
       />
       <div
         aria-live="polite"
-        className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-1 bg-gradient-to-t from-black/70 to-transparent px-4 pt-10 pb-4 text-center"
+        className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-1 bg-gradient-to-t from-black/70 to-transparent px-4 text-center ${compact ? 'pt-6 pb-2' : 'pt-10 pb-4'}`}
       >
         {shown ? (
           <>
@@ -184,7 +195,9 @@ export function DiceTable({ campaignId }: { campaignId: string }) {
               <p className="font-display text-xl text-fg-muted">Rolando…</p>
             ) : (
               <>
-                <p className="font-display text-4xl text-fg-accent">{shown.roll.total}</p>
+                <p className={`font-display text-fg-accent ${compact ? 'text-2xl' : 'text-4xl'}`}>
+                  {shown.roll.total}
+                </p>
                 <p className="text-xs text-fg-muted">{describeDiceRoll(shown.roll)}</p>
               </>
             )}

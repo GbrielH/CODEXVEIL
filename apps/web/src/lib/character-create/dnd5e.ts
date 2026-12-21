@@ -15,7 +15,7 @@ import type { CodexveilClient } from '@codexveil/database';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { failureMessage } from '@/lib/actions';
-import { keepAsNpc, npcCampaignIdFrom } from '@/lib/npc-creation';
+import { keepAsNpc, npcCampaignIdFrom, npcKindFrom } from '@/lib/npc-creation';
 import { campaignBookPacks, loadDnd5eBookContent, ownReadyBookPacks } from '@/lib/books';
 import { routes } from '@/lib/routes';
 
@@ -125,7 +125,12 @@ export async function createDnd5eCharacter(
     return { ok: false, message: failureMessage(error) };
   }
   // Ficha de NPC criada pela biblioteca: fica só na campanha, fora de "Meus personagens".
-  const npcFailure = await keepAsNpc(supabase, characterId, npcCampaignIdFrom(input));
+  const npcFailure = await keepAsNpc(
+    supabase,
+    characterId,
+    npcCampaignIdFrom(input),
+    npcKindFrom(input),
+  );
   if (npcFailure) return npcFailure;
 
   revalidatePath(routes.characters);
