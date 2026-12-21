@@ -96,7 +96,7 @@ export function MapView({ campaignId, systemId, myCharacterId }: { campaignId: s
       {userId ? <QuickTokens mapId={map.id} campaignId={campaignId} userId={userId} mine={tokens.filter((token) => token.ownerId === userId)} onChanged={reload} /> : null}
       {tool === 'ruler' ? <p className="mb-2 text-xs text-fg-muted">Arraste de um quadrado a outro para medir.</p> : null}
       {tool === 'area' ? <p className="mb-2 text-xs text-fg-muted">Arraste a partir de um canto de quadrado (círculo: comece no meio do quadrado para centrá-lo ali, como no do seu token). Todos na mesa veem as áreas que você coloca.</p> : null}
-      <div ref={boardAreaRef} className={fullscreen ? 'relative bg-canvas p-2' : 'relative'}>
+      <div ref={boardAreaRef} className={fullscreen ? 'fixed inset-0 z-[70] bg-canvas p-2' : 'relative'}>
       <StageSlot />
       <Button
         size="sm"
@@ -105,7 +105,7 @@ export function MapView({ campaignId, systemId, myCharacterId }: { campaignId: s
         icon={fullscreen ? <Shrink className="h-4 w-4" aria-hidden="true" /> : <Expand className="h-4 w-4" aria-hidden="true" />}
         onClick={toggleFullscreen}
       >
-        {fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+        {fullscreen ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}
       </Button>
       {/* `flex` + `m-auto`: o tabuleiro menor que a área fica centralizado; maior, rola normalmente. */}
       <div ref={scrollRef} className={fullscreen ? 'flex h-[calc(100vh-1rem)] overflow-auto rounded-md border border-line' : 'flex h-[calc(100vh-14rem)] min-h-[24rem] overflow-auto rounded-md border border-line'}>

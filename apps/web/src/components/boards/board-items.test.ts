@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgePoint, parseBoardItems } from './board-items';
+import { boardReleaseFields, edgePoint, parseBoardItems, type BoxItem } from './board-items';
 
 describe('quadro livre', () => {
   it('descarta blocos desconhecidos e setas soltas', () => {
@@ -21,6 +21,33 @@ describe('quadro livre', () => {
     expect(parseBoardItems([{ id: 'i', type: 'image', path, x: 0, y: 0, w: 300, h: 200 }])).toEqual([
       { id: 'i', type: 'image', path, x: 0, y: 0, w: 300, h: 200 },
     ]);
+  });
+
+  it('guarda a Revelação do bloco liberado só com id válido', () => {
+    const id = '11111111-2222-4333-8444-555555555555';
+    const [kept, dropped] = parseBoardItems([
+      { id: 'n', type: 'note', x: 0, y: 0, w: 100, h: 100, text: 'Pista', handoutId: id },
+      { id: 'm', type: 'note', x: 0, y: 0, w: 100, h: 100, text: 'Pista', handoutId: 'x' },
+    ]);
+    expect(kept).toMatchObject({ handoutId: id });
+    expect(dropped).not.toHaveProperty('handoutId');
+  });
+
+  it('liberar do quadro: título pela primeira linha ou pela moldura da imagem', () => {
+    const path = 'campaigns/00000000-0000-4000-8000-000000000000/boards/abc.webp';
+    const items = parseBoardItems([
+      { id: 'f', type: 'frame', x: 0, y: 0, w: 500, h: 500, title: 'A mansão' },
+      { id: 'i', type: 'image', path, x: 100, y: 100, w: 100, h: 100 },
+      { id: 'o', type: 'image', path, x: 900, y: 900, w: 100, h: 100 },
+      { id: 'n', type: 'note', x: 0, y: 0, w: 100, h: 100, text: '\nCarta rasgada\nAssinada por V.' },
+    ]);
+    const box = (id: string) => items.find((item) => item.id === id) as BoxItem;
+    expect(boardReleaseFields(box('i'), items)).toEqual({ title: 'A mansão', body: '' });
+    expect(boardReleaseFields(box('o'), items)).toEqual({ title: 'Imagem', body: '' });
+    expect(boardReleaseFields(box('n'), items)).toEqual({
+      title: 'Carta rasgada',
+      body: 'Carta rasgada\nAssinada por V.',
+    });
   });
 
   it('a seta encosta na borda do bloco', () => {

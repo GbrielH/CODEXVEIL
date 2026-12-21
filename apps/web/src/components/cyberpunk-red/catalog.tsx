@@ -4,11 +4,12 @@ import {
   CP_ITEM_TERMS,
   buildCpCatalog,
   catalogKindLabel,
-  catalogMatches,
   chromeImagePath,
   chromePurchaseCheck,
   catalogGroupHelp,
   purchaseDetail,
+  searchCatalog,
+  suggestedDetail,
   type CpBook,
   type CpCartLine,
   type CpCatalogItem,
@@ -76,9 +77,9 @@ export function CyberpunkCatalog({
   const [shown, setShown] = useState(PAGE);
   const [details, setDetails] = useState<Record<string, string>>({});
   const search = query.trim();
-  const found = catalog.filter((item) =>
-    search ? catalogMatches(item, search) : item.group === group,
-  );
+  const found = search
+    ? searchCatalog(catalog, search)
+    : catalog.filter((item) => item.group === group);
   const groupHelp = search ? '' : catalogGroupHelp(group);
   return (
     <div className="flex flex-col gap-3">
@@ -132,6 +133,7 @@ export function CyberpunkCatalog({
         <TextField
           id={`${id}-search`}
           label="Buscar em tudo"
+          hint="Vale o nome do livro ou o apelido: acelerador, garras, visão noturna, colete…"
           type="search"
           value={query}
           onChange={(event) => {
@@ -146,7 +148,7 @@ export function CyberpunkCatalog({
         {found.slice(0, shown).map((item) => {
           const itemId = `${item.kind}:${item.key}`;
           const need = purchaseDetail(book, item);
-          const detail = details[itemId] ?? need?.options[0]?.value;
+          const detail = details[itemId] ?? (need ? suggestedDetail(sheet, book, item) : undefined);
           const money = limit === undefined ? Infinity : limit + (item.fashion ? fashionLimit : 0);
           const check =
             sheet && item.kind === 'cp_cyberware'
@@ -212,6 +214,11 @@ export function CyberpunkCatalog({
                         Ver {check.needs.name}
                       </button>
                     ) : null}
+                  </p>
+                ) : null}
+                {!check?.blocked && check?.duplicate ? (
+                  <p className="text-xs text-fg-accent">
+                    {check.duplicate} A compra pede confirmação.
                   </p>
                 ) : null}
                 {tooExpensive ? (

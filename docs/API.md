@@ -33,19 +33,19 @@ Regras da chave:
 
 ## 2. Permissões
 
-| Permissão     | O Muse pode                                                                                   | O Muse não pode                           |
-| ------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `ler`         | Ver campanhas, sessões, biblioteca, mapas, personagens e as suas anotações (sempre incluída). | Ver o que você não vê na tela.            |
-| `campanhas`   | Criar, editar e apagar campanhas; criar e revogar convites; mexer nas suas anotações.         | Agir como mestre onde você é jogador.     |
-| `sessoes`     | Sessões, roteiro em blocos, quadros, revelações, liberar e ocultar trechos.                   | Liberar trecho não marcado sem confirmar. |
-| `biblioteca`  | NPCs e monstros: criar, editar, apagar, liberar, ocultar; liberar NPC de ficha completa.      | Mostrar o segredo do mestre a jogadores.  |
-| `mapas`       | Mapas, grade, tokens, névoa de guerra e mapa ativo.                                           | Mexer em mapa onde a tela não deixa.      |
-| `personagens` | Criar ficha completa (mesma validação do assistente), editar e apagar os seus personagens.    | Criar personagem para outra conta.        |
-| `imagens`     | Reservada: o envio de imagens pela API ainda não existe (ver §8).                             | —                                         |
+| Permissão     | O Muse pode                                                                                     | O Muse não pode                           |
+| ------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `ler`         | Ver campanhas, sessões, biblioteca, mapas, personagens e as suas anotações (sempre incluída).   | Ver o que você não vê na tela.            |
+| `campanhas`   | Criar, editar e apagar campanhas; criar e revogar convites; mexer nas suas anotações.           | Agir como mestre onde você é jogador.     |
+| `sessoes`     | Sessões, roteiro em blocos, quadros, revelações, liberar e ocultar trechos, e o combate.        | Liberar trecho não marcado sem confirmar. |
+| `biblioteca`  | NPCs e monstros: criar, editar, apagar, liberar, ocultar; liberar NPC de ficha completa.        | Mostrar o segredo do mestre a jogadores.  |
+| `mapas`       | Mapas, grade, tokens, névoa de guerra e mapa ativo.                                             | Mexer em mapa onde a tela não deixa.      |
+| `personagens` | Criar ficha completa (mesma validação do assistente), editar e apagar os seus personagens.      | Criar personagem para outra conta.        |
+| `imagens`     | Enviar imagens (retratos, capas, tokens, fundo de mapa, quadro e roteiro) e pôr no lugar certo. | Enviar para o que você não edita na tela. |
 
 Papel na campanha vale como na tela: onde o dono da chave é **jogador**, a chave age como jogador
-(não libera conteúdo, não vê roteiro só do mestre nem segredo do mestre, não vê a Humanidade dos
-outros); onde é **mestre**, age como mestre.
+(não libera conteúdo, não vê roteiro só do mestre nem segredo do mestre, não vê a Humanidade de
+ninguém, nem a do próprio personagem); onde é **mestre**, age como mestre.
 
 ## 3. Autenticação
 
@@ -190,7 +190,7 @@ também tiver `biblioteca`.
 ```
 
 Cores: `amber`, `violet`, `sky`, `emerald`, `rose`, `slate`. Tamanho mínimo 60. Itens `image` usam
-um caminho de imagem já enviado pela tela. Item fora do formato é recusado (422, `campo: itens.N`).
+um caminho de imagem já enviado (pela tela ou por `POST /imagens` com `uso: quadro`). Item fora do formato é recusado (422, `campo: itens.N`).
 O quadro é do mestre: a tela não libera itens do quadro para os jogadores, e a API também não.
 
 ### Biblioteca (NPCs e monstros)
@@ -241,6 +241,8 @@ uma `[x, y, largura, altura]` em quadrados, dentro do mapa. Tamanhos de token: `
 | GET    | `/personagens/:id`           | ler         | Ficha completa e recursos (PV etc.).                                 |
 | PATCH  | `/personagens/:id`           | personagens | `{ versao, nome?, ficha? }` (a ficha inteira, validada pelo sistema) |
 | DELETE | `/personagens/:id`           | personagens | Só o dono.                                                           |
+| POST   | `/personagens/:id/vincular`  | personagens | `{ campanha_id, respostas? }`: põe a ficha já criada na campanha     |
+| DELETE | `/personagens/:id/vincular`  | personagens | Tira a ficha da campanha (ela continua sua)                          |
 
 **Criar:** o corpo é o mesmo que o assistente de criação do site manda, mais `sistema`; o servidor
 repete toda a validação do assistente (regras, livros importados exigidos, perguntas do mestre).
@@ -250,9 +252,29 @@ Por exemplo, no Cyberpunk RED: `{ "sistema": "cyberpunk-red", "campaignId": null
 sistema criado pela tela. Sem o livro importado (sistemas protegidos), a criação é recusada como na
 tela.
 
-**Ficha lida pelo dono:** `GET /personagens/:id` devolve a ficha inteira guardada, inclusive números
-que a tela esconde do jogador (por exemplo a Humanidade do Cyberpunk), porque a chave é do dono. Um
-jogador lendo pela chave a ficha **de outro** recebe só o que a tela mostraria.
+**Vincular personagem já criado:** é o mesmo caminho do botão "Vincular" em Grupo → "Adicionar
+personagem existente". `POST /personagens/:id/vincular` com `{ "campanha_id": "...", "respostas":
+[{ "pergunta": "...", "resposta": "..." }] }` (as respostas só quando o mestre fez perguntas de
+criação; a pergunta tem de ser a mesma da campanha). Regras, iguais às da tela:
+
+- só o **dono** da ficha vincula ou desvincula; a ficha de outra pessoa responde `404 nao_encontrado`;
+- só quem **joga** na campanha vincula: o mestre recebe `403 sem_permissao` (ele conduz pelos NPCs);
+- a campanha tem de estar ativa e ser do mesmo sistema da ficha (`422 validacao`);
+- um personagem seu por campanha: se já houver outro, `409 conflito` (desvincule o outro antes);
+- perguntas do mestre sem resposta ou regras de criação da campanha não cumpridas: `422 validacao`,
+  com o que falta escrito na mensagem;
+- se a ficha estava em outra campanha, ela sai de lá; vincular de novo à mesma campanha responde
+  `200` sem mudar nada.
+
+A resposta é `{ id, nome, campanha_id }` (`campanha_id: null` depois de desvincular). A auditoria
+registra `personagem.vincular` e `personagem.desvincular`.
+
+**Humanidade do Cyberpunk:** a chave de um **jogador** nunca devolve o número, nem do próprio
+personagem: saem da resposta `humanity` (atual, histórico) e a perda de cada peça
+(`humanityLost`). No lugar vêm `emp_atual` e `como_voce_se_sente`, a mesma frase da tela. Ao salvar a
+ficha pela chave (`PATCH`), o que o jogador mandar nesses campos é ignorado e o valor guardado fica
+como estava. O **mestre** da campanha continua vendo tudo pela chave dele. _Decisão a confirmar com o
+Gabriel_ (recomendação da Moon, implementada em 2026-12-21).
 
 ### Anotações e revelações
 
@@ -272,21 +294,87 @@ As anotações do Codexveil são **individuais**: só quem escreveu lê (`selo: 
 recusa anotação "só mestre" ou "compartilhada", e a API segue a tela. As revelações são os anexos
 que o mestre prepara (a tela fica em Sessão → Revelações e anexos).
 
-### Mesa do mestre
+### Mesa do mestre: combate
 
-| Método | Caminho                | Permissão | O que faz                                                            |
-| ------ | ---------------------- | --------- | -------------------------------------------------------------------- |
-| GET    | `/sessoes/:id/combate` | ler       | Encontro aberto: rodada, turno, ordem de iniciativa e participantes. |
+Só o mestre altera o combate: jogador recebe `403 sem_permissao` (ou `404` num participante que ele
+não edita). Sem combate aberto, os comandos respondem `409 conflito`. Quase todas as respostas trazem
+o combate inteiro (`encontro`: rodada, `vez_de` e `participantes` na ordem).
 
-Montar combate, passar turno, aplicar dano e encerrar pela API ficaram para depois (ver
-[`PENDENCIAS.md`](PENDENCIAS.md)).
+| Método | Caminho                                     | Permissão | Corpo / observação                                                                                             |
+| ------ | ------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------- |
+| GET    | `/sessoes/:id/combate`                      | ler       | Combate aberto, ou `{ "encontro": null }`.                                                                     |
+| POST   | `/sessoes/:id/combate`                      | sessoes   | Prepara: `{ modo?, ordem?, nome?, incluir_grupo? (padrão true), incluir_cena? }`. Já havendo um aberto: 409.   |
+| PATCH  | `/sessoes/:id/combate`                      | sessoes   | `{ modo?, ordem?, nome?, participantes?: [ids na nova ordem] }`                                                |
+| POST   | `/sessoes/:id/combate/participantes`        | sessoes   | Um de `personagem_id`, `npc_id`, `token_id` ou `nome` (avulso, com `pv_max?`), mais `iniciativa?` e `oculto?`. |
+| PATCH  | `/participantes/:id`                        | sessoes   | `{ iniciativa?, oculto?, derrotado? }`: mudar a iniciativa reordena.                                           |
+| DELETE | `/participantes/:id`                        | sessoes   | Tira do combate.                                                                                               |
+| POST   | `/sessoes/:id/combate/comecar`              | sessoes   | Começa pela maior iniciativa.                                                                                  |
+| POST   | `/sessoes/:id/combate/proximo` · `anterior` | sessoes   | Passa ou volta o turno; no fim da lista, a rodada muda.                                                        |
+| POST   | `/participantes/:id/pv`                     | sessoes   | `{ operacao: "dano"\|"cura", valor }`, com o mesmo cálculo da tela.                                            |
+| POST   | `/sessoes/:id/combate/encerrar`             | sessoes   | Encerra.                                                                                                       |
+
+`modo`: `combat`, `exploration`, `investigation`, `social`. `ordem`: `initiative` ou `manual`. Nas
+criações, mande `Idempotency-Key` para poder repetir sem duplicar.
+
+```bash
+COMBATE="$API/sessoes/$SESS/combate"
+curl -s -X POST "$COMBATE" -H "$KEY" -H 'content-type: application/json' \
+  -H 'Idempotency-Key: luta-1' -d '{"nome":"Emboscada","incluir_cena":false}'
+CHEFE=$(curl -s -X POST "$COMBATE/participantes" -H "$KEY" -H 'content-type: application/json' \
+  -d "{\"npc_id\":\"$NPC\",\"iniciativa\":18}" | jq -r '.encontro.participantes[] | select(.nome=="Velha do farol") | .id')
+curl -s -X POST "$COMBATE/participantes" -H "$KEY" -H 'content-type: application/json' \
+  -d '{"nome":"Capanga","pv_max":20,"iniciativa":5}'
+curl -s -X POST "$COMBATE/comecar" -H "$KEY"
+curl -s -X POST "$API/participantes/$CHEFE/pv" -H "$KEY" -H 'content-type: application/json' \
+  -d '{"operacao":"dano","valor":7}'
+curl -s -X POST "$COMBATE/proximo" -H "$KEY"
+curl -s -X POST "$COMBATE/encerrar" -H "$KEY"
+```
+
+### Transcrição da sessão
+
+`GET /sessoes/:id/transcricao` (permissão `ler`) devolve as falas da call ligada à sessão, em ordem,
+com `quem`, `papel` (`mestre` ou `jogador`), `personagem_id`, `texto`, `inicio` e `fim`. É a mesma
+regra da tela dos Melhores Momentos: **só o mestre** lê; jogador recebe `403 sem_permissao`. O campo
+`situacao` diz o que houve:
+
+- `disponivel`: as falas estão em `itens` (paginadas);
+- `sem_transcricao`: nenhuma call ligada à sessão gravou falas;
+- `apagada`: as falas já saíram do banco (24 h após o fim da call).
 
 ## 8. Imagens
 
-`POST /imagens` responde 501 `indisponivel`. Enviar arquivo exige gravar no armazenamento como o
-dono, e o armazenamento do Supabase só aceita o login da própria pessoa: a API do Muse não tem esse
-login e o site não guarda a chave secreta do Supabase. Por enquanto, capas, retratos, tokens, fundos
-de mapa e imagens de quadro e NPC são enviados pela tela. Ver [`PENDENCIAS.md`](PENDENCIAS.md).
+`POST /imagens` (permissão `imagens`) envia um arquivo de até **2 MB**, em PNG, JPEG ou WebP (os
+mesmos limites da tela), de um destes jeitos:
+
+- arquivo puro: `content-type: image/png`, com `?uso=…&id=…` na URL;
+- JSON: `{ "uso": "...", "id": "...", "arquivo": "<base64>" }`.
+
+| `uso`                            | `id`       | O que acontece                                                        |
+| -------------------------------- | ---------- | --------------------------------------------------------------------- |
+| `capa_campanha`                  | campanha   | Vira a capa da campanha.                                              |
+| `capa_sessao`                    | sessão     | Vira a capa da sessão.                                                |
+| `npc`                            | NPC        | Vira a imagem do NPC ou inimigo.                                      |
+| `personagem`, `token_personagem` | personagem | Vira o retrato ou o token do personagem.                              |
+| `mapa`                           | mapa       | Vira o fundo do mapa.                                                 |
+| `token_mapa`                     | token      | Vira a imagem do token no mapa.                                       |
+| `revelacao`                      | revelação  | Vira a imagem da revelação.                                           |
+| `quadro`, `roteiro`              | sessão     | Só devolve o caminho: use-o num item `image` do quadro ou do roteiro. |
+
+Quando a imagem já vai para o lugar, a chave também precisa da permissão daquilo que muda (por exemplo
+`biblioteca` para NPC, `mapas` para mapa).
+
+A resposta é `{ caminho, url, url_vale_segundos, tipo, bytes, aplicada }`. A `url` é temporária; para
+outra, `GET /imagens?caminho=…` (permissão `ler`), que só responde a quem a tela mostraria: a imagem
+de um NPC escondido é `404` para o jogador. Arquivo grande demais ou de outro tipo é recusado com
+`422 validacao`.
+
+```bash
+curl -s -X POST "$API/imagens?uso=npc&id=$NPC" -H "$KEY" -H 'content-type: image/png' \
+  --data-binary @velha.png
+FUNDO=$(curl -s -X POST "$API/imagens?uso=mapa&id=$MAPA" -H "$KEY" -H 'content-type: image/webp' \
+  --data-binary @praia.webp | jq -r .caminho)
+```
 
 ## 9. Exemplo: montar uma campanha do zero
 
@@ -335,6 +423,9 @@ curl -s -X POST "$API/sessoes/$SESS/liberar" -H "$KEY" -H 'content-type: applica
   confere a permissão da chave para a tabela ou função e o método (`api_scope_for`), e troca a
   requisição para o papel `authenticated` com o `sub` do dono. Daí em diante vale o RLS de sempre.
 - Requisição sem o cabeçalho passa direto pelo gancho: o resto do Codexveil não muda.
+- **Imagens:** o Storage não passa pelo gancho. A API pede ao banco uma **licença por arquivo** (com o
+  bilhete), que confere se o dono pode gravar ou ler aquele caminho; a requisição ao Storage leva o
+  bilhete e as políticas aceitam só o arquivo licenciado. Ver [`SECURITY.md`](SECURITY.md).
 - O site usa só a chave publicável do Supabase; nenhuma chave secreta entra no site.
 - Código: `apps/web/src/lib/api/` (rotas, erros, autenticação), `apps/web/src/app/api/v1/[...rota]`,
   `packages/database/src/queries/api-keys.ts`, tela em `apps/web/src/app/(app)/perfil/muse`.

@@ -80,7 +80,9 @@ function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolea
   const router = useRouter();
   const { toast } = useToast();
   const { character } = entry;
-  const parsed = parse(character.sheet);
+  // Depois de salvar, vale a ficha gravada até a página trazer a versão nova.
+  const [saved, setSaved] = useState<{ from: unknown; sheet: CyberpunkSheet } | null>(null);
+  const parsed = saved && saved.from === character.sheet ? saved.sheet : parse(character.sheet);
   const [current, setCurrent] = useState<number | null>(parsed?.humanity.current ?? null);
   const [max, setMax] = useState<number | null>(null);
   const [reason, setReason] = useState('');
@@ -119,6 +121,8 @@ function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolea
         return;
       }
       await saveCharacterSheet(client, character.id, state.version, { sheet: next });
+      setSaved({ from: character.sheet, sheet: next });
+      setCurrent(next.humanity.current);
       setReason('');
       setMax(null);
       toast({ tone: 'success', title: `Humanidade de ${character.name} ajustada` });
@@ -232,7 +236,7 @@ function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolea
             title={!reason.trim() ? 'Escreva o motivo do ajuste' : undefined}
             onClick={() => void apply()}
           >
-            Aplicar
+            {busy ? 'Salvando…' : 'Aplicar'}
           </Button>
         </fieldset>
       ) : null}

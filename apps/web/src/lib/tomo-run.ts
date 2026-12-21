@@ -31,9 +31,9 @@ import {
   canEditCharacterSheet,
   positionBetween,
 } from '@codexveil/domain';
-import { assimilacaoStatBlockSchema } from '@codexveil/rpg-systems/assimilacao';
-import { createDnd5eDraft, dnd5eStatBlockSchema } from '@codexveil/rpg-systems/dnd5e';
-import { createT20Draft, t20StatBlockSchema } from '@codexveil/rpg-systems/tormenta20';
+import { findSystem } from '@codexveil/rpg-systems';
+import { createDnd5eDraft } from '@codexveil/rpg-systems/dnd5e';
+import { createT20Draft } from '@codexveil/rpg-systems/tormenta20';
 import { uuidSchema } from '@codexveil/validation';
 import { revalidatePath } from 'next/cache';
 import { failureMessage } from '@/lib/actions';
@@ -51,14 +51,10 @@ function creatureStats(
   raw: Record<string, unknown> | undefined,
 ): { stats: Record<string, unknown>; leftover: string } {
   if (!raw) return { stats: {}, leftover: '' };
-  const parsed =
-    systemId === 'tormenta20'
-      ? t20StatBlockSchema.safeParse(raw)
-      : systemId === 'assimilacao'
-        ? assimilacaoStatBlockSchema.safeParse({ name, ...raw })
-        : dnd5eStatBlockSchema.safeParse({ size, ...raw });
-  return parsed.success
-    ? { stats: parsed.data, leftover: '' }
+  // Assimilação e D&D guardam o nome e o tamanho dentro da ficha; os outros sistemas ignoram.
+  const parsed = findSystem(systemId)?.statBlockSchema.safeParse({ name, size, ...raw });
+  return parsed?.success
+    ? { stats: parsed.data as Record<string, unknown>, leftover: '' }
     : { stats: {}, leftover: `Estatísticas sugeridas pelo Tomo:\n${JSON.stringify(raw, null, 2)}` };
 }
 import { characterAccessInput, type CodexveilClient } from '@codexveil/database';
@@ -125,11 +121,11 @@ export async function executeTomoAction(
           campaign.systemId === data.sistema
             ? campaign.id
             : null;
-        if (data.sistema === 'assimilacao') {
-          // O assistente do Assimilação ainda não guarda rascunho: abre a criação na campanha certa
+        if (data.sistema !== 'dnd5e' && data.sistema !== 'tormenta20') {
+          // Só D&D e Tormenta20 abrem com o rascunho já preenchido; nos outros, abre a criação na campanha certa
           // (as ideias do Tomo continuam na conversa para copiar).
           const params = new URLSearchParams(
-            inCampaign ? { campanha: inCampaign } : { sistema: 'assimilacao' },
+            inCampaign ? { campanha: inCampaign } : { sistema: data.sistema },
           );
           return {
             ok: true,

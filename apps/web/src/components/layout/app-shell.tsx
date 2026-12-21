@@ -14,7 +14,7 @@ import {
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Emblem, Wordmark } from '@/components/brand/emblem';
+import { Emblem } from '@/components/brand/emblem';
 import { EmberField } from '@/components/brand/ember-field';
 import { Avatar } from '@/components/ui/avatar';
 import { callsEnabled } from '@/lib/env';
@@ -87,6 +87,8 @@ interface AppShellProps {
   /** Mostra o card do assistente de IA (só com a chave configurada no servidor). */
   assistant?: boolean;
   motion: MotionPreference;
+  /** Menu lateral encolhido (cookie da pessoa). */
+  sidebarCollapsed?: boolean;
   children: ReactNode;
 }
 
@@ -99,62 +101,63 @@ export function AppShell({
   avatarIcon = null,
   assistant: _assistant = false,
   motion,
+  sidebarCollapsed = false,
   children,
 }: AppShellProps) {
   // Call ainda em teste: some do menu enquanto a chave estiver desligada.
   const items = callsEnabled() ? navItems : navItems.filter((item) => item.href !== routes.call);
   return (
-    <ShellFrame motion={motion}>
+    <ShellFrame motion={motion} initialCollapsed={sidebarCollapsed}>
       <EmberField />
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-raised/80 backdrop-blur lg:flex">
-        <div className="flex items-center justify-between gap-2 px-5 py-6 group-data-[collapsed=true]/shell:flex-col group-data-[collapsed=true]/shell:px-2">
-          <Link href={routes.dashboard} aria-label="Codexveil — painel">
-            <span className="group-data-[collapsed=true]/shell:hidden">
-              <Wordmark size="sm" />
-            </span>
-            <Emblem className="hidden h-8 w-8 group-data-[collapsed=true]/shell:block" />
-          </Link>
-          <SidebarToggle />
-        </div>
-        <nav
-          aria-label="Navegação principal"
-          className="flex flex-1 flex-col gap-1 px-3 group-data-[collapsed=true]/shell:px-2"
-        >
-          {items.map((item) => (
-            <NavLink key={item.href} {...item} variant="sidebar" />
-          ))}
-        </nav>
-        {
-          <div className="px-3 pb-3 group-data-[collapsed=true]/shell:px-2">
-            <span className="group-data-[collapsed=true]/shell:hidden">
-              <TavernCard />
-            </span>
-            <span className="hidden group-data-[collapsed=true]/shell:block">
-              <TavernCard compact />
-            </span>
-          </div>
-        }
-        <div className="mx-3 mb-3 flex items-center gap-3 rounded-xl border border-line bg-card/70 px-3 py-3 group-data-[collapsed=true]/shell:mx-2 group-data-[collapsed=true]/shell:flex-col group-data-[collapsed=true]/shell:px-1">
-          {/* O cartão do usuário abre o perfil (o menu não tem mais o item "Perfil"). */}
+      {/*
+        Encolhido, o menu mostra só os ícones, que não saem do lugar: a largura fechada (4,25rem) é
+        o dobro da distância deles até a borda. Os nomes apagam e o vão corta o que sobrar.
+      */}
+      <aside className="sticky top-0 z-20 hidden h-dvh border-r border-line bg-raised/80 backdrop-blur lg:block">
+        <SidebarToggle />
+        <div className="flex h-full flex-col overflow-hidden">
           <Link
-            href={routes.profile}
-            title="Abrir o perfil"
-            className="flex min-w-0 flex-1 items-center gap-3 rounded-lg hover:text-fg-accent group-data-[collapsed=true]/shell:flex-col"
+            href={routes.dashboard}
+            aria-label="Codexveil — painel"
+            className="flex h-20 shrink-0 items-center gap-2.5 px-5"
           >
-            <span className="relative shrink-0">
-              <Avatar name={displayName} size="sm" icon={avatarIcon} />
-              <span
-                className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-verdigris-400"
-                aria-hidden="true"
-              />
-            </span>
-            <span className="min-w-0 flex-1 group-data-[collapsed=true]/shell:hidden">
-              <span className="block truncate text-sm font-medium text-fg">{displayName}</span>
-              <span className="block text-[11px] text-verdigris-300/90">Online</span>
+            <Emblem className="h-7 w-7" />
+            <span className="transition-opacity duration-150 group-data-[collapsed=true]/shell:opacity-0 font-display text-base font-semibold tracking-[0.18em] text-fg-accent uppercase">
+              Codexveil
             </span>
           </Link>
-          {/* Só o ícone de sair: o nome cabe inteiro no rodapé. */}
-          <SignOutButton compact />
+          <nav
+            aria-label="Navegação principal"
+            className="flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto px-3 [scrollbar-width:none]"
+          >
+            {items.map((item) => (
+              <NavLink key={item.href} {...item} variant="sidebar" />
+            ))}
+          </nav>
+          <div className="flex shrink-0 flex-col gap-2 px-3 pt-2 pb-3">
+            <TavernCard />
+            {/* O cartão do usuário abre o perfil (o menu não tem mais o item "Perfil"). */}
+            <Link
+              href={routes.profile}
+              title={`Abrir o perfil de ${displayName}`}
+              className="flex h-14 items-center gap-3 overflow-hidden rounded-xl border border-line bg-card/70 px-[5px] hover:border-line-strong hover:text-fg-accent"
+            >
+              <span className="relative shrink-0">
+                <Avatar name={displayName} size="sm" icon={avatarIcon} />
+                <span
+                  className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-verdigris-400"
+                  aria-hidden="true"
+                />
+              </span>
+              <span className="transition-opacity duration-150 group-data-[collapsed=true]/shell:opacity-0 min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-fg">{displayName}</span>
+                <span className="block truncate text-[11px] text-verdigris-300/90">
+                  Online · abrir o perfil
+                </span>
+              </span>
+            </Link>
+            <SignOutButton sidebar />
+          </div>
         </div>
       </aside>
 

@@ -63,7 +63,7 @@ export function campaignRuleIssues(
 }
 
 /**
- * Trazer um personagem que já existe para a campanha (D&D e Tormenta20): só fichas do mesmo
+ * Trazer um personagem que já existe para a campanha: só fichas do mesmo
  * sistema; as regras do mestre e as perguntas dele precisam estar resolvidas antes de vincular.
  */
 export function LinkExistingCharacter({
@@ -123,7 +123,11 @@ export function LinkExistingCharacter({
           answersFor(questions, answers),
         );
       else await setCharacterCampaign(getSupabase(), chosen.id, campaign.id);
-      toast({ tone: 'success', title: `${chosen.name} entrou na campanha.` });
+      toast({
+        tone: 'success',
+        title: `${chosen.name} entrou na campanha.`,
+        description: 'Já aparece no Grupo e aqui, como seu personagem.',
+      });
       onLinked();
     } catch (error) {
       toast({ tone: 'danger', title: failureMessage(error) });
@@ -175,11 +179,54 @@ export function LinkExistingCharacter({
         />
       ) : null}
       <Button
-        label="Trazer para a campanha"
+        label="Vincular à campanha"
         loading={busy}
         disabled={!ready}
         onPress={() => void link()}
       />
     </Card>
+  );
+}
+
+/** Tirar o próprio personagem da campanha, com confirmação (a ficha continua do jogador). */
+export function UnlinkOwnCharacter({
+  characterId,
+  name,
+  onUnlinked,
+}: {
+  characterId: string;
+  name: string;
+  onUnlinked: () => void;
+}) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [busy, setBusy] = useState(false);
+  const unlink = async () => {
+    const ok = await confirm({
+      title: `Desvincular ${name} da campanha?`,
+      message:
+        'O personagem continua seu, como ficha pessoal, mas deixa de aparecer para o grupo e para os mestres. Dá para vincular de novo depois.',
+      confirmLabel: 'Desvincular',
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await setCharacterCampaign(getSupabase(), characterId, null);
+      toast({ tone: 'success', title: `${name} saiu da campanha.` });
+      onUnlinked();
+    } catch (error) {
+      toast({ tone: 'danger', title: failureMessage(error) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button
+      label="Desvincular da campanha"
+      variant="ghost"
+      compact
+      loading={busy}
+      onPress={() => void unlink()}
+    />
   );
 }

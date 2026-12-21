@@ -1042,6 +1042,7 @@ export type Database = {
       campaigns: {
         Row: {
           archived_at: string | null;
+          aura: string | null;
           character_rules: Json;
           cover_path: string | null;
           created_at: string;
@@ -1063,6 +1064,7 @@ export type Database = {
         };
         Insert: {
           archived_at?: string | null;
+          aura?: string | null;
           character_rules?: Json;
           cover_path?: string | null;
           created_at?: string;
@@ -1084,6 +1086,7 @@ export type Database = {
         };
         Update: {
           archived_at?: string | null;
+          aura?: string | null;
           character_rules?: Json;
           cover_path?: string | null;
           created_at?: string;
@@ -2896,6 +2899,7 @@ export type Database = {
           id: string;
           position: number;
           revealable: boolean;
+          revealed_at: string | null;
           schema_version: number;
           session_id: string;
           type: Database['public']['Enums']['session_block_type'];
@@ -2910,6 +2914,7 @@ export type Database = {
           id?: string;
           position: number;
           revealable?: boolean;
+          revealed_at?: string | null;
           schema_version?: number;
           session_id: string;
           type: Database['public']['Enums']['session_block_type'];
@@ -2924,6 +2929,7 @@ export type Database = {
           id?: string;
           position?: number;
           revealable?: boolean;
+          revealed_at?: string | null;
           schema_version?: number;
           session_id?: string;
           type?: Database['public']['Enums']['session_block_type'];
@@ -3803,6 +3809,25 @@ export type Database = {
           p_path: string;
           p_status: number;
           p_body: Json;
+        };
+        Returns: undefined;
+      };
+      api_image_allowed: {
+        Args: {
+          p_path: string;
+          p_action: string;
+        };
+        Returns: boolean;
+      };
+      api_image_read_permit: {
+        Args: {
+          p_path: string;
+        };
+        Returns: boolean;
+      };
+      api_image_upload_permit: {
+        Args: {
+          p_path: string;
         };
         Returns: undefined;
       };

@@ -2,6 +2,7 @@ import { callsEnabled } from '@/lib/env';
 import {
   getBoard,
   listBoards,
+  listCampaignHandouts,
   listCampaignCharacters,
   listCampaignNotes,
   listCreatures,
@@ -117,6 +118,17 @@ export default async function SessionEditorPage({
     const items = board ? parseBoardItems(board.items) : [];
     const imagePaths = items.flatMap((item) => (item.type === 'image' ? [item.path] : []));
     const imageUrls = imagePaths.length ? await signedMediaUrls(supabase, imagePaths) : {};
+    // Blocos já liberados aos jogadores (viraram Revelações): o quadro mostra o selo "Liberado".
+    const handoutIds = new Set(
+      items.flatMap((item) => ('handoutId' in item && item.handoutId ? [item.handoutId] : [])),
+    );
+    const handouts = handoutIds.size
+      ? Object.fromEntries(
+          (await listCampaignHandouts(supabase, campaign.id))
+            .filter((handout) => handoutIds.has(handout.id))
+            .map((handout) => [handout.id, handout.isRevealed]),
+        )
+      : {};
     return (
       <div className="flex flex-col gap-5">
         {back}
@@ -138,6 +150,7 @@ export default async function SessionEditorPage({
             initialImageUrls={imageUrls}
             initialVersion={board.version}
             readOnly={false}
+            handouts={handouts}
           />
         ) : (
           <EmptyState

@@ -1,5 +1,6 @@
 'use client';
 
+import { sheetTabs } from '@codexveil/rpg-systems';
 import { chaosStamp } from '@/components/effects/screen-fx';
 import { saveCharacterSheet } from '@codexveil/database';
 import {
@@ -130,12 +131,7 @@ function TriangleSheetBody({ character, sheet: initial, permissions }: Props) {
         </div>
       </Card>
       <nav className="flex flex-wrap gap-2" aria-label="Seções da ficha">
-        {[
-          { value: 'agencia', label: 'Agência' },
-          { value: 'arc', label: 'ARC' },
-          { value: 'vida', label: 'Vida e Tempo' },
-          { value: 'missao', label: 'Missão' },
-        ].map((item) => (
+        {sheetTabs('triangle-agency').map((item) => (
           <Button
             key={item.value}
             variant={tab === item.value ? 'primary' : 'secondary'}

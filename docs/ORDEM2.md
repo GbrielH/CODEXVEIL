@@ -92,7 +92,9 @@ No leitor da campanha, numa missão, o mestre usa **Usar esta missão na campanh
     descrição de ponto de interesse, ficha de criatura), validado com `ordem2_audit.py` até zerar
     os avisos. Até lá, o pacote Beta continua o do PDF de 76 páginas (importado e auditado).
 - **Criação de personagem:** o playtest não traz regras de criação, só personagens prontos. A
-  criação é livre: o jogador copia a ficha pronta, e PV/PD vêm dela.
+  criação é livre: o jogador copia a ficha pronta, e PV/PD vêm dela. Desde 2026-12-21, a criação e a
+  aba Ficha trazem um exemplo preenchido (`ORDEM2_EXAMPLE`), inventado pelo Codexveil e marcado como
+  ilustração: os números dele não são regra.
 - **Mural de rolagens (corrigido em 2026-12-08):** a ficha rola tudo numa expressão só (um termo
   por dado, o pavor por último) com o rótulo "Ordem 2 · …"; o mural refaz a conta e mostra o mesmo
   total da ficha.

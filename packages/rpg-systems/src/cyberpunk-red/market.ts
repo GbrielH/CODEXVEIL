@@ -5,13 +5,27 @@
  * `docs/CYBERPUNK_RED.md`.
  */
 import type { CpBook } from './books/pack';
-import { acquireItem, type CpCartLine, type CpCatalogItem } from './creation';
+import {
+  acquireItem,
+  parseSideDetail,
+  purchaseDetail,
+  type CpCartLine,
+  type CpCatalogItem,
+} from './creation';
+import { CP_MARKET_ALIASES } from './market-aliases';
 import {
   currentEmp,
   cyberwareBase,
   cyberwareIssues,
+  cyberwareLimb,
   isCyberpsycho,
+  isMeatLimbPiece,
   isSidedCyberware,
+  limbSideLabel,
+  pieceLimb,
+  pieceSide,
+  pieceSideLabel,
+  type CpSide,
 } from './rules';
 import type { CpCyberware, CyberpunkSheet } from './sheet';
 
@@ -106,11 +120,16 @@ export interface CpChromeCheck {
   needs: { key: string; name: string } | null;
   /** Quantas desta peça já estão no corpo. */
   installed: number;
+  /** Já existe uma igual ali: só passa com confirmação explícita, com este texto. */
+  duplicate: string | null;
   /** O que o aviso de confirmação mostra, já agrupado. */
   lines: string[];
   /** Personagem em cyberpsicose ou com EMP 0: o mestre pode confirmar mesmo assim. */
   danger: string | null;
 }
+
+/** "no braço direito", "na perna esquerda". */
+const inPart = (label: string) => `${label.startsWith('perna') ? 'na' : 'no'} ${label}`;
 
 const nameOf = (book: CpBook, key: string) =>
   key === 'limb'
@@ -130,7 +149,14 @@ export function chromePurchaseCheck(
   const item = book.cyberware.find((entry) => entry.key === line.key);
   if (!item) return null;
   const installed = sheet.cyberware.filter((piece) => piece.key === item.key).length;
-  const result: CpChromeCheck = { blocked: null, needs: null, installed, lines: [], danger: null };
+  const result: CpChromeCheck = {
+    blocked: null,
+    needs: null,
+    installed,
+    duplicate: null,
+    lines: [],
+    danger: null,
+  };
   const block = (text: string, needs: CpChromeCheck['needs'] = null) => ({
     ...result,
     blocked: text,
@@ -157,28 +183,102 @@ export function chromePurchaseCheck(
       `Só uma peça de speedware por vez, e você já tem ${nameOf(book, speed ?? item.key)}.`,
     );
   const base = cyberwareBase(item);
-  const pair = isSidedCyberware(item.key) && line.detail === 'par';
+  const limb = cyberwareLimb({ key: item.key, ...item.data });
+  const where = parseSideDetail(line.detail);
+  const pair = limb !== '' && where.pair;
   const adding = item.data.paired || pair ? 2 : 1;
-  if (!base) {
-    const shoulders = sheet.cyberware.some((p) => p.key === 'encaixe-de-ombro-artificial');
-    const max = MANY.has(item.key)
-      ? Infinity
-      : TWO.has(item.key)
-        ? item.key === 'cyberbraco' && shoulders
-          ? 4
-          : 2
-        : 1;
-    if (installed + adding > max)
-      return block(
-        max === 1
-          ? `${item.name} já está instalado. Uma segunda peça não soma nada.`
-          : `${item.name}: o corpo só tem lugar para ${max}, e você já tem ${installed}.`,
+  const sides: CpSide[] = pair ? ['direito', 'esquerdo'] : where.side ? [where.side] : [];
+  const partOf = (side: CpSide) => limbSideLabel(limb === 'limb' ? where.limb : limb, side);
+  /** Cópias desta peça que já estão naquele lado (nas coberturas, também no mesmo membro). */
+  const sameAt = (side: CpSide) =>
+    sheet.cyberware.filter(
+      (piece) =>
+        piece.key === item.key &&
+        pieceSide(sheet, piece) === side &&
+        (!where.limb || pieceLimb(sheet, piece) === where.limb),
+    ).length;
+  const isLimb = isSidedCyberware(item.key);
+  if (isLimb || !limb) {
+    if (!base) {
+      const shoulders = sheet.cyberware.some((p) => p.key === 'encaixe-de-ombro-artificial');
+      const arms = item.key === 'cyberbraco' && shoulders;
+      const max = MANY.has(item.key) ? Infinity : arms ? 4 : TWO.has(item.key) ? 2 : 1;
+      if (installed + adding > max)
+        return block(
+          max === 1
+            ? `${item.name} já está instalado. Uma segunda peça não soma nada.`
+            : `${item.name}: o corpo só tem lugar para ${max}, e você já tem ${installed}.`,
+        );
+      const full = sides.find((side) => sameAt(side) >= (arms ? 2 : 1));
+      if (full) return block(`O lado ${full} já tem ${item.name}. Escolha o outro lado.`);
+    } else if (installed && !item.data.paired && !MANY.has(item.key))
+      result.duplicate = `Você já tem ${item.name} instalado. Outra peça igual custa de novo e ocupa mais espaço.`;
+  } else if (!item.data.paired) {
+    // Opção de braço, perna ou olho: tem de caber naquele lado, e repetir ali nunca passa calado.
+    const hostKeys =
+      base === 'limb'
+        ? where.limb
+          ? [where.limb]
+          : ['cyberbraco', 'cyberperna']
+        : [isSidedCyberware(base) ? base : limb];
+    const hostsAt = (side: CpSide) =>
+      sheet.cyberware.filter(
+        (piece) => hostKeys.includes(piece.key) && (!piece.side || piece.side === side),
       );
-    if (isSidedCyberware(item.key) && (line.detail === 'esquerdo' || line.detail === 'direito')) {
-      const taken = sheet.cyberware.some((p) => p.key === item.key && p.side === line.detail);
-      if (taken) return block(`O lado ${line.detail} já tem ${item.name}. Escolha o outro lado.`);
+    for (const side of sides) {
+      const hosts = hostsAt(side);
+      const same = sameAt(side);
+      if ((isSidedCyberware(base) || base === 'limb') && !hosts.length) {
+        const needsKey = hostKeys[0]!;
+        return block(
+          `${item.name} é instalado em ${nameOf(book, base === 'limb' ? needsKey : base)}, e você não tem um ${limb === 'limb' && !where.limb ? `no lado ${side}` : inPart(partOf(side))}. ${
+            sheet.cyberware.some((piece) => hostKeys.includes(piece.key))
+              ? 'Escolha o outro lado ou instale um neste antes.'
+              : 'Instale um antes.'
+          }`,
+          { key: needsKey, name: nameOf(book, needsKey) },
+        );
+      }
+      if (!base || base === 'link-neural') {
+        const meat = !hosts.length;
+        if (same && (meat || !isMeatLimbPiece({ key: item.key, ...item.data })))
+          return block(`Você já tem ${item.name} ${inPart(partOf(side))}. Escolha o outro lado.`);
+        const other =
+          meat && isMeatLimbPiece({ key: item.key, ...item.data })
+            ? sheet.cyberware.find(
+                (piece) =>
+                  isMeatLimbPiece(piece) &&
+                  pieceLimb(sheet, piece) === limb &&
+                  pieceSide(sheet, piece) === side,
+              )
+            : undefined;
+        if (other)
+          return block(
+            `Um membro de carne só aceita uma peça destas, e ${partOf(side)} já tem ${other.name}. Escolha o outro lado ou instale ${nameOf(book, limb)} neste.`,
+            { key: limb === 'limb' ? 'cyberbraco' : limb, name: nameOf(book, limb) },
+          );
+      }
+      if (same)
+        result.duplicate = `Você já tem ${item.name} ${inPart(partOf(side))}. Instalar outra igual no mesmo lugar custa de novo e ocupa mais espaço.`;
     }
-  }
+    const elsewhere = [
+      ...new Set(
+        sheet.cyberware
+          .filter((piece) => piece.key === item.key)
+          .map((piece) => pieceSideLabel(sheet, piece)),
+      ),
+    ];
+    const target = sides.map(partOf).join(' e ');
+    if (elsewhere.some(Boolean) && target && !result.duplicate)
+      result.lines.push(
+        `Você já tem ${item.name} (${elsewhere.filter(Boolean).join(' e ')}); esta vai em outro lugar: ${target}.`,
+      );
+    if (elsewhere.includes(''))
+      result.lines.push(
+        `Uma peça ${item.name} da ficha está sem lado anotado. Anote o lado dela na aba Cromo para não repetir sem querer.`,
+      );
+  } else if (installed >= 2)
+    return block(`${item.name} já está instalado nos dois lados. Outro par não soma nada.`);
 
   // Base e espaço.
   if (base) {
@@ -205,18 +305,31 @@ export function chromePurchaseCheck(
   const fresh = cyberwareIssues(after).filter((issue) => !before.has(issue));
   const stray = base ? added.find((piece) => !piece.host && !piece.flesh) : undefined;
   if (stray) {
-    const host = sheet.cyberware.find((piece) =>
+    const hosts = sheet.cyberware.filter((piece) =>
       base === 'limb' ? ['cyberbraco', 'cyberperna'].includes(piece.key) : piece.key === base,
     );
+    const host = hosts.find((piece) => sides.length && piece.side === stray.side) ?? hosts[0];
     const chip = base === 'soquete-para-chipware';
     return block(
       chip
         ? 'Cada Soquete para Chipware guarda um chip, e os seus estão ocupados. Instale outro soquete (ele vai no Link Neural).'
-        : `Sem espaço livre: ${host?.name ?? nameOf(book, base)} já está cheio. Tire uma opção dele ou instale outro.`,
+        : `Sem espaço livre: ${host?.name ?? nameOf(book, base)}${host?.side && sides.length ? ` (${host.side})` : ''} já está cheio. Tire uma opção dele ou instale outro.`,
       chip ? { key: 'soquete-para-chipware', name: nameOf(book, 'soquete-para-chipware') } : null,
     );
   }
   if (fresh.length) return block(fresh.join(' '));
+  // Garra e afins num lado que já é cyberbraço: gasta um espaço dele, não vira peça de carne.
+  if (!base && limb && !isLimb && isMeatLimbPiece({ key: item.key, ...item.data })) {
+    const lost = added.find(
+      (piece) =>
+        !piece.host &&
+        sheet.cyberware.some((owned) => owned.key === limb && owned.side === piece.side),
+    );
+    if (lost)
+      return block(
+        `Sem espaço livre: ${nameOf(book, limb)} (${lost.side}) já está cheio. Tire uma opção dele ou escolha o outro lado.`,
+      );
+  }
 
   // O que o aviso mostra.
   const hosts = new Map<string, CpCyberware>();
@@ -235,6 +348,9 @@ export function chromePurchaseCheck(
         : `Vai no ${host.name}${side}.`,
     );
   }
+  for (const piece of added)
+    if (limb && !isLimb && !hosts.has(piece.host))
+      result.lines.push(`Vai no seu corpo: ${pieceSideLabel(after, piece)}.`);
   if (item.data.gives)
     result.lines.push(`Abre ${item.data.gives} espaços para opções (${item.name}).`);
   const linked = after.cyberware.filter(
@@ -250,6 +366,47 @@ export function chromePurchaseCheck(
   if (pair) result.lines.push('Par: um de cada lado, preço dobrado.');
   result.lines.push(installNote(item));
   return result;
+}
+
+/** Escolha que já vem marcada na loja: o primeiro lado livre que serve, ou a primeira opção. */
+export function suggestedDetail(
+  sheet: CyberpunkSheet | null | undefined,
+  book: CpBook,
+  item: Pick<CpCartLine, 'kind' | 'key'>,
+): string | undefined {
+  const options = purchaseDetail(book, item)?.options.filter((option) => option.value !== 'par');
+  if (!options?.length) return undefined;
+  if (!sheet || item.kind !== 'cp_cyberware' || !parseSideDetail(options[0]!.value).side)
+    return options[0]!.value;
+  const checks = options.map((option) => ({
+    value: option.value,
+    check: chromePurchaseCheck(sheet, book, { key: item.key, detail: option.value }, { gm: true }),
+  }));
+  return (
+    checks.find(({ check }) => check && !check.blocked && !check.duplicate) ??
+    checks.find(({ check }) => check && !check.blocked) ??
+    checks[0]!
+  ).value;
+}
+
+/** Quantas cópias a mesma linha da compra aceita: cromo repetido passa pela checagem, uma a uma. */
+export const maxLineQuantity = (line: Pick<CpCartLine, 'kind' | 'key'>): number =>
+  line.kind !== 'cp_cyberware' || MANY.has(line.key) ? 99 : 1;
+
+/** Título, aviso e botão da confirmação de compra de um implante (site e app). */
+export function chromeConfirmCopy(
+  name: string,
+  check: CpChromeCheck | null,
+): { title: string; warning: string; confirmLabel: string } {
+  return {
+    title: check?.duplicate ? `Instalar outra peça igual: ${name}?` : `Instalar ${name}?`,
+    warning: [check?.duplicate, check?.danger].filter(Boolean).join(' '),
+    confirmLabel: check?.duplicate
+      ? 'Instalar outra igual'
+      : check?.danger
+        ? 'Instalar mesmo assim'
+        : 'Instalar',
+  };
 }
 
 // --- Busca tolerante -------------------------------------------------------------------------------
@@ -270,30 +427,22 @@ const stem = (word: string) =>
         : word.endsWith('s')
           ? word.slice(0, -1)
           : word;
-/** Palavras que o jogador usa para o mesmo grupo de itens. */
-const SYNONYMS: Record<string, string[]> = {
-  olho: ['cyberolho', 'cyberoptica', 'optico', 'optica'],
-  ouvido: ['cyberaudio', 'audio'],
-  orelha: ['cyberaudio', 'audio'],
-  braco: ['cyberbraco', 'cybermembro'],
-  perna: ['cyberperna', 'cybermembro'],
-  mao: ['cyberbraco', 'mao'],
-  cerebro: ['neural', 'neuralware'],
-  chip: ['chipware', 'soquete', 'chip'],
-  celular: ['agente'],
-  telefone: ['agente'],
-  colete: ['armadura', 'blindagem'],
-  capacete: ['armadura'],
-  protecao: ['armadura', 'blindagem', 'subdermica'],
-  bala: ['municao'],
-  pistola: ['arma de uma mao', 'pistola'],
-  rifle: ['fuzil', 'arma de ombro'],
-  faca: ['arma branca', 'lamina'],
-  espada: ['arma branca', 'lamina'],
-  roupa: ['moda', 'roupa'],
-  borg: ['borgware'],
-  cromo: ['cyberware'],
-};
+const SYNONYMS: Record<string, readonly string[]> = Object.assign(
+  {},
+  ...Object.values(CP_MARKET_ALIASES),
+) as Record<string, readonly string[]>;
+
+/**
+ * Palavras que valem para uma palavra digitada: ela mesma e os apelidos (`market-aliases.ts`).
+ * Quem ainda está digitando também acha ("aceler" já leva ao acelerador), a partir de 4 letras.
+ */
+const aliasesOf = (word: string): readonly string[] =>
+  SYNONYMS[word] ??
+  (word.length < 4
+    ? []
+    : Object.keys(SYNONYMS)
+        .filter((alias) => alias.startsWith(word))
+        .flatMap((alias) => SYNONYMS[alias]!));
 
 /** O item bate com a busca? Ignora acento e plural, procura em nome, grupo e descrição. */
 export function catalogMatches(
@@ -304,10 +453,24 @@ export function catalogMatches(
   if (!words.length) return true;
   const name = plain(`${item.name} ${item.groupLabel}`);
   const all = `${name} ${plain(item.facts)} ${plain(item.text)}`;
-  return words.every((word) => {
-    const options = [word, ...(SYNONYMS[word] ?? [])];
-    return options.some((option) => (option.length < 4 ? name : all).includes(option));
-  });
+  // Palavra curta só vale no começo de uma palavra do nome ("dor" não é "Munição para Dormir").
+  const starts = name.split(/[^a-z0-9]+/);
+  // Apelido só olha nome e grupo: na descrição ele traria metade da loja.
+  if (words.length > 1 && SYNONYMS[words.join(' ')]?.some((option) => name.includes(option)))
+    return true;
+  return words.every(
+    (word) =>
+      (word.length < 4
+        ? starts.some((part) => (word.length < 3 ? part === word : part.startsWith(word)))
+        : all.includes(word)) || aliasesOf(word).some((option) => name.includes(option)),
+  );
+}
+
+/** Busca do mercado: quem bate pelo nome, grupo ou apelido vem antes de quem só cita no texto. */
+export function searchCatalog(catalog: readonly CpCatalogItem[], query: string): CpCatalogItem[] {
+  const found = catalog.filter((item) => catalogMatches(item, query));
+  const direct = (item: CpCatalogItem) => catalogMatches({ ...item, text: '', facts: '' }, query);
+  return [...found.filter(direct), ...found.filter((item) => !direct(item))];
 }
 
 /** Rótulo de onde a peça fica: implante no corpo ou item avulso (bolso, aparelho). */

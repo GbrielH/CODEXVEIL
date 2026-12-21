@@ -4,6 +4,18 @@
 
 **2026-12-09:** `20261209100000_map_weather.sql` adiciona `session_maps.weather` (`none`, `rain`, `storm`, `snow`, `fog`, `ash`; padrão `none`), com UPDATE de coluna liberado (o RLS de mapas limita ao mestre); aplicada em produção.
 
+## Rodada de 2026-12-21
+
+- `20261221100000_session_block_reveal_order.sql`: `session_blocks.revealed_at`, preenchida pelo banco
+  quando o bloco vai para os jogadores e limpa quando volta. A lista do jogador segue essa ordem.
+- `20261221110000_muse_api_link_character.sql`: a chave com `personagens` pode chamar as funções de
+  vincular e desvincular (`set_character_campaign` e a versão com respostas).
+- `20261221120000_muse_api_images_combat.sql`: licenças por arquivo para a API ler e gravar imagens, e
+  as tabelas e funções do combate na permissão `sessoes`.
+- `20261221130000_campaign_aura.sql`: `campaigns.aura`, que só o mestre troca.
+
+Aplicadas em produção depois do dry-run.
+
 ## API do Muse (`20261220120000_muse_api.sql`, 2026-12-20)
 
 - `public.api_keys`: chaves do Muse por pessoa (`user_id` padrão `auth.uid()`), com nome, prefixo

@@ -19,6 +19,7 @@ import {
 import {
   computeCyberpunkDerived,
   humanityMax,
+  pieceSide,
   roleRank,
   seriousThreshold,
   skillValue,
@@ -1266,6 +1267,29 @@ export function chromeCounts(
   >;
   for (const piece of sheet.cyberware) counts[chromeRegion(sheet, piece)] += 1;
   return counts;
+}
+
+/** Quantas peças há de cada lado nas regiões de dois lados, para o mapa ("1 dir. · 2 esq."). */
+export function chromeSides(
+  sheet: Pick<CyberpunkSheet, 'cyberware'>,
+): Partial<Record<CpBodyRegion, string>> {
+  const sides: Partial<Record<CpBodyRegion, string>> = {};
+  for (const { id } of CP_BODY_REGIONS) {
+    const count = (side: string) =>
+      sheet.cyberware.filter(
+        (piece) => chromeRegion(sheet, piece) === id && pieceSide(sheet, piece) === side,
+      ).length;
+    const parts = [
+      [count('direito'), 'dir.'],
+      [count('esquerdo'), 'esq.'],
+    ] as const;
+    if (parts.some(([value]) => value))
+      sides[id] = parts
+        .filter(([value]) => value)
+        .map(([value, label]) => `${value} ${label}`)
+        .join(' · ');
+  }
+  return sides;
 }
 
 /** Estado da peça em uma linha, sem Humanidade (ela só aparece na vista do mestre). */

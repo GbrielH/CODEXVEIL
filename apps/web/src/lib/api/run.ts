@@ -9,6 +9,7 @@ import {
   readJsonBody,
   toApiError,
 } from './http';
+import { readImageBody } from './images';
 import { matchRoute, type ApiMethod } from './routes';
 
 const IDEMPOTENCY_PATTERN = /^[\x21-\x7e]{1,200}$/;
@@ -45,7 +46,9 @@ export async function runApi(request: Request, path: string): Promise<Response> 
     if (method === 'GET') requireScope(context, 'ler');
 
     const body = ['POST', 'PATCH', 'PUT'].includes(method)
-      ? await readJsonBody(request)
+      ? route.body === 'imagem'
+        ? await readImageBody(request)
+        : await readJsonBody(request)
       : undefined;
     const query = new URL(request.url).searchParams;
 

@@ -129,6 +129,7 @@ const TOOLS: { tool: MapTool; label: string; icon: ReactNode }[] = [
   { tool: 'room', label: 'Sala numerada', icon: <Hash className="h-4 w-4" aria-hidden="true" /> },
   { tool: 'icon', label: 'Ícone', icon: <CircleDot className="h-4 w-4" aria-hidden="true" /> },
   { tool: 'texture', label: 'Textura', icon: <Square className="h-4 w-4" aria-hidden="true" /> },
+  { tool: 'erase-texture', label: 'Apagar textura', icon: <Eraser className="h-4 w-4" aria-hidden="true" /> },
   { tool: 'light', label: 'Luz', icon: <CircleDot className="h-4 w-4" aria-hidden="true" /> },
   { tool: 'erase-drawing', label: 'Apagar desenho', icon: <Eraser className="h-4 w-4" aria-hidden="true" /> },
 ];
@@ -1063,6 +1064,14 @@ export function MapManager({ campaignId, sessions, sessionId, systemId, characte
                 Limpar áreas
               </Button>
             ) : null}
+            {canManage && map.drawings.some((drawing) => drawing.type === 'texture') ? (
+              <Button size="sm" variant="ghost" onClick={async () => {
+                  if (await confirm({ title: 'Apagar toda a textura do chão?', description: 'Tira a pedra, terra, madeira, grama e água pintadas em todos os quadrados. Desenhos, anotações e paredes ficam.', confirmLabel: 'Apagar textura' }))
+                    patchMap({ drawings: map.drawings.filter((drawing) => drawing.type !== 'texture') });
+                }}>
+                Limpar texturas
+              </Button>
+            ) : null}
             {canManage && map.walls.length ? (
               <Button size="sm" variant="ghost" onClick={async () => {
                   if (await confirm({ title: 'Apagar todas as paredes?', confirmLabel: 'Apagar' })) patchMap({ walls: [] });
@@ -1125,8 +1134,20 @@ export function MapManager({ campaignId, sessions, sessionId, systemId, characte
               <SelectField id={`${id}-textura`} label="Textura do chão" value={floorTexture} onChange={(event) => setFloorTexture(event.target.value as FloorTexture)}>
                 {FLOOR_TEXTURES.map((texture) => <option key={texture} value={texture}>{TEXTURE_LABELS[texture]}</option>)}
               </SelectField>
-              <p className="text-xs text-fg-muted">Arraste sobre os quadrados. A pintura é compactada em retângulos leves e aparece no site e no app.</p>
+              <p className="text-xs text-fg-muted">Arraste sobre os quadrados. A pintura é compactada em retângulos leves e aparece no site e no app. Para tirar, use <strong>Apagar textura</strong> (arraste sobre os quadrados) ou <strong>Limpar texturas</strong>.</p>
+              <Button size="sm" variant="secondary" icon={<Eraser className="h-4 w-4" aria-hidden="true" />} onClick={() => setTool('erase-texture')}>
+                Apagar textura
+              </Button>
             </div>
+          ) : null}
+          {tool === 'erase-texture' ? (
+            <p className="text-xs text-fg-muted">Arraste sobre os quadrados para tirar a textura do chão deles (vale também para a pintura já salva). Desenhos, anotações e paredes não são afetados.</p>
+          ) : null}
+          {tool === 'erase-drawing' ? (
+            <p className="text-xs text-fg-muted">Clique num traço, ícone ou anotação para apagar. A textura do chão sai com <strong>Apagar textura</strong>; paredes, com <strong>Apagar parede</strong>.</p>
+          ) : null}
+          {tool === 'erase-wall' ? (
+            <p className="text-xs text-fg-muted">Clique numa parede para apagar só ela, ou use <strong>Limpar paredes</strong> para tirar todas.</p>
           ) : null}
           {tool === 'light' ? (
             <div className="flex flex-wrap items-end gap-3">
@@ -1159,7 +1180,7 @@ export function MapManager({ campaignId, sessions, sessionId, systemId, characte
           {tool === 'reveal' || tool === 'hide' ? <p className="text-xs text-fg-muted">Arraste sobre os quadrados para {tool === 'reveal' ? 'revelar' : 'cobrir'} a área.</p> : null}
 
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
-            <div ref={boardAreaRef} className={cx('relative bg-canvas', fullscreen && 'p-2')}>
+            <div ref={boardAreaRef} className={cx('relative bg-canvas', fullscreen && 'fixed inset-0 z-[70] p-2')}>
             <StageSlot />
             <Button
               size="sm"
@@ -1168,7 +1189,7 @@ export function MapManager({ campaignId, sessions, sessionId, systemId, characte
               icon={fullscreen ? <Shrink className="h-4 w-4" aria-hidden="true" /> : <Expand className="h-4 w-4" aria-hidden="true" />}
               onClick={toggleFullscreen}
             >
-              {fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+              {fullscreen ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}
             </Button>
             {activeTokenId ? (
               <Button size="sm" variant="secondary" className="absolute top-12 right-2 z-10 shadow" onClick={centerActiveToken}>

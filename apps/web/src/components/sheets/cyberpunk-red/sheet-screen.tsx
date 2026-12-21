@@ -22,6 +22,7 @@ import {
   woundState,
   type CpBook,
   type CpSheetTab,
+  type CpStat,
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { rollDiceLocally } from '@codexveil/domain';
@@ -41,6 +42,7 @@ import type { CpSheetApi } from './api';
 import { CharacterTab, EvolutionTab } from './character-tab';
 import { CromoTab } from './cromo-tab';
 import { GearTab } from './gear-tab';
+import { StickySheetBar } from './sticky-bar';
 import { CheckResult, PlayTab, useCheck, type CpCheckEntry, type CpSituation } from './play-tab';
 
 interface Props {
@@ -232,6 +234,14 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
   const band = humanityBand(sheet);
   const speed = speedwareOf(sheet);
   const tabProps = { api, situation, onSituation: setSituation };
+  const statCheck = useCheck(tabProps);
+  const rollStat = (stat: CpStat) =>
+    statCheck.test(cpStatLabels[stat].name, derived.stats[stat], [
+      { label: cpStatLabels[stat].name, value: derived.stats[stat] },
+    ]);
+  const card = useRef<HTMLElement>(null);
+  const glitch = `cp-glitch cp-glitch-${derived.cyberpsycho ? 5 : band}`;
+  const initiative = `1d10 ${derived.initiative >= 0 ? '+' : '−'} ${Math.abs(derived.initiative)}`;
   const content: Record<CpSheetTab, ReactNode> = {
     jogo: <PlayTab {...tabProps} />,
     pericias: <SkillsTab {...tabProps} />,
@@ -264,9 +274,7 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
   return (
     <div className="cp-theme flex flex-col gap-6">
       {/* O card fixo falha mais conforme a frase de Humanidade piora (só ele; as abas ficam limpas). */}
-      <header
-        className={`cp-grid cp-glitch cp-glitch-${derived.cyberpsycho ? 5 : band} rounded-lg border border-line p-5`}
-      >
+      <header ref={card} className={`cp-grid ${glitch} rounded-lg border border-line p-5`}>
         {character.portraitUrl ? (
           <Portrait
             name={character.name}
@@ -309,7 +317,7 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
           />
           <HeaderStat
             label="Iniciativa"
-            value={`1d10 ${derived.initiative >= 0 ? '+' : '−'} ${Math.abs(derived.initiative)}`}
+            value={initiative}
             note={`${initiativeBreakdown(sheet)}${speed?.key === 'sandevistan' ? (speed.active ? ' · Sandevistan ligado' : ' · Sandevistan desligado') : ''}`}
           />
           <HeaderStat
@@ -332,7 +340,7 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
             small={!permissions.isGm}
           />
         </dl>
-        <StatRollGrid {...tabProps} checks={checks} />
+        <StatRollGrid api={api} checks={checks} onRoll={rollStat} />
         {derived.armorPenalty ? (
           <div className="mt-3">
             <Badge tone="warning">
@@ -341,6 +349,48 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
           </div>
         ) : null}
       </header>
+      <StickySheetBar
+        api={api}
+        name={character.name}
+        watch={card}
+        glitch={glitch}
+        checks={checks}
+        onRoll={rollStat}
+        stats={[
+          {
+            label: 'PV',
+            value: `${hp}/${derived.maxHp}`,
+            title: `Pontos de Vida: ${wound.name}`,
+            alert: hp <= derived.seriousThreshold,
+          },
+          {
+            label: 'SP',
+            value: `${derived.sp.body} corpo · ${derived.sp.head} cabeça`,
+            title: 'Proteção da armadura no corpo e na cabeça',
+            alert: derived.sp.head === 0,
+          },
+          {
+            label: 'Sorte',
+            value: `${luck}/${derived.stats.luck}`,
+            title: 'Pontos que somam nos testes; enchem a cada sessão',
+          },
+          { label: 'Iniciativa', value: initiative, title: initiativeBreakdown(sheet) },
+          {
+            label: 'Dinheiro',
+            value: `${sheet.money.toLocaleString('pt-BR')}eb`,
+            title: 'Eurodólares',
+          },
+        ]}
+        feeling={
+          permissions.isGm
+            ? {
+                label: 'Humanidade (mestre)',
+                text: `${derived.humanity} / ${derived.humanityMax}`,
+                alert: derived.humanity < 10,
+              }
+            : { label: 'Como você se sente', text: sign.text, alert: sign.tone !== 'calm' }
+        }
+      />
       {derived.cyberpsycho ? (
         <Alert tone="danger" title="Cyberpsicose">
           O personagem perdeu o controle: o mestre conduz até ele se recuperar.
@@ -374,12 +424,15 @@ function SheetBody({ character, sheet: initial, resources: tracks, book, permiss
 /** Número do topo da ficha: só leitura, para olhar de relance durante o jogo. */
 /** STATs do card fixo: clicar rola STAT + 1d10 com o "Próximo teste" (DV, modificador, Sorte). */
 function StatRollGrid({
+  api,
   checks,
-  ...tabProps
-}: Parameters<typeof useCheck>[0] & { checks: CpCheckEntry[] }) {
-  const { api } = tabProps;
+  onRoll,
+}: {
+  api: CpSheetApi;
+  checks: CpCheckEntry[];
+  onRoll: (stat: CpStat) => void;
+}) {
   const { sheet, derived, busy } = api;
-  const statCheck = useCheck(tabProps);
   return (
     <>
       <ul
@@ -392,11 +445,7 @@ function StatRollGrid({
               type="button"
               disabled={!api.canPlay || busy}
               title={`${cpStatLabels[stat].hint} Clique para rolar ${cpStatLabels[stat].name} + 1d10.`}
-              onClick={() =>
-                statCheck.test(cpStatLabels[stat].name, derived.stats[stat], [
-                  { label: cpStatLabels[stat].name, value: derived.stats[stat] },
-                ])
-              }
+              onClick={() => onRoll(stat)}
               className="w-full rounded-md border border-line bg-sunken px-2 py-1.5 text-center transition-colors hover:border-line-strong hover:bg-hover disabled:cursor-default disabled:hover:bg-sunken"
             >
               <span className="block truncate text-[0.7rem] text-fg-muted">

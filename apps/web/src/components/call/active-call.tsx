@@ -12,12 +12,12 @@ import { formatCallDuration } from '@codexveil/domain';
 import {
   LiveKitRoom,
   RoomAudioRenderer,
-  VideoConference,
   useLocalParticipant,
+  useParticipants,
   useTracks,
 } from '@livekit/components-react';
-import { DisconnectReason, LocalAudioTrack, Track } from 'livekit-client';
-import { Mic, MicOff, PhoneOff, Volume2, VolumeX } from 'lucide-react';
+import { DisconnectReason, LocalAudioTrack, MediaDeviceFailure, Track } from 'livekit-client';
+import { Mic, MicOff, PhoneOff } from 'lucide-react';
 import Link from 'next/link';
 import type { Route } from 'next';
 import {
@@ -32,14 +32,17 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { CallStage } from '@/components/call/call-stage';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { createBrowserTranscription } from '@/lib/browser-transcription';
+import { callErrorMessage, mediaErrorMessage } from '@/lib/call-errors';
 import { failureMessage } from '@/lib/client-errors';
 import { RnnoiseProcessor, supportsRnnoise } from '@/lib/rnnoise-processor';
 import { callPath } from '@/lib/routes';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
+import { VoiceEffectProcessor, type VoiceEffectId } from '@/lib/voice-effects';
 
 /** Call em andamento: continua conectada enquanto a pessoa navega pelo app. */
 export interface ActiveCall {
@@ -67,7 +70,23 @@ interface ActiveCallValue {
     setPaused: (paused: boolean) => void;
     problem: string | null;
   };
+  /** Áudio do próprio microfone: redução de ruído e efeito de voz (o efeito é só do mestre). */
+  audio: {
+    noiseReduction: boolean;
+    setNoiseReduction: (enabled: boolean) => void;
+    voiceEffect: VoiceEffectId;
+    setVoiceEffect: (effect: VoiceEffectId) => void;
+    /** `ok`: microfone ligado; `off`: desligado pela pessoa; `blocked`: navegador bloqueou; `none`: ainda sem microfone. */
+    micState: MicState;
+    micMessage: string | null;
+    /** Prévia do efeito: deixa o microfone mudo na call enquanto o mestre se ouve. */
+    setPreviewing: (previewing: boolean) => void;
+  };
+  /** Contas conectadas agora no LiveKit (atualiza na hora em que alguém entra ou sai). */
+  liveIdentities: string[];
 }
+
+export type MicState = 'ok' | 'off' | 'blocked' | 'none';
 
 const ActiveCallContext = createContext<ActiveCallValue | null>(null);
 
@@ -78,73 +97,100 @@ export function useActiveCall(): ActiveCallValue | null {
 const noSubscribe = () => () => undefined;
 
 /**
- * Redução de ruído do microfone (preferência local, não afeta os outros). Ligada por padrão com o
- * RNNoise, que remove teclado, ventilador e barulho de fundo. Sem suporte no navegador, usa o
- * filtro embutido do WebRTC, reabrindo o microfone (`restartTrack`).
+ * Processamento do próprio microfone, num lugar só (o LiveKit aceita um processador por faixa):
+ * efeito de voz do mestre (com a redução de ruído dentro dele) ou só a redução de ruído (RNNoise;
+ * sem suporte no navegador, o filtro embutido do WebRTC, reabrindo o microfone).
  */
-function NoiseReductionControl({ onError }: { onError: (message: string) => void }) {
-  const { microphoneTrack } = useLocalParticipant();
-  const [enabled, setEnabled] = useState(true);
-  const [changing, setChanging] = useState(false);
+function AudioProcessingBridge({
+  noiseReduction,
+  voiceEffect,
+  previewing,
+  onMicState,
+  onError,
+}: {
+  noiseReduction: boolean;
+  voiceEffect: VoiceEffectId;
+  previewing: boolean;
+  onMicState: (state: MicState, message: string | null) => void;
+  onError: (message: string) => void;
+}) {
+  const { localParticipant, microphoneTrack, isMicrophoneEnabled, lastMicrophoneError } =
+    useLocalParticipant();
   const track = microphoneTrack?.audioTrack;
   const ready = track instanceof LocalAudioTrack;
-  const appliedTo = useRef<LocalAudioTrack | null>(null);
-
-  const apply = useCallback(async (target: LocalAudioTrack, next: boolean) => {
-    if (next && supportsRnnoise()) {
-      try {
-        await target.setProcessor(new RnnoiseProcessor());
-        return;
-      } catch {
-        await target.stopProcessor().catch(() => undefined);
-      }
-    } else if (!next) {
-      await target.stopProcessor().catch(() => undefined);
-    }
-    await target.restartTrack({
-      echoCancellation: true,
-      noiseSuppression: next,
-      autoGainControl: true,
-    });
-  }, []);
+  const applied = useRef('');
 
   useEffect(() => {
-    if (!ready || appliedTo.current === track) return;
-    appliedTo.current = track;
-    if (!enabled) return;
-    void apply(track, true).catch(() =>
-      onError('Não foi possível ligar a redução de ruído neste navegador.'),
+    if (lastMicrophoneError) onMicState('blocked', mediaErrorMessage(lastMicrophoneError, 'microfone'));
+    else if (ready && isMicrophoneEnabled) onMicState('ok', null);
+    else if (ready) onMicState('off', null);
+    else onMicState('none', null);
+  }, [ready, isMicrophoneEnabled, lastMicrophoneError, onMicState]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const key = `${track.mediaStreamTrack?.id ?? ''}|${noiseReduction}|${voiceEffect}`;
+    if (applied.current === key) return;
+    const first = applied.current === '';
+    applied.current = key;
+    void (async () => {
+      if (voiceEffect !== 'normal') {
+        await track.setProcessor(new VoiceEffectProcessor(voiceEffect, noiseReduction));
+        return;
+      }
+      if (noiseReduction && supportsRnnoise()) {
+        try {
+          await track.setProcessor(new RnnoiseProcessor());
+          return;
+        } catch {
+          await track.stopProcessor().catch(() => undefined);
+        }
+      } else {
+        await track.stopProcessor().catch(() => undefined);
+      }
+      // Filtro embutido: só reabre o microfone quando a escolha mudou (evita um corte à toa).
+      if (!first || !noiseReduction)
+        await track.restartTrack({
+          echoCancellation: true,
+          noiseSuppression: noiseReduction,
+          autoGainControl: true,
+        });
+    })().catch(() =>
+      onError(
+        voiceEffect !== 'normal'
+          ? 'Não foi possível aplicar o efeito de voz neste navegador. A voz segue normal.'
+          : 'O navegador não conseguiu alterar a redução de ruído deste microfone.',
+      ),
     );
-  }, [apply, enabled, onError, ready, track]);
+  }, [ready, track, noiseReduction, voiceEffect, onError]);
 
-  if (!ready) return null;
-
-  const toggle = async () => {
-    const next = !enabled;
-    setChanging(true);
-    try {
-      await apply(track, next);
-      setEnabled(next);
-    } catch {
-      onError('O navegador não conseguiu alterar a redução de ruído deste microfone.');
-    } finally {
-      setChanging(false);
+  // Prévia do efeito: o microfone fica mudo na call e volta como estava depois.
+  const before = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (previewing && before.current === null) {
+      before.current = isMicrophoneEnabled;
+      if (isMicrophoneEnabled) void localParticipant.setMicrophoneEnabled(false).catch(() => undefined);
+    } else if (!previewing && before.current !== null) {
+      const restore = before.current;
+      before.current = null;
+      if (restore) void localParticipant.setMicrophoneEnabled(true).catch(() => undefined);
     }
-  };
+  }, [previewing, isMicrophoneEnabled, localParticipant]);
 
-  return (
-    <div className="absolute top-3 right-3 z-20">
-      <Button
-        size="sm"
-        variant={enabled ? 'secondary' : 'ghost'}
-        icon={enabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-        disabled={changing}
-        onClick={() => void toggle()}
-      >
-        Reduzir ruído: {enabled ? 'ligado' : 'desligado'}
-      </Button>
-    </div>
-  );
+  return null;
+}
+
+/** Quem está conectado agora no LiveKit (identidade = id da conta). */
+function LiveRosterBridge({ onChange }: { onChange: (identities: string[]) => void }) {
+  const participants = useParticipants();
+  const key = participants
+    .map((participant) => participant.identity)
+    .sort()
+    .join('|');
+  useEffect(() => {
+    onChange(key ? key.split('|') : []);
+  }, [key, onChange]);
+  return null;
 }
 
 function CallLiveStatus({ startedAt }: { startedAt: Date | null }) {
@@ -211,6 +257,21 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
   const [paused, setPaused] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [enabled, setEnabled] = useState(false);
+  const [noiseReduction, setNoiseReduction] = useState(true);
+  const [voiceEffect, setVoiceEffect] = useState<VoiceEffectId>('normal');
+  const [previewing, setPreviewing] = useState(false);
+  const [mic, setMic] = useState<{ state: MicState; message: string | null }>({
+    state: 'none',
+    message: null,
+  });
+  const [liveIdentities, setLiveIdentities] = useState<string[]>([]);
+  const onMicState = useCallback(
+    (state: MicState, message: string | null) =>
+      setMic((current) =>
+        current.state === state && current.message === message ? current : { state, message },
+      ),
+    [],
+  );
   const intentional = useRef(false);
   const [provider] = useState(() => createBrowserTranscription());
   const supported = useSyncExternalStore(
@@ -236,6 +297,9 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
     setCall(null);
     setConnected(false);
     setConnectedAt(null);
+    setLiveIdentities([]);
+    setVoiceEffect('normal');
+    setPreviewing(false);
     if (current)
       await leaveCallRoom(getSupabaseBrowserClient(), current.roomId).catch(() => undefined);
   }, [call]);
@@ -342,13 +406,35 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
       leave,
       setStage,
       transcription: { supported, paused, setPaused, problem },
+      audio: {
+        noiseReduction,
+        setNoiseReduction,
+        voiceEffect,
+        setVoiceEffect,
+        micState: mic.state,
+        micMessage: mic.message,
+        setPreviewing,
+      },
+      liveIdentities,
     }),
-    [call, connected, connectedAt, join, leave, supported, paused, problem],
+    [
+      call,
+      connected,
+      connectedAt,
+      join,
+      leave,
+      supported,
+      paused,
+      problem,
+      noiseReduction,
+      voiceEffect,
+      mic,
+      liveIdentities,
+    ],
   );
 
   const reportNoise = useCallback(
-    (message: string) =>
-      toast({ tone: 'warning', title: 'Redução de ruído', description: message }),
+    (message: string) => toast({ tone: 'warning', title: 'Áudio do microfone', description: message }),
     [toast],
   );
 
@@ -381,15 +467,24 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
             else void reconnect(call);
           }}
           onError={(error) =>
-            toast({ tone: 'danger', title: 'Problema na call', description: error.message })
+            toast({ tone: 'danger', title: 'Problema na call', description: callErrorMessage(error) })
           }
-          onMediaDeviceFailure={() =>
+          onMediaDeviceFailure={(failure, kind) => {
+            const media = kind === 'videoinput' ? 'camera' : kind === 'audioinput' ? 'microfone' : null;
+            const name =
+              failure === MediaDeviceFailure.PermissionDenied
+                ? 'NotAllowedError'
+                : failure === MediaDeviceFailure.NotFound
+                  ? 'NotFoundError'
+                  : failure === MediaDeviceFailure.DeviceInUse
+                    ? 'NotReadableError'
+                    : '';
             toast({
               tone: 'warning',
-              title: 'Microfone ou câmera bloqueados',
-              description: 'Libere o acesso no cadeado da barra de endereço e tente de novo.',
-            })
-          }
+              title: media === 'camera' ? 'Câmera' : media === 'microfone' ? 'Microfone' : 'Dispositivo',
+              description: mediaErrorMessage({ name }, media ?? 'microfone'),
+            });
+          }}
           options={{
             adaptiveStream: true,
             dynacast: true,
@@ -402,12 +497,24 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
           }}
         >
           <RoomAudioRenderer />
+          <AudioProcessingBridge
+            noiseReduction={noiseReduction}
+            voiceEffect={voiceEffect}
+            previewing={previewing}
+            onMicState={onMicState}
+            onError={reportNoise}
+          />
+          <LiveRosterBridge onChange={setLiveIdentities} />
           {stage ? (
             createPortal(
-              <div data-lk-theme="default" className="relative h-full">
-                <VideoConference />
-                <NoiseReductionControl onError={reportNoise} />
-                <CallLiveStatus startedAt={connectedAt} />
+              <div className="relative h-full">
+                <CallStage
+                  onLeave={() => void leave()}
+                  noiseReduction={{ supported: true, enabled: noiseReduction }}
+                  onToggleNoiseReduction={() => setNoiseReduction((value) => !value)}
+                >
+                  <CallLiveStatus startedAt={connectedAt} />
+                </CallStage>
               </div>,
               stage,
             )

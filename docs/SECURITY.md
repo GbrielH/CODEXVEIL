@@ -19,14 +19,21 @@
 - **Revogar e expirar valem na hora**, inclusive para bilhetes já emitidos (o `api_ticket_owner`
   confere a chave a cada requisição).
 - **Isolamento:** id de outra conta responde 404 (o RLS não devolve a linha). Onde o dono é jogador,
-  a chave age como jogador; a API ainda tira a Humanidade do Cyberpunk das fichas de **outros**
+  a chave age como jogador; a API ainda tira a Humanidade do Cyberpunk das fichas dos
   jogadores (o banco entrega a ficha inteira quando as fichas do grupo são visíveis, e só a tela
   escondia).
 - **Abuso:** 300 chamadas/min e 20.000/dia por chave (429 com `Retry-After`), corpo de até 1 MB,
   até 20 chaves ativas por conta.
 - **Requisição sem o cabeçalho** do bilhete passa direto pelo gancho (primeira linha), então o
   resto do Codexveil não muda. Teste ao vivo: `packages/database/test/live/muse-api.live.test.ts`.
-- **Limite conhecido:** o Storage não passa pelo gancho, então a API não envia imagens (501).
+- **Imagens (2026-12-21):** o Storage não passa pelo gancho e recebe a requisição como `anon`. Antes de
+  cada envio ou leitura, a API pede ao banco, já como o dono, uma **licença para aquele arquivo**; as
+  políticas do `campaign-media` para `anon` só aceitam o caminho licenciado para o bilhete do
+  cabeçalho. Sem bilhete, ou com outro caminho, tudo é recusado. O tipo é conferido pelo conteúdo do
+  arquivo (PNG, JPEG ou WebP), até 2 MB.
+- **Humanidade do Cyberpunk (2026-12-21):** sai de toda resposta para jogador, inclusive do dono, e do
+  que o Tomo recebe quando um jogador pergunta. **Limite conhecido:** a ficha aberta pelo próprio jogador
+  no site e no app não mostra o número, mas ele está nos dados que a tela carrega.
 - **Funções públicas executáveis por `anon`:** a regra continua "nenhuma", com quatro exceções da API,
   fixadas no teste `test/migrations.test.ts`: `api_key_begin` (quem chama ainda não tem sessão; ela
   só aceita uma chave válida e não revogada, e conta o limite), `api_pre_request` (o PostgREST roda o

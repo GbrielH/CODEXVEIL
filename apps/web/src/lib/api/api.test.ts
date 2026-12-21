@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { callerIp, readApiKey, requireScope, type ApiContext } from './auth';
 import { ApiError, paginate, parseWith, toApiError } from './http';
-import { API_ROUTES, hideFromOtherPlayers, matchRoute } from './routes';
+import { hideFromPlayers, keepHiddenNumbers, playerFeeling } from './character-view';
+import { sniffImage } from './images';
+import { API_ROUTES, matchRoute } from './routes';
 import { runApi } from './run';
 
 const json = async (response: Response) =>
@@ -41,10 +43,19 @@ describe('API do Muse: rotas', () => {
     expect([...wrong.allowed].sort()).toEqual(['GET', 'POST']);
   });
 
+  it('vincular e desvincular personagem já criado: mesmo caminho, permissão de personagens', () => {
+    const path = 'personagens/11111111-1111-4111-8111-111111111111/vincular';
+    const link = matchRoute('POST', path);
+    expect(link.route?.scope).toBe('personagens');
+    expect(link.route?.audit?.action).toBe('personagem.vincular');
+    expect(matchRoute('DELETE', path).route?.audit?.action).toBe('personagem.desvincular');
+    expect([...matchRoute('PUT', path).allowed].sort()).toEqual(['DELETE', 'POST']);
+  });
+
   it('toda rota que escreve exige permissão e registra auditoria', () => {
     for (const route of API_ROUTES) {
       if (route.method === 'GET') expect(route.scope === 'ler' || route.scope === null).toBe(true);
-      else if (route.path !== 'imagens') {
+      else {
         expect(route.scope, route.path).not.toBeNull();
         expect(route.audit, `${route.method} ${route.path}`).toBeDefined();
       }
@@ -132,17 +143,58 @@ describe('API do Muse: chamadas sem banco', () => {
   });
 });
 
-describe('API do Muse: Humanidade de outro jogador', () => {
+describe('API do Muse: Humanidade escondida do jogador (também da própria ficha)', () => {
+  const sheet = {
+    stats: { emp: 6 },
+    humanity: { current: 23, permanentLoss: 0, log: [{ at: 'x', text: 'de 40 para 23' }] },
+    cyberware: [{ id: 'a', key: 'cyberolho', name: 'Ciberolho', humanityLost: 7 }],
+  };
+
   it('tira a Humanidade e o custo do cromo só do Cyberpunk', () => {
-    const sheet = {
+    expect(hideFromPlayers('cyberpunk-red', sheet)).toEqual({
       stats: { emp: 6 },
-      humanity: { current: 40, permanentLoss: 0, log: [] },
-      cyberware: [{ id: 'a', key: 'cyberolho', humanityLost: 7 }],
-    };
-    expect(hideFromOtherPlayers('cyberpunk-red', sheet)).toEqual({
-      stats: { emp: 6 },
-      cyberware: [{ id: 'a', key: 'cyberolho' }],
+      cyberware: [{ id: 'a', key: 'cyberolho', name: 'Ciberolho' }],
     });
-    expect(hideFromOtherPlayers('dnd5e', sheet)).toBe(sheet);
+    expect(hideFromPlayers('dnd5e', sheet)).toBe(sheet);
+  });
+
+  it('no lugar do número vão a frase e a EMP, como na tela', () => {
+    const feeling = playerFeeling('cyberpunk-red', sheet);
+    expect(feeling.emp_atual).toBe(2);
+    expect(feeling.como_voce_se_sente).toBeTruthy();
+    expect(JSON.stringify(feeling)).not.toMatch(/23|humani/i);
+    expect(playerFeeling('dnd5e', sheet)).toEqual({});
+  });
+
+  it('salvar a ficha lida não zera nem deixa mudar a Humanidade guardada', () => {
+    const sent = {
+      ...(hideFromPlayers('cyberpunk-red', sheet) as object),
+      humanity: { current: 60 },
+      cyberware: [
+        { id: 'a', key: 'cyberolho', name: 'Ciberolho', humanityLost: 0 },
+        { id: 'b', key: 'novo', name: 'Peça nova' },
+      ],
+    };
+    expect(keepHiddenNumbers('cyberpunk-red', sheet, sent)).toEqual({
+      stats: { emp: 6 },
+      humanity: sheet.humanity,
+      cyberware: [
+        { id: 'a', key: 'cyberolho', name: 'Ciberolho', humanityLost: 7 },
+        { id: 'b', key: 'novo', name: 'Peça nova' },
+      ],
+    });
+  });
+});
+
+describe('API do Muse: imagem reconhecida pelo conteúdo', () => {
+  it('aceita PNG, JPEG e WebP; o resto não, mesmo com nome de imagem', () => {
+    const bytes = (...list: number[]) => new Uint8Array([...list, ...new Array<number>(8).fill(0)]);
+    const text = (value: string) => new TextEncoder().encode(value);
+    expect(sniffImage(bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a))).toBe('image/png');
+    expect(sniffImage(bytes(0xff, 0xd8, 0xff))).toBe('image/jpeg');
+    expect(sniffImage(text('RIFF0000WEBPVP8 '))).toBe('image/webp');
+    expect(sniffImage(text('<svg onload="x"></svg>'))).toBeNull();
+    expect(sniffImage(text('GIF89a0000000000'))).toBeNull();
+    expect(sniffImage(new Uint8Array())).toBeNull();
   });
 });

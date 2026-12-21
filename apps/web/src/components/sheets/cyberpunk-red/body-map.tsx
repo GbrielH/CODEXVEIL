@@ -38,10 +38,13 @@ const pct = (value: number) => `${(value * 100).toFixed(2)}%`;
  */
 export function BodyMap({
   counts,
+  sides = {},
   selected,
   onSelect,
 }: {
   counts: Record<CpBodyRegion, number>;
+  /** Quantas de cada lado ("1 dir. · 1 esq."), nas regiões que têm dois lados. */
+  sides?: Partial<Record<CpBodyRegion, string>>;
   selected: CpBodyRegion | 'all';
   onSelect: (region: CpBodyRegion) => void;
 }) {
@@ -116,7 +119,7 @@ export function BodyMap({
             key={region.id}
             type="button"
             aria-pressed={active}
-            aria-label={`${region.label}: ${count ? `${count} ${count === 1 ? 'peça' : 'peças'}` : 'nada instalado'}`}
+            aria-label={`${region.label}: ${count ? `${count} ${count === 1 ? 'peça' : 'peças'}${sides[region.id] ? ` (${sides[region.id]})` : ''}` : 'nada instalado'}`}
             onClick={() => onSelect(region.id)}
             className={cx(
               'absolute flex min-h-11 -translate-y-1/2 items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors sm:text-sm',
@@ -141,7 +144,12 @@ export function BodyMap({
             >
               {count || '–'}
             </span>
-            <span className="min-w-0 flex-1 leading-tight">{region.label}</span>
+            <span className="min-w-0 flex-1 leading-tight">
+              {region.label}
+              {sides[region.id] ? (
+                <span className="block text-[0.65rem] text-fg-muted">{sides[region.id]}</span>
+              ) : null}
+            </span>
           </button>
         );
       })}

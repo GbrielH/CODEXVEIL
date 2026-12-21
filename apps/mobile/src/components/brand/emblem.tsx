@@ -1,33 +1,45 @@
-import { defaultEmblemColors, EMBLEM_VIEWBOX, emblemPaths } from '@codexveil/ui/brand';
+import {
+  SYMBOL_VIEWBOX,
+  defaultSymbolColors,
+  emblemShapes,
+  systemSymbol,
+  type SymbolShape,
+} from '@codexveil/ui';
 import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { AppText } from '@/components/ui/primitives';
 import { colors, fonts } from '@/lib/theme';
-import { AppText } from '../ui/primitives';
 
-/**
- * Emblema do Codexveil (mesmos caminhos SVG do site e dos ícones do app). É decorativo: o
- * `aria-hidden` fica na View, que o React Native e o navegador (react-native-web) entendem.
- */
-export function Emblem({ size = 40 }: { size?: number }) {
-  const c = defaultEmblemColors;
+/** Desenha um símbolo em traço (`packages/ui/src/symbols.ts`), o mesmo do site. */
+function SymbolSvg({ shapes, size }: { shapes: readonly SymbolShape[]; size: number }) {
+  const color = (key: SymbolShape['fill']) => (key ? defaultSymbolColors[key] : 'none');
   return (
     <View aria-hidden>
-      <Svg width={size} height={size} viewBox={EMBLEM_VIEWBOX}>
-        <Path
-          d={emblemPaths.arch}
-          fill={c.veil}
-          stroke={c.outline}
-          strokeWidth={2}
-          strokeLinejoin="round"
-        />
-        <Path d={emblemPaths.opening} fill={c.opening} />
-        <Path d={emblemPaths.star} fill={c.star} />
-        <Path d={emblemPaths.bookLeft} fill={c.pages} />
-        <Path d={emblemPaths.bookRight} fill={c.pages} />
-        <Path d={emblemPaths.spine} stroke={c.spine} strokeWidth={1.5} strokeLinecap="round" />
+      <Svg width={size} height={size} viewBox={SYMBOL_VIEWBOX}>
+        {shapes.map((shape) => (
+          <Path
+            key={shape.d}
+            d={shape.d}
+            fill={color(shape.fill)}
+            stroke={color(shape.stroke)}
+            strokeWidth={shape.stroke ? (shape.width ?? 2.5) : 0}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ))}
       </Svg>
     </View>
   );
+}
+
+/** Símbolo do Codexveil: o códex aberto no arco ogival, sob a estrela. */
+export function Emblem({ size = 40 }: { size?: number }) {
+  return <SymbolSvg shapes={emblemShapes} size={size} />;
+}
+
+/** Símbolo próprio de cada sistema de RPG (arte original, sem logotipo oficial). */
+export function SystemSymbol({ systemId, size = 36 }: { systemId: string; size?: number }) {
+  return <SymbolSvg shapes={systemSymbol(systemId)} size={size} />;
 }
 
 /** Logotipo tipográfico: emblema + nome em capitulares. */

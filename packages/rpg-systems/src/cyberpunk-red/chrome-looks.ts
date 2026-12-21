@@ -9,6 +9,7 @@
  * não muda a foto e não gera prompt.
  */
 import { cpRoleLabels } from './data';
+import { pieceSide } from './rules';
 import type { CpCyberware, CyberpunkSheet } from './sheet';
 
 /** Itens do livro com imagem própria (a chave do item é o nome do arquivo). */
@@ -173,6 +174,12 @@ export function chromeLook(
   return piece.side ? `${look}, no lado ${piece.side}` : look;
 }
 
+/** A peça com o lado resolvido (opções antigas herdam o do membro), para o prompt da foto. */
+export const withPieceSide = (
+  sheet: Pick<CyberpunkSheet, 'cyberware'>,
+  piece: CpCyberware,
+): CpCyberware => ({ ...piece, side: pieceSide(sheet, piece) });
+
 /** Aparências do corpo inteiro, juntando os dois lados ("nos dois lados") e sem repetir. */
 function bodyLooks(pieces: readonly CpCyberware[]): string[] {
   const out: string[] = [];
@@ -208,7 +215,7 @@ export function cyberpunkImagePrompt(
   name: string,
 ): string {
   const role = sheet.roles[0] ? cpRoleLabels[sheet.roles[0].role].name : '';
-  const looks = bodyLooks(sheet.cyberware);
+  const looks = bodyLooks(sheet.cyberware.map((piece) => withPieceSide(sheet, piece)));
   const { identity } = sheet;
   return [
     `Retrato de personagem de RPG cyberpunk, num futuro sombrio de cidade grande, neon e alta tecnologia${name.trim() ? `: ${clip(name.trim(), 80)}` : ''}${role ? `, ${role}` : ''}.`,

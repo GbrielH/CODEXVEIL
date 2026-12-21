@@ -23,6 +23,8 @@ export interface CampaignSummary {
   systemId: string;
   status: CampaignStatus;
   coverPath: string | null;
+  /** Aura animada do cartão (`CAMPAIGN_AURAS`), escolhida pelo mestre. */
+  aura: string | null;
   role: CampaignRole;
   isOwner: boolean;
   memberCount: number;
@@ -72,7 +74,7 @@ export async function listMyCampaigns(
   const { data, error } = await client
     .from('campaigns')
     .select(
-      'id, name, description, system_id, status, cover_path, owner_id, updated_at, archived_at, character_rules, creation_questions, members:campaign_members(count), membership:campaign_members!inner(role, user_id)',
+      'id, name, description, system_id, status, cover_path, aura, owner_id, updated_at, archived_at, character_rules, creation_questions, members:campaign_members(count), membership:campaign_members!inner(role, user_id)',
     )
     .eq('membership.user_id', userId)
     .order('status', { ascending: true })
@@ -86,6 +88,7 @@ export async function listMyCampaigns(
     systemId: row.system_id,
     status: row.status,
     coverPath: row.cover_path,
+    aura: row.aura,
     role: row.membership[0]?.role ?? 'player',
     isOwner: row.owner_id === userId,
     memberCount: row.members[0]?.count ?? 0,
@@ -106,7 +109,7 @@ export async function getCampaign(
   const { data, error } = await client
     .from('campaigns')
     .select(
-      'id, name, description, system_id, status, cover_path, owner_id, party_sheets_visible, players_can_edit_sheets, default_turn_mode, default_turn_order, players_see_turn_order, custom_actions, character_rules, creation_questions, created_at, updated_at, archived_at, owner:profiles!campaigns_owner_id_fkey(display_name), members:campaign_members(count), membership:campaign_members!inner(role, user_id)',
+      'id, name, description, system_id, status, cover_path, aura, owner_id, party_sheets_visible, players_can_edit_sheets, default_turn_mode, default_turn_order, players_see_turn_order, custom_actions, character_rules, creation_questions, created_at, updated_at, archived_at, owner:profiles!campaigns_owner_id_fkey(display_name), members:campaign_members(count), membership:campaign_members!inner(role, user_id)',
     )
     .eq('id', campaignId)
     .eq('membership.user_id', userId)
@@ -121,6 +124,7 @@ export async function getCampaign(
     systemId: data.system_id,
     status: data.status,
     coverPath: data.cover_path,
+    aura: data.aura,
     role: data.membership[0]?.role ?? 'player',
     isOwner: data.owner_id === userId,
     memberCount: data.members[0]?.count ?? 0,
@@ -246,6 +250,21 @@ export async function setCampaignCover(
   const { data, error } = await client
     .from('campaigns')
     .update({ cover_path: coverPath })
+    .eq('id', campaignId)
+    .select('id');
+  if (error) throw toAppError(error);
+  if (data.length === 0) throw new AppError('forbidden');
+}
+
+/** Escolhe a aura do cartão (só mestres da campanha ativa, pelo RLS); `null` tira. */
+export async function setCampaignAura(
+  client: CodexveilClient,
+  campaignId: string,
+  aura: string | null,
+): Promise<void> {
+  const { data, error } = await client
+    .from('campaigns')
+    .update({ aura })
     .eq('id', campaignId)
     .select('id');
   if (error) throw toAppError(error);

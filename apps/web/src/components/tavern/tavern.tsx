@@ -15,8 +15,9 @@ import {
   type TavernChannel,
   type TavernMessage,
 } from '@codexveil/database';
-import { Beer, Paperclip, Pin, ScrollText, Send, Trash2, Users, X } from 'lucide-react';
+import { ArrowLeft, Beer, Paperclip, ScrollText, Send, Trash2, Users, X } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { TomoChat } from '@/components/layout/assistant-card';
 import { IMAGE_EXTENSIONS } from '@codexveil/validation';
 import { prepareImage } from '@/lib/images';
@@ -29,6 +30,7 @@ import {
   useSyncExternalStore,
   type FormEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Avatar } from '@/components/ui/avatar';
@@ -109,6 +111,15 @@ function useShared() {
   );
 }
 const TOMO_ID = 'tomo';
+/** Última conversa aberta nesta aba do navegador: reabrir a Taverna volta para ela. */
+let lastChannel = '';
+
+/** Última mensagem em uma linha, para a lista de conversas. */
+function previewOf(message: TavernMessage | undefined, userId: string): string | undefined {
+  if (!message) return undefined;
+  const who = message.fromTomo ? 'Tomo' : message.senderId === userId ? 'Você' : message.senderName;
+  return `${who}: ${message.body.trim() || 'enviou uma imagem'}`;
+}
 
 /** Card do menu lateral (no lugar do antigo card do Tomo): abre a Taverna e mostra as não lidas. */
 export function TavernCard({ compact = false }: { compact?: boolean }) {
@@ -122,11 +133,12 @@ export function TavernCard({ compact = false }: { compact?: boolean }) {
     <button
       type="button"
       onClick={() => setShared({ open: true })}
-      aria-label={compact ? (total ? `Taverna (${total} não lidas)` : 'Taverna') : undefined}
+      aria-label={total ? `Abrir a Taverna (${total} não lidas)` : 'Abrir a Taverna'}
+      title="Taverna: converse com a mesa, os amigos e o Tomo"
       className={
         compact
           ? 'relative flex h-11 w-11 items-center justify-center rounded-md text-fg-accent hover:bg-hover'
-          : 'flex w-full items-center gap-3 rounded-lg border border-line bg-card px-3 py-2.5 text-left hover:border-line-strong hover:bg-hover'
+          : 'relative flex h-14 w-full items-center gap-3 overflow-hidden rounded-xl border border-line bg-card px-[3px] text-left hover:border-line-strong hover:bg-hover'
       }
     >
       <span
@@ -143,11 +155,17 @@ export function TavernCard({ compact = false }: { compact?: boolean }) {
         ) : null
       ) : (
         <>
-          <span className="min-w-0 flex-1">
+          <span className="transition-opacity duration-150 group-data-[collapsed=true]/shell:opacity-0 min-w-0 flex-1">
             <span className="block text-sm font-medium text-fg">Taverna</span>
-            <span className="block truncate text-xs text-fg-muted">Grupo, amigos e o Tomo</span>
+            <span className="block truncate text-xs text-fg-muted">
+              Converse com a mesa e o Tomo
+            </span>
           </span>
-          {badge}
+          {badge ? (
+            <span className="absolute top-1 left-7 group-data-[collapsed=false]/shell:static group-data-[collapsed=false]/shell:pr-2">
+              {badge}
+            </span>
+          ) : null}
         </>
       )}
     </button>
@@ -233,7 +251,7 @@ function TavernPanel({
 }) {
   const [userId, setUserId] = useState<string | null>(null);
   const [channels, setChannels] = useState<ChannelOption[] | null>(null);
-  const [current, setCurrent] = useState<string>('');
+  const [current, setCurrent] = useState<string>(lastChannel);
   const [messages, setMessages] = useState<TavernMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -279,9 +297,25 @@ function TavernPanel({
           })),
       ];
       setChannels(options);
-      setCurrent((existing) => existing || options[0]?.id || '');
+      // Sem conversa escolhida, fica na tela inicial; a guardada pode ter deixado de existir.
+      setCurrent((existing) =>
+        existing === TOMO_ID || options.some((option) => option.id === existing) ? existing : '',
+      );
     })().catch(() => setChannels([]));
   }, []);
+
+  const open = (id: string) => {
+    if (id === current) return;
+    setCurrent(id);
+    setDraft('');
+    setImage(null);
+    setError(null);
+    setMembers([]);
+  };
+  useEffect(() => {
+    lastChannel = current;
+  }, [current]);
+  const [previews, setPreviews] = useState<Record<string, string | undefined>>({});
 
   const selected = channels?.find((option) => option.id === current) ?? null;
   // Conversas já carregadas: trocar de grupo mostra na hora e atualiza por trás.
@@ -295,6 +329,7 @@ function TavernPanel({
     try {
       const list = await listTavernMessages(getSupabaseBrowserClient(), userId, selected.channel);
       cache.current.set(selected.id, list);
+      setPreviews((all) => ({ ...all, [selected.id]: previewOf(list.at(-1), userId) }));
       // Resposta atrasada de outro grupo não sobrescreve a conversa aberta.
       if (currentRef.current !== selected.id) return;
       setMessages(list);
@@ -336,7 +371,9 @@ function TavernPanel({
       if (cache.current.has(option.id)) continue;
       void listTavernMessages(client, userId, option.channel)
         .then((list) => {
-          if (!cache.current.has(option.id)) cache.current.set(option.id, list);
+          if (cache.current.has(option.id)) return;
+          cache.current.set(option.id, list);
+          setPreviews((all) => ({ ...all, [option.id]: previewOf(list.at(-1), userId) }));
         })
         .catch(() => undefined);
     }
@@ -475,10 +512,34 @@ function TavernPanel({
     event.preventDefault();
   };
 
-  const groups = (['Campanhas', 'Amigos'] as const).map((group) => ({
-    group,
-    items: (channels ?? []).filter((option) => option.group === group),
-  }));
+  // Esc fecha a Taverna (a conversa fica guardada para a próxima abertura).
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const callTomo = () => {
+    setDraft((text) => (/@tomo\b/i.test(text) ? text : `@tomo ${text}`));
+    document.getElementById('taverna-texto')?.focus();
+  };
+  const group = (name: ChannelOption['group']) =>
+    (channels ?? []).filter((option) => option.group === name);
+  const campaigns = group('Campanhas');
+  const friends = group('Amigos');
+  const row = (option: ChannelOption) => (
+    <ChannelRow
+      key={option.id}
+      option={option}
+      active={option.id === current}
+      unread={option.id === current ? 0 : (unread[option.id] ?? 0)}
+      preview={previews[option.id]}
+      onOpen={() => open(option.id)}
+    />
+  );
+
   return (
     <div
       ref={panelRef}
@@ -487,175 +548,166 @@ function TavernPanel({
       style={
         position ? { left: position.x, top: position.y, right: 'auto', bottom: 'auto' } : undefined
       }
-      className="fixed bottom-20 left-3 z-[110] flex h-[min(560px,calc(100dvh-7rem))] w-[min(560px,calc(100vw-1.5rem))] flex-col rounded-xl border border-line-strong bg-raised shadow-2xl lg:bottom-4 lg:left-[calc(var(--sidebar-width,16rem)+1rem)]"
+      className="fixed inset-x-2 top-2 bottom-20 z-[110] flex flex-col overflow-hidden rounded-xl border border-line-strong bg-raised shadow-2xl sm:inset-x-auto sm:top-auto sm:left-3 sm:h-[min(640px,calc(100dvh-7rem))] sm:w-[min(780px,calc(100vw-1.5rem))] lg:bottom-4 lg:left-[calc(var(--sidebar-width,16rem)+1rem)]"
     >
       <header
         onPointerDown={startDrag}
-        className="flex cursor-move items-center gap-2 border-b border-line px-3 py-2 select-none"
+        className="flex items-center gap-2 border-b border-line px-3 py-2 select-none sm:cursor-move"
       >
-        <Beer className="h-4 w-4 text-fg-accent" aria-hidden="true" />
-        <h2 className="flex-1 font-display text-base">Taverna</h2>
-        <span className="hidden text-xs text-fg-muted sm:inline">mensagens somem em 24 h</span>
+        <Beer className="h-5 w-5 text-fg-accent" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-base leading-tight">Taverna</h2>
+          <p className="truncate text-xs text-fg-muted">
+            Conversas da mesa, dos amigos e do Tomo. Tudo some depois de 24 horas.
+          </p>
+        </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Fechar a Taverna"
-          className="rounded p-1 text-fg-muted hover:bg-hover hover:text-fg"
+          title="Fechar (Esc)"
+          className="flex h-9 w-9 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg"
         >
-          <X className="h-4 w-4" aria-hidden="true" />
+          <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </header>
       <div className="flex min-h-0 flex-1">
+        {/* No celular, a lista ocupa a janela toda e some quando uma conversa abre. */}
         <nav
-          aria-label="Grupos"
-          className="hidden w-48 shrink-0 overflow-y-auto border-r border-line bg-sunken/40 p-2 sm:block"
-        >
-          {/* O Tomo fica fixado no topo: conversa só sua com o assistente. */}
-          <button
-            type="button"
-            onClick={() => setCurrent(TOMO_ID)}
-            aria-current={current === TOMO_ID ? 'true' : undefined}
-            className={cx(
-              'mb-4 flex w-full items-center gap-2 rounded-lg border px-2 py-2 text-left text-sm transition-colors',
-              current === TOMO_ID
-                ? 'border-wine-400/60 bg-wine-900/60 text-fg'
-                : 'border-line bg-card/60 text-fg-secondary hover:bg-hover hover:text-fg',
-            )}
-          >
-            <Image
-              src="/mestre/icone.webp"
-              alt=""
-              width={32}
-              height={32}
-              className="h-8 w-8 shrink-0 rounded-md"
-            />
-            <span className="min-w-0 flex-1">
-              <span className="block font-medium">Tomo</span>
-              <span className="block truncate text-[0.65rem] text-fg-muted">
-                fixado · só você vê
-              </span>
-            </span>
-            <Pin className="h-3 w-3 shrink-0 text-fg-muted" aria-hidden="true" />
-          </button>
-          {groups.map(({ group, items }) =>
-            items.length ? (
-              <section key={group} className="mb-4">
-                <h3 className="mb-1.5 flex items-center gap-1.5 px-1 font-display text-xs tracking-wider text-fg-accent">
-                  {group === 'Campanhas' ? (
-                    <ScrollText className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  {group}
-                  <span className="ml-auto rounded-full bg-hover px-1.5 text-[0.6rem] text-fg-muted">
-                    {items.length}
-                  </span>
-                </h3>
-                <ul className="flex flex-col gap-0.5">
-                  {items.map((option) => {
-                    const active = option.id === current;
-                    return (
-                      <li key={option.id}>
-                        <button
-                          type="button"
-                          title={option.label}
-                          onClick={() => setCurrent(option.id)}
-                          aria-current={active ? 'true' : undefined}
-                          className={cx(
-                            'relative flex w-full items-center gap-2 rounded-md py-1.5 pr-2 pl-2.5 text-left text-sm transition-colors',
-                            active
-                              ? 'bg-gradient-to-r from-wine-800/70 to-transparent text-fg before:absolute before:top-1 before:bottom-1 before:left-0 before:w-0.5 before:rounded-full before:bg-wine-400'
-                              : 'text-fg-secondary hover:bg-hover hover:text-fg',
-                          )}
-                        >
-                          {option.group === 'Campanhas' && option.cover ? (
-                            // eslint-disable-next-line @next/next/no-img-element -- capa da campanha (endereço assinado do Storage)
-                            <img
-                              src={option.cover}
-                              alt=""
-                              className="h-7 w-7 shrink-0 rounded-md object-cover ring-1 ring-white/10"
-                            />
-                          ) : option.group === 'Campanhas' ? (
-                            <span
-                              aria-hidden="true"
-                              className={cx(
-                                'flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br font-display text-xs text-parchment-50 ring-1 ring-white/10',
-                                sealColor(option.label),
-                              )}
-                            >
-                              {option.label.trim().charAt(0).toUpperCase()}
-                            </span>
-                          ) : (
-                            <Avatar
-                              name={option.label}
-                              icon={option.icon ?? null}
-                              size="sm"
-                              className="!h-7 !w-7"
-                            />
-                          )}
-                          <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                          {!active && unread[option.id] ? (
-                            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-ember-400 px-1 text-[0.6rem] font-bold text-white">
-                              {unread[option.id]! > 99 ? '99+' : unread[option.id]}
-                            </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ) : null,
+          aria-label="Conversas"
+          className={cx(
+            'w-full shrink-0 overflow-y-auto border-line bg-sunken/40 p-3 sm:block sm:w-64 sm:border-r sm:p-2',
+            current && 'hidden',
           )}
-        </nav>
-        <div className="flex min-w-0 flex-1 flex-col">
-          {/* Celular: os grupos viram uma lista de seleção. */}
-          <select
-            aria-label="Grupo"
-            value={current}
-            onChange={(event) => setCurrent(event.target.value)}
-            className="m-2 h-9 rounded-md border border-line bg-sunken px-2 text-sm text-fg sm:hidden"
-          >
-            <option value={TOMO_ID}>📌 Tomo (assistente)</option>
-            {groups.map(({ group, items }) =>
-              items.length ? (
-                <optgroup key={group} label={group}>
-                  {items.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </optgroup>
-              ) : null,
+        >
+          <Section title="Seu assistente" hint="Tira dúvidas de regra e de tela. Só você vê.">
+            <button
+              type="button"
+              onClick={() => open(TOMO_ID)}
+              aria-current={current === TOMO_ID ? 'true' : undefined}
+              className={cx(
+                'flex w-full items-center gap-2.5 rounded-lg border px-2 py-2 text-left transition-colors',
+                current === TOMO_ID
+                  ? 'border-wine-400/60 bg-wine-900/60 text-fg'
+                  : 'border-line bg-card/60 text-fg-secondary hover:bg-hover hover:text-fg',
+              )}
+            >
+              <Image
+                src="/mestre/icone.webp"
+                alt=""
+                width={40}
+                height={40}
+                className="h-10 w-10 shrink-0 rounded-md"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium">Falar com o Tomo</span>
+                <span className="block truncate text-xs text-fg-muted">
+                  Pergunte qualquer coisa
+                </span>
+              </span>
+            </button>
+          </Section>
+          <Section title="Campanhas" hint="Todo mundo da mesa lê.">
+            {channels === null ? (
+              <p className="px-2 text-sm text-fg-muted">Procurando suas mesas…</p>
+            ) : campaigns.length ? (
+              <ul className="flex flex-col gap-0.5">{campaigns.map(row)}</ul>
+            ) : (
+              <EmptyPlace
+                text="Você ainda não está em nenhuma campanha."
+                href="/campanhas"
+                action="Criar ou entrar numa campanha"
+                onGo={onClose}
+              />
             )}
-          </select>
-          {current === TOMO_ID ? (
-            <TomoChat />
+          </Section>
+          <Section title="Amigos" hint="Conversa só entre vocês dois.">
+            {channels === null ? null : friends.length ? (
+              <ul className="flex flex-col gap-0.5">{friends.map(row)}</ul>
+            ) : (
+              <EmptyPlace
+                text="Você ainda não adicionou amigos."
+                href="/amigos"
+                action="Adicionar um amigo"
+                onGo={onClose}
+              />
+            )}
+          </Section>
+        </nav>
+        <div className={cx('min-w-0 flex-1 flex-col sm:flex', current ? 'flex' : 'hidden')}>
+          {current === '' ? (
+            <TavernWelcome
+              campaigns={campaigns}
+              friends={friends}
+              unread={unread}
+              onOpen={open}
+              loading={channels === null}
+            />
           ) : (
+            <div className="flex items-center gap-2 border-b border-line bg-card/40 px-2 py-2 sm:px-3">
+              <button
+                type="button"
+                onClick={() => open('')}
+                aria-label="Voltar para a lista de conversas"
+                className="flex h-9 shrink-0 items-center gap-1 rounded-md px-2 text-sm text-fg-secondary hover:bg-hover hover:text-fg sm:hidden"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Conversas
+              </button>
+              {selected ? <ChannelIcon option={selected} /> : null}
+              <div className="min-w-0 flex-1">
+                <h3 className="truncate text-sm font-semibold text-fg">
+                  {current === TOMO_ID ? 'Tomo, seu assistente' : (selected?.label ?? 'Conversa')}
+                </h3>
+                <p className="truncate text-xs text-fg-muted">
+                  {current === TOMO_ID
+                    ? 'Só você vê. Ele conhece a tela que está aberta agora.'
+                    : selected?.group === 'Amigos'
+                      ? `Só você e ${selected.label} leem.`
+                      : members.length
+                        ? `Leem: você, ${members.join(', ')}.`
+                        : 'Todo mundo desta campanha lê.'}
+                </p>
+              </div>
+              {selected ? (
+                <button
+                  type="button"
+                  onClick={callTomo}
+                  title="Põe @tomo na sua mensagem. Ele responde aqui, para todos desta conversa."
+                  className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-wine-400/50 bg-wine-950/50 px-2 text-xs text-fg hover:bg-wine-900"
+                >
+                  <Image
+                    src="/mestre/icone.webp"
+                    alt=""
+                    width={20}
+                    height={20}
+                    className="h-5 w-5 rounded"
+                  />
+                  Chamar o Tomo
+                </button>
+              ) : null}
+            </div>
+          )}
+          {current === TOMO_ID ? <TomoChat /> : null}
+          {selected ? (
             <>
               <div
                 ref={listRef}
                 className="relative flex-1 space-y-2 overflow-y-auto px-3 py-2"
                 aria-live="polite"
               >
-                {channels === null ? (
-                  <p className="text-sm text-fg-muted">Abrindo a Taverna…</p>
-                ) : channels.length === 0 ? (
-                  <p className="text-sm text-fg-muted">
-                    Entre numa campanha ou adicione amigos para conversar aqui.
-                  </p>
-                ) : messages.length === 0 ? (
+                {messages.length === 0 ? (
                   // Chat vazio: a cena da taverna (campanhas e amigos têm a sua) com o convite por cima.
                   <div className="absolute inset-0 flex flex-col items-center justify-end overflow-hidden px-6 pb-8 text-center">
                     <Image
                       src={
-                        selected?.group === 'Amigos'
+                        selected.group === 'Amigos'
                           ? '/taverna/amigos.webp'
                           : '/taverna/campanhas.webp'
                       }
                       alt=""
                       fill
-                      sizes="400px"
+                      sizes="520px"
                       className="object-cover"
                     />
                     <span
@@ -663,13 +715,13 @@ function TavernPanel({
                       className="absolute inset-0 bg-gradient-to-t from-raised via-raised/40 to-transparent"
                     />
                     <p className="relative font-display text-lg text-parchment-100 drop-shadow">
-                      {selected?.group === 'Amigos'
+                      {selected.group === 'Amigos'
                         ? 'Uma mesa só para vocês…'
                         : 'A taverna está quieta…'}
                     </p>
                     <p className="relative max-w-xs text-sm text-fg-secondary">
-                      Ninguém falou nada nas últimas 24 horas. Puxe uma cadeira! Escreva @tomo para
-                      chamar o Tomo.
+                      Ninguém falou nada nas últimas 24 horas. Escreva a primeira mensagem na caixa
+                      aqui embaixo.
                     </p>
                   </div>
                 ) : (
@@ -723,21 +775,25 @@ function TavernPanel({
                           {message.body ? (
                             <p className="whitespace-pre-wrap break-words">{message.body}</p>
                           ) : null}
-                          <p className="mt-0.5 flex items-center justify-end gap-2 text-[0.65rem] opacity-70">
+                          <p className="mt-0.5 flex items-center justify-end gap-2 text-[0.65rem] opacity-80">
                             {time(message.createdAt)}
                             {mine ? (
                               <button
                                 type="button"
                                 aria-label="Apagar mensagem"
-                                className="hidden group-hover:inline"
+                                title="Apagar para todos"
+                                className="rounded p-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                                 onClick={() =>
-                                  void deleteTavernMessage(
-                                    getSupabaseBrowserClient(),
-                                    message.id,
-                                  ).then(load)
+                                  void deleteTavernMessage(getSupabaseBrowserClient(), message.id)
+                                    .then(load)
+                                    .catch((cause: unknown) =>
+                                      setError(
+                                        failureMessage(cause, 'A mensagem não foi apagada.'),
+                                      ),
+                                    )
                                 }
                               >
-                                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
                             ) : null}
                           </p>
@@ -780,23 +836,30 @@ function TavernPanel({
                 </div>
               ) : null}
               {tomoThinking ? (
-                <p className="px-3 text-xs text-fg-muted">O Tomo está consultando o grimório…</p>
+                <p className="px-3 py-1 text-xs text-fg-muted">
+                  O Tomo está consultando o grimório…
+                </p>
+              ) : /@tomo\b/i.test(draft) ? (
+                <p className="px-3 py-1 text-xs text-fg-muted">
+                  Escreva sua pergunta depois de @tomo. Ele lê as últimas mensagens daqui e responde
+                  para todos desta conversa.
+                </p>
               ) : null}
               {image ? (
-                <div className="flex items-center gap-2 px-3 text-xs text-fg-secondary">
+                <div className="flex items-center gap-2 px-3 py-1 text-xs text-fg-secondary">
                   Imagem: {image.name}
                   <button
                     type="button"
                     onClick={() => setImage(null)}
                     aria-label="Tirar a imagem"
-                    className="text-fg-muted hover:text-fg"
+                    className="p-1 text-fg-muted hover:text-fg"
                   >
-                    <X className="h-3 w-3" aria-hidden="true" />
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
               ) : null}
               {error ? (
-                <p role="alert" className="px-3 text-xs text-danger">
+                <p role="alert" className="px-3 py-1 text-xs text-danger">
                   {error}
                 </p>
               ) : null}
@@ -816,11 +879,10 @@ function TavernPanel({
                 />
                 <button
                   type="button"
-                  disabled={!selected}
                   onClick={() => fileInput.current?.click()}
                   aria-label="Anexar imagem"
                   title="Anexar imagem (ou cole com Ctrl+V)"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-line text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-50"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-line text-fg-muted hover:bg-hover hover:text-fg"
                 >
                   <Paperclip className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -838,27 +900,231 @@ function TavernPanel({
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
                   maxLength={1000}
-                  disabled={!selected}
-                  placeholder={
-                    selected
-                      ? `Mensagem para ${selected.label}… (@tomo chama o Tomo)`
-                      : 'Escolha um grupo'
-                  }
-                  aria-label="Mensagem"
+                  autoComplete="off"
+                  placeholder={`Escreva para ${selected.label}…`}
+                  aria-label={`Mensagem para ${selected.label}`}
                   className="h-10 min-w-0 flex-1 rounded-md border border-line bg-sunken px-3 text-sm text-fg"
                 />
                 <button
                   type="submit"
-                  disabled={busy || (!draft.trim() && !image) || !selected}
-                  aria-label="Enviar"
-                  className="flex h-10 w-10 items-center justify-center rounded-md bg-wine-600 text-parchment-50 hover:bg-wine-500 disabled:opacity-50"
+                  disabled={busy || (!draft.trim() && !image)}
+                  className="flex h-10 items-center justify-center gap-1.5 rounded-md bg-wine-600 px-3 text-sm text-parchment-50 hover:bg-wine-500 disabled:opacity-50"
                 >
                   <Send className="h-4 w-4" aria-hidden="true" />
+                  <span className="max-sm:sr-only">Enviar</span>
                 </button>
               </form>
             </>
-          )}
+          ) : null}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Um lugar da lista (assistente, campanhas, amigos) com uma linha dizendo quem lê. */
+function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  return (
+    <section className="mb-4">
+      <h3 className="px-1 font-display text-sm text-fg-accent">{title}</h3>
+      <p className="mb-1.5 px-1 text-xs text-fg-muted">{hint}</p>
+      {children}
+    </section>
+  );
+}
+
+function EmptyPlace({
+  text,
+  href,
+  action,
+  onGo,
+}: {
+  text: string;
+  href: '/campanhas' | '/amigos';
+  action: string;
+  onGo: () => void;
+}) {
+  return (
+    <div className="rounded-lg border border-dashed border-line px-2.5 py-2 text-sm text-fg-muted">
+      <p>{text}</p>
+      <Link href={href} onClick={onGo} className="mt-1 inline-block text-fg-accent underline">
+        {action}
+      </Link>
+    </div>
+  );
+}
+
+/** Capa da campanha, selo com a inicial ou retrato do amigo. */
+function ChannelIcon({ option }: { option: ChannelOption }) {
+  if (option.group === 'Amigos')
+    return (
+      <Avatar name={option.label} icon={option.icon ?? null} size="sm" className="!h-9 !w-9" />
+    );
+  if (option.cover)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- capa da campanha (endereço assinado do Storage)
+      <img
+        src={option.cover}
+        alt=""
+        className="h-9 w-9 shrink-0 rounded-md object-cover ring-1 ring-white/10"
+      />
+    );
+  return (
+    <span
+      aria-hidden="true"
+      className={cx(
+        'flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-gradient-to-br font-display text-sm text-parchment-50 ring-1 ring-white/10',
+        sealColor(option.label),
+      )}
+    >
+      {option.label.trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+function UnreadBadge({ count }: { count: number }) {
+  if (!count) return null;
+  return (
+    <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-ember-400 px-1 text-[0.65rem] font-bold text-white">
+      {count > 99 ? '99+' : count}
+      <span className="sr-only"> não lidas</span>
+    </span>
+  );
+}
+
+function ChannelRow({
+  option,
+  active,
+  unread,
+  preview,
+  onOpen,
+}: {
+  option: ChannelOption;
+  active: boolean;
+  unread: number;
+  preview: string | undefined;
+  onOpen: () => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        title={option.label}
+        onClick={onOpen}
+        aria-current={active ? 'true' : undefined}
+        className={cx(
+          'relative flex w-full items-center gap-2.5 rounded-md py-2 pr-2 pl-2.5 text-left transition-colors',
+          active
+            ? 'bg-gradient-to-r from-wine-800/70 to-transparent text-fg before:absolute before:top-1 before:bottom-1 before:left-0 before:w-0.5 before:rounded-full before:bg-wine-400'
+            : 'text-fg-secondary hover:bg-hover hover:text-fg',
+        )}
+      >
+        <ChannelIcon option={option} />
+        <span className="min-w-0 flex-1">
+          <span className={cx('block truncate text-sm', unread > 0 && 'font-semibold text-fg')}>
+            {option.label}
+          </span>
+          <span className="block truncate text-xs text-fg-muted">
+            {preview ?? 'Nada nas últimas 24 h'}
+          </span>
+        </span>
+        <UnreadBadge count={unread} />
+      </button>
+    </li>
+  );
+}
+
+/** Primeira tela (computador): os três lugares da Taverna, cada um com a sua porta. */
+function TavernWelcome({
+  campaigns,
+  friends,
+  unread,
+  loading,
+  onOpen,
+}: {
+  campaigns: ChannelOption[];
+  friends: ChannelOption[];
+  unread: Record<string, number>;
+  loading: boolean;
+  onOpen: (id: string) => void;
+}) {
+  const doors = (options: ChannelOption[]) => (
+    <div className="mt-2 flex flex-wrap gap-1.5">
+      {options.slice(0, 4).map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          onClick={() => onOpen(option.id)}
+          className="flex max-w-full items-center gap-1.5 rounded-md border border-line bg-raised px-2 py-1.5 text-sm text-fg hover:border-line-strong hover:bg-hover"
+        >
+          <span className="truncate">{option.label}</span>
+          <UnreadBadge count={unread[option.id] ?? 0} />
+        </button>
+      ))}
+      {options.length > 4 ? (
+        <span className="self-center text-xs text-fg-muted">e mais na lista ao lado</span>
+      ) : null}
+    </div>
+  );
+  return (
+    <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-5">
+      <div>
+        <h3 className="font-display text-xl text-fg">Com quem você quer falar?</h3>
+        <p className="text-sm text-fg-muted">Escolha aqui ou na lista ao lado.</p>
+      </div>
+      <div className="rounded-lg border border-wine-400/40 bg-wine-950/40 p-3">
+        <div className="flex items-center gap-3">
+          <Image
+            src="/mestre/icone.webp"
+            alt=""
+            width={48}
+            height={48}
+            className="h-12 w-12 shrink-0 rounded-md"
+          />
+          <div className="min-w-0 flex-1">
+            <h4 className="font-semibold text-fg">Tomo, o assistente</h4>
+            <p className="text-sm text-fg-secondary">
+              Não entendeu uma regra, um botão ou a sua ficha? Pergunte a ele. Só você vê.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => onOpen(TOMO_ID)}
+          className="mt-2 rounded-md bg-wine-600 px-3 py-1.5 text-sm text-parchment-50 hover:bg-wine-500"
+        >
+          Falar com o Tomo
+        </button>
+      </div>
+      <div className="rounded-lg border border-line bg-card/60 p-3">
+        <h4 className="flex items-center gap-2 font-semibold text-fg">
+          <ScrollText className="h-4 w-4 text-fg-accent" aria-hidden="true" />O pessoal da sua
+          campanha
+        </h4>
+        <p className="text-sm text-fg-secondary">
+          Para combinar horário, mandar foto e falar da história. Mestre e jogadores leem.
+        </p>
+        {loading ? null : campaigns.length ? (
+          doors(campaigns)
+        ) : (
+          <p className="mt-1 text-sm text-fg-muted">
+            Aparece aqui quando você criar uma campanha ou entrar em uma.
+          </p>
+        )}
+      </div>
+      <div className="rounded-lg border border-line bg-card/60 p-3">
+        <h4 className="flex items-center gap-2 font-semibold text-fg">
+          <Users className="h-4 w-4 text-fg-accent" aria-hidden="true" />
+          Um amigo
+        </h4>
+        <p className="text-sm text-fg-secondary">Conversa particular, só entre vocês dois.</p>
+        {loading ? null : friends.length ? (
+          doors(friends)
+        ) : (
+          <p className="mt-1 text-sm text-fg-muted">
+            Aparece aqui quando um amigo aceitar o seu convite.
+          </p>
+        )}
       </div>
     </div>
   );

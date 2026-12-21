@@ -5,12 +5,14 @@ import {
   CP_GEAR_TYPES,
   CP_QUALITIES,
   buyItem,
+  chromeConfirmCopy,
   chromeLook,
   cpGearTypeLabels,
   cpQualityLabels,
   findCpSkill,
   humanitySign,
   purchaseCost,
+  withPieceSide,
   type CpQuality,
   type CyberpunkSheet,
   type CpCyberware,
@@ -370,14 +372,15 @@ export function GearTab({ api }: { api: CpSheetApi }) {
                 gm={api.showHumanity}
                 onAdd={(line, item, check) =>
                   void api.run(async () => {
+                    const copy = chromeConfirmCopy(item.name, check);
                     if (
                       line.kind === 'cp_cyberware' &&
                       !(await confirm({
-                        title: `Instalar ${item.name}?`,
+                        title: copy.title,
                         description: (
                           <div className="flex flex-col gap-2">
-                            {check?.danger ? (
-                              <p className="font-medium text-fg-brand">{check.danger}</p>
+                            {copy.warning ? (
+                              <p className="font-medium text-fg-brand">{copy.warning}</p>
                             ) : null}
                             {check?.lines.length ? (
                               <ul className="list-disc pl-5">
@@ -389,7 +392,7 @@ export function GearTab({ api }: { api: CpSheetApi }) {
                             {api.showHumanity ? null : <p>{CP_CHROME_WARNING}</p>}
                           </div>
                         ),
-                        confirmLabel: check?.danger ? 'Instalar mesmo assim' : 'Instalar',
+                        confirmLabel: copy.confirmLabel,
                       }))
                     )
                       return;
@@ -414,7 +417,7 @@ export function GearTab({ api }: { api: CpSheetApi }) {
                     const fresh = bought.sheet.cyberware.find(
                       (piece) => !before.has(piece.id) && chromeLook(piece),
                     );
-                    if (fresh) setInstalled(fresh);
+                    if (fresh) setInstalled(withPieceSide(bought.sheet, fresh));
                     api.notify(
                       'success',
                       `${item.name}: −${bought.cost.toLocaleString('pt-BR')}eb`,

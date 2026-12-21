@@ -1,7 +1,11 @@
 import {
   getCampaign,
   getSession,
+  inRevealOrder,
   listSessionBlocks,
+  publishSession,
+  setCreatureVisibility,
+  updateSessionBlock,
   resolveBlockReferences,
   sessionStatusLabels,
   signedMediaUrls,
@@ -9,9 +13,11 @@ import {
   type StoredSessionBlock,
 } from '@codexveil/database';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Lock } from 'lucide-react-native';
-import { Image, View } from 'react-native';
+import { Eye, EyeOff, Lock } from 'lucide-react-native';
+import { useState } from 'react';
+import { Alert, Image, Pressable, View } from 'react-native';
 import { AttendanceCard } from '@/components/sessions/attendance';
+import { Button } from '@/components/ui/button';
 import { AppText, Badge, Card, Divider } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
@@ -205,7 +211,26 @@ function BlockView({
   }
 }
 
-/** Leitura do roteiro. Jogadores recebem do banco somente blocos públicos de sessões publicadas. */
+/** Pergunta antes de liberar um trecho que não estava marcado "Para liberar na mesa". */
+function confirmUnmarked(): Promise<boolean> {
+  return new Promise((resolve) =>
+    Alert.alert(
+      'Liberar um trecho não marcado?',
+      'Este trecho não está marcado "Para liberar na mesa": era roteiro só seu. Os jogadores vão vê-lo assim que você liberar.',
+      [
+        { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Liberar mesmo assim', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    ),
+  );
+}
+
+/**
+ * Leitura do roteiro. Jogadores recebem do banco somente blocos públicos de sessões publicadas e
+ * veem a lista na ordem em que o mestre liberou. O mestre vê o roteiro inteiro e libera ou oculta
+ * cada trecho pelo botão do bloco ou com um toque longo nele.
+ */
 export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const userId = useUserId();
@@ -224,7 +249,7 @@ export default function SessionScreen() {
         blocks.map((block) => (block.content?.type === 'image' ? block.content.data.path : null)),
       ),
     ]);
-    return { session, blocks, references, imageUrls, campaignName: campaign?.name ?? null, isPlayer: campaign?.role === 'player' };
+    return { session, blocks, references, imageUrls, campaignName: campaign?.name ?? null, isPlayer: campaign?.role === 'player', isGm: campaign?.role === 'gm', active: campaign?.status === 'active' };
   }, `${id}:${userId}`);
   // Trechos liberados pelo mestre durante a sessão chegam na hora.
   useRealtimeRefresh(
@@ -246,7 +271,8 @@ export default function SessionScreen() {
     );
   }
 
-  const { session, blocks, references, imageUrls, campaignName, isPlayer } = data;
+  const { session, blocks, references, imageUrls, campaignName, isPlayer, isGm, active } = data;
+  const shown = isPlayer ? inRevealOrder(blocks) : blocks;
   return (
     <Screen
       eyebrow={
@@ -274,26 +300,129 @@ export default function SessionScreen() {
           </AppText>
         </View>
       ) : null}
-      {blocks.length === 0 ? (
+      {shown.length === 0 ? (
         <EmptyState
-          title="Roteiro vazio"
-          description="O mestre ainda não liberou conteúdo desta sessão."
+          title={isPlayer ? 'Nada liberado ainda' : 'Roteiro vazio'}
+          description={
+            isPlayer
+              ? 'Cada coisa que o mestre liberar entra aqui, no fim da lista, na hora.'
+              : 'Escreva o roteiro no site (Sessão → Editar roteiro).'
+          }
         />
       ) : (
         <Divider />
       )}
-      {blocks.map((block) => (
-        <View
-          key={block.id}
-          style={
-            block.visibility === 'gm' && block.content?.type !== 'gm_note'
-              ? { borderLeftWidth: 2, borderLeftColor: palette.wine[400], paddingLeft: 10 }
-              : undefined
-          }
-        >
-          <BlockView block={block} references={references} imageUrls={imageUrls} />
-        </View>
-      ))}
+      {isPlayer
+        ? shown.map((block, index) => (
+            <View key={block.id} style={{ flexDirection: 'row', gap: 10 }}>
+              <AppText variant="small" style={{ width: 22, textAlign: 'right', marginTop: 2 }}>
+                {index + 1}.
+              </AppText>
+              <View style={{ flex: 1 }}>
+                <BlockView block={block} references={references} imageUrls={imageUrls} />
+              </View>
+            </View>
+          ))
+        : shown.map((block) => (
+            <GmBlock
+              key={block.id}
+              block={block}
+              sessionId={session.id}
+              isPublished={session.isPublished}
+              canRelease={isGm && active}
+              references={references}
+              imageUrls={imageUrls}
+              onChanged={() => void reload()}
+            />
+          ))}
     </Screen>
+  );
+}
+
+/** Bloco do roteiro na vista do mestre: estado visível e Liberar/Ocultar (botão ou toque longo). */
+function GmBlock({
+  block,
+  sessionId,
+  isPublished,
+  canRelease,
+  references,
+  imageUrls,
+  onChanged,
+}: {
+  block: StoredSessionBlock;
+  sessionId: string;
+  isPublished: boolean;
+  canRelease: boolean;
+  references: BlockReferences;
+  imageUrls: Record<string, string>;
+  onChanged: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const privateOnly = block.type === 'gm_note' || block.type === 'divider';
+  const open = block.visibility === 'members';
+
+  const toggle = async () => {
+    if (privateOnly || busy) return;
+    if (!open && !block.revealable && !(await confirmUnmarked())) return;
+    setBusy(true);
+    try {
+      const supabase = getSupabase();
+      await updateSessionBlock(supabase, block.id, { visibility: open ? 'gm' : 'members' });
+      if (!open && !isPublished) await publishSession(supabase, sessionId);
+      const creatureId =
+        block.content?.type === 'npc_ref' || block.content?.type === 'monster_ref'
+          ? block.content.data.creatureId
+          : '';
+      if (!open && creatureId) {
+        await setCreatureVisibility(supabase, creatureId, 'members').catch(() => undefined);
+      }
+      onChanged();
+    } catch {
+      Alert.alert('Não foi possível mudar o trecho', 'Confira a conexão e tente de novo.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Pressable
+      onLongPress={canRelease && !privateOnly ? () => void toggle() : undefined}
+      delayLongPress={450}
+      accessibilityHint={
+        privateOnly ? undefined : open ? 'Toque longo oculta dos jogadores' : 'Toque longo libera para os jogadores'
+      }
+      style={{
+        gap: 8,
+        borderLeftWidth: 2,
+        borderLeftColor: privateOnly ? colors.line : open ? palette.verdigris[400] : palette.wine[400],
+        paddingLeft: 10,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <Badge
+          label={privateOnly ? 'Só você' : open ? 'Liberado' : 'Oculto'}
+          tone={privateOnly ? 'neutral' : open ? 'success' : 'neutral'}
+        />
+        {!privateOnly && block.revealable ? <Badge label="Marcado para a mesa" tone="parchment" /> : null}
+        {!privateOnly && canRelease ? (
+          <Button
+            compact
+            variant={open ? 'ghost' : 'secondary'}
+            label={open ? 'Ocultar' : 'Liberar'}
+            loading={busy}
+            icon={
+              open ? (
+                <EyeOff size={16} color={colors.fgSecondary} />
+              ) : (
+                <Eye size={16} color={colors.fgAccent} />
+              )
+            }
+            onPress={() => void toggle()}
+            style={{ marginLeft: 'auto' }}
+          />
+        ) : null}
+      </View>
+      <BlockView block={block} references={references} imageUrls={imageUrls} />
+    </Pressable>
   );
 }

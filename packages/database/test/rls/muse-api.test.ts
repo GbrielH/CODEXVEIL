@@ -87,6 +87,19 @@ describe('API do Muse no banco', () => {
     expect(rows).toEqual([]);
   });
 
+  it('vincular personagem pela chave pede a permissão "personagens"', async () => {
+    const scope = (path: string) =>
+      db.as(anon, (s) =>
+        s.one<{ need: string | null }>(`select public.api_scope_for('POST', $1) as need`, [path]),
+      );
+    for (const name of ['set_character_campaign', 'set_character_campaign_with_answers'])
+      expect((await scope(`/rpc/${name}`)).need).toBe('personagens');
+    expect((await scope('/rpc/create_character')).need).toBe('personagens');
+    expect((await scope('/rpc/funcao_qualquer')).need).toBeNull();
+    const full = String((await begin(KEY)).r.bilhete);
+    await expectSqlError(asTicket(full, 'POST', '/rpc/set_character_campaign'), 'PT403');
+  });
+
   it('o hash não é legível e outra conta não vê as chaves', async () => {
     await expectSqlError(
       db.as(owner, (s) => s.query('select key_hash from public.api_keys')),

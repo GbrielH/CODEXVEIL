@@ -53,6 +53,13 @@ async function toAttachment(file: File): Promise<Attachment | null> {
 /** Mascote: Tomo, o grimório encapuzado que mestra (arte do responsável, em `public/mestre`). */
 const MASCOT_NAME = 'Tomo';
 
+/** Perguntas prontas da conversa vazia. */
+const STARTERS = [
+  'O que eu faço nesta tela?',
+  'Como eu rolo um teste?',
+  'Me explica a minha ficha',
+];
+
 /*
  * Estado do chat fora dos componentes: mudar de aba ou de página não fecha o painel nem apaga a
  * conversa. O texto fica também no sessionStorage desta aba, então recarregar a página (ex.: ao
@@ -80,7 +87,8 @@ function readState(): AssistantState {
       const saved = window.sessionStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as Partial<AssistantState> & { startedAt?: number };
-        const fresh = typeof parsed.startedAt === 'number' && Date.now() - parsed.startedAt < MAX_AGE_MS;
+        const fresh =
+          typeof parsed.startedAt === 'number' && Date.now() - parsed.startedAt < MAX_AGE_MS;
         if (fresh) {
           state = { ...EMPTY, ...parsed };
           startedAt = parsed.startedAt ?? null;
@@ -107,7 +115,10 @@ function setState(update: (current: AssistantState) => AssistantState) {
       }));
     if (messages.length === 0) startedAt = null;
     else startedAt ??= Date.now();
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ open: state.open, messages, startedAt }));
+    window.sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ open: state.open, messages, startedAt }),
+    );
   } catch {
     // Sem armazenamento (ou cheio): vale só nesta página.
   }
@@ -344,6 +355,17 @@ function AssistantPanel({
           </button>
         </header>
       )}
+      {embedded && messages.length ? (
+        <button
+          type="button"
+          onClick={() => setMessages([])}
+          disabled={busy}
+          className="m-2 mb-0 flex items-center gap-1.5 self-end rounded-md px-2 py-1 text-xs text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-50"
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          Limpar a conversa
+        </button>
+      ) : null}
       <div ref={listRef} className="relative flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
         {messages.length === 0 && embedded ? (
           // Na Taverna: a cena de fundo, e o Tomo sem o quadrado escuro (o preto some no "lighten").
@@ -380,6 +402,19 @@ function AssistantPanel({
               Eu sou {MASCOT_NAME}. Pergunte sobre regras, a ficha ou a campanha aberta, ou peça
               para eu criar algo: você confirma antes de gravar. Posso errar; a regra do livro vale.
             </p>
+            {/* Para quem não sabe por onde começar: tocar põe a pergunta na caixa. */}
+            <div className="relative flex flex-wrap justify-center gap-1.5">
+              {STARTERS.map((question) => (
+                <button
+                  key={question}
+                  type="button"
+                  onClick={() => setDraft(question)}
+                  className="rounded-full border border-wine-400/50 bg-raised/90 px-3 py-1 text-xs text-fg hover:bg-wine-900"
+                >
+                  {question}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           messages.map((message, index) => (

@@ -22,10 +22,13 @@ import { useSheet } from './context';
 export function SettingsTab({
   campaigns,
   initialCampaignId = null,
+  imagesOnly = false,
 }: {
   campaigns: { id: string; name: string; characterRules?: unknown }[];
   /** Campanha já escolhida ao chegar pelo "Vincular" da campanha. */
   initialCampaignId?: string | null;
+  /** Dentro da campanha: só o retrato, o token e os dados (vínculo e exclusão ficam na ficha). */
+  imagesOnly?: boolean;
 }) {
   const { permissions, character, name, sheet } = useSheet();
   return (
@@ -50,8 +53,8 @@ export function SettingsTab({
             .join(' · ')}
         />
       ) : null}
-      {permissions.isOwner ? <CampaignCard campaigns={campaigns} initialCampaignId={initialCampaignId} /> : null}
-      {permissions.isOwner ? <DangerCard /> : null}
+      {permissions.isOwner && !imagesOnly ? <CampaignCard campaigns={campaigns} initialCampaignId={initialCampaignId} /> : null}
+      {permissions.isOwner && !imagesOnly ? <DangerCard /> : null}
     </div>
   );
 }

@@ -51,7 +51,7 @@ export function NavLink({ href, icon, label, variant }: NavLinkProps) {
       aria-current={active ? 'page' : undefined}
       title={label}
       className={cx(
-        'group relative flex h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors group-data-[collapsed=true]/shell:justify-center group-data-[collapsed=true]/shell:px-0',
+        'group relative flex h-11 shrink-0 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors',
         // Item ativo: pílula violeta com brilho suave (redesign "Grimório Arcano").
         active
           ? 'bg-gradient-to-r from-wine-700 to-wine-800 text-parchment-50 shadow-[0_0_20px_-6px_rgb(107_59_198/0.9)]'
@@ -61,7 +61,9 @@ export function NavLink({ href, icon, label, variant }: NavLinkProps) {
       <span className={active ? 'text-parchment-50' : 'text-fg-muted group-hover:text-wine-300'}>
         {icon}
       </span>
-      <span className="truncate group-data-[collapsed=true]/shell:sr-only">{label}</span>
+      <span className="transition-opacity duration-150 group-data-[collapsed=true]/shell:opacity-0 whitespace-nowrap">
+        {label}
+      </span>
     </Link>
   );
 }

@@ -13,7 +13,11 @@ import {
   type ResourceRecovery,
 } from '@codexveil/domain';
 import {
+  ABILITIES,
   DND5E_RESOURCE_KEYS,
+  DND_TERMS,
+  abilityLabels,
+  dnd5eNumbersHelp,
   dnd5eLongRestConditionChanges,
   effectiveSpeed,
   formatModifier,
@@ -495,12 +499,91 @@ function CombatStats() {
   );
 }
 
+/** CA, CD de magia e proficiência, com a explicação de cada uma a um toque. */
+function NumbersHelp() {
+  const { derived } = useSheet();
+  const [open, setOpen] = useState(false);
+  const entries = dnd5eNumbersHelp(derived);
+  return (
+    <Card>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {entries.map((entry) => (
+          <View
+            key={entry.key}
+            style={styles.stat}
+            accessible
+            accessibilityLabel={`${entry.label}: ${entry.value}`}
+          >
+            <AppText variant="number">{entry.value}</AppText>
+            <AppText variant="small" style={{ color: colors.fgMuted, textAlign: 'center' }}>
+              {entry.label}
+            </AppText>
+          </View>
+        ))}
+      </View>
+      <Button
+        label={open ? 'Fechar a explicação' : 'O que são CA, CD e proficiência?'}
+        compact
+        variant="ghost"
+        onPress={() => setOpen(!open)}
+      />
+      {open
+        ? entries.map((entry) => (
+            <AppText key={entry.key} variant="small">
+              {entry.text}
+            </AppText>
+          ))
+        : null}
+    </Card>
+  );
+}
+
+/** Salvaguardas na aba Jogo: um toque rola, com as condições já aplicadas. */
+function SavingThrows() {
+  const { sheet, derived, conditionEffects: effects } = useSheet();
+  return (
+    <Card>
+      <AppText variant="heading">Salvaguardas</AppText>
+      <AppText variant="small">
+        {DND_TERMS.save} Toque para rolar. ● = você tem proficiência.
+      </AppText>
+      {ABILITIES.map((ability) => {
+        const total = derived.savingThrows[ability] - effects.d20Penalty;
+        const save = effects.savingThrows[ability];
+        const mode = netRollMode(save.rolls);
+        const mark = save.autoFail.length > 0 ? 'Falha automática' : rollMark(save.rolls);
+        return (
+          <View key={ability} style={styles.resource}>
+            <AppText style={{ flex: 1 }}>
+              {sheet.savingThrows[ability].proficient ? '● ' : '○ '}
+              {abilityLabels[ability].name}
+              {mark ? <AppText variant="small"> · {mark}</AppText> : null}
+            </AppText>
+            <RollButton
+              expression={d20Expression(total)}
+              label={`Salvaguarda de ${abilityLabels[ability].name}`}
+              mode={mode === 'advantage' || mode === 'disadvantage' ? mode : 'normal'}
+              style={{ paddingHorizontal: 12 }}
+            >
+              <AppText variant="number" style={{ fontSize: 18 }}>
+                {formatModifier(total)}
+              </AppText>
+            </RollButton>
+          </View>
+        );
+      })}
+    </Card>
+  );
+}
+
 /** Seção "Jogo": o que se consulta e altera durante a partida. */
 export function PlaySection() {
   return (
     <View style={{ gap: spacing[4] }}>
       <HitPoints />
       <CombatStats />
+      <NumbersHelp />
+      <SavingThrows />
       <ConditionsSection />
       <Resources />
     </View>

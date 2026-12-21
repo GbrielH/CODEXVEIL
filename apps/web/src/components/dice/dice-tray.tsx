@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { routes } from '@/lib/routes';
 import { DICE_COLORS, DieIcon, useCampaignColors } from './campaign-colors';
 import { TABLE_SETTLED_EVENT, throwDice } from './dice-scene';
+import { canPlayEphemeral } from '@/components/effects/ephemeral';
 import { revealRoll, rollingRoll } from './roll-reveal';
 import { applyDiceLook, loadCharacterLook, useMyDiceLook } from './dice-look';
 import type { ShownRoll } from './dice-roller';
@@ -186,7 +187,10 @@ export function DiceTray({
       const box = boxRef.current;
       const text = diceNotation(next.roll);
       let aura: DiceAura | null = null;
-      if (box && text) {
+      // Aba em segundo plano: rolagem dos outros vai direto para o resultado, sem dados nem
+      // crítico (não fica na fila para tocar quando a pessoa voltar).
+      const background = !canPlayEphemeral();
+      if (box && text && !background) {
         // O resultado (balão, cabeçalho e animação de crítico) só aparece quando os dados param.
         setRolling(next);
         // Dado vinculado ao personagem primeiro; senão o padrão de quem rolou. Na rolagem própria

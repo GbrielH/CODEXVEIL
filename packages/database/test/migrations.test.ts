@@ -70,8 +70,10 @@ describe('migrações', () => {
     // API do Muse (docs/SECURITY.md): o site chama `api_key_begin` sem login (só a chave do Muse,
     // conferida por hash), e o PostgREST roda o gancho `api_pre_request` com o papel da requisição;
     // o gancho não pode ser `security definer` (troca de papel), então as duas funções que ele usa
-    // também precisam de anon. Nenhuma delas entrega algo sem chave ou bilhete válido.
+    // também precisam de anon. `api_image_allowed` só responde sobre o bilhete do cabeçalho e serve
+    // às políticas de imagem da API no Storage. Nenhuma delas entrega algo sem chave ou bilhete válido.
     expect(executable.map((row) => row.proname)).toEqual([
+      'api_image_allowed',
       'api_key_begin',
       'api_pre_request',
       'api_scope_for',

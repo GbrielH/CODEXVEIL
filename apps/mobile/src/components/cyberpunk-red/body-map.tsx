@@ -40,10 +40,13 @@ const LABEL_HEIGHT = 40;
  */
 export function BodyMap({
   counts,
+  sides = {},
   selected,
   onSelect,
 }: {
   counts: Record<CpBodyRegion, number>;
+  /** Quantas de cada lado ("1 dir. · 1 esq."), nas regiões que têm dois lados. */
+  sides?: Partial<Record<CpBodyRegion, string>>;
   selected: CpBodyRegion | 'all';
   onSelect: (region: CpBodyRegion) => void;
 }) {
@@ -143,7 +146,7 @@ export function BodyMap({
                 onPress={() => onSelect(region.id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                accessibilityLabel={`${region.label}: ${count ? `${count} ${count === 1 ? 'peça' : 'peças'}` : 'nada instalado'}`}
+                accessibilityLabel={`${region.label}: ${count ? `${count} ${count === 1 ? 'peça' : 'peças'}${sides[region.id] ? ` (${sides[region.id]})` : ''}` : 'nada instalado'}`}
                 hitSlop={4}
                 style={({ pressed }) => ({
                   position: 'absolute',
@@ -181,7 +184,9 @@ export function BodyMap({
                     color: count ? neon.cyan : MUTED,
                   }}
                 >
-                  {count ? `${count} ${count === 1 ? 'peça' : 'peças'}` : 'vazio'}
+                  {count
+                    ? (sides[region.id] ?? `${count} ${count === 1 ? 'peça' : 'peças'}`)
+                    : 'vazio'}
                 </AppText>
               </Pressable>
             );

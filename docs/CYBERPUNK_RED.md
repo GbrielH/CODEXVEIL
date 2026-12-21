@@ -343,6 +343,21 @@ a tela diz o que acontece e bloqueia o que não pode.
 - **NPC de ficha completa** pode ser liberado na Biblioteca dos jogadores (cartão público; a ficha
   fica com o mestre).
 
+## Card fixo, lado do membro e apelidos (2026-12-21)
+
+- **Card fixo:** STATs, dinheiro, PV, SP, Sorte, Iniciativa e "como você se sente" acompanham a rolagem
+  em todas as abas (site e app). O glitch continua só nele.
+- **Lado do membro:** peça de membro pede o lado ao comprar. Onde só cabe
+  uma, repetir no mesmo lado é bloqueado; onde cabem mais (encaixe com espaço livre), a tela pergunta
+  antes. Nada é duplicado em silêncio. O lado aparece na aba Cromo, no mapa do corpo e no prompt da foto.
+- **Peça de braço ou perna de carne** e **peça que encaixa num membro cibernético** seguem o lado do
+  membro onde entram.
+- **Apelidos do mercado** num lugar só, `market-aliases.ts`: "acelerador" e "reflexo" acham o speedware.
+  O nome oficial continua funcionando.
+- **Ajuste de Humanidade do mestre** aparece na hora, com "salvando", e entra no histórico sem recarregar.
+- **API do Muse e Tomo:** o jogador não recebe o número de Humanidade por nenhum dos dois (a confirmar
+  com o Gabriel; ver `API.md`).
+
 ## Regras da casa e leituras da regra
 
 O livro é omisso ou a ficha simplifica nestes pontos. Cada escolha está aqui para a mesa poder mudar:

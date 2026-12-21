@@ -1,3 +1,4 @@
+import { canPlayEphemeral } from './ephemeral';
 import { currentEffectsLevel, type EffectsLevel } from '@/lib/motion';
 
 /**
@@ -25,7 +26,7 @@ export function screenFxDuration(kind: 'fear' | 'chaos' | 'rest', level: Effects
 }
 
 function mount(kind: 'fear' | 'chaos' | 'rest', build: (root: HTMLElement, full: boolean) => void) {
-  if (typeof document === 'undefined') return;
+  if (typeof document === 'undefined' || !canPlayEphemeral()) return;
   const level = currentEffectsLevel();
   const duration = screenFxDuration(kind, level);
   if (!duration) return;

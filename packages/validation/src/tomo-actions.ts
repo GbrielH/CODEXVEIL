@@ -1,3 +1,4 @@
+import { getSystem, SYSTEM_IDS } from '@codexveil/rpg-systems';
 import { z } from 'zod';
 
 /**
@@ -7,7 +8,7 @@ import { z } from 'zod';
  */
 const text = (max: number) => z.string().trim().max(max).default('');
 const required = (max: number) => z.string().trim().min(1).max(max);
-const system = z.enum(['dnd5e', 'tormenta20', 'assimilacao']);
+const system = z.enum(SYSTEM_IDS);
 const category = z
   .enum(['weapon', 'armor', 'gear', 'consumable', 'tool', 'treasure', 'other'])
   .catch('gear');
@@ -162,22 +163,18 @@ export function extractTomoActions(text: string): { text: string; actions: TomoA
   return { text: clean.trim(), actions };
 }
 
-const SYSTEM_NAMES = {
-  dnd5e: 'D&D 5e',
-  tormenta20: 'Tormenta20',
-  assimilacao: 'Assimilação RPG',
-} as const;
+const systemName = (id: (typeof SYSTEM_IDS)[number]) => getSystem(id).name;
 
 export function describeTomoAction(action: TomoAction): { title: string; detail: string } {
   switch (action.acao) {
     case 'criar_campanha':
       return {
-        title: `Criar campanha (${SYSTEM_NAMES[action.sistema]}): ${action.nome}`,
+        title: `Criar campanha (${systemName(action.sistema)}): ${action.nome}`,
         detail: action.descricao,
       };
     case 'criar_personagem':
       return {
-        title: `Começar personagem (${SYSTEM_NAMES[action.sistema]}): ${action.nome}`,
+        title: `Começar personagem (${systemName(action.sistema)}): ${action.nome}`,
         detail: ['Abre a criação já preenchida para você terminar.', action.aparencia]
           .filter(Boolean)
           .join(' '),
@@ -273,6 +270,14 @@ function statsGuide(systemId: string | null | undefined): string {
     return '  Tormenta20 ("estatisticas"): {"type":"Humanoide","challenge":"1","initiative":2,"defense":15,"hitPoints":20,"manaPoints":null,"speed":"9m","melee":"Espada +6 (1d8+3)","ranged":"","attributes":{"for":2,"des":1,"con":2,"int":0,"sab":0,"car":-1},"skills":"Percepção +4","abilities":[{"name":"...","text":"..."}],"equipment":""}.';
   if (systemId === 'assimilacao')
     return '  Assimilação RPG ("estatisticas"): {"kind":"Infectado","pool":{"d6":0,"d10":2,"d12":1},"neutralize":3,"health":6,"activations":[{"name":"...","cost":"2C","text":"..."}],"notes":"..."}.';
+  if (systemId === 'cyberpunk-red')
+    return '  Cyberpunk RED ("estatisticas"): {"kind":"Ganger","hp":35,"spBody":7,"spHead":7,"ref":5,"move":5,"body":5,"evasion":8,"attacks":[{"name":"Pistola pesada","bonus":10,"damage":"3d6","notes":""}],"skills":"Percepção 8","gear":"","notes":""}.';
+  if (systemId === 'som-das-seis')
+    return '  O Som das Seis ("estatisticas"): {"np":1,"important":false,"hp":9,"defense":5,"actions":1,"damage":"1d6","abilities":"...","notes":"..."} (np de 1 a 6).';
+  if (systemId === 'triangle-agency')
+    return '  Triangle Agency ("estatisticas" de uma Anomalia): {"codename":"...","focus":"...","domain":"...","behavior":"...","chaos":0,"harm":1,"notes":"..."}.';
+  if (systemId === 'ordem2')
+    return '  Ordem Paranormal 2 ("estatisticas"): {"description":"...","strategy":"...","hitPoints":10,"determination":null,"armor":0,"actions":[{"name":"...","kind":"corpo-a-corpo","dice":"1d8+1d6","damage":"RA+3","text":"..."}],"abilities":[{"name":"...","text":"..."}],"notes":"..."} (kind: corpo-a-corpo, distancia, geral, outro).';
   return '  D&D 5e ("estatisticas"): {"creatureType":"Morto-vivo","alignment":"Caótico e Mau","armorClass":13,"hitPoints":22,"hitPointFormula":"5d8","speed":"9 m","abilities":{"str":12,"dex":14,"con":10,"int":6,"wis":8,"cha":5},"senses":"Visão no escuro 18 m","languages":"","challengeRating":"1","traits":[{"name":"...","description":"..."}],"actions":[{"name":"...","description":"..."}]}.';
 }
 
@@ -288,8 +293,8 @@ export function tomoActionsPrompt(scope: {
     '```',
     'O JSON precisa ser válido, numa linha. Diga que ela confirma no cartão abaixo. Nunca afirme que já gravou.',
     'Ações disponíveis agora:',
-    '- criar_campanha: {"acao":"criar_campanha","nome":"...","descricao":"...","sistema":"dnd5e", "tormenta20" ou "assimilacao"} (a pessoa vira mestre dela).',
-    '- criar_personagem: {"acao":"criar_personagem","sistema":"dnd5e", "tormenta20" ou "assimilacao","nome":"...","altura":"...","idade":"...","aparencia":"...","personalidade":"...","historia":"..."}: abre o assistente de criação já preenchido; classe, raça e atributos ela escolhe lá. É só para o personagem que a PRÓPRIA pessoa vai jogar.',
+    `- criar_campanha: {"acao":"criar_campanha","nome":"...","descricao":"...","sistema":"<código>"} (a pessoa vira mestre dela). Códigos de sistema: ${SYSTEM_IDS.map((id) => `${id} = ${systemName(id)}`).join(', ')}.`,
+    '- criar_personagem: {"acao":"criar_personagem","sistema":"<código>","nome":"...","altura":"...","idade":"...","aparencia":"...","personalidade":"...","historia":"..."}: abre o assistente de criação já preenchido; classe, raça e atributos ela escolhe lá. É só para o personagem que a PRÓPRIA pessoa vai jogar.',
   ];
   if (scope.campaignRole) {
     lines.push(

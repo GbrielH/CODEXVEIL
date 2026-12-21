@@ -5,6 +5,7 @@ import { findSystem } from '@codexveil/rpg-systems';
 import { Archive, ChevronLeft, Crown, Users } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { CampaignAura } from '@/components/campaigns/campaign-aura';
 import { CampaignCover } from '@/components/campaigns/campaign-cover';
 import { TableMoments } from '@/components/campaigns/table-moments';
 import { CampaignColorsProvider } from '@/components/dice/campaign-colors';
@@ -97,6 +98,9 @@ export default async function CampaignLayout({
             className="absolute inset-0 -z-10 bg-gradient-to-t from-charcoal-950 via-charcoal-950/70 to-charcoal-950/10"
             aria-hidden="true"
           />
+          <span className="absolute inset-0 -z-10">
+            <CampaignAura aura={campaign.aura} />
+          </span>
           <div className="flex min-h-48 flex-col justify-between gap-6 p-5 [grid-area:1/1] sm:min-h-56 sm:p-7">
             <Link
               href={routes.campaigns}

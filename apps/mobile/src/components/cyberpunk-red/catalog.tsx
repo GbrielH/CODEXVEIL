@@ -2,11 +2,12 @@ import {
   CP_ITEM_TERMS,
   buildCpCatalog,
   catalogKindLabel,
-  catalogMatches,
   chromeImagePath,
   chromePurchaseCheck,
   catalogGroupHelp,
   purchaseDetail,
+  searchCatalog,
+  suggestedDetail,
   type CpBook,
   type CpCartLine,
   type CpCatalogItem,
@@ -81,9 +82,9 @@ export function CyberpunkCatalog({
   const [details, setDetails] = useState<Record<string, string>>({});
   const [terms, setTerms] = useState(false);
   const search = query.trim();
-  const found = catalog.filter((item) =>
-    search ? catalogMatches(item, search) : item.group === group,
-  );
+  const found = search
+    ? searchCatalog(catalog, search)
+    : catalog.filter((item) => item.group === group);
   return (
     <View style={{ gap: spacing[3] }}>
       {sections ? (
@@ -124,6 +125,7 @@ export function CyberpunkCatalog({
       ) : null}
       <Field
         label="Buscar em tudo"
+        hint="Vale o nome do livro ou o apelido: acelerador, garras, visão noturna, colete…"
         value={query}
         onChangeText={(text) => {
           setQuery(text);
@@ -134,7 +136,7 @@ export function CyberpunkCatalog({
       {found.slice(0, shown).map((item) => {
         const itemId = `${item.kind}:${item.key}`;
         const need = purchaseDetail(book, item);
-        const detail = details[itemId] ?? need?.options[0]?.value;
+        const detail = details[itemId] ?? (need ? suggestedDetail(sheet, book, item) : undefined);
         const money = limit === undefined ? Infinity : limit + (item.fashion ? fashionLimit : 0);
         const check =
           sheet && item.kind === 'cp_cyberware'
@@ -171,6 +173,11 @@ export function CyberpunkCatalog({
             {check?.blocked ? (
               <AppText variant="small" style={{ color: neon.red }}>
                 {check.blocked}
+              </AppText>
+            ) : null}
+            {!check?.blocked && check?.duplicate ? (
+              <AppText variant="small" style={{ color: neon.cyan }}>
+                {check.duplicate} A compra pede confirmação.
               </AppText>
             ) : null}
             {check?.needs ? (

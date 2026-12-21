@@ -23,9 +23,9 @@ import {
   getCampaign,
   getCharacter,
   getCreature,
-  getOpenEncounter,
   getSession,
   getSessionMap,
+  hasSessionTranscriptExpired,
   listBoards,
   listCampaignCharacters,
   listCampaignHandouts,
@@ -40,6 +40,7 @@ import {
   listMyCharacters,
   listSessionBlocks,
   listSessionMaps,
+  listSessionTranscript,
   listSessions,
   publishSession,
   releaseNpcSheet,
@@ -62,6 +63,7 @@ import {
   updateSessionMap,
   type ApiScope,
   type CampaignDetail,
+  type CharacterDetail,
   type CodexveilClient,
   type StoredSessionBlock,
 } from '@codexveil/database';
@@ -83,9 +85,22 @@ import {
 import { z } from 'zod';
 import { parseBoardItems } from '@/components/boards/board-items';
 import { createCharacterFromApi } from '@/lib/api/characters';
+import { linkCharacterToCampaign, unlinkCharacter, type LinkResult } from '@/lib/character-link';
 import { siteUrl } from '@/lib/env';
 import type { ApiContext } from './auth';
+import { hideFromPlayers, keepHiddenNumbers, playerFeeling } from './character-view';
+import {
+  addParticipant,
+  changeHp,
+  prepareCombat,
+  readCombat,
+  removeParticipant,
+  stepCombat,
+  updateCombat,
+  updateParticipant,
+} from './combat';
 import { ApiError, invalid, notFound, paginate, parseWith } from './http';
+import { imageUrl, uploadImage } from './images';
 
 export type ApiMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
@@ -111,6 +126,8 @@ export interface ApiRoute {
   handler: (call: ApiCall) => Promise<ApiReply>;
   /** Registro de auditoria: ação e tipo do alvo (o id vem do parâmetro `:id` ou da resposta). */
   audit?: { action: string; target: string };
+  /** `imagem`: o corpo é um arquivo (puro ou em base64), com limite próprio. */
+  body?: 'imagem';
 }
 
 // --- Ajudantes ----------------------------------------------------------------------------------
@@ -151,23 +168,6 @@ const versionSchema = z
   .number({ error: 'Mande a `versao` atual (leia o recurso antes).' })
   .int()
   .min(0);
-
-/**
- * Números que a tela esconde de quem não é dono nem mestre (decisão do responsável: a Humanidade do
- * Cyberpunk é segredo). Jogador lendo a ficha de outro jogador recebe a ficha sem eles.
- */
-export function hideFromOtherPlayers(systemId: string, sheet: unknown): unknown {
-  if (systemId !== 'cyberpunk-red' || !sheet || typeof sheet !== 'object') return sheet;
-  const { humanity: _hidden, ...rest } = sheet as Record<string, unknown>;
-  const cyberware = Array.isArray(rest.cyberware)
-    ? rest.cyberware.map((piece: unknown) => {
-        if (!piece || typeof piece !== 'object') return piece;
-        const { humanityLost: _lost, ...visible } = piece as Record<string, unknown>;
-        return visible;
-      })
-    : rest.cyberware;
-  return { ...rest, ...(cyberware === undefined ? {} : { cyberware }) };
-}
 
 /** Selo de privacidade das anotações, igual ao da tela. */
 const NOTE_SEAL = { author: 'Só você', gm: 'Só mestre', members: 'Compartilhada' } as const;
@@ -1030,6 +1030,23 @@ route({
 
 // Personagens ------------------------------------------------------------------------------------
 
+/** Ficha como o jogador a vê (também a própria): sem os números que a tela esconde dele. */
+const playerView = <T extends { systemId: string; sheet: unknown }>(character: T) => ({
+  ...character,
+  sheet: hideFromPlayers(character.systemId, character.sheet),
+});
+
+/** Quem mestra a campanha da ficha vê e mexe em tudo; os outros, só no que a tela mostra. */
+const seesAll = (character: CharacterDetail) => character.viewer.membership?.role === 'gm';
+
+const characterReply = (character: CharacterDetail) =>
+  seesAll(character)
+    ? character
+    : {
+        ...playerView(character),
+        ...(character.viewer.isOwner ? playerFeeling(character.systemId, character.sheet) : {}),
+      };
+
 route({
   method: 'GET',
   path: 'personagens',
@@ -1046,9 +1063,7 @@ route({
     const campaign = await campaignOf(call);
     const characters = await listCampaignCharacters(call.context.client, campaign.id);
     const visible = characters.map((character) =>
-      isGm(campaign) || character.ownerId === call.context.userId
-        ? character
-        : { ...character, sheet: hideFromOtherPlayers(character.systemId, character.sheet) },
+      isGm(campaign) ? character : playerView(character),
     );
     return ok(paginate(visible, call.query));
   },
@@ -1062,7 +1077,7 @@ route({
   handler: async (call) => {
     const characterId = await createCharacterFromApi(call.context, call.body);
     const character = await getCharacter(call.context.client, characterId, call.context.userId);
-    return ok(character, 201, characterId);
+    return ok(character && characterReply(character), 201, characterId);
   },
 });
 
@@ -1073,14 +1088,8 @@ route({
   handler: async (call) => {
     const character = await getCharacter(call.context.client, id(call), call.context.userId);
     if (!character) throw notFound('o personagem');
-    const gmView = character.viewer.membership?.role === 'gm';
     return ok({
-      ...character,
-      // O dono e o mestre veem a ficha inteira; outro jogador, sem os números escondidos.
-      sheet:
-        character.viewer.isOwner || gmView
-          ? character.sheet
-          : hideFromOtherPlayers(character.systemId, character.sheet),
+      ...characterReply(character),
       resources: await listCharacterResources(call.context.client, character.id),
     });
   },
@@ -1106,7 +1115,11 @@ route({
       const system = findSystem(character.systemId);
       if (!system) throw invalid('Sistema desconhecido.');
       try {
-        patch.sheet = system.parseSheet(body.ficha);
+        patch.sheet = system.parseSheet(
+          seesAll(character)
+            ? body.ficha
+            : keepHiddenNumbers(character.systemId, character.sheet, body.ficha),
+        );
       } catch {
         throw invalid(
           'A ficha não segue o formato do sistema. Leia o personagem, mude só o que precisa e mande a ficha inteira de volta.',
@@ -1133,6 +1146,63 @@ route({
     await deleteCharacter(call.context.client, character.id);
     return ok(null, 204);
   },
+});
+
+// Vincular personagem já criado a uma campanha (o mesmo caminho do botão "Vincular" do Grupo) ----
+
+const linkStatus = { nao_encontrado: 404, sem_permissao: 403, conflito: 409, validacao: 422 } as const;
+
+const linkReply = (result: LinkResult): ApiReply => {
+  if (!result.ok) {
+    const issues = result.issues?.length ? ` O que falta: ${result.issues.join('; ')}` : '';
+    throw new ApiError(linkStatus[result.code], result.code, `${result.message}${issues}`);
+  }
+  return ok(
+    { id: result.characterId, nome: result.characterName, campanha_id: result.campaignId },
+    200,
+    result.characterId,
+  );
+};
+
+const linkSchema = z.object({
+  campanha_id: uuidSchema,
+  respostas: z
+    .array(
+      z.object({
+        pergunta: z.string().trim().min(1).max(500),
+        resposta: z.string().trim().max(4000),
+      }),
+    )
+    .max(30)
+    .optional(),
+});
+
+route({
+  method: 'POST',
+  path: 'personagens/:id/vincular',
+  scope: 'personagens',
+  audit: { action: 'personagem.vincular', target: 'personagem' },
+  handler: async (call) => {
+    const body = parseWith(linkSchema, call.body);
+    return linkReply(
+      await linkCharacterToCampaign(call.context.client, call.context.userId, {
+        characterId: id(call),
+        campaignId: body.campanha_id,
+        ...(body.respostas
+          ? { answers: body.respostas.map((r) => ({ question: r.pergunta, answer: r.resposta })) }
+          : {}),
+      }),
+    );
+  },
+});
+
+route({
+  method: 'DELETE',
+  path: 'personagens/:id/vincular',
+  scope: 'personagens',
+  audit: { action: 'personagem.desvincular', target: 'personagem' },
+  handler: async (call) =>
+    linkReply(await unlinkCharacter(call.context.client, call.context.userId, id(call))),
 });
 
 // Anotações (individuais, como na tela) ----------------------------------------------------------
@@ -1307,32 +1377,142 @@ route({
   },
 });
 
-// Mesa do mestre: leitura do combate -------------------------------------------------------------
+// Mesa do mestre: combate ------------------------------------------------------------------------
 
 route({
   method: 'GET',
   path: 'sessoes/:id/combate',
   scope: 'ler',
+  handler: async (call) => ok(await readCombat(call.context, id(call))),
+});
+
+route({
+  method: 'POST',
+  path: 'sessoes/:id/combate',
+  scope: 'sessoes',
+  audit: { action: 'combate.preparar', target: 'sessao' },
+  handler: async (call) => ok(await prepareCombat(call.context, id(call), call.body), 201),
+});
+
+route({
+  method: 'PATCH',
+  path: 'sessoes/:id/combate',
+  scope: 'sessoes',
+  audit: { action: 'combate.editar', target: 'sessao' },
+  handler: async (call) => ok(await updateCombat(call.context, id(call), call.body)),
+});
+
+for (const step of ['comecar', 'proximo', 'anterior', 'encerrar'] as const)
+  route({
+    method: 'POST',
+    path: `sessoes/:id/combate/${step}`,
+    scope: 'sessoes',
+    audit: { action: `combate.${step}`, target: 'sessao' },
+    handler: async (call) => ok(await stepCombat(call.context, id(call), step)),
+  });
+
+route({
+  method: 'POST',
+  path: 'sessoes/:id/combate/participantes',
+  scope: 'sessoes',
+  audit: { action: 'combate.participante.criar', target: 'participante' },
   handler: async (call) => {
-    const session = await sessionOf(call.context.client, id(call));
-    return ok({ encontro: await getOpenEncounter(call.context.client, session.id) });
+    const reply = await addParticipant(call.context, id(call), call.body);
+    return ok(reply, 201, reply.id ?? undefined);
   },
 });
 
-// Imagens: ainda não (ver docs/API.md e PENDENCIAS) ----------------------------------------------
+route({
+  method: 'PATCH',
+  path: 'participantes/:id',
+  scope: 'sessoes',
+  audit: { action: 'combate.participante.editar', target: 'participante' },
+  handler: async (call) => ok(await updateParticipant(call.context, id(call), call.body)),
+});
+
+route({
+  method: 'DELETE',
+  path: 'participantes/:id',
+  scope: 'sessoes',
+  audit: { action: 'combate.participante.tirar', target: 'participante' },
+  handler: async (call) => {
+    await removeParticipant(call.context, id(call));
+    return ok(null, 204);
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'participantes/:id/pv',
+  scope: 'sessoes',
+  audit: { action: 'combate.pv', target: 'participante' },
+  handler: async (call) => ok(await changeHp(call.context, id(call), call.body)),
+});
+
+// Transcrição da call da sessão (a tela dos Melhores Momentos) ------------------------------------
+
+route({
+  method: 'GET',
+  path: 'sessoes/:id/transcricao',
+  scope: 'ler',
+  handler: async (call) => {
+    const { client } = call.context;
+    const session = await sessionOf(client, id(call));
+    const campaign = await campaignOf(call, session.campaignId);
+    if (!isGm(campaign))
+      throw new ApiError(
+        403,
+        'sem_permissao',
+        'A transcrição da sessão é do mestre, como na tela dos Melhores Momentos.',
+      );
+    const segments = await listSessionTranscript(client, session.id);
+    if (!segments.length) {
+      const expired = await hasSessionTranscriptExpired(client, session.id);
+      return ok({
+        situacao: expired ? 'apagada' : 'sem_transcricao',
+        mensagem: expired
+          ? 'As falas desta sessão já foram apagadas (24 h após o fim da call).'
+          : 'Esta sessão não tem transcrição: nenhuma call vinculada a ela gravou falas.',
+        ...paginate([], call.query),
+      });
+    }
+    return ok({
+      situacao: 'disponivel',
+      ...paginate(
+        segments.map((segment) => ({
+          id: segment.id,
+          quem: segment.speakerLabel,
+          papel: segment.speakerType === 'master' ? 'mestre' : 'jogador',
+          personagem_id: segment.characterId,
+          texto: segment.text,
+          inicio: segment.startedAt,
+          fim: segment.endedAt,
+        })),
+        call.query,
+      ),
+    });
+  },
+});
+
+// Imagens ----------------------------------------------------------------------------------------
 
 route({
   method: 'POST',
   path: 'imagens',
-  scope: null,
-  handler: () =>
-    Promise.reject(
-      new ApiError(
-        501,
-        'indisponivel',
-        'O envio de imagens pela API ainda não existe: envie a imagem pela tela do Codexveil. Os outros campos funcionam pela API.',
-      ),
-    ),
+  scope: 'imagens',
+  body: 'imagem',
+  audit: { action: 'imagem.enviar', target: 'imagem' },
+  handler: async (call) => {
+    const reply = await uploadImage(call.context, call.body);
+    return ok(reply, 201, (call.body as { id: string }).id);
+  },
+});
+
+route({
+  method: 'GET',
+  path: 'imagens',
+  scope: 'ler',
+  handler: async (call) => ok(await imageUrl(call.context, call.query.get('caminho'))),
 });
 
 export const API_ROUTES: readonly ApiRoute[] = routes;

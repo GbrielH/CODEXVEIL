@@ -3,6 +3,7 @@
 import { d20Expression } from '@codexveil/domain';
 import {
   ABILITIES,
+  DND_TERMS,
   DND5E_RESOURCE_KEYS,
   ABILITY_SCORE_MAX,
   ABILITY_SCORE_MIN,
@@ -154,7 +155,7 @@ function SavingThrows() {
 
   return (
     <Card>
-      <CardHeader title="Testes de resistência" />
+      <CardHeader title="Salvaguardas (testes de resistência)" description={DND_TERMS.save} />
       <ul className="flex flex-col gap-1">
         {ABILITIES.map((ability) => (
           <li key={ability} className="flex items-center gap-3">

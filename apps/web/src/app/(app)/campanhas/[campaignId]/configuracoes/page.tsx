@@ -1,6 +1,7 @@
 import { signedMediaUrls } from '@codexveil/database';
 import { Settings, ShieldAlert, Swords } from 'lucide-react';
 import type { Metadata } from 'next';
+import { CampaignAuraCard } from '@/components/campaigns/aura-card';
 import { CampaignCoverCard } from '@/components/campaigns/cover-card';
 import { Card, CardHeader } from '@/components/ui/card';
 import { ForbiddenState } from '@/components/ui/states';
@@ -14,19 +15,32 @@ import { TurnSettingsForm } from './turn-settings-form';
 
 export const metadata: Metadata = { title: 'Configurações da campanha' };
 
-export default async function CampaignSettingsPage({ params }: PageProps<'/campanhas/[campaignId]/configuracoes'>) {
+export default async function CampaignSettingsPage({
+  params,
+}: PageProps<'/campanhas/[campaignId]/configuracoes'>) {
   const { campaignId } = await params;
   const { campaign, user } = await loadCampaignOrNotFound(campaignId);
 
   if (campaign.role !== 'gm') {
-    return <ForbiddenState description="Somente mestres alteram as configurações desta campanha." />;
+    return (
+      <ForbiddenState description="Somente mestres alteram as configurações desta campanha." />
+    );
   }
 
   const archived = campaign.status === 'archived';
   const supabase = await createSupabaseServerClient();
   const covers = await signedMediaUrls(supabase, [campaign.coverPath]);
-  const packs = campaign.isOwner ? await ownReadyBookPacks(supabase, user.id) : await campaignBookPacks(supabase, campaign);
-  const books = packs.map((pack) => ({ systemId: pack.systemId, bookKey: pack.bookKey, name: pack.name, category: pack.category, edition: pack.edition, entryCounts: pack.entryCounts }));
+  const packs = campaign.isOwner
+    ? await ownReadyBookPacks(supabase, user.id)
+    : await campaignBookPacks(supabase, campaign);
+  const books = packs.map((pack) => ({
+    systemId: pack.systemId,
+    bookKey: pack.bookKey,
+    name: pack.name,
+    category: pack.category,
+    edition: pack.edition,
+    entryCounts: pack.entryCounts,
+  }));
 
   return (
     // Telas largas: regras da mesa à esquerda (formulário longo) e o resto numa coluna ao lado.
@@ -35,7 +49,9 @@ export default async function CampaignSettingsPage({ params }: PageProps<'/campa
         <CardHeader
           icon={<Settings className="h-5 w-5" aria-hidden="true" />}
           title="Dados e regras da mesa"
-          description={archived ? 'Reabra a campanha para editar.' : 'Visíveis para todos os participantes.'}
+          description={
+            archived ? 'Reabra a campanha para editar.' : 'Visíveis para todos os participantes.'
+          }
         />
         <CampaignSettingsForm
           campaignId={campaign.id}
@@ -54,42 +70,58 @@ export default async function CampaignSettingsPage({ params }: PageProps<'/campa
       </Card>
 
       <div className="flex flex-col gap-6">
-      <CampaignCoverCard
-        campaignId={campaign.id}
-        name={campaign.name}
-        systemId={campaign.systemId}
-        coverPath={campaign.coverPath}
-        coverUrl={campaign.coverPath ? (covers[campaign.coverPath] ?? null) : null}
-        disabled={archived}
-      />
-
-      <Card>
-        <CardHeader
-          icon={<Swords className="h-5 w-5" aria-hidden="true" />}
-          title="Turnos"
-          description="Como a mesa do mestre começa os turnos (combate, exploração, investigação ou interação social)."
+        <CampaignCoverCard
+          campaignId={campaign.id}
+          name={campaign.name}
+          systemId={campaign.systemId}
+          coverPath={campaign.coverPath}
+          coverUrl={campaign.coverPath ? (covers[campaign.coverPath] ?? null) : null}
+          disabled={archived}
         />
-        <TurnSettingsForm campaignId={campaign.id} initial={campaign.turnSettings} disabled={archived} />
-      </Card>
-
-      <Card>
-        <CardHeader
-          title="Ações de combate personalizadas"
-          description="Crie ações próprias da sua mesa (nome, tipo, descrição e dado opcional). Elas aparecem para os jogadores na hora do turno."
+        <CampaignAuraCard
+          campaignId={campaign.id}
+          name={campaign.name}
+          systemId={campaign.systemId}
+          aura={campaign.aura}
+          coverUrl={campaign.coverPath ? (covers[campaign.coverPath] ?? null) : null}
+          disabled={archived}
         />
-        <CustomActionsForm campaignId={campaign.id} initial={campaign.customActions} disabled={archived} />
-      </Card>
 
-      {campaign.isOwner ? (
-        <Card className="border-ember-400/30">
+        <Card>
           <CardHeader
-            icon={<ShieldAlert className="h-5 w-5" aria-hidden="true" />}
-            title="Zona de perigo"
-            description="Disponível apenas para o mestre responsável."
+            icon={<Swords className="h-5 w-5" aria-hidden="true" />}
+            title="Turnos"
+            description="Como a mesa do mestre começa os turnos (combate, exploração, investigação ou interação social)."
           />
-          <DangerZone campaignId={campaign.id} campaignName={campaign.name} archived={archived} />
+          <TurnSettingsForm
+            campaignId={campaign.id}
+            initial={campaign.turnSettings}
+            disabled={archived}
+          />
         </Card>
-      ) : null}
+
+        <Card>
+          <CardHeader
+            title="Ações de combate personalizadas"
+            description="Crie ações próprias da sua mesa (nome, tipo, descrição e dado opcional). Elas aparecem para os jogadores na hora do turno."
+          />
+          <CustomActionsForm
+            campaignId={campaign.id}
+            initial={campaign.customActions}
+            disabled={archived}
+          />
+        </Card>
+
+        {campaign.isOwner ? (
+          <Card className="border-ember-400/30">
+            <CardHeader
+              icon={<ShieldAlert className="h-5 w-5" aria-hidden="true" />}
+              title="Zona de perigo"
+              description="Disponível apenas para o mestre responsável."
+            />
+            <DangerZone campaignId={campaign.id} campaignName={campaign.name} archived={archived} />
+          </Card>
+        ) : null}
       </div>
     </div>
   );

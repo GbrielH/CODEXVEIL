@@ -4,8 +4,16 @@ import {
   buildCpBook,
   catalogMatches,
   chromePurchaseCheck,
+  CP_MARKET_ALIASES,
+  chromeConfirmCopy,
   createDefaultCyberpunkSheet,
+  isSideMissing,
+  pieceSideLabel,
+  purchaseDetail,
   removalNote,
+  removeCyberware,
+  setCyberwareSide,
+  suggestedDetail,
 } from './index';
 
 const chrome = (key: string, name: string, data: Record<string, unknown>) => ({
@@ -37,6 +45,16 @@ const book = buildCpBook([
     install: 'loja',
   }),
   chrome('cyberbraco', 'Cyberbraço', { group: 'cyberlimbs', gives: 4, install: 'hospital' }),
+  chrome('cyberperna', 'Cyberperna', { group: 'cyberlimbs', gives: 3, install: 'hospital' }),
+  chrome('medscanner', 'Medscanner', { group: 'cyberlimbs', base: 'cyberbraco', uses: 2 }),
+  chrome('cobertura-de-plastico', 'Cobertura de Plástico', {
+    group: 'cyberlimbs',
+    base: 'limb',
+    uses: 0,
+  }),
+  chrome('wolvers', 'Wolvers', { group: 'cyberlimbs', flesh: true }),
+  chrome('estripadores', 'Estripadores', { group: 'cyberlimbs', flesh: true }),
+  chrome('lamina-embutida', 'Lâmina Embutida', { group: 'cyberlimbs', flesh: true }),
 ]);
 const base = () => ({ ...createDefaultCyberpunkSheet(), money: 99999 });
 const buy = (sheet: ReturnType<typeof base>, key: string, detail?: string) =>
@@ -141,5 +159,129 @@ describe('loja de cromo', () => {
     expect(catalogMatches(item('Frame Linear', 'Cyberware: Borgware'), 'borgware')).toBe(true);
     expect(catalogMatches(item('Agente', 'Equipamento'), 'celular')).toBe(true);
     expect(catalogMatches(item('Agente', 'Equipamento'), 'sandevistan')).toBe(false);
+  });
+
+  describe('lado das opções de braço, perna e olho', () => {
+    const at = (sheet: ReturnType<typeof base>, key: string, detail?: string) =>
+      chromePurchaseCheck(sheet, book, { key, ...(detail ? { detail } : {}) })!;
+    const arms = () => buy(base(), 'cyberbraco', 'par');
+
+    it('a compra pede o lado de cada opção', () => {
+      const labels = (key: string) =>
+        purchaseDetail(book, { kind: 'cp_cyberware', key })?.options.map((item) => item.label);
+      expect(labels('medscanner')).toEqual([
+        'Braço direito',
+        'Braço esquerdo',
+        'Par (os dois lados, preço dobrado)',
+      ]);
+      expect(labels('lamina-embutida')?.[0]).toBe('Perna direita');
+      expect(labels('dartgun')?.[1]).toBe('Olho esquerdo');
+      expect(labels('cobertura-de-plastico')).toEqual([
+        'Braço direito',
+        'Braço esquerdo',
+        'Perna direita',
+        'Perna esquerda',
+      ]);
+      // Peça em par já vai nos dois; peça sem lado não pergunta.
+      expect(labels('antiofuscante')).toBeUndefined();
+      expect(labels('sandevistan')).toBeUndefined();
+    });
+    it('instala no membro do lado escolhido e guarda o lado', () => {
+      const sheet = buy(arms(), 'medscanner', 'esquerdo');
+      const piece = sheet.cyberware.at(-1)!;
+      expect(sheet.cyberware.find((item) => item.id === piece.host)?.side).toBe('esquerdo');
+      expect(piece.side).toBe('esquerdo');
+      expect(pieceSideLabel(sheet, piece)).toBe('braço esquerdo');
+    });
+    it('repetir no mesmo lado exige confirmação; no outro lado só avisa', () => {
+      const sheet = buy(arms(), 'medscanner', 'esquerdo');
+      const again = at(sheet, 'medscanner', 'esquerdo');
+      expect(again.blocked).toBeNull();
+      expect(again.duplicate).toMatch(/já tem Medscanner no braço esquerdo/);
+      expect(chromeConfirmCopy('Medscanner', again).confirmLabel).toBe('Instalar outra igual');
+      const other = at(sheet, 'medscanner', 'direito');
+      expect(other.duplicate).toBeNull();
+      expect(other.lines[0]).toBe(
+        'Você já tem Medscanner (braço esquerdo); esta vai em outro lugar: braço direito.',
+      );
+      // Cheio daquele lado (4 espaços, 2 por peça): não cabe a terceira.
+      const full = buy(sheet, 'medscanner', 'esquerdo');
+      expect(at(full, 'medscanner', 'esquerdo').blocked).toMatch(/Cyberbraço \(esquerdo\)/);
+      expect(suggestedDetail(sheet, book, { kind: 'cp_cyberware', key: 'medscanner' })).toBe(
+        'direito',
+      );
+    });
+    it('sem o membro daquele lado, diz o que falta', () => {
+      const sheet = buy(base(), 'cyberbraco', 'direito');
+      const check = at(sheet, 'medscanner', 'esquerdo');
+      expect(check.blocked).toMatch(/não tem um no braço esquerdo/);
+      expect(check.needs?.key).toBe('cyberbraco');
+      expect(at(sheet, 'cobertura-de-plastico', 'cyberperna:direito').blocked).toMatch(
+        /na perna direita/,
+      );
+      const covered = buy(sheet, 'cobertura-de-plastico', 'cyberbraco:direito');
+      expect(pieceSideLabel(covered, covered.cyberware.at(-1)!)).toBe('braço direito');
+      expect(at(covered, 'cobertura-de-plastico', 'cyberbraco:direito').duplicate).toMatch(
+        /no braço direito/,
+      );
+    });
+    it('no braço de carne cabe uma garra por lado; no cyberbraço ela gasta espaço', () => {
+      const claws = buy(base(), 'wolvers', 'direito');
+      expect(claws.cyberware[0]).toMatchObject({ host: '', side: 'direito' });
+      expect(at(claws, 'wolvers', 'direito').blocked).toMatch(/no braço direito/);
+      expect(at(claws, 'estripadores', 'direito').blocked).toMatch(/já tem Wolvers/);
+      expect(at(claws, 'wolvers', 'esquerdo').blocked).toBeNull();
+      // A perna é outro membro.
+      expect(at(claws, 'lamina-embutida', 'direito').blocked).toBeNull();
+      const metal = buy(arms(), 'wolvers', 'direito');
+      expect(metal.cyberware.at(-1)!.host).not.toBe('');
+      expect(at(metal, 'estripadores', 'direito').blocked).toBeNull();
+    });
+    it('os dois lados saem do par, e par repetido não passa', () => {
+      const pair = buy(arms(), 'medscanner', 'par');
+      expect(pair.cyberware.slice(-2).map((item) => item.side)).toEqual(['direito', 'esquerdo']);
+      expect(new Set(pair.cyberware.slice(-2).map((item) => item.host)).size).toBe(2);
+      const eyes = buy(buy(base(), 'cyberolho', 'par'), 'antiofuscante');
+      expect(eyes.cyberware.slice(-2).map((item) => item.side)).toEqual(['direito', 'esquerdo']);
+      expect(at(eyes, 'antiofuscante').blocked).toMatch(/nos dois lados/);
+    });
+    it('peça antiga sem lado: herda do membro ou pede para anotar', () => {
+      const old = buy(arms(), 'medscanner', 'direito');
+      const bare = {
+        ...old,
+        cyberware: old.cyberware.map((item) =>
+          item.key === 'medscanner' ? { ...item, side: '' as const } : item,
+        ),
+      };
+      expect(pieceSideLabel(bare, bare.cyberware.at(-1)!)).toBe('braço direito');
+      const claws = buy(base(), 'wolvers', 'direito');
+      const loose = { ...claws, cyberware: [{ ...claws.cyberware[0]!, side: '' as const }] };
+      expect(isSideMissing(loose, loose.cyberware[0]!)).toBe(true);
+      expect(at(loose, 'wolvers', 'esquerdo').lines.join(' ')).toMatch(/Anote o lado/);
+      const noted = setCyberwareSide(loose, loose.cyberware[0]!.id, 'esquerdo');
+      expect(isSideMissing(noted, noted.cyberware[0]!)).toBe(false);
+      expect(removeCyberware(noted, noted.cyberware[0]!.id).cyberware).toEqual([]);
+    });
+  });
+
+  describe('apelidos do mercado', () => {
+    const named = (name: string, groupLabel = '') => ({ name, groupLabel, text: '', facts: '' });
+    it('leva do apelido ao item, também no plural e enquanto digita', () => {
+      const sandevistan = named('Sandevistan', 'Cyberware: Neuralware');
+      for (const query of ['acelerador', 'Aceleradores', 'aceler', 'reflexos', 'speedware'])
+        expect(catalogMatches(sandevistan, query)).toBe(true);
+      expect(catalogMatches(named('Kerenzikov'), 'acelerador')).toBe(true);
+      expect(catalogMatches(named('Wolvers'), 'garras')).toBe(true);
+      expect(catalogMatches(named('Espingarda', 'Armas'), 'escopeta')).toBe(true);
+      expect(catalogMatches(named('Luz Baixa/Infravermelho/UV'), 'visão noturna')).toBe(true);
+      expect(catalogMatches(named('Espingarda', 'Armas'), 'acelerador')).toBe(false);
+    });
+    it('os apelidos estão escritos como a busca lê (minúsculo, sem acento, singular)', () => {
+      for (const group of Object.values(CP_MARKET_ALIASES))
+        for (const [alias, targets] of Object.entries(group)) {
+          for (const text of [alias, ...targets]) expect(text).toMatch(/^[a-z0-9' -]+$/);
+          expect(targets.length).toBeGreaterThan(0);
+        }
+    });
   });
 });

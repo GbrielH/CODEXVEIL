@@ -1,20 +1,31 @@
 # Próximos passos
 
+## 2026-12-21 — Sessão, Call, API completa, visual e outros sistemas
+
+1. [x] Partes 1 a 7 do prompt e o conserto do "Vincular" (site, app e API). Resumo em `PROGRESS.md`.
+2. [ ] Gabriel: confirmar que a chave de um jogador não deve ver a Humanidade do próprio personagem.
+3. [ ] Gabriel: na próxima mesa, conferir na tela o botão direito no Quadro, a borracha e a tela cheia
+       do mapa, o crítico com várias abas e os efeitos de voz com alguém ouvindo.
+4. [ ] Gabriel: na campanha Terras de Santa Cruz, vincular o Tomás Badalo em Grupo → "Adicionar
+       personagem existente" (não mexi em dados reais).
+5. [ ] Próximas: Humanidade fora da ficha do jogador no banco; ícone nativo novo no próximo APK;
+       dependências indiretas do Expo; introdução por etapa no assistente do D&D.
+
 ## 2026-12-20 (noite) — API do Muse e teste completo
 
 1. [x] API do Muse: chaves com assistente e revogação, rotas `/api/v1`, gancho no banco, testes de
        unidade, PGlite, ao vivo do banco (36/36) e pela HTTP (6/6). Guia em `API.md`.
 2. [x] Teste completo da tarde: Partes 1, 2 e 7 (menos a visão na tela com segunda conta) e itens 23,
        29, 30, 35.
-3. [ ] Responsável: decidir se a chave de um **jogador** deve ver a Humanidade do próprio personagem
-       (hoje vê, pelo item 14; a tela não mostra).
+3. [x] (Escondida em 2026-12-21; falta confirmar.) Decidir se a chave de um **jogador** deve ver a Humanidade do próprio personagem
+       (via, pelo item 14; a tela não mostra).
 4. [ ] Responsável: abrir Perfil → Conectar o Muse no site, gerar uma chave de teste, rodar "Testar
        conexão" e revogar; no app, o cartão do Perfil abre a página.
 5. [ ] Responsável: conferir com uma segunda conta, na tela, o item 46 (névoa e tokens, rolagem
        secreta, mural, painel de sanidade invisível ao jogador).
-6. [ ] Atualizar o Next.js: o `next dev` 16.4.1 avisa de uma vulnerabilidade conhecida. Rodada própria,
+6. [x] (Feito em 2026-12-21: 16.4.6.) Atualizar o Next.js: o `next dev` 16.4.1 avisa de uma vulnerabilidade conhecida. Rodada própria,
        com check, build e conferência do site.
-7. [ ] Próximas: envio de imagens pela API (Edge Function ou política do Storage), combate com escrita
+7. [x] (Feito em 2026-12-21.) Próximas: envio de imagens pela API (Edge Function ou política do Storage), combate com escrita
        pela API, e os itens 19–22, 24–27, 31–34 da rodada da tarde.
 
 ## 2026-12-20 — Rodada de jogabilidade

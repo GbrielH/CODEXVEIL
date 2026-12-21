@@ -1,4 +1,4 @@
-import { RnnoiseWorkletNode, loadRnnoise } from '@sapphi-red/web-noise-suppressor';
+import type { RnnoiseWorkletNode } from '@sapphi-red/web-noise-suppressor';
 import type { AudioProcessorOptions, Track, TrackProcessor } from 'livekit-client';
 
 /** Arquivos do RNNoise servidos pelo próprio site (copiados de @sapphi-red/web-noise-suppressor, MIT). */
@@ -9,6 +9,16 @@ const ASSETS = {
 };
 
 let wasmCache: Promise<ArrayBuffer> | null = null;
+
+/** Nó do RNNoise pronto para encaixar numa cadeia de áudio (o contexto precisa estar em 48 kHz). */
+export async function createRnnoiseNode(context: AudioContext): Promise<RnnoiseWorkletNode> {
+  // Só no navegador: o pacote usa AudioWorkletNode já ao carregar.
+  const { RnnoiseWorkletNode, loadRnnoise } = await import('@sapphi-red/web-noise-suppressor');
+  await context.audioWorklet.addModule(ASSETS.worklet);
+  wasmCache ??= loadRnnoise({ url: ASSETS.wasm, simdUrl: ASSETS.simd });
+  const wasmBinary = await wasmCache;
+  return new RnnoiseWorkletNode(context, { maxChannels: 1, wasmBinary });
+}
 
 /**
  * Redução de ruído forte no microfone com o RNNoise (rede neural pequena, roda no navegador, sem
@@ -25,11 +35,8 @@ export class RnnoiseProcessor implements TrackProcessor<Track.Kind.Audio, AudioP
 
   async init({ track }: AudioProcessorOptions): Promise<void> {
     const context = new AudioContext({ sampleRate: 48000 });
-    await context.audioWorklet.addModule(ASSETS.worklet);
-    wasmCache ??= loadRnnoise({ url: ASSETS.wasm, simdUrl: ASSETS.simd });
-    const wasmBinary = await wasmCache;
+    const node = await createRnnoiseNode(context);
     const source = context.createMediaStreamSource(new MediaStream([track]));
-    const node = new RnnoiseWorkletNode(context, { maxChannels: 1, wasmBinary });
     const destination = context.createMediaStreamDestination();
     source.connect(node).connect(destination);
     // Navegadores suspendem o áudio sem gesto do usuário; a chamada começou com um clique.

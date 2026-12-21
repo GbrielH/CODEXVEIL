@@ -15,6 +15,7 @@ import {
 } from '@codexveil/database';
 import { CharacterName } from '@/components/sheet/rename-character';
 import { Dnd5ePendingUpdates } from './pending-updates';
+import { sheetTabs, type SheetTab } from '@codexveil/rpg-systems';
 import { applyTrackOperation, type TrackOperation } from '@codexveil/domain';
 import {
   computeDnd5eDerived,
@@ -49,7 +50,8 @@ import { PlaySection } from './play-section';
 import { StorySection } from './story-section';
 import { TurnPlay } from './turn-play';
 
-type Tab = 'jogo' | 'atributos' | 'inventario' | 'habilidades' | 'personagem' | 'evolucao';
+/** Mesmas abas do site, na campanha e na ficha pessoal. */
+type Tab = SheetTab<'dnd5e'>;
 
 const statusLabels: Record<AutosaveStatus, string> = {
   saved: 'Salvo',
@@ -259,8 +261,6 @@ export function SheetScreen(props: SheetScreenProps) {
 
   const summary = dnd5eSystem.summarize(sheet);
 
-  const inCampaign = Boolean(character.campaign);
-
   return (
     <SheetContext.Provider value={context}>
       {/* Rolagens da ficha são testes do jogador: ficam no aparelho e não vão para o mural. */}
@@ -389,22 +389,14 @@ export function SheetScreen(props: SheetScreenProps) {
             accessibilityLabel="Seções da ficha"
             value={tab}
             onChange={setTab}
-            options={[
-              { value: 'jogo', label: 'Jogo' },
-              { value: 'atributos', label: 'Atributos' },
-              { value: 'inventario', label: 'Inventário' },
-              // Na campanha, as habilidades ficam divididas entre Jogo (usáveis) e Atributos (passivas).
-              ...(inCampaign ? [] : [{ value: 'habilidades' as const, label: 'Habilidades' }]),
-              { value: 'personagem', label: 'Personagem' },
-              { value: 'evolucao', label: 'Evolução' },
-            ]}
+            options={sheetTabs('dnd5e')}
           />
           {tab === 'jogo' ? <PlaySection /> : null}
-          {tab === 'jogo' && inCampaign ? <FeaturesSection show="usable" /> : null}
+          {tab === 'jogo' ? <FeaturesSection show="usable" /> : null}
           {tab === 'atributos' ? <AttributesSection /> : null}
-          {tab === 'atributos' && inCampaign ? <FeaturesSection show="passive" /> : null}
+          {tab === 'atributos' ? <FeaturesSection show="passive" /> : null}
           {tab === 'inventario' ? <InventorySection /> : null}
-          {tab === 'habilidades' && !inCampaign ? <FeaturesSection /> : null}
+          {tab === 'habilidades' ? <FeaturesSection /> : null}
           {tab === 'personagem' && props.canEditSheet ? (
             <CharacterName
               characterId={character.id}

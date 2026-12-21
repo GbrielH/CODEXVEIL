@@ -2,6 +2,7 @@ import {
   ABILITIES,
   ABILITY_SCORE_MAX,
   ABILITY_SCORE_MIN,
+  DND_TERMS,
   SKILLS,
   abilityLabels,
   formatModifier,
@@ -132,7 +133,11 @@ export function AttributesSection() {
       </View>
 
       <Card>
-        <AppText variant="heading">Testes de resistência</AppText>
+        <AppText variant="heading">Salvaguardas (testes de resistência)</AppText>
+        <AppText variant="small">
+          {DND_TERMS.save} Toque no número para rolar.
+          {canEditSheet ? ' Toque no nome para marcar a proficiência.' : ''}
+        </AppText>
         {ABILITIES.map((ability) => {
           const proficient = sheet.savingThrows[ability].proficient;
           const total = derived.savingThrows[ability] - penalty;

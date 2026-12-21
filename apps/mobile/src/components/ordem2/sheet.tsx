@@ -50,13 +50,16 @@ import { Button } from '@/components/ui/button';
 import { Chip, ChipRow } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
+import { sheetTabs, type SheetTab } from '@codexveil/rpg-systems';
+import { Ordem2Example } from './example';
 import { Segmented } from '@/components/ui/segmented';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
 import { colors, spacing } from '@/lib/theme';
 
-type Tab = 'jogo' | 'ficha' | 'itens' | 'relacoes';
+/** Mesmas abas do site. */
+type Tab = SheetTab<'ordem2'>;
 const DICE: Ordem2Die[] = [4, 6, 8, 10, 12];
 
 interface Props {
@@ -335,12 +338,7 @@ function Body({
         value={tab}
         onChange={setTab}
         accessibilityLabel="Seções da ficha"
-        options={[
-          { value: 'jogo', label: 'Jogo' },
-          { value: 'ficha', label: 'Ficha' },
-          { value: 'itens', label: 'Habilidades e itens' },
-          { value: 'relacoes', label: 'Relações' },
-        ]}
+        options={sheetTabs('ordem2')}
       />
 
       {tab === 'jogo' ? (
@@ -600,6 +598,7 @@ function Body({
         </>
       ) : null}
 
+      {tab === 'ficha' ? <Ordem2Example /> : null}
       {tab === 'ficha' ? (
         <Card>
           <AppText variant="small">Perfil</AppText>
@@ -714,7 +713,7 @@ function Body({
         </Card>
       ) : null}
 
-      {tab === 'itens' ? (
+      {tab === 'equipamento' ? (
         <Card>
           <AppText variant="heading">Habilidades</AppText>
           {sheet.abilities.map((ability, index) => (
@@ -877,7 +876,7 @@ function Body({
         </Card>
       ) : null}
 
-      {tab === 'relacoes' ? (
+      {tab === 'historia' ? (
         <Card>
           {sheet.relations.map((relation, index) => (
             <View key={index} style={{ gap: spacing[1], opacity: relation.invoked ? 0.6 : 1 }}>
@@ -934,6 +933,31 @@ function Body({
               })
             }
           />
+        </Card>
+      ) : null}
+      {tab === 'historia' ? (
+        <Card>
+          <AppText variant="heading">História</AppText>
+          {(
+            [
+              ['appearance', 'Aparência', 4000],
+              ['history', 'Histórico', 12000],
+              ['notes', 'Anotações', 12000],
+            ] as const
+          ).map(([field, label, maxLength]) => (
+            <Field
+              key={field}
+              label={label}
+              multiline
+              editable={canEditSheet}
+              maxLength={maxLength}
+              value={sheet.identity[field]}
+              onChangeText={(value) =>
+                setSheet({ ...sheet, identity: { ...sheet.identity, [field]: value } })
+              }
+              onBlur={() => void save(sheet)}
+            />
+          ))}
         </Card>
       ) : null}
       {extras}

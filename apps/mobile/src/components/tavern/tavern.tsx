@@ -13,18 +13,30 @@ import {
   type TavernChannel,
   type TavernMessage,
 } from '@codexveil/database';
-import { Beer, ImagePlus, PanelLeft, ScrollText, Send, UserRound, X } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  Beer,
+  ChevronRight,
+  ImagePlus,
+  Send,
+  Sparkles,
+  Trash2,
+  UserRound,
+  X,
+} from 'lucide-react-native';
 import Storage from 'expo-sqlite/kv-store';
-import { useSegments } from 'expo-router';
+import { useRouter, useSegments } from 'expo-router';
 import { pickImage } from '@/lib/images';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   TextInput,
   View,
@@ -41,6 +53,17 @@ interface ChannelOption {
   label: string;
   channel: TavernChannel;
   ownerId?: string;
+  /** Capa da campanha (endereço assinado), quando há. */
+  cover?: string | null;
+}
+
+const newImageName = () => `${Date.now()}-${Math.random().toString(36).slice(2)}.webp`;
+
+/** Última mensagem em uma linha, para a lista de conversas. */
+function previewOf(message: TavernMessage | undefined, userId: string): string | undefined {
+  if (!message) return undefined;
+  const who = message.fromTomo ? 'Tomo' : message.senderId === userId ? 'Você' : message.senderName;
+  return `${who}: ${message.body.trim() || 'enviou uma imagem'}`;
 }
 
 const time = (value: string) =>
@@ -219,13 +242,18 @@ function TavernModal({
   const [messages, setMessages] = useState<TavernMessage[]>([]);
   const [draft, setDraft] = useState(initialDraft);
   const [busy, setBusy] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const router = useRouter();
+  const [previews, setPreviews] = useState<Record<string, string | undefined>>({});
   const listRef = useRef<FlatList<TavernMessage>>(null);
 
   useEffect(() => {
     const client = getSupabase();
     Promise.all([listMyCampaigns(client, userId), listFriends(client, userId)])
-      .then(([campaigns, friends]) => {
+      .then(async ([campaigns, friends]) => {
+        const covers = await signedMediaUrls(
+          client,
+          campaigns.map((campaign) => campaign.coverPath),
+        ).catch((): Record<string, string> => ({}));
         const options: ChannelOption[] = [
           ...campaigns
             .filter((campaign) => campaign.status === 'active')
@@ -234,6 +262,7 @@ function TavernModal({
               label: campaign.name,
               channel: { kind: 'campaign', campaignId: campaign.id },
               ownerId: campaign.ownerId,
+              cover: campaign.coverPath ? (covers[campaign.coverPath] ?? null) : null,
             })),
           ...friends
             .filter((friend) => friend.status === 'accepted')
@@ -244,11 +273,27 @@ function TavernModal({
             })),
         ];
         setChannels(options);
-        setCurrent((existing) => existing || options[0]?.id || '');
+        // A lista mostra a última mensagem de cada conversa.
+        for (const option of options)
+          void listTavernMessages(client, userId, option.channel, 1)
+            .then((list) =>
+              setPreviews((all) => ({ ...all, [option.id]: previewOf(list.at(-1), userId) })),
+            )
+            .catch(() => undefined);
       })
       .catch(() => setChannels([]));
   }, [userId]);
 
+  /** Abre uma conversa (ou volta para a lista, com ''). O rascunho vindo de fora é mantido. */
+  const openChannel = (id: string) => {
+    if (current) {
+      setDraft('');
+      setImage(null);
+    }
+    setMembers([]);
+    setMessages([]);
+    setCurrent(id);
+  };
   const selected = channels?.find((option) => option.id === current) ?? null;
   // "@" no fim do texto sugere o Tomo e as pessoas do grupo (no chat de amigo, o amigo).
   const [members, setMembers] = useState<string[]>([]);
@@ -290,6 +335,7 @@ function TavernModal({
     try {
       const list = await listTavernMessages(getSupabase(), userId, selected.channel);
       setMessages(list);
+      setPreviews((all) => ({ ...all, [selected.id]: previewOf(list.at(-1), userId) }));
       onRead(
         selected.id,
         list.reduce<string | undefined>(
@@ -303,6 +349,12 @@ function TavernModal({
       toast({ tone: 'danger', title: failureMessage(error) });
     }
   }, [selected, userId, toast, onRead]);
+
+  // A busca começa já, sem esperar o tempo real conectar.
+  useEffect(() => {
+    const timer = setTimeout(() => void load(), 0);
+    return () => clearTimeout(timer);
+  }, [load]);
 
   useEffect(() => {
     if (!selected) return;
@@ -333,6 +385,19 @@ function TavernModal({
   const [image, setImage] = useState<{ bytes: ArrayBuffer; uri: string } | null>(null);
   const [tomoThinking, setTomoThinking] = useState(false);
 
+  const confirmDelete = (id: string) =>
+    Alert.alert('Apagar esta mensagem?', 'Ela some para todos desta conversa.', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Apagar',
+        style: 'destructive',
+        onPress: () =>
+          void deleteTavernMessage(getSupabase(), id)
+            .then(load)
+            .catch((error: unknown) => toast({ tone: 'danger', title: failureMessage(error) })),
+      },
+    ]);
+
   const attach = async () => {
     const picked = await pickImage('scene');
     if (!picked) return;
@@ -348,11 +413,7 @@ function TavernModal({
       const client = getSupabase();
       let imagePath: string | null = null;
       if (image) {
-        imagePath = tavernImagePath(
-          selected.channel,
-          userId,
-          `${Date.now()}-${Math.random().toString(36).slice(2)}.webp`,
-        );
+        imagePath = tavernImagePath(selected.channel, userId, newImageName());
         const { error } = await client.storage
           .from(CAMPAIGN_MEDIA_BUCKET)
           .upload(imagePath, image.bytes, { contentType: 'image/webp', upsert: false });
@@ -388,91 +449,71 @@ function TavernModal({
     }
   };
 
+  const goTo = (href: TavernExit) => {
+    onClose();
+    router.push(href);
+  };
+
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible
+      animationType="slide"
+      // Voltar do Android: da conversa para a lista; da lista, fecha.
+      onRequestClose={() => (current ? openChannel('') : onClose())}
+    >
       <KeyboardAvoidingView
         style={{ flex: 1, backgroundColor: colors.canvas }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={[styles.header, { paddingTop: insets.top + spacing[2] }]}>
-          <Beer size={18} color={colors.fgAccent} />
+          {selected ? (
+            <Pressable
+              onPress={() => openChannel('')}
+              accessibilityRole="button"
+              accessibilityLabel="Voltar para a lista de conversas"
+              hitSlop={12}
+              style={styles.headerButton}
+            >
+              <ArrowLeft size={22} color={colors.fg} />
+            </Pressable>
+          ) : (
+            <Beer size={20} color={colors.fgAccent} />
+          )}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <AppText style={{ fontFamily: fonts.display, fontSize: 18, color: colors.fg }}>
-              Taverna
+            <AppText
+              numberOfLines={1}
+              style={{ fontFamily: fonts.display, fontSize: 18, color: colors.fg }}
+            >
+              {selected ? selected.label : 'Taverna'}
             </AppText>
-            {/* Conversa aberta (o menu lateral pode estar fechado). */}
             <AppText variant="small" numberOfLines={1}>
-              {channels?.find((option) => option.id === current)?.label ?? 'somem em 24 h'}
+              {!selected
+                ? 'Com quem você quer falar?'
+                : selected.channel.kind === 'direct'
+                  ? 'Só vocês dois leem. Some em 24 horas.'
+                  : 'Toda a mesa lê. Some em 24 horas.'}
             </AppText>
           </View>
-          <Pressable
-            onPress={() => setSidebarOpen((open) => !open)}
-            accessibilityRole="button"
-            accessibilityLabel={sidebarOpen ? 'Esconder as conversas' : 'Mostrar as conversas'}
-            hitSlop={12}
-          >
-            <PanelLeft size={20} color={colors.fgMuted} />
-          </Pressable>
           <Pressable
             onPress={onClose}
             accessibilityRole="button"
             accessibilityLabel="Fechar a Taverna"
             hitSlop={12}
+            style={styles.headerButton}
           >
             <X size={22} color={colors.fgMuted} />
           </Pressable>
         </View>
-        {/* Menu lateral com as conversas (campanhas e amigos), recolhível no botão do topo. */}
-        <View style={{ flex: 1, flexDirection: 'row' }}>
-          {sidebarOpen ? (
-            <FlatList
-              data={channels ?? []}
-              keyExtractor={(option) => option.id}
-              style={styles.sidebar}
-              contentContainerStyle={{ gap: 4, padding: spacing[2] }}
-              ListHeaderComponent={
-                <AppText variant="eyebrow" style={{ paddingHorizontal: 6, paddingBottom: 4 }}>
-                  Conversas
-                </AppText>
-              }
-              renderItem={({ item }) => {
-                const active = item.id === current;
-                const count = item.id !== current ? (unread[item.id] ?? 0) : 0;
-                return (
-                  <Pressable
-                    onPress={() => {
-                      setCurrent(item.id);
-                      setSidebarOpen(false);
-                    }}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: active }}
-                    style={[styles.channel, active && styles.channelActive]}
-                  >
-                    {item.channel.kind === 'campaign' ? (
-                      <ScrollText size={14} color={active ? colors.fgAccent : colors.fgMuted} />
-                    ) : (
-                      <UserRound size={14} color={active ? colors.fgAccent : colors.fgMuted} />
-                    )}
-                    <AppText
-                      numberOfLines={2}
-                      style={{
-                        flex: 1,
-                        fontSize: 13,
-                        color: active ? colors.fg : colors.fgSecondary,
-                      }}
-                    >
-                      {item.label}
-                    </AppText>
-                    {count ? (
-                      <View style={styles.channelBadge}>
-                        <AppText style={styles.badgeText}>{count > 99 ? '99+' : count}</AppText>
-                      </View>
-                    ) : null}
-                  </Pressable>
-                );
-              }}
-            />
-          ) : null}
+        {!selected ? (
+          <TavernHome
+            channels={channels}
+            unread={unread}
+            previews={previews}
+            bottom={insets.bottom}
+            onOpen={openChannel}
+            goTo={goTo}
+          />
+        ) : (
           <View style={{ flex: 1, minWidth: 0 }}>
             <FlatList
               ref={listRef}
@@ -482,27 +523,19 @@ function TavernModal({
               contentContainerStyle={{ padding: spacing[3], gap: spacing[2] }}
               ListEmptyComponent={
                 <AppText variant="small">
-                  {channels === null
-                    ? 'Abrindo a Taverna…'
-                    : channels.length === 0
-                      ? 'Entre numa campanha ou adicione amigos para conversar aqui.'
-                      : 'Ninguém falou nada nas últimas 24 horas. Puxe uma cadeira!'}
+                  Ninguém falou nada nas últimas 24 horas. Escreva a primeira mensagem na caixa aqui
+                  embaixo.
                 </AppText>
               }
               renderItem={({ item }) => {
                 const mine = item.senderId === userId && !item.fromTomo;
                 return (
                   <Pressable
-                    onLongPress={
-                      mine
-                        ? () => void deleteTavernMessage(getSupabase(), item.id).then(load)
-                        : undefined
-                    }
+                    onLongPress={mine ? () => confirmDelete(item.id) : undefined}
                     style={[
                       styles.bubble,
                       item.fromTomo ? styles.tomo : mine ? styles.mine : styles.theirs,
                     ]}
-                    accessibilityHint={mine ? 'Segure para apagar' : undefined}
                   >
                     {item.fromTomo ? (
                       <AppText style={{ color: colors.fgAccent, fontSize: 12 }}>
@@ -526,16 +559,27 @@ function TavernModal({
                         {item.body}
                       </AppText>
                     ) : null}
-                    <AppText
-                      style={{
-                        fontSize: 10,
-                        opacity: 0.7,
-                        alignSelf: 'flex-end',
-                        color: mine ? palette.parchment[50] : colors.fgMuted,
-                      }}
-                    >
-                      {time(item.createdAt)}
-                    </AppText>
+                    <View style={styles.bubbleFoot}>
+                      <AppText
+                        style={{
+                          fontSize: 11,
+                          opacity: 0.8,
+                          color: mine ? palette.parchment[50] : colors.fgMuted,
+                        }}
+                      >
+                        {time(item.createdAt)}
+                      </AppText>
+                      {mine ? (
+                        <Pressable
+                          onPress={() => confirmDelete(item.id)}
+                          accessibilityRole="button"
+                          accessibilityLabel="Apagar mensagem"
+                          hitSlop={10}
+                        >
+                          <Trash2 size={13} color={palette.parchment[50]} />
+                        </Pressable>
+                      ) : null}
+                    </View>
                   </Pressable>
                 );
               }}
@@ -575,7 +619,24 @@ function TavernModal({
               <AppText variant="small" style={{ paddingHorizontal: spacing[3] }}>
                 O Tomo está consultando o grimório…
               </AppText>
-            ) : null}
+            ) : /@tomo\b/i.test(draft) ? (
+              <AppText variant="small" style={{ paddingHorizontal: spacing[3] }}>
+                Escreva sua pergunta depois de @tomo. Ele responde aqui, para todos desta conversa.
+              </AppText>
+            ) : (
+              <Pressable
+                onPress={() => setDraft((text) => `@tomo ${text}`)}
+                accessibilityRole="button"
+                accessibilityLabel="Chamar o Tomo nesta conversa"
+                hitSlop={6}
+                style={styles.callTomo}
+              >
+                <Sparkles size={14} color={colors.fgAccent} />
+                <AppText style={{ color: colors.fgAccent, fontSize: 13 }}>
+                  Chamar o Tomo nesta conversa
+                </AppText>
+              </Pressable>
+            )}
             {image ? (
               <View
                 style={{
@@ -604,7 +665,6 @@ function TavernModal({
                 accessibilityRole="button"
                 accessibilityLabel="Anexar imagem"
                 style={styles.attach}
-                disabled={!selected}
               >
                 <ImagePlus size={18} color={colors.fgMuted} />
               </Pressable>
@@ -612,8 +672,7 @@ function TavernModal({
                 value={draft}
                 onChangeText={setDraft}
                 maxLength={1000}
-                editable={Boolean(selected)}
-                placeholder={selected ? `Mensagem… (@tomo chama o Tomo)` : 'Escolha um grupo'}
+                placeholder={`Escreva para ${selected.label}…`}
                 placeholderTextColor={colors.fgMuted}
                 accessibilityLabel="Mensagem"
                 style={styles.input}
@@ -631,29 +690,198 @@ function TavernModal({
               </Pressable>
             </View>
           </View>
-        </View>
+        )}
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
+type TavernExit = '/(app)/(tabs)/tomo' | '/(app)/(tabs)/campanhas' | '/(app)/(tabs)/perfil';
+
+/** Primeira tela: os três lugares da Taverna (Tomo, campanhas, amigos) e quem lê cada um. */
+function TavernHome({
+  channels,
+  unread,
+  previews,
+  bottom,
+  onOpen,
+  goTo,
+}: {
+  channels: ChannelOption[] | null;
+  unread: Record<string, number>;
+  previews: Record<string, string | undefined>;
+  bottom: number;
+  onOpen: (id: string) => void;
+  goTo: (href: TavernExit) => void;
+}) {
+  const place = (
+    title: string,
+    hint: string,
+    kind: TavernChannel['kind'],
+    empty: { text: string; action?: string; go?: () => void },
+  ) => {
+    const items = (channels ?? []).filter((option) => option.channel.kind === kind);
+    return (
+      <View style={{ gap: spacing[2] }}>
+        <View>
+          <AppText style={styles.placeTitle}>{title}</AppText>
+          <AppText variant="small">{hint}</AppText>
+        </View>
+        {channels === null ? (
+          <AppText variant="small">Abrindo a Taverna…</AppText>
+        ) : items.length === 0 ? (
+          <Pressable
+            onPress={empty.go}
+            disabled={!empty.go}
+            accessibilityRole={empty.go ? 'button' : 'text'}
+            style={styles.emptyPlace}
+          >
+            <AppText variant="small">{empty.text}</AppText>
+            {empty.action ? (
+              <AppText style={{ color: colors.fgAccent }}>{empty.action}</AppText>
+            ) : null}
+          </Pressable>
+        ) : (
+          items.map((item) => {
+            const count = unread[item.id] ?? 0;
+            return (
+              <Pressable
+                key={item.id}
+                onPress={() => onOpen(item.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Abrir a conversa ${item.label}${count ? `, ${count} não lidas` : ''}`}
+                style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+              >
+                <ChannelIcon option={item} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <AppText
+                    numberOfLines={1}
+                    style={{
+                      color: colors.fg,
+                      fontFamily: count ? fonts.sansSemiBold : undefined,
+                    }}
+                  >
+                    {item.label}
+                  </AppText>
+                  <AppText variant="small" numberOfLines={1}>
+                    {previews[item.id] ?? 'Nada nas últimas 24 h'}
+                  </AppText>
+                </View>
+                {count ? (
+                  <View style={styles.channelBadge}>
+                    <AppText style={styles.badgeText}>{count > 99 ? '99+' : count}</AppText>
+                  </View>
+                ) : null}
+                <ChevronRight size={18} color={colors.fgMuted} />
+              </Pressable>
+            );
+          })
+        )}
+      </View>
+    );
+  };
+  return (
+    <ScrollView
+      contentContainerStyle={{
+        padding: spacing[4],
+        paddingBottom: bottom + spacing[6],
+        gap: spacing[5],
+      }}
+    >
+      <Pressable
+        onPress={() => goTo('/(app)/(tabs)/tomo')}
+        accessibilityRole="button"
+        accessibilityLabel="Falar com o Tomo, o assistente"
+        style={({ pressed }) => [styles.tomoDoor, pressed && { opacity: 0.8 }]}
+      >
+        <Sparkles size={24} color={colors.fgAccent} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AppText style={{ color: colors.fg, fontFamily: fonts.sansSemiBold }}>
+            Falar com o Tomo
+          </AppText>
+          <AppText variant="small">
+            O assistente tira dúvidas de regra e da sua ficha. Só você vê.
+          </AppText>
+        </View>
+        <ChevronRight size={18} color={colors.fgMuted} />
+      </Pressable>
+      {place('Campanhas', 'Todo mundo da mesa lê.', 'campaign', {
+        text: 'Você ainda não está em nenhuma campanha.',
+        action: 'Criar ou entrar numa campanha',
+        go: () => goTo('/(app)/(tabs)/campanhas'),
+      })}
+      {place('Amigos', 'Conversa só entre vocês dois.', 'direct', {
+        text: 'Você ainda não adicionou amigos.',
+        action: 'Ver meu perfil e meus amigos',
+        go: () => goTo('/(app)/(tabs)/perfil'),
+      })}
+      <AppText variant="small" style={{ textAlign: 'center' }}>
+        As mensagens somem sozinhas depois de 24 horas.
+      </AppText>
+    </ScrollView>
+  );
+}
+
+/** Capa da campanha, selo com a inicial ou o símbolo de pessoa. */
+function ChannelIcon({ option }: { option: ChannelOption }) {
+  if (option.cover) return <Image source={{ uri: option.cover }} style={styles.icon} />;
+  return (
+    <View style={[styles.icon, styles.seal]}>
+      {option.channel.kind === 'direct' ? (
+        <UserRound size={18} color={colors.fgAccent} />
+      ) : (
+        <AppText style={{ fontFamily: fonts.display, color: palette.parchment[50] }}>
+          {option.label.trim().charAt(0).toUpperCase()}
+        </AppText>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  sidebar: {
-    width: 128,
-    flexGrow: 0,
-    borderRightWidth: 1,
+  headerButton: { minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
+  placeTitle: { fontFamily: fonts.display, fontSize: 16, color: colors.fgAccent },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[3],
+    minHeight: 56,
+    paddingVertical: spacing[2],
+    paddingHorizontal: spacing[3],
+    borderRadius: radii.lg,
+    borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.raised,
   },
-  channel: {
+  emptyPlace: {
+    gap: 4,
+    padding: spacing[3],
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.line,
+  },
+  tomoDoor: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 8,
-    borderRadius: radii.md,
+    gap: spacing[3],
+    padding: spacing[3],
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: palette.wine[400],
+    backgroundColor: palette.wine[950],
   },
-  channelActive: { backgroundColor: 'rgba(107, 59, 198, 0.28)' },
+  icon: { width: 40, height: 40, borderRadius: radii.md },
+  seal: { alignItems: 'center', justifyContent: 'center', backgroundColor: palette.wine[800] },
+  bubbleFoot: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 8 },
+  callTomo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingHorizontal: spacing[3],
+    paddingVertical: 6,
+  },
   channelBadge: {
     minWidth: 18,
     height: 18,

@@ -22,3 +22,56 @@ export const ORDEM2_GUIDE = [
   'Anote habilidades e equipamento (arma com o dano no formato do livro, como "RA+3").',
   'Escreva as relações e o histórico com as suas palavras.',
 ] as const;
+
+/**
+ * Uma ficha preenchida, para o iniciante ver onde vai cada coisa antes de preencher a dele. A
+ * agente é invenção do Codexveil e os números são só ilustração: não vêm do playtest e não são
+ * regra (a ficha pronta que o jogador escolher é que vale).
+ */
+export const ORDEM2_EXAMPLE = {
+  title: 'Exemplo: a ficha da Lívia, já preenchida',
+  notice:
+    'Personagem inventada pelo Codexveil só para mostrar onde vai cada coisa. Os números são ilustração, não regra: na sua ficha, copie os do agente pronto que você escolheu.',
+  name: 'Lívia Prado',
+  sheet: {
+    setting: 'moderno',
+    profile: 'analista',
+    vocation: 'Investigadora',
+    level: 1,
+    tier: 'iniciante',
+    maxHitPoints: 18,
+    maxDetermination: 14,
+    attributes: { fisico: 6, mente: 8, emocao: 6 },
+    skills: {
+      percepcao: { die: 8, modifier: 0 },
+      pesquisar: { die: 8, modifier: 0 },
+      medicina: { die: 6, modifier: 0 },
+      pontaria: { die: 6, modifier: 0 },
+    },
+    abilities: [
+      {
+        name: 'Olhar clínico',
+        source: 'Vocação',
+        text: 'Aqui vai o texto da habilidade, copiado da ficha pronta.',
+      },
+    ],
+    equipment: [
+      { name: 'Pistola', kind: 'distancia', damage: 'RA+3', armor: 0, notes: '' },
+      { name: 'Lanterna', kind: 'ferramenta', damage: '', armor: 0, notes: '' },
+    ],
+    relations: [
+      { name: 'Beto, meu irmão', grade: 1, description: 'Liga todo domingo. Não sabe de nada.' },
+    ],
+    identity: {
+      history: 'Perita que viu um laudo impossível e não conseguiu esquecer.',
+    },
+  },
+  /** O que cada parte quer dizer, na ordem da ficha. */
+  notes: {
+    profile: 'Perfil é o jeito de agir; vocação é o que a agente faz da vida.',
+    dice: 'Mente d8 e Percepção d8: para notar algo, ela rola os dois dados e soma.',
+    vitals: 'PV acabam com ferimentos; PD, com o desgaste da mente.',
+    damage: 'RA+3: o maior dado do ataque, mais 3.',
+    relation: 'Uma relação pode ser invocada uma vez por missão para ajudar num teste.',
+  },
+} as const;

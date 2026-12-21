@@ -1,17 +1,15 @@
 'use client';
 
-import { publishSession, setCreatureVisibility, updateSessionBlock } from '@codexveil/database';
 import type { SharedVisibility } from '@codexveil/domain';
 import { Dices, Eye, EyeOff, Megaphone, Search } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { useDice } from '@/components/dice/dice-roller';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
-import { useToast } from '@/components/ui/toast';
+import { useContextMenu } from '@/components/ui/context-menu';
+import type { MenuItem } from '@/components/ui/menu';
 import { cx } from '@/lib/cx';
-import { useConfirm } from '@/components/ui/use-confirm';
-import { failureMessage } from '@/lib/client-errors';
-import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { useBlockReveal } from './use-block-reveal';
 
 export interface RevealBlock {
   id: string;
@@ -44,13 +42,9 @@ export function RevealPanel({
   isActive,
   blocks: initial,
 }: RevealPanelProps) {
-  const { toast } = useToast();
   const [blocks, setBlocks] = useState(initial);
-  const [published, setPublished] = useState(isPublished);
-  const [busy, setBusy] = useState<string | null>(null);
   const dice = useDice();
   const [rolls, setRolls] = useState<Record<string, { total: number; passed: boolean | null }>>({});
-  const [confirm, confirmDialog] = useConfirm();
 
   // Rola o teste em segredo (só os mestres veem no mural) e compara com a DT.
   const rollCheck = async (block: RevealBlock) => {
@@ -73,59 +67,38 @@ export function RevealPanel({
     }));
   };
 
-  const toggle = async (block: RevealBlock) => {
-    const next: SharedVisibility = block.visibility === 'gm' ? 'members' : 'gm';
-    if (
-      next === 'members' &&
-      block.marked === false &&
-      !(await confirm({
-        title: 'Liberar um trecho não marcado?',
-        description:
-          'Este trecho não está marcado "Para liberar na mesa": era roteiro só seu. Os jogadores vão vê-lo na aba Sessão assim que você liberar.',
-        confirmLabel: 'Liberar mesmo assim',
-        tone: 'primary',
-      }))
-    )
-      return;
-    setBusy(block.id);
-    try {
-      const client = getSupabaseBrowserClient();
-      await updateSessionBlock(client, block.id, { visibility: next });
-      // Os jogadores só enxergam sessões publicadas: o primeiro trecho liberado publica a sessão.
-      if (next === 'members' && !published) {
-        await publishSession(client, sessionId);
-        setPublished(true);
-      }
+  const { toggle, busy, dialog } = useBlockReveal({
+    sessionId,
+    isPublished,
+    onChange: (id, visibility) =>
       setBlocks((current) =>
-        current.map((entry) => (entry.id === block.id ? { ...entry, visibility: next } : entry)),
-      );
-      // NPC/inimigo citado no trecho entra na Biblioteca dos jogadores junto (ocultar o trecho
-      // não o esconde de novo: o que já foi visto continua na Biblioteca).
-      let inLibrary = false;
-      if (next === 'members' && block.creatureId) {
-        try {
-          await setCreatureVisibility(client, block.creatureId, 'members');
-          inLibrary = true;
-        } catch {
-          // Sem permissão ou registro apagado: o trecho já foi liberado; a Biblioteca fica como estava.
-        }
-      }
-      toast({
-        tone: 'success',
-        title: next === 'members' ? 'Liberado para os jogadores.' : 'Ocultado dos jogadores.',
-        ...(inLibrary
-          ? { description: 'O registro citado também apareceu na Biblioteca deles.' }
-          : {}),
+        current.map((entry) => (entry.id === id ? { ...entry, visibility } : entry)),
+      ),
+  });
+  const [openMenu, menuElement] = useContextMenu();
+
+  /** Botão direito no trecho: liberar ou ocultar ali mesmo (e rolar o teste, se houver). */
+  const menuFor = (event: MouseEvent, block: RevealBlock) => {
+    if (!isActive) return;
+    const open = block.visibility === 'members';
+    const items: MenuItem[] = [
+      {
+        label: open ? 'Ocultar dos jogadores' : 'Liberar para os jogadores',
+        icon: open ? (
+          <EyeOff className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Eye className="h-4 w-4" aria-hidden="true" />
+        ),
+        onSelect: () => void toggle(block),
+      },
+    ];
+    if (block.check?.expression && dice)
+      items.push({
+        label: `Rolar ${block.check.expression} em segredo`,
+        icon: <Dices className="h-4 w-4" aria-hidden="true" />,
+        onSelect: () => void rollCheck(block),
       });
-    } catch (error) {
-      toast({
-        tone: 'danger',
-        title: 'Não foi possível mudar o trecho',
-        description: failureMessage(error, 'Tente novamente.'),
-      });
-    } finally {
-      setBusy(null);
-    }
+    openMenu(event, items, block.label);
   };
 
   const released = blocks.filter((block) => block.visibility === 'members').length;
@@ -138,6 +111,7 @@ export function RevealPanel({
     return (
       <li
         key={block.id}
+        onContextMenu={(event) => menuFor(event, block)}
         className={cx(
           'flex items-start gap-3 rounded-md border px-3 py-2',
           open ? 'border-parchment-300/50 bg-wine-900/30' : 'border-line',
@@ -210,9 +184,10 @@ export function RevealPanel({
       <CardHeader
         icon={<Megaphone className="h-5 w-5" aria-hidden="true" />}
         title="Lore da sessão"
-        description={`${released} de ${main.length} trechos marcados liberados. Os jogadores veem os liberados na aba Sessão.`}
+        description={`${released} de ${main.length} trechos marcados liberados. Os jogadores veem os liberados na aba Sessão. Botão direito num trecho também libera ou oculta.`}
       />
-      {confirmDialog}
+      {dialog}
+      {menuElement}
       {main.length === 0 ? (
         <p className="text-sm text-fg-muted">
           Nada marcado para liberar. No editor do roteiro, marque “Para liberar na mesa” nos blocos

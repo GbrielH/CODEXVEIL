@@ -1,6 +1,7 @@
 import type DiceBox from '@3d-dice/dice-box-threejs';
 import type { DiceAura } from '@codexveil/validation';
 import { diceScreenPositions, startDiceAura } from './aura-fx';
+import { watchEphemeral } from '@/components/effects/ephemeral';
 import { playAuraBurst } from './aura-media';
 
 /** Quanto tempo os dados de uma rolagem ficam na mesa antes de sumir. */
@@ -38,6 +39,8 @@ export async function throwDice(
   } = {},
 ): Promise<void> {
   const internals = box as unknown as DiceBoxInternals;
+  // Aba escondida durante a jogada: o crítico do fim sairia atrasado e é descartado.
+  const live = watchEphemeral();
   const before = new Set(internals.diceList ?? []);
   // Aura (contas de criador): emana dos dados desta rolagem; forte rolando, mais fraca parada.
   const host = internals.renderer?.domElement?.parentElement ?? null;
@@ -66,8 +69,11 @@ export async function throwDice(
   ]).finally(() => window.clearTimeout(timer));
   const mine = (internals.diceList ?? []).filter((die) => !before.has(die));
   settled = mine;
-  if (options.aura && options.critical) void playAuraBurst(options.aura, 'critical', options.owner);
-  else if (options.aura && options.fumble)
+  const fresh = live.stillLive();
+  live.stop();
+  if (fresh && options.aura && options.critical)
+    void playAuraBurst(options.aura, 'critical', options.owner);
+  else if (fresh && options.aura && options.fumble)
     void playAuraBurst(options.aura, 'fumble', options.owner);
   window.setTimeout(() => {
     stopAura?.();

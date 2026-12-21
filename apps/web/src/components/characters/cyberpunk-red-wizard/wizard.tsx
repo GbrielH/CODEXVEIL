@@ -53,7 +53,9 @@ import {
   creationStats,
   cultureLanguages,
   findCpSkill,
+  chromeConfirmCopy,
   findOffer,
+  maxLineQuantity,
   findRole,
   humanitySign,
   isCpBookReady,
@@ -902,12 +904,12 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   ) : null;
   const addToCart = async (line: CpCreation['cart'][number], check: CpChromeCheck | null) => {
     if (line.kind === 'cp_cyberware') {
+      const copy = chromeConfirmCopy(findOffer(book, line)?.name ?? 'o implante', check);
       const ok = await confirm({
-        title: chromeWarned
-          ? `Instalar ${findOffer(book, line)?.name ?? 'o implante'}?`
-          : 'Instalar cromo tem um preço',
+        title: chromeWarned || check?.duplicate ? copy.title : 'Instalar cromo tem um preço',
         description: (
           <div className="flex flex-col gap-2">
+            {copy.warning ? <p className="font-medium text-fg-brand">{copy.warning}</p> : null}
             {check?.lines.length ? (
               <ul className="list-disc pl-5">
                 {check.lines.map((text) => (
@@ -918,7 +920,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             {chromeWarned ? null : <p>{CP_CHROME_WARNING}</p>}
           </div>
         ),
-        confirmLabel: chromeWarned ? 'Instalar' : 'Instalar mesmo assim',
+        confirmLabel: chromeWarned || check?.duplicate ? copy.confirmLabel : 'Instalar mesmo assim',
       });
       if (!ok) return;
       setChromeWarned(true);
@@ -1035,7 +1037,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                     label={findOffer(book, line)?.name ?? line.key}
                     value={line.quantity}
                     min={1}
-                    max={99}
+                    max={Math.max(line.quantity, maxLineQuantity(line))}
                     onChange={(quantity) =>
                       patch({
                         cart: creation.cart.map((item, position) =>

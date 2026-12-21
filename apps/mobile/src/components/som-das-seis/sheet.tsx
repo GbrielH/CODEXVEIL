@@ -2,7 +2,6 @@ import {
   characterPortraitPath,
   mirrorHealthResource,
   saveCharacterSheet,
-  setCharacterPortrait,
   signedMediaUrls,
 } from '@codexveil/database';
 import {
@@ -31,7 +30,9 @@ import {
   swapDuelCard,
   SDS_MOUNT_POINTS,
   type SdsDuel,
+  applyDamage,
   attackBonus,
+  attackBonusBreakdown,
   canDrawFate,
   canLevelUp,
   cardLabel,
@@ -45,16 +46,17 @@ import {
   endCombat,
   endSession,
   fateReduceDamage,
+  formatBonusParts,
   formatBreakdown,
   fire,
   fortunateSon,
   hpRollFromD6,
   levelUp,
+  luckTest,
   mountDerived,
   parseDamage,
   parseSdsCampaignRules,
   reload,
-  reputationLabel,
   resolveAttack,
   resolveAttributeTest,
   resolveTest,
@@ -62,6 +64,7 @@ import {
   sdsAbilityByKey,
   sdsAttributeLabels,
   sdsBackgroundLabels,
+  sdsWeaponByKey,
   sdsDerived,
   sdsDerivedBreakdown,
   sdsPossessions,
@@ -74,16 +77,17 @@ import {
   type SdsAttribute,
   type SdsBackground,
   type SdsCard,
+  type SdsCover,
   type SdsSheet,
   type SdsWeaponEntry,
-  SDS_DRUNK_STATE,
   SDS_DUEL_HELP,
   SDS_HAND_RANKING,
 } from '@codexveil/rpg-systems/som-das-seis';
+import { sheetTabs, type SheetTab } from '@codexveil/rpg-systems';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image, ScrollView, View } from 'react-native';
 import { Button } from '@/components/ui/button';
-import { CheckRow, Chip } from '@/components/ui/controls';
+import { CheckRow, Chip, ChipRow } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
 import { HealthBar } from '@/components/ui/health-bar';
 import { ImageUploadButtons } from '@/components/ui/image-upload';
@@ -93,6 +97,15 @@ import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
 import { colors, spacing } from '@/lib/theme';
+import {
+  AbilitiesTab,
+  CharacterTab,
+  DefenseCard,
+  Pips,
+  ReputationCard,
+  WeaponsCard,
+  useTestSettings,
+} from './parts';
 
 function money(cents: number) {
   return `$${(cents / 100).toFixed(2).replace('.', ',')}`;
@@ -110,17 +123,23 @@ function randomCard(exclude: readonly SdsCard[]): SdsCard {
 type Last = { title: string; detail: string; success: boolean | null };
 /** O último teste feito, para a Carta de Sina refazer igual (mesmo antecedente e alvo). */
 type TestSpec =
-  | { kind: 'background'; key: SdsBackground; target: number; forced: boolean }
-  | { kind: 'attribute'; key: SdsAttribute };
-type Tab = 'jogo' | 'sina' | 'duelo' | 'evolucao' | 'montaria' | 'ficha';
+  | {
+      kind: 'background';
+      key: SdsBackground;
+      target: number;
+      forced: boolean;
+      situation: number;
+    }
+  | { kind: 'attribute'; key: SdsAttribute; situation: number };
+/** Mesmas abas do site. */
+type Tab = SheetTab<'som-das-seis'>;
 
 const row = { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 } as const;
 
 /**
- * Ficha de O Som das Seis no app. Abas: Jogo (PV, morte, descanso, testes, ataques com munição e
- * fim do combate), Sina (Cartas de Sina e fim da sessão), Evolução (XP e subida de nível),
- * Montaria e bolsa, e Ficha (habilidades, Tormento, reputação). As rolagens são locais. O duelo de
- * poker, o catálogo de compras e a Fronteira ficam no site.
+ * Ficha de O Som das Seis no app, com as mesmas abas do site (`sheetTabs`): Jogo na frente (PV,
+ * testes, ataques), depois Habilidades e Tormento, Sina, Duelo, Montaria e bolsa, Evolução e
+ * Personagem (retrato e textos). As rolagens são locais. A Fronteira fica no site.
  */
 export function SomDasSeisMobileSheet({
   character,
@@ -159,21 +178,34 @@ export function SomDasSeisMobileSheet({
 
   /** Rola um teste e guarda como foi feito (a Carta de Sina refaz o mesmo). */
   const runTest = (spec: TestSpec, note = '') => {
+    // O aviso aparece na hora, mesmo com o cartão do resultado fora da tela.
+    const show = (next: Last) => {
+      setLast(next);
+      toast({
+        tone: next.success ? 'success' : 'warning',
+        title: `${next.title}: ${next.success ? 'sucesso' : 'falha'}`,
+        description: next.detail,
+      });
+    };
     if (spec.kind === 'background') {
       const result = resolveTest({
         roll: defaultRandom(6),
-        bonus: sheet.backgrounds[spec.key] - (sheet.drunk ? 1 : 0),
+        bonus: sheet.backgrounds[spec.key] + spec.situation - (sheet.drunk ? 1 : 0),
         target: spec.target,
         forced: spec.forced,
       });
-      setLast({
+      show({
         title: `${sdsBackgroundLabels[spec.key]}${result.forced ? ' (forçado)' : ''}${note}`,
         detail: `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra ${result.target}`,
         success: result.success,
       });
     } else {
-      const result = resolveAttributeTest(defaultRandom(6), sheet.attributes[spec.key]);
-      setLast({
+      const result = resolveAttributeTest(
+        defaultRandom(6),
+        sheet.attributes[spec.key],
+        spec.situation,
+      );
+      show({
         title: `${sdsAttributeLabels[spec.key]}${note}`,
         detail: `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra ${result.target}`,
         success: result.success,
@@ -245,33 +277,12 @@ export function SomDasSeisMobileSheet({
       contentContainerStyle={{ padding: spacing[4], gap: spacing[4] }}
     >
       <Card ornate>
-        {portraitUrl || canEditSheet ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            {portraitUrl ? (
-              <Image
-                source={{ uri: portraitUrl }}
-                accessibilityLabel={`Foto de ${character.name}`}
-                style={{ width: 72, height: 72, borderRadius: 36 }}
-              />
-            ) : null}
-            {canEditSheet ? (
-              <View style={{ flex: 1 }}>
-                <ImageUploadButtons
-                  preset="portrait"
-                  label="Enviar foto"
-                  currentPath={portraitPath}
-                  pathFor={(fileName) => characterPortraitPath(character.id, fileName)}
-                  apply={async (path) =>
-                    setVersion(await setCharacterPortrait(getSupabase(), character.id, path))
-                  }
-                  onDone={() => {
-                    toast({ tone: 'success', title: 'Foto atualizada.' });
-                    onReload?.();
-                  }}
-                />
-              </View>
-            ) : null}
-          </View>
+        {portraitUrl ? (
+          <Image
+            source={{ uri: portraitUrl }}
+            accessibilityLabel={`Foto de ${character.name}`}
+            style={{ width: 72, height: 72, borderRadius: 36 }}
+          />
         ) : null}
         <AppText variant="title">{character.name}</AppText>
         <AppText variant="muted">
@@ -295,14 +306,7 @@ export function SomDasSeisMobileSheet({
         value={tab}
         onChange={setTab}
         accessibilityLabel="Partes da ficha"
-        options={[
-          { value: 'jogo', label: 'Jogo' },
-          { value: 'sina', label: 'Sina' },
-          { value: 'duelo', label: 'Duelo' },
-          { value: 'evolucao', label: 'Evolução' },
-          { value: 'montaria', label: 'Montaria e bolsa' },
-          { value: 'ficha', label: 'Ficha' },
-        ]}
+        options={sheetTabs('som-das-seis')}
       />
 
       {tab === 'jogo' ? (
@@ -328,12 +332,25 @@ export function SomDasSeisMobileSheet({
         />
       ) : null}
       {tab === 'evolucao' ? (
-        <GrowthTab {...shared} xpPerLevel={rules.xpPerLevel} extra={rules.extraXpQuestions} />
+        <>
+          <GrowthTab {...shared} xpPerLevel={rules.xpPerLevel} extra={rules.extraXpQuestions} />
+          <ReputationCard {...shared} />
+        </>
       ) : null}
       {tab === 'duelo' ? <DuelTab {...shared} /> : null}
       {tab === 'montaria' ? <MountTab {...shared} /> : null}
-      {tab === 'ficha' ? <InfoTab sheet={sheet} /> : null}
-      {footer}
+      {tab === 'habilidades' ? <AbilitiesTab {...shared} /> : null}
+      {tab === 'personagem' ? (
+        <CharacterTab
+          {...shared}
+          characterName={character.name}
+          portraitPath={portraitPath}
+          portraitUrl={portraitUrl}
+          onVersion={setVersion}
+          onReload={onReload}
+        />
+      ) : null}
+      {tab === 'personagem' ? footer : null}
     </ScrollView>
   );
 }
@@ -369,6 +386,8 @@ function PlayTab({
   sheet,
   save,
   canEditPlay,
+  canEditSheet,
+  characterId,
   hpMax,
   last,
   setLast,
@@ -380,19 +399,35 @@ function PlayTab({
   runTest: (spec: TestSpec) => void;
 }) {
   const toast = useToast();
-  const [target, setTarget] = useState(SDS_DEFAULT_TARGET);
+  const [settings, setSettings] = useTestSettings(characterId);
+  const { target, situation } = settings;
   const [forced, setForced] = useState(false);
   const [defense, setDefense] = useState(5);
+  const [cover, setCover] = useState<SdsCover>(0);
+  const [surprised, setSurprised] = useState(false);
+  const [aimed, setAimed] = useState(false);
+  const [close, setClose] = useState(false);
+  const [far, setFar] = useState(false);
+  const [amount, setAmount] = useState('');
   const [pendingCrit, setPendingCrit] = useState<number | null>(null);
 
   const testBackground = (key: SdsBackground) => {
     setPendingCrit(null);
-    runTest({ kind: 'background', key, target, forced });
+    runTest({ kind: 'background', key, target, forced, situation });
     setForced(false);
   };
   const testAttribute = (key: SdsAttribute) => {
     setPendingCrit(null);
-    runTest({ kind: 'attribute', key });
+    runTest({ kind: 'attribute', key, situation });
+  };
+  const changeSettings = (next: typeof settings, title: string, description?: string) => {
+    setSettings(next);
+    toast({ tone: 'success', title, description });
+  };
+  /** Grava os pontos e avisa: a bolinha muda a ficha na hora. */
+  const saveScore = async (label: string, value: number, next: SdsSheet) => {
+    if (await save(next))
+      toast({ tone: 'success', title: `${label}: ${value}`, description: 'Salvo na ficha.' });
   };
 
   const attack = (weapon: SdsWeaponEntry | null) => {
@@ -416,12 +451,17 @@ function PlayTab({
     }
     const result = resolveAttack({
       roll: defaultRandom(6),
-      attackBonus: attackBonus(sheet, weapon),
+      attackBonus: attackBonus(sheet, weapon, { close }),
       targetDefense: defense,
+      cover,
+      surprised,
+      aimed,
     });
+    setSurprised(false);
+    setAimed(false);
     let detail = `1d6 ${result.roll} + ${result.bonus} = ${result.total} contra Defesa ${result.defense}`;
     if (result.hit) {
-      const formula = weaponDamage(sheet, weapon);
+      const formula = weaponDamage(sheet, weapon, { far });
       const parsed = parseDamage(formula);
       if (parsed) {
         const values = Array.from({ length: parsed.count }, () => defaultRandom(6));
@@ -492,8 +532,13 @@ function PlayTab({
     toast({ tone: 'success', title: `Recuperou ${heal} PV` });
   };
 
+  const part = { sheet, save, canEditPlay, canEditSheet };
   const setHp = (hp: number) => void save({ ...sheet, hp, dying: hp <= 0 });
   const rescued = fortunateSon(sheet);
+  const validAmount = Number.isInteger(Number(amount)) && Number(amount) > 0;
+  const signed = (value: number) => (value < 0 ? `−${Math.abs(value)}` : `+${value}`);
+  const bonusLine = (weapon: SdsWeaponEntry | null) =>
+    `Seu bônus ${signed(attackBonus(sheet, weapon, { close }))} = ${formatBonusParts(attackBonusBreakdown(sheet, weapon, { close }))}${aimed ? ', mirou +1' : ''}`;
 
   return (
     <>
@@ -517,12 +562,33 @@ function PlayTab({
             disabled={!canEditPlay || sheet.hp >= hpMax}
             onPress={() => setHp(Math.min(hpMax, sheet.hp + 1))}
           />
-          <Chip
-            role="checkbox"
-            label={`${SDS_DRUNK_STATE.label} (${SDS_DRUNK_STATE.effect})`}
-            selected={sheet.drunk}
-            disabled={!canEditPlay}
-            onPress={() => void save({ ...sheet, drunk: !sheet.drunk })}
+        </View>
+        <Field
+          label="Dano recebido ou cura"
+          keyboardType="number-pad"
+          value={amount}
+          onChangeText={setAmount}
+        />
+        <View style={row}>
+          <Button
+            label="Dano"
+            variant="danger"
+            compact
+            disabled={!canEditPlay || !validAmount}
+            onPress={() => {
+              void save(applyDamage(sheet, Number(amount)));
+              setAmount('');
+            }}
+          />
+          <Button
+            label="Curar"
+            variant="secondary"
+            compact
+            disabled={!canEditPlay || !validAmount}
+            onPress={() => {
+              setHp(Math.min(hpMax, sheet.hp + Number(amount)));
+              setAmount('');
+            }}
           />
         </View>
         {sheet.hp <= 0 ? (
@@ -581,57 +647,6 @@ function PlayTab({
       </Card>
 
       <Card>
-        <AppText variant="heading">Testes · alvo {target}</AppText>
-        <View style={row}>
-          <Button
-            label="−"
-            compact
-            variant="ghost"
-            onPress={() => setTarget(Math.max(2, target - 1))}
-          />
-          <AppText variant="number">{target}</AppText>
-          <Button
-            label="+"
-            compact
-            variant="ghost"
-            onPress={() => setTarget(Math.min(12, target + 1))}
-          />
-          <Chip
-            role="checkbox"
-            label="Forçar a rolagem (−1 no alvo)"
-            selected={forced}
-            onPress={() => setForced(!forced)}
-          />
-        </View>
-        <AppText variant="small">Antecedentes (a Juíza define o alvo; 7 por padrão)</AppText>
-        <View style={row}>
-          {SDS_BACKGROUNDS.map((key) => (
-            <Button
-              key={key}
-              compact
-              variant="secondary"
-              label={`${sdsBackgroundLabels[key]} +${sheet.backgrounds[key]}`}
-              disabled={!canEditPlay}
-              onPress={() => testBackground(key)}
-            />
-          ))}
-        </View>
-        <AppText variant="small">Atributos (sempre contra 7, sem forçar)</AppText>
-        <View style={row}>
-          {SDS_ATTRIBUTES.map((key) => (
-            <Button
-              key={key}
-              compact
-              variant="secondary"
-              label={`${sdsAttributeLabels[key]} +${sheet.attributes[key]}`}
-              disabled={!canEditPlay}
-              onPress={() => testAttribute(key)}
-            />
-          ))}
-        </View>
-      </Card>
-
-      <Card>
         <AppText variant="heading">Ataques · Defesa do alvo {defense}</AppText>
         <View style={row}>
           <Button
@@ -648,14 +663,52 @@ function PlayTab({
             onPress={() => setDefense(Math.min(15, defense + 1))}
           />
         </View>
+        <AppText variant="small">Cobertura do alvo</AppText>
+        <ChipRow>
+          {([0, 1, 2] as const).map((value) => (
+            <Chip
+              key={value}
+              label={['Nenhuma', 'Parcial (+1 na Defesa)', 'Completa (+2 na Defesa)'][value]!}
+              selected={cover === value}
+              onPress={() => setCover(value)}
+            />
+          ))}
+        </ChipRow>
+        <AppText variant="small">Neste ataque</AppText>
+        <ChipRow>
+          <Chip
+            role="checkbox"
+            label="Alvo surpreso (−2 na Defesa)"
+            selected={surprised}
+            onPress={() => setSurprised(!surprised)}
+          />
+          <Chip
+            role="checkbox"
+            label="Mirou (+1, gasta 2 ações a mais)"
+            selected={aimed}
+            onPress={() => setAimed(!aimed)}
+          />
+          {sheet.weapons.some((entry) => sdsWeaponByKey.get(entry.key)?.closeAttack) ? (
+            <Chip
+              role="checkbox"
+              label="Alvo perto"
+              selected={close}
+              onPress={() => setClose(!close)}
+            />
+          ) : null}
+          {sheet.weapons.some((entry) => sdsWeaponByKey.get(entry.key)?.farDamage) ? (
+            <Chip role="checkbox" label="Alvo longe" selected={far} onPress={() => setFar(!far)} />
+          ) : null}
+        </ChipRow>
         {sheet.weapons.map((weapon) => (
           <View key={weapon.id} style={{ gap: 4 }}>
             <Button
               variant="secondary"
-              label={`${weapon.name} · ${weaponDamage(sheet, weapon)}${weapon.broken ? ' (quebrada)' : ''}`}
+              label={`${weapon.name} · ${weaponDamage(sheet, weapon, { far })}${weapon.broken ? ' (quebrada)' : ''}`}
               disabled={!canEditPlay || weapon.broken}
               onPress={() => attack(weapon)}
             />
+            <AppText variant="small">{bonusLine(weapon)}</AppText>
             {weapon.ammo !== null ? (
               <View style={row}>
                 <AppText variant="small">
@@ -678,6 +731,7 @@ function PlayTab({
           disabled={!canEditPlay}
           onPress={() => attack(null)}
         />
+        <AppText variant="small">{bonusLine(null)}</AppText>
         <Button
           variant="secondary"
           label="Fim do combate"
@@ -707,6 +761,129 @@ function PlayTab({
           ) : null}
         </Card>
       ) : null}
+
+      <Card>
+        <AppText variant="heading">Ajustes do teste</AppText>
+        <AppText variant="small">
+          Valem para os próximos testes, até você mudar. Ficam guardados neste aparelho.
+        </AppText>
+        <AppText variant="small">Alvo dos Antecedentes (7 é o padrão; a Juíza diz se muda)</AppText>
+        <ChipRow>
+          {[5, 6, 7, 8, 9, 10, 11].map((value) => (
+            <Chip
+              key={value}
+              label={value === SDS_DEFAULT_TARGET ? `${value} (padrão)` : String(value)}
+              selected={target === value}
+              onPress={() =>
+                changeSettings({ ...settings, target: value }, `Alvo dos testes: ${value}`)
+              }
+            />
+          ))}
+        </ChipRow>
+        <AppText variant="small">Bônus ou penalidade da situação ou da reputação</AppText>
+        <ChipRow>
+          {[-2, -1, 0, 1, 2].map((value) => (
+            <Chip
+              key={value}
+              label={value === 0 ? '0' : signed(value)}
+              selected={situation === value}
+              onPress={() =>
+                changeSettings(
+                  { ...settings, situation: value },
+                  `Bônus da situação: ${value === 0 ? 0 : signed(value)}`,
+                  'Volte para 0 quando a situação passar.',
+                )
+              }
+            />
+          ))}
+        </ChipRow>
+        <CheckRow
+          label="Forçar a Rolagem"
+          description="Alvo −1 neste teste, e a Juíza cria uma consequência ruim."
+          checked={forced}
+          onChange={setForced}
+        />
+        <Button
+          label="Teste de Sorte (1d6: par = SIM)"
+          compact
+          variant="secondary"
+          disabled={!canEditPlay}
+          onPress={() => {
+            const value = defaultRandom(6);
+            setPendingCrit(null);
+            setLast({
+              title: `Teste de Sorte: ${luckTest(value) ? 'SIM' : 'NÃO'}`,
+              detail: `1d6 ${value}. Par é SIM, ímpar é NÃO.`,
+              success: null,
+            });
+          }}
+        />
+      </Card>
+
+      <Card>
+        <AppText variant="heading">Antecedentes</AppText>
+        <AppText variant="small">1d6 + pontos contra o alvo escolhido acima.</AppText>
+        {SDS_BACKGROUNDS.map((key) => (
+          <View key={key} style={row}>
+            <AppText style={{ minWidth: 96, flex: 1 }}>{sdsBackgroundLabels[key]}</AppText>
+            <Pips
+              label={sdsBackgroundLabels[key]}
+              value={sheet.backgrounds[key]}
+              onChange={
+                canEditSheet
+                  ? (value) =>
+                      void saveScore(sdsBackgroundLabels[key], value, {
+                        ...sheet,
+                        backgrounds: { ...sheet.backgrounds, [key]: value },
+                      })
+                  : undefined
+              }
+            />
+            <Button
+              compact
+              variant="secondary"
+              label="Testar"
+              accessibilityLabel={`Testar ${sdsBackgroundLabels[key]}`}
+              disabled={!canEditPlay}
+              onPress={() => testBackground(key)}
+            />
+          </View>
+        ))}
+      </Card>
+
+      <Card>
+        <AppText variant="heading">Atributos</AppText>
+        <AppText variant="small">1d6 + atributo, sempre contra 7. Não dá para forçar.</AppText>
+        {SDS_ATTRIBUTES.map((key) => (
+          <View key={key} style={row}>
+            <AppText style={{ minWidth: 96, flex: 1 }}>{sdsAttributeLabels[key]}</AppText>
+            <Pips
+              label={sdsAttributeLabels[key]}
+              value={sheet.attributes[key]}
+              onChange={
+                canEditSheet
+                  ? (value) =>
+                      void saveScore(sdsAttributeLabels[key], value, {
+                        ...sheet,
+                        attributes: { ...sheet.attributes, [key]: value },
+                      })
+                  : undefined
+              }
+            />
+            <Button
+              compact
+              variant="secondary"
+              label="Testar"
+              accessibilityLabel={`Testar ${sdsAttributeLabels[key]}`}
+              disabled={!canEditPlay}
+              onPress={() => testAttribute(key)}
+            />
+          </View>
+        ))}
+      </Card>
+
+      <DefenseCard {...part} />
+      <WeaponsCard {...part} />
     </>
   );
 }
@@ -784,8 +961,7 @@ function FateTab({
         </View>
       ))}
       <AppText variant="small">
-        Puxadas nesta sessão: {sheet.fate.drawnThisSession}/2. As cartas também valem no Duelo (no
-        site).
+        Puxadas nesta sessão: {sheet.fate.drawnThisSession}/2. As cartas também valem na aba Duelo.
       </AppText>
       <View style={row}>
         <Button
@@ -1385,52 +1561,6 @@ function MountTab({ sheet, save, tryAction, canEditPlay, canEditSheet, character
         <AppText variant="small">
           Itens de preço variável (cavalo, ferreiro, etc.) você combina com a Juíza e anota acima.
         </AppText>
-      </Card>
-    </>
-  );
-}
-
-// ------------------------------------------------------------------------------------ Ficha
-
-function InfoTab({ sheet }: { sheet: SdsSheet }) {
-  return (
-    <>
-      <Card>
-        <AppText variant="heading">Habilidades</AppText>
-        {sheet.abilities.length === 0 ? <AppText variant="muted">Nenhuma.</AppText> : null}
-        {sheet.abilities.map((entry, index) => {
-          const ability = sdsAbilityByKey.get(entry.key);
-          const maneuver = SDS_MANEUVERS.find((item) => item.key === entry.maneuver);
-          return (
-            <View key={`${entry.key}-${index}`} style={{ gap: 2 }}>
-              <AppText>
-                {ability?.name ?? entry.key}
-                {entry.maneuver ? ` · ${maneuver?.name ?? entry.maneuver}` : ''}
-                {ability?.limit ? ` (${ability.limit})` : ''}
-              </AppText>
-              {ability ? <AppText variant="small">{ability.summary}</AppText> : null}
-            </View>
-          );
-        })}
-      </Card>
-      <Card>
-        <AppText variant="heading">Tormento</AppText>
-        <AppText>{sheet.torment.text || 'Sem Tormento anotado.'}</AppText>
-        {sheet.torment.redeemed ? <AppText variant="small">Redimido.</AppText> : null}
-      </Card>
-      <Card>
-        <AppText variant="heading">Reputação e recompensa</AppText>
-        <AppText>
-          {reputationLabel(sheet.reputation.value)}
-          {sheet.reputation.name ? ` · ${sheet.reputation.name}` : ''}
-        </AppText>
-        <AppText>Recompensa pela cabeça: ${sheet.bounty}</AppText>
-        {sheet.crimes.length ? (
-          <AppText variant="small">Crimes: {sheet.crimes.join(', ')}</AppText>
-        ) : null}
-        {sheet.dishonor.length ? (
-          <AppText variant="small">Fugiu de duelo contra: {sheet.dishonor.join(', ')}</AppText>
-        ) : null}
       </Card>
     </>
   );

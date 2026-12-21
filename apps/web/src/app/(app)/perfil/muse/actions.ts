@@ -1,6 +1,6 @@
 'use server';
 
-import { createApiKey, revokeApiKey } from '@codexveil/database';
+import { API_SCOPES, createApiKey, revokeApiKey } from '@codexveil/database';
 import { uuidSchema } from '@codexveil/validation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -12,7 +12,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 const createSchema = z.object({
   name: z.string().trim().min(1, 'Dê um nome para a conexão.').max(60),
   scopes: z
-    .array(z.enum(['ler', 'campanhas', 'sessoes', 'biblioteca', 'mapas', 'personagens']))
+    .array(z.enum(API_SCOPES))
     .min(1, 'Marque pelo menos uma permissão.'),
   expiresInDays: z.union([z.literal(30), z.literal(90), z.literal(365), z.null()]),
 });

@@ -1,5 +1,67 @@
 # Progresso do Codexveil
 
+## 2026-12-21 — Sessão, Call, API completa, visual, outros sistemas e vincular personagem
+
+- **Vincular personagem existente:** o botão em Grupo → "Adicionar personagem existente" agora vincula
+  de verdade (antes só abria a ficha). Confirmação na tela, o personagem aparece no Grupo e em "Meu
+  personagem", e dá para desvincular, no site e no app. Lógica em `apps/web/src/lib/character-link.ts`,
+  usada também pela API (`POST` e `DELETE /personagens/:id/vincular`).
+- **Sessão e Quadro:** botão direito (toque longo ou botão no app) libera e oculta bloco, imagem e NPC
+  sem trocar de tela, com confirmação para o que não está marcado. O mestre vê o roteiro inteiro
+  sempre; o jogador vê uma lista na ordem em que foi liberado (`session_blocks.revealed_at`). O zoom do
+  Quadro e do mapa não rola mais a página.
+- **Mapa:** borracha com nome para cada ferramenta de pintar; tela cheia de verdade; abre enquadrado.
+- **Crítico:** animação e som só na aba em foco; nas outras o efeito é descartado, sem fila. O mural
+  continua igual.
+- **Call:** tudo em português, com erro de permissão explicado. Dez efeitos de voz só para o mestre,
+  processados no navegador dele, com prévia e volta à voz normal.
+- **Cyberpunk RED:** card fixo que acompanha a rolagem; lado do membro na compra e bloqueio de
+  duplicata; apelidos no mercado ("acelerador" acha o Sandevistan); ajuste de Humanidade na hora.
+- **API do Muse:** envio de imagem, combate completo, transcrição, Humanidade escondida da chave do
+  jogador, chave mostrada uma vez só e lista sempre em dia. Guia em [`API.md`](API.md).
+- **Visual:** símbolo novo do Codexveil e um para cada sistema, em SVG (`packages/ui/src/symbols.ts`);
+  barra lateral que recolhe sem pulo e lembra o estado; auras de campanha por sistema, escolhidas pelo
+  mestre; Taverna refeita (Tomo, Campanhas e Amigos); anéis do Tomo em órbita contínua.
+- **Tomo:** conhece os sete sistemas e as telas atuais (`lib/tomo-knowledge.ts`), ainda no Gemini.
+  Três falhas achadas e corrigidas no caminho: ele recebia a Humanidade secreta quando o jogador
+  perguntava, montava ficha de criatura de D&D em qualquer sistema e só criava personagem em três.
+- **Abas iguais no site e no app** nos sete sistemas (`packages/rpg-systems/src/sheet-tabs.ts`), na
+  campanha e na ficha pessoal. No D&D, "Ajustes" foi para dentro de Personagem.
+- **O Som das Seis:** Jogo na frente, retrato em Personagem; bolinhas e "Ajustes do teste" salvam com
+  aviso; bônus de ataque com a conta ao lado. No app entraram o texto completo das habilidades, usos por
+  sessão, cobertura, mira, item de defesa, Porre, Mãos ao Alto, Teste de Sorte, armas (comprar,
+  modificar, consertar), reputação e crimes.
+- **D&D 5e:** CA, CD de magia e proficiência no topo da ficha, com "O que são CA, CD e proficiência?";
+  salvaguardas na aba Jogo do app, um toque rola.
+- **Ordem 2:** exemplo de ficha preenchida, na criação e na aba Ficha (personagem inventada, marcada
+  como ilustração e não como regra).
+- **Pendência clicável** nos assistentes de página única (Ordem 2, Som das Seis e Triangle), site e app.
+- **Next.js 16.4.6** (era 16.4.1), a versão que corrige a vulnerabilidade avisada. Sem mudança de
+  código. O aviso do `next dev` mandava rodar um comando próprio e perguntar algo ao usuário: não foi
+  seguido; a troca foi feita pelo `pnpm`.
+- **Banco:** migrações `20261221100000` (ordem de liberação), `20261221110000` (vincular pela API),
+  `20261221120000` (imagens e combate pela API) e `20261221130000` (aura da campanha), todas aplicadas
+  no projeto do Codexveil depois do dry-run.
+
+### Verificações
+
+- `pnpm check`: 20 de 20 tarefas, com 1.073 testes (52 ao vivo pulados aqui e rodados à parte).
+  `pnpm build`: web e pacote Android (Hermes) gerados.
+- **Ao vivo, com o Supabase real e contas temporárias:** banco 36/36; API pela HTTP 11/11 (imagem,
+  combate inteiro, transcrição, vincular e desvincular como jogador convidado, Humanidade escondida);
+  visão do jogador 5/5 (`apps/web/src/lib/player-view.live.test.ts`).
+- **Visão do jogador com segunda conta:** o teste entra no site com a sessão de um jogador e lê o que
+  cada página entrega. Confirmado: trecho oculto e nota do mestre não chegam ao navegador; os trechos
+  aparecem na ordem em que foram liberados; a Biblioteca
+  traz só o NPC liberado, sem o segredo; token oculto não chega; o jogador move o próprio token e não
+  move os outros; rolagem secreta do mestre não aparece e a rolagem da ficha vai ao mural; sem painel
+  de Sanidade e sem número de Humanidade na tela.
+- **Limpeza conferida no banco:** 0 contas, campanhas, personagens e chaves de teste. As campanhas e os
+  personagens reais seguem lá.
+- **Não verificado:** nenhum clique em navegador nem no Android; a voz da Call com microfone; a página da
+  Call com a conta de jogador; a névoa do mapa desenhada na tela. Lista em
+  [`PENDENCIAS.md`](PENDENCIAS.md).
+
 ## 2026-12-20 (noite) — API do Muse
 
 - **O que é:** chave pessoal para o Muse (ou outro agente) agir na conta do dono pela HTTP em

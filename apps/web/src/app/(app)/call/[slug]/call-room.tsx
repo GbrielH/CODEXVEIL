@@ -19,6 +19,7 @@ import { useToast } from '@/components/ui/toast';
 import { SpeakerBar } from '@/components/call/speaker-bar';
 import { CallUsageMeter, useCallUsage } from '@/components/call/call-usage';
 import { TranscriptPanel } from '@/components/call/transcript-panel';
+import { VoiceEffectsCard } from '@/components/call/voice-effects-card';
 import { useConfirm } from '@/components/ui/use-confirm';
 import { cx } from '@/lib/cx';
 import { failureMessage } from '@/lib/client-errors';
@@ -123,6 +124,11 @@ export function CallRoomView({
   useEffect(() => {
     reloadParticipants();
   }, [reloadParticipants]);
+  // Alguém entrou ou saiu do áudio: busca nome e personagem na hora, sem esperar o banco avisar.
+  const liveKey = inThisCall ? (active?.liveIdentities ?? []).join('|') : '';
+  useEffect(() => {
+    if (liveKey) reloadParticipants();
+  }, [liveKey, reloadParticipants]);
 
   const end = async () => {
     const ok = await confirm({
@@ -142,7 +148,14 @@ export function CallRoomView({
 
   const link = typeof window !== 'undefined' ? window.location.href : '';
   const waiting = participants.filter((entry) => entry.status === 'waiting');
-  const present = participants.filter((entry) => entry.status === 'approved' && !entry.leftAt);
+  // Dentro da call, quem está na mesa é quem está conectado agora; fora dela, o que o banco sabe.
+  const live = liveKey ? new Set(liveKey.split('|')) : null;
+  const present = participants.filter(
+    (entry) => entry.status === 'approved' && (live ? live.has(entry.userId) : !entry.leftAt),
+  );
+  const isMaster = participants.some(
+    (person) => person.userId === userId && person.role === 'master',
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -288,19 +301,15 @@ export function CallRoomView({
             )}
           </Card>
 
-          {entry.state === 'ready' &&
-          participants.some((person) => person.userId === userId && person.role === 'master') ? (
-            <SpeakerBar roomId={room.id} />
-          ) : null}
+          {entry.state === 'ready' && inThisCall && isMaster ? <VoiceEffectsCard /> : null}
+
+          {entry.state === 'ready' && isMaster ? <SpeakerBar roomId={room.id} /> : null}
 
           <TranscriptPanel
             roomId={room.id}
             initialEnabled={transcriptionEnabled}
             isOwner={isOwner}
-            canEdit={
-              isOwner ||
-              participants.some((person) => person.userId === userId && person.role === 'master')
-            }
+            canEdit={isOwner || isMaster}
             header={{ campaign: room.campaignName, title: room.title || 'Call' }}
           />
 

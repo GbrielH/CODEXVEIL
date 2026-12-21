@@ -17,6 +17,7 @@ import { TriangleAgencyCreationWizard } from '@/components/characters/triangle-a
 import { Ordem2CreationWizard } from '@/components/characters/ordem2-wizard/wizard';
 import { CyberpunkCreationWizard } from '@/components/characters/cyberpunk-red-wizard/wizard';
 import { SomDasSeisCreationWizard } from '@/components/characters/som-das-seis-wizard/wizard';
+import { SystemSymbol } from '@/components/brand/symbol-svg';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
@@ -288,9 +289,12 @@ function ChooseStart({
                   className="flex h-full flex-col gap-2 rounded-md border border-line p-4 transition-colors hover:border-line-strong hover:bg-hover"
                 >
                   <span className="font-display text-lg text-fg">{campaign.name}</span>
-                  <Badge tone="parchment" className="w-fit">
-                    {findSystem(campaign.systemId)?.name ?? campaign.systemId}
-                  </Badge>
+                  <span className="flex items-center gap-2">
+                    <SystemSymbol systemId={campaign.systemId} className="h-7 w-7" />
+                    <Badge tone="parchment" className="w-fit">
+                      {findSystem(campaign.systemId)?.name ?? campaign.systemId}
+                    </Badge>
+                  </span>
                 </Link>
               </li>
             ))}
@@ -328,11 +332,14 @@ function ChooseStart({
             <Link
               key={id}
               href={`${routes.newCharacter}?sistema=${id}` as Route}
-              className="rounded-md border border-line px-4 py-3 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-hover"
+              className="flex items-center gap-4 rounded-md border border-line px-4 py-3 text-sm font-medium text-fg transition-colors hover:border-line-strong hover:bg-hover"
             >
-              <span className="block">{findSystem(id)?.name ?? id}</span>
-              <span className="mt-0.5 block text-xs font-normal text-fg-muted">
-                {SYSTEM_DESCRIPTIONS[id]}
+              <SystemSymbol systemId={id} className="h-12 w-12" />
+              <span className="min-w-0">
+                <span className="block">{findSystem(id)?.name ?? id}</span>
+                <span className="mt-0.5 block text-xs font-normal text-fg-muted">
+                  {SYSTEM_DESCRIPTIONS[id]}
+                </span>
               </span>
             </Link>
           ))}

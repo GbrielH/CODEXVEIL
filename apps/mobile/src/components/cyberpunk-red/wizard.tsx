@@ -54,7 +54,9 @@ import {
   cyberpunkDefaultResources,
   cyberpunkNewSheetIssues,
   findCpSkill,
+  chromeConfirmCopy,
   findOffer,
+  maxLineQuantity,
   findRole,
   humanitySign,
   isCpBookReady,
@@ -744,15 +746,17 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     check: CpChromeCheck | null,
   ) => {
     if (line.kind === 'cp_cyberware') {
+      const copy = chromeConfirmCopy(itemName, check);
       const ok = await confirm({
-        title: chromeWarned ? `Instalar ${itemName}?` : 'Instalar cromo tem um preço',
+        title: chromeWarned || check?.duplicate ? copy.title : 'Instalar cromo tem um preço',
         message: [
+          copy.warning,
           ...(check?.lines ?? []).map((text) => `• ${text}`),
           chromeWarned ? '' : CP_CHROME_WARNING,
         ]
           .filter(Boolean)
           .join('\n'),
-        confirmLabel: chromeWarned ? 'Instalar' : 'Instalar mesmo assim',
+        confirmLabel: chromeWarned || check?.duplicate ? copy.confirmLabel : 'Instalar mesmo assim',
       });
       if (!ok) return;
       setChromeWarned(true);
@@ -855,7 +859,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                 label={`${title}${detail ? ` · ${detail}` : ''} (${eb(lineCost(book, line))})`}
                 value={line.quantity}
                 min={1}
-                max={99}
+                max={Math.max(line.quantity, maxLineQuantity(line))}
                 onChange={(quantity) =>
                   patch({
                     cart: creation.cart.map((item, position) =>

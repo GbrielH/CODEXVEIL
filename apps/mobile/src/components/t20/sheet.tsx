@@ -67,6 +67,7 @@ import { AppText, Badge, Card } from '@/components/ui/primitives';
 import { Segmented } from '@/components/ui/segmented';
 import { Notice } from '@/components/ui/states';
 import { DiceProvider, useDice } from '@/components/dice/dice';
+import { sheetTabs, type SheetTab } from '@codexveil/rpg-systems';
 import { DeleteCharacterCard } from '@/components/sheet/delete-character';
 import { T20Attacks } from './attacks';
 import { CharacterName } from '@/components/sheet/rename-character';
@@ -83,7 +84,8 @@ import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
 import { colors, fonts, palette, spacing } from '@/lib/theme';
 
-type Tab = 'jogo' | 'pericias' | 'poderes' | 'itens' | 'evolucao' | 'personagem';
+/** Mesmas abas do site. */
+type Tab = SheetTab<'tormenta20'>;
 
 interface Props {
   character: { id: string; name: string; version: number };
@@ -461,14 +463,7 @@ function T20SheetBody(props: Props) {
         value={tab}
         onChange={setTab}
         accessibilityLabel="Seções da ficha"
-        options={[
-          { value: 'jogo', label: 'Jogo' },
-          { value: 'pericias', label: 'Perícias' },
-          { value: 'poderes', label: 'Poderes' },
-          { value: 'itens', label: 'Itens' },
-          { value: 'evolucao', label: 'Evolução' },
-          { value: 'personagem', label: 'Personagem' },
-        ]}
+        options={sheetTabs('tormenta20')}
       />
       {tab === 'personagem' ? props.extras : null}
 
@@ -494,7 +489,7 @@ function T20SheetBody(props: Props) {
           />
         </Card>
       ) : null}
-      {tab === 'evolucao' ? (
+      {tab === 'personagem' ? (
         <T20StoryEditor
           sheet={sheet}
           canEdit={props.canEditSheet}
@@ -520,7 +515,7 @@ function T20SheetBody(props: Props) {
           }}
         />
       ) : null}
-      {tab === 'evolucao' && props.gate.isOwner ? (
+      {tab === 'personagem' && props.gate.isOwner ? (
         <DeleteCharacterCard
           characterId={props.character.id}
           name={props.character.name}
@@ -908,7 +903,7 @@ function T20SheetBody(props: Props) {
         </>
       ) : null}
 
-      {tab === 'itens' ? (
+      {tab === 'inventario' ? (
         <>
           <Card>
             <AppText variant="heading">Carga</AppText>

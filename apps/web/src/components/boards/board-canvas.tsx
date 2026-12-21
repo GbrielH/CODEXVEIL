@@ -1,9 +1,17 @@
 'use client';
 
-import { CAMPAIGN_MEDIA_BUCKET, saveBoardItems, signedMediaUrls } from '@codexveil/database';
+import {
+  CAMPAIGN_MEDIA_BUCKET,
+  releaseBoardItem,
+  saveBoardItems,
+  setCampaignHandoutRevealed,
+  signedMediaUrls,
+} from '@codexveil/database';
 import { IMAGE_EXTENSIONS, validateImageFile } from '@codexveil/validation';
 import {
   ArrowUpRight,
+  Eye,
+  EyeOff,
   Frame,
   ImagePlus,
   Maximize,
@@ -20,16 +28,21 @@ import {
   useEffect,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { failureMessage } from '@/lib/client-errors';
 import { prepareImageForUpload } from '@/lib/images';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { Select } from '@/components/ui/select';
+import { useContextMenu } from '@/components/ui/context-menu';
+import { useToast } from '@/components/ui/toast';
+import { useConfirm } from '@/components/ui/use-confirm';
 import {
   BOARD_COLORS,
   COLOR_STYLES,
   MIN_SIZE,
+  boardReleaseFields,
   edgePoint,
   newId,
   type BoardColor,
@@ -78,6 +91,8 @@ function imageSize(file: File): Promise<{ w: number; h: number }> {
  * cada mudança. Ctrl+Z desfaz e Ctrl+Shift+Z (ou Ctrl+Y) refaz. Imagens entram pelo botão ou
  * colando (Ctrl+V). Shift ou Ctrl + clique seleciona vários; Ctrl+A seleciona tudo; Ctrl+C copia,
  * Ctrl+V cola (inclusive em outro quadro) e Ctrl+D duplica. `readOnly` (campanha arquivada) só deixa mover a visão e aproximar.
+ * Botão direito numa imagem, nota ou texto (ou "Liberar" na barra, com o bloco selecionado) entrega
+ * o bloco aos jogadores como uma Revelação, sem sair do quadro; o mesmo menu oculta de volta.
  */
 export function BoardCanvas({
   campaignId,
@@ -86,6 +101,7 @@ export function BoardCanvas({
   initialImageUrls,
   initialVersion,
   readOnly,
+  handouts = {},
 }: {
   campaignId: string;
   boardId: string;
@@ -94,7 +110,14 @@ export function BoardCanvas({
   initialImageUrls: Record<string, string>;
   initialVersion: number;
   readOnly: boolean;
+  /** Revelações já criadas a partir deste quadro: id → está liberada agora. */
+  handouts?: Record<string, boolean>;
 }) {
+  const { toast } = useToast();
+  const [confirm, confirmDialog] = useConfirm();
+  const [openMenu, menuElement] = useContextMenu();
+  const [released, setReleased] = useState<Record<string, boolean>>(handouts);
+  const [releasing, setReleasing] = useState<string | null>(null);
   const [items, setItems] = useState<BoardItem[]>(initialItems);
   const [selected, setSelected] = useState<string | null>(null);
   // Seleção múltipla: blocos somados com Shift ou Ctrl + clique (o principal fica em `selected`).
@@ -344,6 +367,8 @@ export function BoardCanvas({
 
   const startMove = (event: ReactPointerEvent, item: BoxItem) => {
     event.stopPropagation();
+    // Botão direito abre o menu do bloco (onContextMenu), sem começar a arrastar.
+    if (event.button === 2) return;
     if (readOnly) return startPan(event);
     // Modo seta: o primeiro clique escolhe a origem; o segundo, o destino.
     if (connectFrom !== undefined) {
@@ -416,18 +441,36 @@ export function BoardCanvas({
     surface.current?.setPointerCapture(event.pointerId);
   };
 
-  const onWheel = (event: React.WheelEvent) => {
-    const rect = surface.current?.getBoundingClientRect();
-    if (!rect) return;
-    const zoom = clampZoom(view.zoom * (event.deltaY < 0 ? 1.1 : 1 / 1.1));
-    const px = event.clientX - rect.left;
-    const py = event.clientY - rect.top;
-    setView({
-      zoom,
-      x: px - ((px - view.x) / view.zoom) * zoom,
-      y: py - ((py - view.y) / view.zoom) * zoom,
-    });
-  };
+  // Roda do mouse: só aproxima/afasta o quadro. O listener é nativo e não passivo porque o
+  // `onWheel` do React é passivo e não consegue impedir que a página role junto.
+  useEffect(() => {
+    const element = surface.current;
+    if (!element) return;
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY === 0) return;
+      event.preventDefault();
+      const rect = element.getBoundingClientRect();
+      const px = event.clientX - rect.left;
+      const py = event.clientY - rect.top;
+      // Trackpad (pinça) manda passos pequenos; mouse, passos de ~100.
+      const factor =
+        Math.abs(event.deltaY) < 50
+          ? Math.exp(-event.deltaY * 0.01)
+          : event.deltaY < 0
+            ? 1.1
+            : 1 / 1.1;
+      setView((current) => {
+        const zoom = clampZoom(current.zoom * factor);
+        return {
+          zoom,
+          x: px - ((px - current.x) / current.zoom) * zoom,
+          y: py - ((py - current.y) / current.zoom) * zoom,
+        };
+      });
+    };
+    element.addEventListener('wheel', onWheel, { passive: false });
+    return () => element.removeEventListener('wheel', onWheel);
+  }, []);
 
   const zoomBy = (factor: number) => {
     const rect = surface.current?.getBoundingClientRect();
@@ -587,6 +630,86 @@ export function BoardCanvas({
   );
   const arrows = items.filter((item) => item.type === 'arrow');
 
+  // ---- Liberar aos jogadores ----
+  const isReleased = (item: BoxItem) => Boolean(item.handoutId && released[item.handoutId]);
+  const releasable = (item: BoardItem | undefined): item is BoxItem =>
+    !!item && (item.type === 'image' || item.type === 'note' || item.type === 'text');
+
+  const release = async (item: BoxItem) => {
+    if (
+      !(await confirm({
+        title: 'Liberar este bloco para os jogadores?',
+        description:
+          'O quadro é só seu: nada nele está marcado para os jogadores. O bloco vira uma Revelação e aparece na hora para eles, na aba Sessão (Revelações e anexos).',
+        confirmLabel: 'Liberar',
+        tone: 'primary',
+      }))
+    )
+      return;
+    setReleasing(item.id);
+    try {
+      const fields = boardReleaseFields(item, itemsRef.current);
+      const handoutId = await releaseBoardItem(getSupabaseBrowserClient(), campaignId, {
+        handoutId: item.handoutId,
+        ...fields,
+        imagePath: item.type === 'image' ? item.path : null,
+      });
+      setReleased((current) => ({ ...current, [handoutId]: true }));
+      if (handoutId !== item.handoutId) patch(item.id, { handoutId });
+      toast({ tone: 'success', title: 'Liberado para os jogadores.' });
+    } catch (cause) {
+      toast({
+        tone: 'danger',
+        title: 'Não foi possível liberar',
+        description: failureMessage(cause, 'Tente novamente.'),
+      });
+    } finally {
+      setReleasing(null);
+    }
+  };
+
+  const hide = async (item: BoxItem) => {
+    if (!item.handoutId) return;
+    setReleasing(item.id);
+    try {
+      await setCampaignHandoutRevealed(getSupabaseBrowserClient(), item.handoutId, false);
+      setReleased((current) => ({ ...current, [item.handoutId!]: false }));
+      toast({ tone: 'success', title: 'Ocultado dos jogadores.' });
+    } catch (cause) {
+      toast({
+        tone: 'danger',
+        title: 'Não foi possível ocultar',
+        description: failureMessage(cause, 'Tente novamente.'),
+      });
+    } finally {
+      setReleasing(null);
+    }
+  };
+
+  const menuFor = (event: ReactMouseEvent, item: BoxItem) => {
+    if (readOnly || !releasable(item)) return;
+    setSelected(item.id);
+    openMenu(
+      event,
+      isReleased(item)
+        ? [
+            {
+              label: 'Ocultar dos jogadores',
+              icon: <EyeOff className="h-4 w-4" aria-hidden="true" />,
+              onSelect: () => void hide(item),
+            },
+          ]
+        : [
+            {
+              label: 'Liberar para os jogadores',
+              icon: <Eye className="h-4 w-4" aria-hidden="true" />,
+              onSelect: () => void release(item),
+            },
+          ],
+      isReleased(item) ? 'Liberado para os jogadores' : 'Só você vê este bloco',
+    );
+  };
+
   const toolButton =
     'inline-flex h-9 items-center gap-1.5 rounded-md border border-line px-2.5 text-sm text-fg hover:bg-hover disabled:opacity-50 aria-pressed:border-fg-brand aria-pressed:bg-hover';
 
@@ -601,6 +724,7 @@ export function BoardCanvas({
         style={{ left: item.x, top: item.y, width: item.w, height: item.h }}
         className={`absolute touch-none ${item.type === 'frame' ? '' : 'z-10'} ${readOnly ? '' : 'cursor-grab active:cursor-grabbing'}`}
         onPointerDown={(event) => startMove(event, item)}
+        onContextMenu={(event) => menuFor(event, item)}
         onDoubleClick={(event) => {
           event.stopPropagation();
           if (!readOnly && item.type !== 'image') startEditing(item.id);
@@ -672,6 +796,16 @@ export function BoardCanvas({
             )}
           </div>
         )}
+        {isReleased(item) ? (
+          <span className="pointer-events-none absolute -top-2.5 left-2 z-20 inline-flex items-center gap-1 rounded-full border border-verdigris-400/60 bg-surface px-2 py-0.5 text-[11px] font-semibold text-verdigris-300 shadow">
+            <Eye className="h-3 w-3" aria-hidden="true" /> Liberado
+          </span>
+        ) : null}
+        {releasing === item.id ? (
+          <span className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-md bg-black/40 text-xs text-white">
+            Um instante…
+          </span>
+        ) : null}
         {isSelected && !readOnly && !isEditing ? (
           <span
             role="presentation"
@@ -685,6 +819,8 @@ export function BoardCanvas({
 
   return (
     <div className="flex flex-col gap-2">
+      {confirmDialog}
+      {menuElement}
       {readOnly ? null : (
         <div
           className="flex flex-wrap items-center gap-2"
@@ -780,6 +916,27 @@ export function BoardCanvas({
           >
             <Redo2 className="h-4 w-4" aria-hidden="true" />
           </button>
+          {releasable(selectedItem) ? (
+            isReleased(selectedItem) ? (
+              <button
+                type="button"
+                className={toolButton}
+                disabled={releasing !== null}
+                onClick={() => void hide(selectedItem)}
+              >
+                <EyeOff className="h-4 w-4" aria-hidden="true" /> Ocultar dos jogadores
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={toolButton}
+                disabled={releasing !== null}
+                onClick={() => void release(selectedItem)}
+              >
+                <Eye className="h-4 w-4" aria-hidden="true" /> Liberar para os jogadores
+              </button>
+            )
+          ) : null}
           <button
             type="button"
             className={toolButton}
@@ -797,7 +954,7 @@ export function BoardCanvas({
         <p className="text-xs text-fg-muted">
           {multi.length
             ? `${multi.length + (selected ? 1 : 0)} blocos selecionados: arraste para mover juntos, Delete apaga, Ctrl+C copia e Ctrl+D duplica.`
-            : 'Dica: Shift ou Ctrl + clique seleciona vários blocos; Ctrl+C e Ctrl+V copiam e colam (até entre quadros).'}
+            : 'Dica: botão direito numa imagem, nota ou texto libera para os jogadores. Shift ou Ctrl + clique seleciona vários; Ctrl+C e Ctrl+V copiam e colam (até entre quadros).'}
         </p>
       ) : null}
       {connectFrom !== undefined ? (
@@ -819,7 +976,6 @@ export function BoardCanvas({
         onPointerMove={onPointerMove}
         onPointerUp={endGesture}
         onPointerCancel={endGesture}
-        onWheel={onWheel}
         className="relative h-[70vh] min-h-96 touch-none overflow-hidden rounded-lg border border-line bg-surface select-none"
         style={{
           backgroundImage: 'radial-gradient(circle, rgb(148 130 190 / 0.25) 1px, transparent 1px)',

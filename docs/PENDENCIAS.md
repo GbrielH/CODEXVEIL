@@ -1,5 +1,37 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-21 — Sessão, Call, API completa, visual e outros sistemas
+
+O que ficou em aberto nesta rodada (o que foi feito está em `PROGRESS.md`):
+
+- [ ] **Gabriel confirma:** a chave de um jogador não mostra mais a Humanidade do próprio personagem
+      (recomendação da Moon). Para voltar atrás, é `hideFromPlayers` em
+      `apps/web/src/lib/api/character-view.ts`.
+- [ ] **Clicar na tela** (não há navegador nem Android neste ambiente): botão direito no Quadro e na
+      Sessão, zoom do Quadro e do mapa, borracha do mapa, tela cheia, crítico com três abas abertas,
+      card fixo rolando, colapso da barra lateral, auras, Taverna, anéis do Tomo, pendência que rola
+      até a etapa.
+- [ ] **Voz na Call:** ouvir os efeitos com um microfone de verdade e um segundo participante. Aqui
+      não há dispositivo de áudio: só o código e os testes de unidade foram conferidos. Também não foi
+      aberta a página da Call com a conta de jogador (o controle só é montado para o mestre).
+- [ ] **Ícone do app no Android:** o símbolo novo já está no site e dentro do app; o ícone na tela
+      inicial do celular é nativo e só muda no próximo APK (mexer nele agora mudaria o `fingerprint` e
+      a atualização pelo ar deixaria de chegar aos aparelhos atuais). Falta também o ícone monocromático.
+- [ ] **Humanidade nos dados da página:** a ficha aberta pelo próprio jogador no site e no app não
+      mostra o número, mas ele vai junto nos dados que a tela carrega (a ficha salva o documento
+      inteiro). Quem abrir as ferramentas do navegador acha. Esconder de verdade pede guardar a
+      Humanidade fora da ficha do jogador, com migração própria.
+- [ ] **Dependências:** `pnpm audit --prod` ainda lista 42 avisos (1 crítico, 14 altos) em pacotes
+      indiretos: cross-spawn, node-forge, ws, zod, glob, minimatch, semver, css-what,
+      decode-uri-component, terser e uuid. A maior parte vem das ferramentas do Expo (usadas para
+      montar o app, não dentro dele). Rodada própria: subir o Expo e conferir um a um.
+- [ ] **D&D 5e, introdução por etapa** no assistente: não coube. Cada campo já tem ajuda; falta uma
+      frase no topo de cada etapa dizendo o que se decide ali.
+- [ ] **Som das Seis no app:** as rolagens da ficha seguem locais (não vão ao mural), como antes; o
+      token para o mapa se troca pelo site.
+- [ ] Transcrição pela API: conferidos ao vivo "sem transcrição" e a recusa ao jogador; ler falas de
+      uma call real pela chave não foi testado ao vivo (não há call gravada numa conta de teste).
+
 ## 2026-12-20 (noite) — API do Muse
 
 - [x] 1–8. Chaves: tela "Conectar o Muse" no Perfil do site (assistente de 5 passos: permissões, nome
@@ -14,14 +46,9 @@
       completa (criar por `/personagens` e liberar), mapas, tokens, névoa e mapa ativo, personagens
       (criar com o miolo do assistente de cada sistema, ler, editar a ficha validada, apagar),
       anotações com selo e revelações. Listas paginadas.
-- [ ] 16. **Envio de imagens pela API:** não feito. O Storage do Supabase só aceita o login da própria
-      pessoa e não passa pelo gancho do PostgREST; a API não tem esse login e o site não guarda a chave
-      secreta. `POST /imagens` responde 501 explicando. Caminhos possíveis: uma Edge Function com a
-      chave secreta guardada só no Supabase, ou uma política de Storage que aceite o bilhete. Decisão
-      do responsável.
-- [~] 17. Mesa do mestre: só a leitura do combate (`GET /sessoes/:id/combate`). Montar combate,
-  iniciativa, passar turno, dano/cura e encerrar ficaram de fora: a mesa grava o turno com versão
-  e tempo real, e repetir isso fora da tela pede uma revisão própria das funções de turno.
+- [x] 16. **Envio de imagens pela API:** feito em 2026-12-21 com licença por arquivo (ver a rodada de
+      21/12 e `API.md` §8).
+- [x] 17. Mesa do mestre: combate inteiro pela API, feito em 2026-12-21.
 - [x] 18–22. Isolamento (404 para o que a conta não vê), mestre × jogador pelo RLS, Humanidade de outro
       jogador tirada das fichas lidas pela API, erros `{ erro: { codigo, mensagem, campo } }` com
       401/403/404/405/409/422/429, limite 300/min e 20.000/dia com `Retry-After`, `Idempotency-Key`,
@@ -33,11 +60,8 @@
       (`apps/web/src/lib/api/api.live.test.ts`) com o site local. Resultados em PROGRESS.
 - [ ] Criar personagem **para outra conta** pela API: a tela não permite ao mestre, então a API também
       não.
-- [ ] Ponto para o responsável decidir: a chave do **dono** lê a ficha inteira, inclusive a Humanidade
-      do próprio personagem (pedido do item 14 desta rodada). Isso deixa um jogador ver a própria
-      Humanidade pelo Muse, o que contraria a decisão "jogador não vê Humanidade" na tela. Se a
-      Humanidade deve ficar escondida também do dono jogador, é uma linha em `routes.ts`
-      (`hideFromOtherPlayers` para o dono quando ele não é o mestre).
+- [x] Humanidade na chave do jogador: escondida em 2026-12-21; **falta o Gabriel confirmar** (ver a
+      rodada de 21/12).
 
 ## 2026-12-20 (tarde) — Teste completo: ficha, fusão de abas e mercado de cromo
 
@@ -69,25 +93,25 @@ Parte 2, abas da campanha:
 
 Partes 3 a 6:
 
-- [ ] 19. Sidebar e símbolo redesenhados.
-- [ ] 20. Símbolo próprio de cada sistema.
-- [ ] 21. Auras nos cards de campanha.
-- [ ] 22. Taverna com UX nova.
+- [x] 19. Sidebar e símbolo redesenhados.
+- [x] 20. Símbolo próprio de cada sistema.
+- [x] 21. Auras nos cards de campanha.
+- [x] 22. Taverna com UX nova.
 - [x] 23. Busca em Meus livros; "Voltar à versão" retirado da tela (a função segue no banco).
-- [ ] 24. Anéis do Tomo.
-- [ ] 25. Conhecimento do Tomo sobre os sistemas novos (o Tomo segue no Gemini, por decisão).
-- [ ] 26. Correções da Call.
-- [ ] 27. Efeitos de voz na Call só para o mestre.
+- [x] 24. Anéis do Tomo.
+- [x] 25. Conhecimento do Tomo sobre os sistemas novos (o Tomo segue no Gemini, por decisão).
+- [x] 26. Correções da Call (rodada de 21/12).
+- [x] 27. Efeitos de voz na Call só para o mestre.
 - [~] 28. Paridade do app: as novidades do Cyberpunk e a ordem das abas estão no app; a revisão visual
   geral do app não foi feita.
 - [x] 29. Fio Metálico EMP em português: já estava em `c03f3bc` (`ENGLISH_TEXT_OVERRIDES` em
       `cyberpunk-red/books/pack.ts`; o texto do pacote importado segue em inglês e é trocado na
       leitura).
 - [x] 30. "FAmigável": já corrigido em `c03f3bc` (`BOOK_TEXT_FIXES` no leitor e no extrator).
-- [ ] 31. Ficha do Som das Seis no padrão do Cyberpunk.
-- [ ] 32. Abas iguais site/app nos outros 6 sistemas e pendência clicável.
-- [ ] 33. D&D 5e: salvaguarda no app; CA, CD e proficiência no card.
-- [ ] 34. Ordem 2: exemplo de ficha preenchida.
+- [x] 31. Ficha do Som das Seis no padrão do Cyberpunk.
+- [x] 32. Abas iguais site/app nos outros 6 sistemas e pendência clicável.
+- [x] 33. D&D 5e: salvaguarda no app; CA, CD e proficiência no card.
+- [x] 34. Ordem 2: exemplo de ficha preenchida.
 - [x] 35. Doc que se contradizia sobre peças em par corrigida.
 
 Parte 7:
@@ -105,11 +129,8 @@ Parte 7:
       teste e nenhum "Gangue"/"Vex" no banco); o mapa agora pede confirmação para pôr um segundo token
       do mesmo personagem ou NPC. (b) Selo "Só você" em cada anotação (site e app). (c) Faixas da frase
       explicadas ao mestre no painel de sanidade.
-- [ ] 46. Visão do jogador com segunda conta **na tela**: não clicada (sem navegador aqui). Conferido
-      por teste no banco e na API com conta de jogador: só os trechos liberados, Biblioteca sem
-      segredo, sem editar o que é do mestre. Falta ver na tela: mapa com névoa e tokens, rolagem
-      secreta do mestre oculta, rolagens da ficha no mural, token só do próprio jogador, painel de
-      sanidade invisível.
+- [~] 46. Visão do jogador com segunda conta: conferida em 2026-12-21 lendo as páginas com a sessão de
+  uma conta de jogador (ver a rodada de 21/12); os cliques na tela seguem por conferir.
 
 ## 2026-12-20 — Rodada de jogabilidade (Cyberpunk RED, app e correções)
 
@@ -159,7 +180,7 @@ Parte 4:
 - [ ] 24. Lado do membro (esquerdo/direito) para o prompt: a ficha ainda não guarda o lado.
 - [ ] 25. Reorganizar a ficha do Som das Seis como a do Cyberpunk (card fixo e abas).
 - [ ] 26. Mesmas abas no site e no app nos outros 6 sistemas e pendência clicável que rola até o campo.
-- [ ] 27. D&D 5e: salvaguardas no app; CA, CD e proficiência no card da ficha.
+- [x] 27. D&D 5e: salvaguardas no app; CA, CD e proficiência no card da ficha.
 - [ ] 28. Ordem 2: exemplo preenchido.
 - [x] 29. Teste ao vivo "cena e anotações" corrigido (anotações só individuais; `gm`/`members`
       recusados), limpeza que falha alto, apaga campanha antes das contas e confere no fim;

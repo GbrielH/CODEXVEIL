@@ -20,10 +20,13 @@ import {
 import {
   cyberwareIssues,
   installCyberware,
-  isSidedCyberware,
+  cyberwareLimb,
+  limbSideLabel,
   roleAbilityIssues,
   roleRank,
   weaponFromBook,
+  type CpLimb,
+  type CpSide,
 } from './rules';
 import {
   CP_CULTURES,
@@ -298,14 +301,16 @@ export function acquireItem(
     if (!item) return sheet;
     let next = sheet;
     // "par" compra os dois lados de uma vez (dois braços, duas pernas, dois olhos).
-    const pair = isSidedCyberware(item.key) && line.detail === 'par';
+    const where = parseSideDetail(line.detail);
+    const pair = where.pair && cyberwareLimb({ key: item.key, ...item.data }) !== '';
     const pieces = line.quantity * (item.data.paired || pair ? 2 : 1);
     for (let index = 0; index < pieces; index += 1)
       next = installCyberware(next, item, options.humanity ?? item.data.humanity, {
         skill: item.key === 'chip-de-habilidade' ? line.detail : '',
-        ...(line.detail === 'esquerdo' || line.detail === 'direito'
-          ? { side: line.detail }
-          : pair
+        ...(where.limb ? { limb: where.limb } : {}),
+        ...(where.side
+          ? { side: where.side }
+          : pair || item.data.paired
             ? { side: index % 2 ? 'esquerdo' : 'direito' }
             : {}),
       });
@@ -883,19 +888,56 @@ export const CP_SHOP_SECTIONS: readonly { title: string; groups: readonly string
   { title: '4. Veículos', groups: ['vehicle'] },
   { title: '5. Outros', groups: ['gear', 'hardware', 'program'] },
 ];
-export const CP_SHOP_ORDER: readonly string[] = CP_SHOP_SECTIONS.flatMap((section) => section.groups);
+export const CP_SHOP_ORDER: readonly string[] = CP_SHOP_SECTIONS.flatMap(
+  (section) => section.groups,
+);
 
 /** Escolha que a compra exige: local da armadura, calibre ou a perícia do chip. */
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Lê a escolha de lado de uma linha da compra: "direito", "par" ou "cyberperna:esquerdo". */
+export function parseSideDetail(detail: string | undefined): {
+  side: CpSide | '';
+  limb: CpLimb | '';
+  pair: boolean;
+} {
+  const match = /^(?:(cyberbraco|cyberperna):)?(esquerdo|direito|par)$/.exec(detail ?? '');
+  const side = match?.[2];
+  return {
+    limb: (match?.[1] as CpLimb | undefined) ?? '',
+    side: side === 'esquerdo' || side === 'direito' ? side : '',
+    pair: side === 'par',
+  };
+}
+
+/** A escolha que a compra exige (local, calibre, perícia, lado), ou `null`. */
 export function purchaseDetail(
   book: CpBook,
   line: Pick<CpCartLine, 'kind' | 'key'>,
 ): { label: string; options: { value: string; label: string }[] } | null {
-  if (line.kind === 'cp_cyberware' && isSidedCyberware(line.key))
+  const chrome =
+    line.kind === 'cp_cyberware' ? book.cyberware.find((item) => item.key === line.key) : null;
+  // Peça "em par" do livro já vem com uma de cada lado: não há o que escolher.
+  const limb =
+    chrome && !chrome.data.paired ? cyberwareLimb({ key: chrome.key, ...chrome.data }) : '';
+  if (limb === 'limb')
+    return {
+      label: 'Em qual membro',
+      options: (['cyberbraco', 'cyberperna'] as const).flatMap((where) =>
+        (['direito', 'esquerdo'] as const).map((side) => ({
+          value: `${where}:${side}`,
+          label: capital(limbSideLabel(where, side)),
+        })),
+      ),
+    };
+  if (limb)
     return {
       label: 'Lado',
       options: [
-        { value: 'direito', label: 'Direito' },
-        { value: 'esquerdo', label: 'Esquerdo' },
+        ...(['direito', 'esquerdo'] as const).map((side) => ({
+          value: side,
+          label: capital(limbSideLabel(limb, side)),
+        })),
         { value: 'par', label: 'Par (os dois lados, preço dobrado)' },
       ],
     };

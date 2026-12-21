@@ -21,7 +21,6 @@ import {
   characterAttributeBonuses,
   characterSkillBonuses,
   conditionLabel,
-  findSystem,
   summarizeSheet,
 } from '@codexveil/rpg-systems';
 import {
@@ -58,6 +57,7 @@ import { loadCampaignOrNotFound } from '@/lib/campaigns';
 import { callsEnabled } from '@/lib/env';
 import { loadRevealBlocks } from '@/lib/reveal-blocks';
 import { campaignPath } from '@/lib/routes';
+import { sceneDefaults } from '@/lib/scene-defaults';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Jogo' };
@@ -316,28 +316,13 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
   ]);
 
   // Valores iniciais da instância na cena, calculados pelo módulo do sistema da campanha.
-  const system = findSystem(campaign.systemId);
-  const library: LibraryOption[] = creatures.map((creature) => {
-    let defaults = {
-      hitPoints: null as number | null,
-      armorClass: null as number | null,
-      initiativeBonus: 0,
-    };
-    if (system) {
-      try {
-        defaults = system.combatDefaults(system.parseStatBlock(stats[creature.id] ?? {}));
-      } catch {
-        // Estatísticas fora do formato: a instância começa sem valores e o mestre os informa.
-      }
-    }
-    return {
-      id: creature.id,
-      name: creature.name,
-      subtitle: creature.subtitle,
-      kind: creature.kind,
-      ...defaults,
-    };
-  });
+  const library: LibraryOption[] = creatures.map((creature) => ({
+    id: creature.id,
+    name: creature.name,
+    subtitle: creature.subtitle,
+    kind: creature.kind,
+    ...sceneDefaults(campaign.systemId, stats[creature.id]),
+  }));
   const outline = blocks
     .filter(
       (block) =>

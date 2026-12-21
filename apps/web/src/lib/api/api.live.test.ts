@@ -6,7 +6,9 @@
  */
 import { createClient } from '@supabase/supabase-js';
 import {
+  API_SCOPES,
   acceptCampaignInvite,
+  listCampaignCharacters,
   createApiKey,
   listApiAudit,
   revokeApiKey,
@@ -14,7 +16,9 @@ import {
   type Database,
 } from '@codexveil/database';
 import { createDefaultAssimilacaoSheet } from '@codexveil/rpg-systems/assimilacao';
+import { cyberpunkSheetSchema } from '@codexveil/rpg-systems/cyberpunk-red';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { linkCharacterToCampaign, unlinkCharacter } from '@/lib/character-link';
 
 const api = process.env.CODEXVEIL_LIVE_API_URL;
 const url = process.env.CODEXVEIL_LIVE_SUPABASE_URL;
@@ -26,6 +30,10 @@ const runId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6
 const password = `Http${runId}9x`;
 const createdUserIds: string[] = [];
 const createdCampaigns: string[] = [];
+const createdImages: string[] = [];
+/** PNG de 1×1 pixel. */
+const PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 const newClient = (key: string): CodexveilClient =>
   createClient<Database>(url ?? '', key, {
@@ -90,7 +98,7 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
     admin = newClient(secretKey ?? '');
     gm = await createLiveUser(admin, 'mestre');
     player = await createLiveUser(admin, 'jogador');
-    const all = ['ler', 'campanhas', 'sessoes', 'biblioteca', 'mapas', 'personagens'] as const;
+    const all = API_SCOPES;
     key.gm = (
       await createApiKey(gm.client, { name: '[TESTE] Muse', scopes: all, expiresAt: null })
     ).key;
@@ -108,6 +116,7 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
 
   afterAll(async () => {
     if (!admin) return;
+    if (createdImages.length) await admin.storage.from('campaign-media').remove(createdImages);
     for (const id of createdCampaigns) await admin.from('campaigns').delete().eq('id', id);
     for (const id of createdUserIds) await admin.auth.admin.deleteUser(id);
   }, 120_000);
@@ -267,6 +276,215 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
     expect((await call(key.gm, 'GET', `personagens/${characterId}`)).status).toBe(404);
     expect((await call(key.player, 'DELETE', `personagens/${characterId}`)).status).toBe(204);
   }, 120_000);
+
+  it('jogador convidado vincula ficha já criada (tela e API), aparece no Grupo e desvincula', async () => {
+    const created = await call(key.player, 'POST', 'personagens', {
+      sistema: 'assimilacao',
+      campaignId: null,
+      name: '[TESTE] Ficha pronta',
+      sheet: createDefaultAssimilacaoSheet(),
+    });
+    expect(created.status).toBe(201);
+    const characterId = String(created.body.id);
+    const party = async () =>
+      (await listCampaignCharacters(gm.client, campaignId)).map((entry) => entry.id);
+
+    // Caminho do botão "Vincular" da tela (a ação do servidor chama esta função com a sessão).
+    const viaScreen = await linkCharacterToCampaign(player.client, player.id, {
+      characterId,
+      campaignId,
+    });
+    expect(viaScreen).toMatchObject({ ok: true, campaignId });
+    expect(await party()).toContain(characterId);
+    expect((await unlinkCharacter(player.client, player.id, characterId)).ok).toBe(true);
+    expect(await party()).not.toContain(characterId);
+
+    // Mesmo fluxo pela API do Muse, com dono e papel conferidos.
+    const path = `personagens/${characterId}/vincular`;
+    const byGm = await call(key.gm, 'POST', path, { campanha_id: campaignId });
+    expect([byGm.status, byGm.body.erro?.codigo]).toEqual([404, 'nao_encontrado']);
+    const noCampaign = await call(key.player, 'POST', path, {});
+    expect([noCampaign.status, noCampaign.body.erro?.campo]).toEqual([422, 'campanha_id']);
+    const linked = await call(key.player, 'POST', path, { campanha_id: campaignId });
+    expect(linked.status).toBe(200);
+    expect(linked.body).toMatchObject({ id: characterId, campanha_id: campaignId });
+    const listed = await call(key.gm, 'GET', `campanhas/${campaignId}/personagens`);
+    expect(JSON.stringify(listed.body)).toContain(characterId);
+
+    const second = await call(key.player, 'POST', 'personagens', {
+      sistema: 'assimilacao',
+      campaignId: null,
+      name: '[TESTE] Segunda ficha',
+      sheet: createDefaultAssimilacaoSheet(),
+    });
+    const secondId = String(second.body.id);
+    const clash = await call(key.player, 'POST', `personagens/${secondId}/vincular`, {
+      campanha_id: campaignId,
+    });
+    expect([clash.status, clash.body.erro?.codigo]).toEqual([409, 'conflito']);
+
+    const unlinked = await call(key.player, 'DELETE', path);
+    expect([unlinked.status, unlinked.body.campanha_id]).toEqual([200, null]);
+    expect(await party()).not.toContain(characterId);
+    const audit = (await listApiAudit(player.client)).map((entry) => entry.action);
+    expect(audit).toEqual(expect.arrayContaining(['personagem.vincular', 'personagem.desvincular']));
+    for (const id of [characterId, secondId])
+      expect((await call(key.player, 'DELETE', `personagens/${id}`)).status).toBe(204);
+  }, 120_000);
+
+  it('imagem: envia pura e em base64, vira a do NPC e do mapa, e o jogador não a alcança', async () => {
+    const npc = await call(key.gm, 'POST', `campanhas/${campaignId}/npcs`, {
+      name: '[TESTE] NPC com imagem',
+    });
+    const npcId = String(npc.body.id);
+    const raw = await fetch(`${api}/api/v1/imagens?uso=npc&id=${npcId}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${key.gm}`, 'content-type': 'image/png' },
+      body: Buffer.from(PNG, 'base64'),
+    });
+    const sent = (await raw.json()) as Json;
+    expect([raw.status, sent.erro]).toEqual([201, undefined]);
+    expect(sent).toMatchObject({ aplicada: true, tipo: 'image/png' });
+    createdImages.push(String(sent.caminho));
+    const file = await fetch(String(sent.url));
+    expect([file.status, file.headers.get('content-type')]).toEqual([200, 'image/png']);
+    expect((await call(key.gm, 'GET', `npcs/${npcId}`)).body.imagePath).toBe(sent.caminho);
+
+    const map = await call(key.gm, 'POST', `sessoes/${sessionId}/mapas`, { name: '[TESTE] Fundo' });
+    const background = await call(key.gm, 'POST', 'imagens', {
+      uso: 'mapa',
+      id: map.body.id,
+      arquivo: PNG,
+    });
+    expect(background.status).toBe(201);
+    createdImages.push(String(background.body.caminho));
+    expect((await call(key.gm, 'GET', `mapas/${String(map.body.id)}`)).body.imagePath).toBe(
+      background.body.caminho,
+    );
+
+    const again = `imagens?caminho=${encodeURIComponent(String(sent.caminho))}`;
+    expect((await call(key.gm, 'GET', again)).status).toBe(200);
+    // O NPC está oculto: a imagem dele não existe para o jogador, nem pela URL direta do arquivo.
+    expect((await call(key.player, 'GET', again)).status).toBe(404);
+    const direct = await fetch(`${url}/storage/v1/object/campaign-media/${String(sent.caminho)}`, {
+      headers: { apikey: publishableKey ?? '' },
+    });
+    expect(direct.ok).toBe(false);
+    const byPlayer = await call(key.player, 'POST', 'imagens', {
+      uso: 'capa_campanha',
+      id: campaignId,
+      arquivo: PNG,
+    });
+    expect([byPlayer.status, byPlayer.body.erro?.codigo]).toEqual([403, 'sem_permissao']);
+    const svg = await call(key.gm, 'POST', 'imagens', {
+      uso: 'npc',
+      id: npcId,
+      arquivo: Buffer.from('<svg/>').toString('base64'),
+    });
+    expect([svg.status, svg.body.erro?.campo]).toEqual([422, 'arquivo']);
+    const noScope = await call(key.read, 'POST', 'imagens', { uso: 'npc', id: npcId, arquivo: PNG });
+    expect(noScope.status).toBe(403);
+  }, 120_000);
+
+  it('combate inteiro pela API: preparar, iniciativa, turnos, dano, cura e encerrar', async () => {
+    const base = `sessoes/${sessionId}/combate`;
+    type Fight = {
+      encontro: {
+        rodada: number;
+        vez_de: string | null;
+        participantes: { id: string; nome: string; pv: { atual: number } | null }[];
+      };
+    };
+    const fight = (reply: { body: Json }) => (reply.body as unknown as Fight).encontro;
+    expect((await call(key.player, 'POST', base, {})).status).toBe(403);
+    expect((await call(key.gm, 'POST', `${base}/proximo`)).status).toBe(409);
+    const headers = { 'idempotency-key': `luta-${runId}` };
+    const first = await call(key.gm, 'POST', base, { incluir_cena: false }, headers);
+    expect(first.status).toBe(201);
+    const repeated = await call(key.gm, 'POST', base, { incluir_cena: false }, headers);
+    expect(repeated.headers.get('idempotent-replayed')).toBe('true');
+    expect((await call(key.gm, 'POST', base, {})).status).toBe(409);
+    for (const [nome, iniciativa] of [
+      ['Capanga', 5],
+      ['Chefe', 18],
+    ] as const)
+      expect(
+        (
+          await call(key.gm, 'POST', `${base}/participantes`, {
+            nome,
+            pv_max: 20,
+            iniciativa,
+          })
+        ).status,
+      ).toBe(201);
+    const started = await call(key.gm, 'POST', `${base}/comecar`);
+    const [boss, thug] = fight(started).participantes;
+    expect([boss?.nome, thug?.nome]).toEqual(['Chefe', 'Capanga']);
+    expect(fight(started).vez_de).toBe(boss?.id);
+    const second = fight(await call(key.gm, 'POST', `${base}/proximo`));
+    expect([second.vez_de, second.rodada]).toEqual([thug?.id, 1]);
+    const round2 = fight(await call(key.gm, 'POST', `${base}/proximo`));
+    expect([round2.vez_de, round2.rodada]).toEqual([boss?.id, 2]);
+    const hp = async (operacao: string, valor: number) =>
+      fight(
+        await call(key.gm, 'POST', `participantes/${thug?.id}/pv`, { operacao, valor }),
+      ).participantes.find((entry) => entry.id === thug?.id)?.pv?.atual;
+    expect(await hp('dano', 12)).toBe(8);
+    expect(await hp('cura', 5)).toBe(13);
+    expect(
+      (await call(key.player, 'POST', `participantes/${thug?.id}/pv`, { operacao: 'dano', valor: 1 }))
+        .status,
+    ).toBe(404);
+    const reordered = await call(key.gm, 'PATCH', `participantes/${thug?.id}`, { iniciativa: 30 });
+    expect(fight(reordered).participantes[0]?.id).toBe(thug?.id);
+    expect((await call(key.gm, 'DELETE', `participantes/${thug?.id}`)).status).toBe(204);
+    expect((await call(key.gm, 'POST', `${base}/encerrar`)).status).toBe(200);
+    expect((await call(key.gm, 'GET', base)).body.encontro).toBeNull();
+  }, 120_000);
+
+  it('transcrição: "sem transcrição" claro para o mestre, 403 para o jogador', async () => {
+    const none = await call(key.gm, 'GET', `sessoes/${sessionId}/transcricao`);
+    expect([none.status, none.body.situacao]).toEqual([200, 'sem_transcricao']);
+    const denied = await call(key.player, 'GET', `sessoes/${sessionId}/transcricao`);
+    expect([403, 404]).toContain(denied.status);
+  }, 60_000);
+
+  it('Cyberpunk: a chave do dono jogador não entrega a Humanidade, e salvar não a muda', async () => {
+    // Ficha direto no banco: o assistente exige o livro importado, que a conta de teste não tem.
+    const sheet = cyberpunkSheetSchema.parse({
+      stats: { emp: 6 },
+      humanity: { current: 37, log: [{ at: '2026-12-20', text: 'Ajuste secreto' }] },
+      cyberware: [{ id: 'x', key: 'teste', name: 'Peça de teste', humanityLost: 9 }],
+    });
+    const { data, error } = await player.client.rpc('create_character', {
+      p_system_id: 'cyberpunk-red',
+      p_name: '[TESTE] Cromado',
+      p_sheet: sheet as never,
+      p_resources: [] as never,
+    } as never);
+    expect(error).toBeNull();
+    const characterId = String(data);
+    const read = await call(key.player, 'GET', `personagens/${characterId}`);
+    expect(read.status).toBe(200);
+    expect(JSON.stringify(read.body)).not.toMatch(/"humanity|Ajuste secreto|humanityLost/);
+    expect(read.body).toMatchObject({ emp_atual: 3 });
+    const saved = await call(key.player, 'PATCH', `personagens/${characterId}`, {
+      versao: read.body.version,
+      ficha: { ...(read.body.sheet as object), humanity: { current: 60 } },
+    });
+    expect([saved.status, JSON.stringify(saved.body)]).toEqual([
+      200,
+      expect.not.stringMatching(/"humanity/),
+    ]);
+    const { data: stored } = await player.client
+      .from('characters')
+      .select('sheet')
+      .eq('id', characterId)
+      .single();
+    const kept = cyberpunkSheetSchema.parse(stored?.sheet);
+    expect([kept.humanity.current, kept.cyberware[0]?.humanityLost]).toEqual([37, 9]);
+    expect((await call(key.player, 'DELETE', `personagens/${characterId}`)).status).toBe(204);
+  }, 60_000);
 
   it('auditoria, revogação na hora e apagar com confirmação', async () => {
     const audit = await listApiAudit(gm.client);

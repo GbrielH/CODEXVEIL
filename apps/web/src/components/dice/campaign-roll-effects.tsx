@@ -3,6 +3,7 @@
 import type { DiceRoll } from '@codexveil/database';
 import { naturalD20 } from '@codexveil/domain';
 import { useEffect, useRef } from 'react';
+import { canPlayEphemeral } from '@/components/effects/ephemeral';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
 import { playAuraBurst } from './aura-media';
@@ -15,7 +16,8 @@ const LANDING_DELAY_MS = 1_400;
 /**
  * Efeitos de crítico e falha crítica com aura em qualquer página da campanha. Nas páginas com a
  * caixinha de dados quem dispara é ela (com a animação dos dados); nas demais (Anotações,
- * Biblioteca, Quadros…) este ouvinte dispara o efeito da aura de quem rolou.
+ * Biblioteca, Quadros…) este ouvinte dispara o efeito da aura de quem rolou. Só na aba em foco:
+ * nas abas em segundo plano o efeito é descartado (não espera a pessoa voltar).
  */
 export function CampaignRollEffects({ campaignId }: { campaignId: string }) {
   const colors = useCampaignColors();
@@ -60,6 +62,7 @@ export function CampaignRollEffects({ campaignId }: { campaignId: string }) {
             if (page.diceTray === 'on' || page.diceTable === 'on') continue;
             const natural = naturalD20({ dice: row.dice as unknown as DiceRoll['dice'] });
             if (natural !== 20 && natural !== 1) continue;
+            if (!canPlayEphemeral()) continue;
             const look =
               (row.character_id ? await loadCharacterLook(row.character_id) : null) ??
               colors?.lookOfCharacter(row.character_id) ??

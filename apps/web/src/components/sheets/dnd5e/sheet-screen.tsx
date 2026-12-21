@@ -11,6 +11,7 @@ import {
   type CharacterItem,
   type CharacterResource,
 } from '@codexveil/database';
+import { sheetTabs, type SheetTab } from '@codexveil/rpg-systems';
 import { applyTrackOperation, type TrackOperation } from '@codexveil/domain';
 import {
   buildDnd5eBookContent,
@@ -26,7 +27,7 @@ import {
   resolveDnd5eAttack,
   type Dnd5eActiveEffects,
 } from '@codexveil/rpg-systems/dnd5e';
-import { BookOpen, Backpack, Feather, Hourglass, Settings, Sparkles, Swords } from 'lucide-react';
+import { BookOpen, Backpack, Feather, Hourglass, Sparkles, Swords } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
@@ -54,6 +55,15 @@ import { SettingsTab } from './settings-tab';
 import { SheetHeader } from './sheet-header';
 import { StoryTab } from './story-tab';
 
+const TAB_ICONS: Record<SheetTab<'dnd5e'>, ReactNode> = {
+  jogo: <Swords className="h-4 w-4" aria-hidden="true" />,
+  atributos: <BookOpen className="h-4 w-4" aria-hidden="true" />,
+  inventario: <Backpack className="h-4 w-4" aria-hidden="true" />,
+  habilidades: <Sparkles className="h-4 w-4" aria-hidden="true" />,
+  personagem: <Feather className="h-4 w-4" aria-hidden="true" />,
+  evolucao: <Hourglass className="h-4 w-4" aria-hidden="true" />,
+};
+
 interface Dnd5eSheetScreenProps {
   /** Compartilhar com amigos: só na aba Personagem (o dono). */
   shareCard?: ReactNode;
@@ -66,7 +76,7 @@ interface Dnd5eSheetScreenProps {
   permissions: SheetPermissions;
   /** Campanhas ativas do dono com o mesmo sistema (para vincular o personagem). */
   campaigns: { id: string; name: string; characterRules?: unknown; creationQuestions?: string[] }[];
-  /** `campaign`: só o que se usa na mesa (jogo, atributos, inventário, habilidades e magias). */
+  /** `campaign`: as rolagens vão ao mural e a aba Personagem não mostra vínculo nem exclusão. */
   variant?: 'full' | 'campaign';
   /** Livros liberados na campanha do personagem (ou os do dono, em fichas pessoais), para a subida de nível. */
   books?: BookContentSource[];
@@ -95,9 +105,11 @@ export function Dnd5eSheetScreen(props: Dnd5eSheetScreenProps) {
   // A subida de nível consulta o SRD e os livros liberados (subclasses, talentos e magias).
   setActiveDnd5eBookContent(bookContent);
   const { toast } = useToast();
-  // Vindo do "Vincular" da campanha (?vincular=…): abre direto em Ajustes, com a campanha escolhida.
+  // Vindo do "Vincular" da campanha (?vincular=…): abre em Personagem, com a campanha escolhida.
   const linkTo = useSearchParams().get('vincular');
-  const [tab, setTab] = useState(linkTo && props.variant !== 'campaign' ? 'ajustes' : 'jogo');
+  const [tab, setTab] = useState<string>(
+    linkTo && props.variant !== 'campaign' ? 'personagem' : 'jogo',
+  );
   const [resources, setResources] = useState(props.resources);
   const [conditions, setConditions] = useState(props.conditions);
   const [items, setItems] = useState(props.items);
@@ -162,7 +174,11 @@ export function Dnd5eSheetScreen(props: Dnd5eSheetScreenProps) {
   const derived = useMemo(
     () =>
       hasTemporaryBonuses(activeEffects.temporary)
-        ? computeDnd5eDerived(draft.sheet, { items, features: featureNames }, activeEffects.temporary)
+        ? computeDnd5eDerived(
+            draft.sheet,
+            { items, features: featureNames },
+            activeEffects.temporary,
+          )
         : baseDerived,
     [baseDerived, activeEffects.temporary, draft.sheet, items, featureNames],
   );
@@ -369,15 +385,49 @@ export function Dnd5eSheetScreen(props: Dnd5eSheetScreenProps) {
       ? 'O mestre travou a construção das fichas. Vida, recursos, condições e inventário continuam editáveis.'
       : null;
 
+  const inCampaign = props.variant === 'campaign';
+  const tabContent: Record<SheetTab<'dnd5e'>, ReactNode> = {
+    // Tudo que se usa na mesa fica junto: ataques, magias e habilidades com uso.
+    jogo: (
+      <div className="flex flex-col gap-5">
+        <PlayTab />
+        <FeaturesTab withoutAttacks show="usable" />
+      </div>
+    ),
+    atributos: (
+      <div className="flex flex-col gap-5">
+        <AttributesTab withoutProficiencies />
+        <FeaturesTab show="passive" />
+        <Proficiencies />
+      </div>
+    ),
+    inventario: <InventoryTab />,
+    habilidades: <FeaturesTab />,
+    personagem: (
+      <div className="flex flex-col gap-6">
+        <StoryTab />
+        {permissions.isOwner || permissions.canEditSheet ? (
+          <SettingsTab
+            campaigns={props.campaigns}
+            initialCampaignId={linkTo}
+            imagesOnly={inCampaign}
+          />
+        ) : null}
+        {inCampaign ? null : props.shareCard}
+      </div>
+    ),
+    evolucao: <ProgressTab />,
+  };
+
   return (
     <SheetContext.Provider value={context}>
       {/* Na página da ficha, as rolagens são testes locais (fora do mural). Em "Meu personagem", na
           campanha, vão para o mural e só com a sessão em andamento. */}
       <DiceProvider
-        campaignId={props.variant === 'campaign' ? (character.campaign?.id ?? null) : null}
+        campaignId={inCampaign ? (character.campaign?.id ?? null) : null}
         characterId={character.id}
         enabled={permissions.canEditPlay}
-        sessionGate={props.variant === 'campaign'}
+        sessionGate={inCampaign}
       >
         <div className="flex flex-col gap-5">
           <SheetHeader saveStatus={saveState.status} liveStatus={liveStatus} />
@@ -423,81 +473,13 @@ export function Dnd5eSheetScreen(props: Dnd5eSheetScreenProps) {
             label="Seções da ficha"
             value={tab}
             onValueChange={setTab}
-            items={[
-              {
-                value: 'jogo',
-                label: 'Jogo',
-                icon: <Swords className="h-4 w-4" aria-hidden="true" />,
-                // Na campanha, tudo que se usa na mesa fica junto: ataques, magias e habilidades.
-                content:
-                  props.variant === 'campaign' ? (
-                    <div className="flex flex-col gap-5">
-                      <PlayTab />
-                      <FeaturesTab withoutAttacks show="usable" />
-                    </div>
-                  ) : (
-                    <PlayTab />
-                  ),
-              },
-              {
-                value: 'atributos',
-                label: 'Atributos',
-                icon: <BookOpen className="h-4 w-4" aria-hidden="true" />,
-                content:
-                  props.variant === 'campaign' ? (
-                    <div className="flex flex-col gap-5">
-                      <AttributesTab withoutProficiencies />
-                      <FeaturesTab show="passive" />
-                      <Proficiencies />
-                    </div>
-                  ) : (
-                    <AttributesTab />
-                  ),
-              },
-              {
-                value: 'inventario',
-                label: 'Inventário',
-                icon: <Backpack className="h-4 w-4" aria-hidden="true" />,
-                content: <InventoryTab />,
-              },
-              ...(props.variant === 'campaign'
-                ? []
-                : [
-                    {
-                      value: 'habilidades',
-                      label: 'Habilidades e magias',
-                      icon: <Sparkles className="h-4 w-4" aria-hidden="true" />,
-                      content: <FeaturesTab />,
-                    },
-                    {
-                      value: 'historia',
-                      label: 'Personagem',
-                      icon: <Feather className="h-4 w-4" aria-hidden="true" />,
-                      content: (
-                        <div className="flex flex-col gap-6">
-                          <StoryTab />
-                          {props.shareCard}
-                        </div>
-                      ),
-                    },
-                    {
-                      value: 'evolucao',
-                      label: 'Evolução',
-                      icon: <Hourglass className="h-4 w-4" aria-hidden="true" />,
-                      content: <ProgressTab />,
-                    },
-                    ...(permissions.isOwner || permissions.canEditSheet
-                      ? [
-                          {
-                            value: 'ajustes',
-                            label: 'Ajustes',
-                            icon: <Settings className="h-4 w-4" aria-hidden="true" />,
-                            content: <SettingsTab campaigns={props.campaigns} initialCampaignId={linkTo} />,
-                          },
-                        ]
-                      : []),
-                  ]),
-            ]}
+            // As mesmas abas na campanha, na ficha pessoal e no app (`sheetTabs`).
+            items={sheetTabs('dnd5e').map(({ value, label }) => ({
+              value,
+              label,
+              icon: TAB_ICONS[value],
+              content: tabContent[value],
+            }))}
           />
         </div>
       </DiceProvider>

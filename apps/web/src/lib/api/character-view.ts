@@ -1,0 +1,64 @@
+import { computeCyberpunkDerived, cyberpunkSheetSchema, humanitySign } from '@codexveil/rpg-systems/cyberpunk-red';
+
+/**
+ * O que a chave de um JOGADOR vê da ficha, inclusive da própria: os números que a tela esconde
+ * dele ficam de fora (a Humanidade do Cyberpunk é segredo do mestre). O mestre vê tudo.
+ */
+
+type Row = Record<string, unknown>;
+const isRow = (value: unknown): value is Row =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+/** Ficha sem a Humanidade e sem o quanto cada peça de cromo custou dela. */
+export function hideFromPlayers(systemId: string, sheet: unknown): unknown {
+  if (systemId !== 'cyberpunk-red' || !isRow(sheet)) return sheet;
+  const { humanity: _hidden, ...rest } = sheet;
+  if (!Array.isArray(rest.cyberware)) return rest;
+  return {
+    ...rest,
+    cyberware: rest.cyberware.map((piece: unknown) => {
+      if (!isRow(piece)) return piece;
+      const { humanityLost: _lost, ...visible } = piece;
+      return visible;
+    }),
+  };
+}
+
+/** O que a tela mostra no lugar do número: a frase "como você se sente" e a EMP atual. */
+export function playerFeeling(systemId: string, sheet: unknown) {
+  if (systemId !== 'cyberpunk-red') return {};
+  const parsed = cyberpunkSheetSchema.safeParse(sheet);
+  if (!parsed.success) return {};
+  return {
+    como_voce_se_sente: humanitySign(parsed.data).text,
+    emp_atual: computeCyberpunkDerived(parsed.data).stats.emp,
+  };
+}
+
+/**
+ * O jogador devolve a ficha sem os números escondidos: eles voltam a valer o que está guardado.
+ * O que ele mandar nesses campos é ignorado (só o mestre ajusta a Humanidade).
+ */
+export function keepHiddenNumbers(systemId: string, stored: unknown, incoming: unknown): unknown {
+  if (systemId !== 'cyberpunk-red' || !isRow(incoming) || !isRow(stored)) return incoming;
+  const lost = new Map(
+    (Array.isArray(stored.cyberware) ? stored.cyberware : [])
+      .filter(isRow)
+      .map((piece) => [piece.id, piece.humanityLost]),
+  );
+  const { humanity: _sent, ...rest } = incoming;
+  return {
+    ...rest,
+    ...(stored.humanity === undefined ? {} : { humanity: stored.humanity }),
+    ...(Array.isArray(rest.cyberware)
+      ? {
+          cyberware: rest.cyberware.map((piece: unknown) => {
+            if (!isRow(piece)) return piece;
+            const { humanityLost: _ignored, ...visible } = piece;
+            const known = lost.get(piece.id);
+            return known === undefined ? visible : { ...visible, humanityLost: known };
+          }),
+        }
+      : {}),
+  };
+}

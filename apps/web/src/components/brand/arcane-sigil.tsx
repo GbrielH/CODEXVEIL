@@ -1,7 +1,14 @@
 import { cx } from '@/lib/cx';
 
 /** Runas (glifos geométricos simples) distribuídas nos anéis do círculo. */
-const RUNES = ['M-4 -6 L4 6 M4 -6 L-4 6', 'M0 -7 V7 M-5 -2 L0 -7 L5 -2', 'M-5 -6 H5 L-5 6 H5', 'M0 -7 L5 0 L0 7 L-5 0 Z', 'M-5 -6 V6 M-5 0 H4 M4 -6 V6', 'M0 -7 V7 M-5 4 L0 -1 L5 4'];
+const RUNES = [
+  'M-4 -6 L4 6 M4 -6 L-4 6',
+  'M0 -7 V7 M-5 -2 L0 -7 L5 -2',
+  'M-5 -6 H5 L-5 6 H5',
+  'M0 -7 L5 0 L0 7 L-5 0 Z',
+  'M-5 -6 V6 M-5 0 H4 M4 -6 V6',
+  'M0 -7 V7 M-5 4 L0 -1 L5 4',
+];
 
 function runeRing(count: number, radius: number, size: number) {
   return Array.from({ length: count }, (_, index) => {
@@ -20,7 +27,11 @@ function runeRing(count: number, radius: number, size: number) {
  */
 export function ArcaneSigil({ className }: { className?: string }) {
   return (
-    <svg viewBox="-200 -200 400 400" className={cx('arcane-sigil pointer-events-none text-wine-400', className)} aria-hidden="true">
+    <svg
+      viewBox="-200 -200 400 400"
+      className={cx('arcane-sigil pointer-events-none text-wine-400', className)}
+      aria-hidden="true"
+    >
       <defs>
         <radialGradient id="sigil-glow">
           <stop offset="0" stopColor="#6B3BC6" stopOpacity="0.55" />
@@ -50,7 +61,11 @@ export function ArcaneSigil({ className }: { className?: string }) {
         </g>
       </g>
       {/* Estrela de quatro pontas pulsando no centro */}
-      <path className="sigil-pulse" d="M0 -34 L7 -7 L34 0 L7 7 L0 34 L-7 7 L-34 0 L-7 -7 Z" fill="#DCD0FF" />
+      <path
+        className="sigil-pulse"
+        d="M0 -34 L7 -7 L34 0 L7 7 L0 34 L-7 7 L-34 0 L-7 -7 Z"
+        fill="#DCD0FF"
+      />
     </svg>
   );
 }

@@ -34,6 +34,7 @@ import {
   type SdsSheet,
   SDS_TERMS,
 } from '@codexveil/rpg-systems/som-das-seis';
+import { pendingItems } from '@codexveil/rpg-systems';
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -57,6 +58,7 @@ import {
   SdsCredit,
   rollD6,
 } from '@/components/som-das-seis/ui';
+import { PendingList } from '@/components/characters/pending-list';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { SelectField, TextareaField, TextField } from '@/components/ui/field';
@@ -228,7 +230,7 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <SdsConsentNotice compact />
 
-      <section className="grid gap-5 sm:grid-cols-2">
+      <section id="etapa-nome" className="grid scroll-mt-24 gap-5 sm:grid-cols-2">
         <TextField
           id="sds-name"
           label="Nome da personagem"
@@ -264,8 +266,8 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
               }}
             />
             <span className="text-xs text-fg-muted">
-              PNG, JPEG ou WebP. Aparece na ficha, na lista e na mesa; dá para trocar ou tirar depois,
-              na aba Retrato da ficha.
+              PNG, JPEG ou WebP. Aparece na ficha, na lista e na mesa; dá para trocar ou tirar
+              depois, na aba Retrato da ficha.
             </span>
             {photoError ? <span className="text-xs text-danger">{photoError}</span> : null}
           </label>
@@ -284,7 +286,10 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
         />
       </section>
 
-      <section className="flex flex-col gap-4 border-t border-line pt-5">
+      <section
+        id="etapa-atributos"
+        className="scroll-mt-24 flex flex-col gap-4 border-t border-line pt-5"
+      >
         <div>
           <h3 className="text-xl">1. Atributos</h3>
           <p className="text-sm text-fg-muted">
@@ -308,7 +313,10 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
           ))}
         </div>
         {sheet.attributes.fisico > 0 ? (
-          <div className="flex flex-wrap items-center gap-3 rounded-md border border-line p-3">
+          <div
+            id="etapa-pv"
+            className="flex scroll-mt-24 flex-wrap items-center gap-3 rounded-md border border-line p-3"
+          >
             <span className="text-sm">
               PV por Físico (1d6+2 cada):{' '}
               {sheet.hpRolls.length ? sheet.hpRolls.join(' + ') : 'ainda não rolados'}
@@ -353,7 +361,10 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
         </ul>
       </section>
 
-      <section className="flex flex-col gap-4 border-t border-line pt-5">
+      <section
+        id="etapa-antecedentes"
+        className="scroll-mt-24 flex flex-col gap-4 border-t border-line pt-5"
+      >
         <div>
           <h3 className="text-xl">2. Antecedentes</h3>
           <p className="text-sm text-fg-muted">
@@ -392,7 +403,10 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
         </div>
       </section>
 
-      <section className="flex flex-col gap-4 border-t border-line pt-5">
+      <section
+        id="etapa-habilidades"
+        className="scroll-mt-24 flex flex-col gap-4 border-t border-line pt-5"
+      >
         <div>
           <h3 className="text-xl">3. Duas habilidades</h3>
           <p className="text-sm text-fg-muted">
@@ -448,7 +462,10 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
         </div>
       </section>
 
-      <section className="flex flex-col gap-4 border-t border-line pt-5">
+      <section
+        id="etapa-tormento"
+        className="scroll-mt-24 flex flex-col gap-4 border-t border-line pt-5"
+      >
         <div>
           <h3 className="text-xl">4. Tormento</h3>
           <p className="text-sm text-fg-muted">
@@ -515,7 +532,10 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
         />
       </section>
 
-      <section className="flex flex-col gap-4 border-t border-line pt-5">
+      <section
+        id="etapa-equipamento"
+        className="scroll-mt-24 flex flex-col gap-4 border-t border-line pt-5"
+      >
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h3 className="text-xl">5. Equipamento</h3>
           <p
@@ -618,7 +638,10 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
         </ul>
       </section>
 
-      <section className="flex flex-col gap-4 border-t border-line pt-5">
+      <section
+        id="etapa-montaria"
+        className="scroll-mt-24 flex flex-col gap-4 border-t border-line pt-5"
+      >
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -724,18 +747,18 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
       </section>
 
       {questions.length ? (
-        <CreationAnswersFields questions={questions} values={answers} onChange={setAnswers} />
+        <div id="etapa-perguntas" className="scroll-mt-24">
+          <CreationAnswersFields questions={questions} values={answers} onChange={setAnswers} />
+        </div>
       ) : null}
-      {issues.length || !name.trim() ? (
-        <Alert tone="warning" title="Falta pouco para selar o cavalo">
-          <ul className="list-disc pl-4">
-            {!name.trim() ? <li>Dê um nome à personagem.</li> : null}
-            {issues.map((issue) => (
-              <li key={issue}>{issue}</li>
-            ))}
-          </ul>
-        </Alert>
-      ) : null}
+      <PendingList
+        title="Falta pouco para selar o cavalo"
+        items={pendingItems('som-das-seis', {
+          issues,
+          nameMissing: !name.trim() && 'Dê um nome à personagem.',
+          answersMissing: !answersComplete(questions, answers),
+        })}
+      />
       <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
         <SdsCredit />
         <Button

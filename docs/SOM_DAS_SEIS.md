@@ -78,6 +78,13 @@ Todas aparecem na interface marcadas como “Regra da casa do Codexveil”.
    escolhe ao acaso) e tem duas tabelas de comércio sem dizer qual usar (o gerador mostra as duas
    para a Juíza escolher).
 
+## Ficha em abas iguais (2026-12-21)
+
+Site e app: Jogo, Habilidades e Tormento, Cartas de Sina, Duelo, Montaria e bolsa, Evolução,
+Personagem (`sheet-tabs.ts`). O bônus de ataque mostra a conta (`attackBonusBreakdown`), as bolinhas e
+os "Ajustes do teste" salvam com aviso (os ajustes ficam no aparelho) e o crédito CC BY-SA de Ramon
+Mineiro aparece também no fim da aba Personagem do app.
+
 ## Não implementado ainda
 
 - No app Android (desde 2026-12-11) há criação e ficha com abas: jogo (munição, recarga, crítico,

@@ -2,8 +2,13 @@ import {
   CP_BODY_REGIONS,
   CP_CHROME_TERMS,
   chromeCounts,
+  chromeSides,
   chromeCoversHead,
   chromeLook,
+  isSideMissing,
+  pieceSideLabel,
+  setCyberwareSide,
+  withPieceSide,
   chromeRegion,
   chromeState,
   chromeSummary,
@@ -46,6 +51,7 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
   const locked = !canPlay || busy;
   const issues = cyberwareIssues(sheet);
   const counts = chromeCounts(sheet);
+  const sides = chromeSides(sheet);
   const total = sheet.cyberware.length;
   const regionInfo = region === 'all' ? null : CP_BODY_REGIONS.find((item) => item.id === region);
   const pieces =
@@ -76,7 +82,7 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
         title={`Seu cromo: ${total} ${total === 1 ? 'peça' : 'peças'}`}
         description={`${CP_CHROME_TERMS} Toque numa região para ver o que está ali. Cada peça conta 1, as opções também; o que vem em par (um em cada olho, uma em cada perna) conta 2. Compre e instale na aba Equipamento.`}
       >
-        <BodyMap counts={counts} selected={region} onSelect={setRegion} />
+        <BodyMap counts={counts} sides={sides} selected={region} onSelect={setRegion} />
         <ChipRow>
           <Chip
             label={`Tudo (${total})`}
@@ -127,7 +133,7 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
                 <View style={{ flex: 1, gap: 2 }}>
                   <AppText style={{ fontFamily: fonts.sansSemiBold }}>
                     {piece.name}
-                    {piece.side ? ` (${piece.side})` : ''}
+                    {pieceSideLabel(sheet, piece) ? ` (${pieceSideLabel(sheet, piece)})` : ''}
                   </AppText>
                   <AppText variant="small" numberOfLines={2}>
                     {chromeSummary(piece)}
@@ -157,6 +163,30 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
                       <Badge label={`Humanidade −${piece.humanityLost}`} tone="danger" />
                     ) : null}
                   </Row>
+                  {isSideMissing(sheet, piece) ? (
+                    <>
+                      <AppText variant="small">
+                        De que lado do corpo está? A ficha ainda não sabe; anote para o mapa, o
+                        prompt da foto e a loja acertarem.
+                      </AppText>
+                      <Row>
+                        {(['direito', 'esquerdo'] as const).map((side) => (
+                          <Button
+                            key={side}
+                            compact
+                            variant="secondary"
+                            label={`Lado ${side}`}
+                            disabled={locked}
+                            onPress={() =>
+                              void api.update((current) =>
+                                setCyberwareSide(current, piece.id, side),
+                              )
+                            }
+                          />
+                        ))}
+                      </Row>
+                    </>
+                  ) : null}
                   <AppText variant="muted">
                     {(piece.text && fixCpItemText(piece.key, piece.text)) ||
                       cpCyberwareGroupHelp[piece.group]}
@@ -167,7 +197,9 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
                         compact
                         variant="secondary"
                         label="Prompt para a foto"
-                        onPress={() => setPhoto({ piece, mode: 'add' })}
+                        onPress={() =>
+                          setPhoto({ piece: withPieceSide(sheet, piece), mode: 'add' })
+                        }
                       />
                     ) : null}
                     {piece.key === 'sandevistan' ? (
@@ -204,7 +236,8 @@ export function CromoTab({ api }: { api: CpMobileApi }) {
                           const done = await api.update((current) =>
                             removeCyberware(current, piece.id),
                           );
-                          if (done && chromeLook(piece)) setPhoto({ piece, mode: 'remove' });
+                          if (done && chromeLook(piece))
+                            setPhoto({ piece: withPieceSide(sheet, piece), mode: 'remove' });
                         })()
                       }
                     />

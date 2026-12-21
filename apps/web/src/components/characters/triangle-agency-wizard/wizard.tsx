@@ -16,6 +16,7 @@ import {
   triangleRealityHelp,
   type TriangleAgencySheet,
 } from '@codexveil/rpg-systems/triangle-agency';
+import { pendingItems } from '@codexveil/rpg-systems';
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -25,6 +26,7 @@ import {
   answersComplete,
   answersFor,
 } from '@/components/characters/creation-answers';
+import { PendingList } from '@/components/characters/pending-list';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { SelectField, TextareaField, TextField } from '@/components/ui/field';
@@ -94,14 +96,16 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
       </header>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <section className="grid gap-5 sm:grid-cols-2">
-        <TextField
-          id="triangle-name"
-          label="Nome do Agente"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          maxLength={80}
-          required
-        />
+        <div id="etapa-nome" className="scroll-mt-24">
+          <TextField
+            id="triangle-name"
+            label="Nome do Agente"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={80}
+            required
+          />
+        </div>
         <TextField
           id="triangle-pronouns"
           label="Pronomes"
@@ -111,70 +115,76 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
           }
           maxLength={80}
         />
-        <SelectField
-          id="triangle-anomaly"
-          label="Anomalia"
-          hint={
-            triangleAnomalyHelp[sheet.arc.anomaly as keyof typeof triangleAnomalyHelp] ??
-            TRIANGLE_TERMS.anomaly
-          }
-          value={sheet.arc.anomaly}
-          onChange={(event) =>
-            setSheet({ ...sheet, arc: { ...sheet.arc, anomaly: event.target.value } })
-          }
-        >
-          <option value="">Selecione</option>
-          {TRIANGLE_ANOMALIES.map((value) => (
-            <option key={value} value={value}>
-              {value}: {triangleAnomalyHelp[value]}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          id="triangle-reality"
-          label="Realidade"
-          hint={
-            triangleRealityHelp[sheet.arc.reality as keyof typeof triangleRealityHelp] ??
-            TRIANGLE_TERMS.reality
-          }
-          value={sheet.arc.reality}
-          onChange={(event) =>
-            setSheet({ ...sheet, arc: { ...sheet.arc, reality: event.target.value } })
-          }
-        >
-          <option value="">Selecione</option>
-          {TRIANGLE_REALITIES.map((value) => (
-            <option key={value} value={value}>
-              {value}: {triangleRealityHelp[value]}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          id="triangle-competency"
-          label="Competência"
-          hint={
-            triangleCompetencyHelp[sheet.arc.competency as keyof typeof triangleCompetencyHelp] ??
-            TRIANGLE_TERMS.competency
-          }
-          value={sheet.arc.competency}
-          onChange={(event) =>
-            setSheet({
-              ...sheet,
-              arc: {
-                ...sheet.arc,
-                competency: event.target.value,
-                competencyTitle: event.target.value,
-              },
-            })
-          }
-        >
-          <option value="">Selecione</option>
-          {TRIANGLE_COMPETENCIES.map((value) => (
-            <option key={value} value={value}>
-              {value}: {triangleCompetencyHelp[value]}
-            </option>
-          ))}
-        </SelectField>
+        <div id="etapa-anomalia" className="scroll-mt-24">
+          <SelectField
+            id="triangle-anomaly"
+            label="Anomalia"
+            hint={
+              triangleAnomalyHelp[sheet.arc.anomaly as keyof typeof triangleAnomalyHelp] ??
+              TRIANGLE_TERMS.anomaly
+            }
+            value={sheet.arc.anomaly}
+            onChange={(event) =>
+              setSheet({ ...sheet, arc: { ...sheet.arc, anomaly: event.target.value } })
+            }
+          >
+            <option value="">Selecione</option>
+            {TRIANGLE_ANOMALIES.map((value) => (
+              <option key={value} value={value}>
+                {value}: {triangleAnomalyHelp[value]}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+        <div id="etapa-realidade" className="scroll-mt-24">
+          <SelectField
+            id="triangle-reality"
+            label="Realidade"
+            hint={
+              triangleRealityHelp[sheet.arc.reality as keyof typeof triangleRealityHelp] ??
+              TRIANGLE_TERMS.reality
+            }
+            value={sheet.arc.reality}
+            onChange={(event) =>
+              setSheet({ ...sheet, arc: { ...sheet.arc, reality: event.target.value } })
+            }
+          >
+            <option value="">Selecione</option>
+            {TRIANGLE_REALITIES.map((value) => (
+              <option key={value} value={value}>
+                {value}: {triangleRealityHelp[value]}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+        <div id="etapa-competencia" className="scroll-mt-24">
+          <SelectField
+            id="triangle-competency"
+            label="Competência"
+            hint={
+              triangleCompetencyHelp[sheet.arc.competency as keyof typeof triangleCompetencyHelp] ??
+              TRIANGLE_TERMS.competency
+            }
+            value={sheet.arc.competency}
+            onChange={(event) =>
+              setSheet({
+                ...sheet,
+                arc: {
+                  ...sheet.arc,
+                  competency: event.target.value,
+                  competencyTitle: event.target.value,
+                },
+              })
+            }
+          >
+            <option value="">Selecione</option>
+            {TRIANGLE_COMPETENCIES.map((value) => (
+              <option key={value} value={value}>
+                {value}: {triangleCompetencyHelp[value]}
+              </option>
+            ))}
+          </SelectField>
+        </div>
         <TextField
           id="triangle-salary"
           label="Salário anual"
@@ -189,7 +199,10 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
         />
       </section>
 
-      <section className="flex flex-col gap-4 border-t border-line pt-5">
+      <section
+        id="etapa-habilidades"
+        className="scroll-mt-24 flex flex-col gap-4 border-t border-line pt-5"
+      >
         <h3 className="font-display text-xl">3 Habilidades Anômalas</h3>
         <p className="text-sm text-fg-muted">Obrigatório: dê nome às 3 Habilidades Anômalas.</p>
         {sheet.anomalousAbilities.map((ability, index) => (
@@ -236,7 +249,10 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
         ))}
       </section>
 
-      <section className="flex flex-col gap-4 border-t border-line pt-5">
+      <section
+        id="etapa-garantias"
+        className="scroll-mt-24 flex flex-col gap-4 border-t border-line pt-5"
+      >
         <div>
           <h3 className="font-display text-xl">Garantias de Qualidade</h3>
           <p className="text-sm text-fg-muted">
@@ -275,7 +291,10 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
         </div>
       </section>
 
-      <section className="flex flex-col gap-4 border-t border-line pt-5">
+      <section
+        id="etapa-relacionamentos"
+        className="scroll-mt-24 flex flex-col gap-4 border-t border-line pt-5"
+      >
         <h3 className="font-display text-xl">3 Relacionamentos</h3>
         <p className="text-sm text-fg-muted">
           Obrigatório: dê nome aos 3 Relacionamentos. A descrição pode ficar para depois.
@@ -346,18 +365,18 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
         />
       </section>
       {questions.length ? (
-        <CreationAnswersFields questions={questions} values={answers} onChange={setAnswers} />
+        <div id="etapa-perguntas" className="scroll-mt-24">
+          <CreationAnswersFields questions={questions} values={answers} onChange={setAnswers} />
+        </div>
       ) : null}
-      {issues.length || !name.trim() ? (
-        <Alert tone="warning" title="Integração pendente">
-          <ul className="list-disc pl-4">
-            {!name.trim() ? <li>Dê um nome ao Agente.</li> : null}
-            {issues.map((issue) => (
-              <li key={issue}>{issue}</li>
-            ))}
-          </ul>
-        </Alert>
-      ) : null}
+      <PendingList
+        title="Integração pendente"
+        items={pendingItems('triangle-agency', {
+          issues,
+          nameMissing: !name.trim() && 'Dê um nome ao Agente.',
+          answersMissing: !answersComplete(questions, answers),
+        })}
+      />
       <div className="flex justify-end">
         <Button
           onClick={() => void submit()}

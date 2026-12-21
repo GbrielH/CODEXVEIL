@@ -21,13 +21,14 @@ import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
+import { sheetTabs, type SheetTab } from '@codexveil/rpg-systems';
 import { Segmented } from '@/components/ui/segmented';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
 import { colors, spacing } from '@/lib/theme';
 
-type Tab = 'agencia' | 'arc' | 'vida' | 'missao';
+type Tab = SheetTab<'triangle-agency'>;
 export function TriangleAgencyMobileSheet({
   character,
   sheet: initial,
@@ -85,12 +86,7 @@ export function TriangleAgencyMobileSheet({
       <Segmented
         value={tab}
         onChange={setTab}
-        options={[
-          { value: 'agencia', label: 'Agência' },
-          { value: 'arc', label: 'ARC' },
-          { value: 'vida', label: 'Vida' },
-          { value: 'missao', label: 'Missão' },
-        ]}
+        options={sheetTabs('triangle-agency')}
         accessibilityLabel="Seções da ficha"
       />
       {tab === 'agencia' ? (

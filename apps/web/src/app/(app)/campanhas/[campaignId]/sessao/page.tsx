@@ -1,4 +1,5 @@
 import {
+  inRevealOrder,
   listCampaignAttendance,
   listCampaignHandouts,
   listCampaignMembers,
@@ -17,7 +18,7 @@ import Link from 'next/link';
 import { ShownCards } from '@/components/assimilacao/shown-cards';
 import { DiceProvider } from '@/components/dice/dice-roller';
 import { ConflictObjectivesCard } from '@/components/gm/conflict-objectives';
-import { RevealPanel } from '@/components/gm/reveal-panel';
+import { SessionScript, type ScriptBlock } from '@/components/gm/session-script';
 import { HandoutsBoard } from '@/components/handouts/handouts-board';
 import { AttendanceButtons } from '@/components/sessions/attendance-buttons';
 import { BlockRenderer } from '@/components/sessions/block-renderer';
@@ -30,7 +31,7 @@ import { EmptyState } from '@/components/ui/states';
 import { loadCampaignOrNotFound } from '@/lib/campaigns';
 import { cx } from '@/lib/cx';
 import { formatDateTime } from '@/lib/format';
-import { loadRevealBlocks } from '@/lib/reveal-blocks';
+import { revealMeta } from '@/lib/reveal-blocks';
 import { campaignPath, sessionPath } from '@/lib/routes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { NewSessionForm } from '../sessoes/new-session-form';
@@ -40,9 +41,10 @@ export const metadata: Metadata = { title: 'Sessão' };
 
 /**
  * Aba Sessão: a antiga "Sessão" e a lista "Sessões" juntas. Em cima, as sessões da campanha
- * (o mestre cria a próxima ali mesmo); embaixo, a escolhida: o mestre libera trechos do roteiro
- * (os não marcados pedem confirmação) e as revelações com imagem; o jogador vê o que foi liberado
- * em cada sessão. O mapa e o combate ficam na aba Jogo.
+ * (o mestre cria a próxima ali mesmo); embaixo, a escolhida. O mestre vê o roteiro inteiro em
+ * blocos, na ordem, e libera cada trecho ali mesmo (botão ou botão direito; os não marcados pedem
+ * confirmação). O jogador vê o que foi liberado como uma lista, na ordem em que o mestre liberou.
+ * O mapa e o combate ficam na aba Jogo.
  */
 export default async function SessionTabPage({
   params,
@@ -71,20 +73,37 @@ export default async function SessionTabPage({
     listCampaignHandouts(supabase, campaign.id),
     isGm ? listPartyFaces(supabase, campaign.id) : Promise.resolve([]),
   ]);
-  const shown = blocks.filter((block) => block.visibility === 'members');
-  const [references, imageUrls, reveal, handoutImages] = await Promise.all([
-    resolveBlockReferences(supabase, shown),
+  // Lista do jogador: os liberados na ordem em que o mestre liberou (o último liberado no fim).
+  const shown = inRevealOrder(blocks);
+  // O mestre recebe todos os blocos (o RLS só entrega os liberados ao jogador).
+  const drawn = isGm ? blocks : shown;
+  const [references, imageUrls, handoutImages] = await Promise.all([
+    resolveBlockReferences(supabase, drawn),
     signedMediaUrls(
       supabase,
-      shown.map((block) => (block.content?.type === 'image' ? block.content.data.path : null)),
+      drawn.map((block) => (block.content?.type === 'image' ? block.content.data.path : null)),
     ),
-    isGm && selected ? loadRevealBlocks(supabase, blocks) : Promise.resolve([]),
     signedMediaUrls(
       supabase,
       handouts.map((handout) => handout.imagePath),
     ),
   ]);
   const players = members.filter((member) => member.role === 'player');
+  const script: ScriptBlock[] = isGm
+    ? blocks.map((block) => ({
+        ...revealMeta(block, references, imageUrls),
+        privateOnly: block.type === 'gm_note' || block.type === 'divider',
+        content: (
+          <BlockRenderer
+            block={block}
+            campaignId={campaign.id}
+            references={references}
+            imageUrls={imageUrls}
+            showVisibility={false}
+          />
+        ),
+      }))
+    : [];
   const live = selected?.status === 'in_progress';
 
   return (
@@ -249,37 +268,56 @@ export default async function SessionTabPage({
               characterId={null}
               enabled={campaign.status === 'active'}
             >
-              <RevealPanel
+              <SessionScript
                 key={selected.id}
                 sessionId={selected.id}
                 isPublished={selected.isPublished}
                 isActive={campaign.status === 'active'}
-                blocks={reveal}
+                blocks={script}
+                editHref={canManage ? sessionPath(campaign.id, selected.id, '/editar') : null}
               />
             </DiceProvider>
           ) : null}
 
-          {isGm ? <Divider label="O que os jogadores estão vendo" /> : null}
+          <Divider
+            label={
+              isGm ? 'O que os jogadores estão vendo (na ordem liberada)' : 'Liberado na sessão'
+            }
+          />
           {shown.length === 0 ? (
             <EmptyState
               title="Nada liberado nesta sessão"
               description={
                 isGm
-                  ? 'Use “Liberar” acima: o trecho aparece na hora para os jogadores, aqui na aba Sessão.'
-                  : 'O mestre ainda não liberou trechos desta sessão. Eles aparecem aqui assim que forem liberados.'
+                  ? 'Libere trechos no roteiro acima (botão ou botão direito): eles entram aqui, na ordem em que você liberar, e aparecem na hora para os jogadores.'
+                  : 'O mestre ainda não liberou nada desta sessão. Cada coisa que ele liberar entra aqui, no fim da lista, na hora.'
               }
             />
           ) : (
-            shown.map((block) => (
-              <BlockRenderer
-                key={block.id}
-                block={block}
-                campaignId={campaign.id}
-                references={references}
-                imageUrls={imageUrls}
-                showVisibility={false}
-              />
-            ))
+            <ol className="flex flex-col gap-2" aria-label="Liberado nesta sessão, em ordem">
+              {shown.map((block, index) => (
+                <li
+                  key={block.id}
+                  className="flex gap-3 rounded-lg border border-line bg-card px-3 py-2"
+                >
+                  <span
+                    className="tabular mt-1 w-6 shrink-0 text-right text-xs font-semibold text-fg-muted"
+                    aria-hidden="true"
+                  >
+                    {index + 1}.
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <BlockRenderer
+                      block={block}
+                      campaignId={campaign.id}
+                      references={references}
+                      imageUrls={imageUrls}
+                      showVisibility={false}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ol>
           )}
         </article>
       ) : null}

@@ -40,6 +40,7 @@ import { Button } from '@/components/ui/button';
 import { CheckRow, Chip } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
 import { AppText, Card } from '@/components/ui/primitives';
+import { sheetTabs, type SheetTab } from '@codexveil/rpg-systems';
 import { Segmented } from '@/components/ui/segmented';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
@@ -71,7 +72,8 @@ export function AssimilacaoMobileSheet(props: Props) {
   );
 }
 
-type Tab = 'jogo' | 'infectado' | 'historia';
+/** Mesmas abas do site. */
+type Tab = SheetTab<'assimilacao'>;
 const SECOND = [...KNOWLEDGES, ...PRACTICES] as const;
 
 function Symbols({ result }: { result: { sucesso: number; adaptacao: number; pressao: number } }) {
@@ -311,11 +313,7 @@ function Body({
           value={tab}
           onChange={setTab}
           accessibilityLabel="Partes da ficha"
-          options={[
-            { value: 'jogo', label: 'Jogo' },
-            { value: 'infectado', label: 'Infectado' },
-            { value: 'historia', label: 'História' },
-          ]}
+          options={sheetTabs('assimilacao')}
         />
 
         {tab === 'jogo' ? (
@@ -704,12 +702,6 @@ function Body({
                 </View>
               ))}
             </Card>
-            <AssimilacaoEquipmentEditor
-              sheet={sheet}
-              campaignId={campaignId}
-              canEdit={canEditSheet}
-              onSave={(next) => void save(next)}
-            />
             <Card>
               <AppText variant="heading">Características</AppText>
               {sheet.characteristics.map((entry, index) => (
@@ -952,7 +944,16 @@ function Body({
           </>
         ) : null}
 
-        {tab === 'historia' ? extras : null}
+        {tab === 'equipamento' ? (
+          <AssimilacaoEquipmentEditor
+            sheet={sheet}
+            campaignId={campaignId}
+            canEdit={canEditSheet}
+            onSave={(next) => void save(next)}
+          />
+        ) : null}
+
+        {tab === 'personagem' ? extras : null}
         {tab === 'historia' ? (
           <Card>
             {(['appearance', 'personality', 'backstory'] as const).map((field) => (

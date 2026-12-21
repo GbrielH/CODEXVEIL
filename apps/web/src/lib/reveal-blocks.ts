@@ -1,4 +1,5 @@
 import {
+  type BlockReferences,
   resolveBlockReferences,
   signedMediaUrls,
   type CodexveilClient,
@@ -23,7 +24,16 @@ export async function loadRevealBlocks(
       revealable.map((block) => (block.content?.type === 'image' ? block.content.data.path : null)),
     ),
   ]);
-  return revealable.map((block) => ({
+  return revealable.map((block) => revealMeta(block, references, imageUrls));
+}
+
+/** Dados do trecho para liberar (rótulo, prévia, marcação, NPC citado e teste), sem consultas. */
+export function revealMeta(
+  block: StoredSessionBlock,
+  references: BlockReferences,
+  imageUrls: Record<string, string>,
+): RevealBlock {
+  return {
     id: block.id,
     label: blockLabel(block),
     preview: blockPreview(block, references),
@@ -43,5 +53,5 @@ export async function loadRevealBlocks(
           },
         }
       : {}),
-  }));
+  };
 }

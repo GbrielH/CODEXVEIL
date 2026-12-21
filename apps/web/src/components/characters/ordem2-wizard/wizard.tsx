@@ -9,6 +9,7 @@ import {
   type Ordem2Setting,
   type Ordem2Sheet,
 } from '@codexveil/rpg-systems/ordem2';
+import { pendingItems } from '@codexveil/rpg-systems';
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -24,6 +25,8 @@ import {
   Ordem2RelationsEditor,
   Ordem2StatsEditor,
 } from '@/components/sheets/ordem2/editor';
+import { PendingList } from '@/components/characters/pending-list';
+import { Ordem2Example } from '@/components/sheets/ordem2/example';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { CheckboxField, TextareaField, TextField } from '@/components/ui/field';
@@ -97,30 +100,37 @@ export function Ordem2CreationWizard({ campaign }: { campaign: CampaignInfo | nu
           </ul>
         </details>
       </header>
-      <TextField
-        id="ordem2-name"
-        label="Nome"
-        required
-        maxLength={80}
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-      />
-      <Ordem2IdentityEditor sheet={sheet} onChange={setSheet} lockSetting={Boolean(campaign)} />
-      {ordem2VitalsAreDefaults(sheet) ? (
-        <Alert tone="warning" title="PV e PD ainda são os valores iniciais (20 e 12)">
-          <p>
-            O playtest não traz regra para calcular PV e PD: copie os números da ficha pronta
-            escolhida (ou combine com o mestre).
-          </p>
-          <CheckboxField
-            id="ordem2-vitals-confirmed"
-            className="mt-2"
-            label="A ficha pronta tem mesmo PV 20 e PD 12"
-            checked={vitalsConfirmed}
-            onChange={(event) => setVitalsConfirmed(event.target.checked)}
-          />
-        </Alert>
-      ) : null}
+      <Ordem2Example />
+      <div id="etapa-nome" className="scroll-mt-24">
+        <TextField
+          id="ordem2-name"
+          label="Nome"
+          required
+          maxLength={80}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </div>
+      <div id="etapa-identidade" className="scroll-mt-24">
+        <Ordem2IdentityEditor sheet={sheet} onChange={setSheet} lockSetting={Boolean(campaign)} />
+      </div>
+      <div id="etapa-vitais" className="scroll-mt-24 empty:hidden">
+        {ordem2VitalsAreDefaults(sheet) ? (
+          <Alert tone="warning" title="PV e PD ainda são os valores iniciais (20 e 12)">
+            <p>
+              O playtest não traz regra para calcular PV e PD: copie os números da ficha pronta
+              escolhida (ou combine com o mestre).
+            </p>
+            <CheckboxField
+              id="ordem2-vitals-confirmed"
+              className="mt-2"
+              label="A ficha pronta tem mesmo PV 20 e PD 12"
+              checked={vitalsConfirmed}
+              onChange={(event) => setVitalsConfirmed(event.target.checked)}
+            />
+          </Alert>
+        ) : null}
+      </div>
       <Ordem2StatsEditor sheet={sheet} onChange={setSheet} />
       <Ordem2GearEditor sheet={sheet} onChange={setSheet} />
       <section className="flex flex-col gap-3">
@@ -138,18 +148,18 @@ export function Ordem2CreationWizard({ campaign }: { campaign: CampaignInfo | nu
         }
       />
       {questions.length ? (
-        <CreationAnswersFields questions={questions} values={answers} onChange={setAnswers} />
+        <div id="etapa-perguntas" className="scroll-mt-24">
+          <CreationAnswersFields questions={questions} values={answers} onChange={setAnswers} />
+        </div>
       ) : null}
-      {issues.length || !name.trim() ? (
-        <Alert tone="warning" title="Falta pouco">
-          <ul className="list-disc pl-4">
-            {!name.trim() ? <li>Dê um nome ao agente.</li> : null}
-            {issues.map((issue) => (
-              <li key={issue}>{issue}</li>
-            ))}
-          </ul>
-        </Alert>
-      ) : null}
+      <PendingList
+        title="Falta pouco"
+        items={pendingItems('ordem2', {
+          issues,
+          nameMissing: !name.trim() && 'Dê um nome ao agente.',
+          answersMissing: !answersComplete(questions, answers),
+        })}
+      />
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div className="flex justify-end">
         <Button

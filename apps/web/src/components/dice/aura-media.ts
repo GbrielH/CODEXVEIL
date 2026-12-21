@@ -8,6 +8,7 @@
 import { signedMediaUrls } from '@codexveil/database';
 import { preferencesSchema, type DiceAura } from '@codexveil/validation';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { canPlayEphemeral } from '@/components/effects/ephemeral';
 import { criticalAuraBurst, criticalFailBurst } from './aura-fx';
 import { auraSoundEnabled } from './aura-sound';
 
@@ -109,10 +110,13 @@ export async function playAuraBurst(
   kind: 'critical' | 'fumble',
   owner?: string | null,
 ) {
+  // Só na aba em foco, e só na hora (ver `ephemeral.ts`).
+  if (!canPlayEphemeral()) return;
   const art = await Promise.race([
     loadAuraArt(owner, aura),
     new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1_000)),
   ]);
+  if (!canPlayEphemeral()) return;
   if (kind === 'fumble') return criticalFailBurst(aura, { art });
   // Som próprio do crítico (se o dono enviou um) no lugar do som sintetizado.
   const sound = auraSoundEnabled()
@@ -121,6 +125,7 @@ export async function playAuraBurst(
         new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 800)),
       ])
     : null;
+  if (!canPlayEphemeral()) return;
   criticalAuraBurst(aura, { art, sound: !sound });
   if (sound) playCustomSound(sound);
 }

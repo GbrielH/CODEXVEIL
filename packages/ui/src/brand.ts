@@ -1,45 +1,40 @@
 /**
- * Emblema do Codexveil: um arco gótico (o "véu") que se abre para revelar um códex
- * e a centelha do conhecimento oculto.
+ * Símbolo do Codexveil: o códex aberto dentro do arco ogival, sob a estrela de quatro pontas.
  *
  * Os caminhos usam um viewBox 64×64 e são compartilhados entre web (SVG), mobile
- * (react-native-svg) e o script que gera ícones PNG. Este arquivo não pode importar
- * outros módulos: ele é lido diretamente pelo Node no script de geração de assets.
+ * (react-native-svg) e o script que gera ícones PNG. Este arquivo só pode importar tipos: ele é
+ * lido diretamente pelo Node no script de geração de assets.
  */
+import type { SymbolColors, SymbolShape } from './symbols';
 
 export const EMBLEM_VIEWBOX = '0 0 64 64';
 
-export const emblemPaths = {
-  /** Arco ogival externo — o véu. */
-  arch: 'M12 58V30A24.4 24.4 0 0 1 32 6A24.4 24.4 0 0 1 52 30V58Z',
-  /** Abertura em forma de mandorla, onde o véu se afasta. */
-  opening: 'M32 11C38 20 44 30 45 44H19C20 30 26 20 32 11Z',
-  /** Centelha de quatro pontas. */
-  star: 'M32 20L33.6 25.4L39 27L33.6 28.6L32 34L30.4 28.6L25 27L30.4 25.4Z',
-  /** Páginas do códex aberto. */
-  bookLeft: 'M32 44C27 40.5 20 40 14 42V53C20 51 27 51.5 32 55Z',
-  bookRight: 'M32 44C37 40.5 44 40 50 42V53C44 51 37 51.5 32 55Z',
-  /** Lombada. */
-  spine: 'M32 44V55',
-} as const;
-
-export interface EmblemColors {
-  veil: string;
-  opening: string;
-  star: string;
-  pages: string;
-  spine: string;
-  outline: string;
-}
-
-export const defaultEmblemColors: EmblemColors = {
-  veil: '#6B3BC6',
-  opening: '#0F0F11',
-  star: '#F5EDE7',
-  pages: '#F5EDE7',
-  spine: '#6B3BC6',
-  outline: '#B8B8BC',
+/** Ouro nos traços, violeta nas páginas e tinta escura no fundo do arco. */
+export const defaultEmblemColors: Omit<SymbolColors, 'cyan'> = {
+  gold: '#E3B068',
+  violet: '#7C4DDB',
+  ink: '#1A1030',
 };
+
+/** As formas do símbolo, na ordem de desenho. */
+export const emblemShapes: readonly SymbolShape[] = [
+  { d: 'M9 61V32C9 18 20 10 32 3C44 10 55 18 55 32V61Z', fill: 'ink' },
+  { d: 'M16 61H9V32C9 18 20 10 32 3C44 10 55 18 55 32V61H48', stroke: 'gold', width: 3 },
+  { d: 'M15 54V33C15 23 22 16 32 10C42 16 49 23 49 33V54', stroke: 'violet', width: 1.5 },
+  { d: 'M32 14L33.8 21.2L40 23L33.8 24.8L32 32L30.2 24.8L24 23L30.2 21.2Z', fill: 'gold' },
+  {
+    d: 'M32 39.5C28 36 21.5 35 15.5 36V52C21.5 51 28 52 32 55.5Z',
+    stroke: 'gold',
+    fill: 'violet',
+    width: 2,
+  },
+  {
+    d: 'M32 39.5C36 36 42.5 35 48.5 36V52C42.5 51 36 52 32 55.5Z',
+    stroke: 'gold',
+    fill: 'violet',
+    width: 2,
+  },
+];
 
 export interface EmblemSvgOptions {
   /** Tamanho do quadro final em pixels (o SVG é quadrado). */
@@ -50,37 +45,41 @@ export interface EmblemSvgOptions {
   scale?: number;
   /** Desenha tudo em uma única cor (ícones monocromáticos do Android). */
   monochrome?: string;
-  colors?: Partial<EmblemColors>;
+  colors?: Partial<typeof defaultEmblemColors>;
 }
 
-/** Gera a marcação SVG completa do emblema (usada para favicon e ícones rasterizados). */
+/** Gera a marcação SVG completa do símbolo (usada para favicon e ícones rasterizados). */
 export function emblemSvg(options: EmblemSvgOptions = {}): string {
   const size = options.size ?? 64;
   const scale = options.scale ?? 1;
-  const c = { ...defaultEmblemColors, ...options.colors };
+  const colors: Record<string, string> = { ...defaultEmblemColors, ...options.colors };
   const offset = (64 - 64 * scale) / 2;
   const transform = `translate(${offset} ${offset}) scale(${scale})`;
   const background = options.background
     ? `<rect width="64" height="64" fill="${options.background}"/>`
     : '';
-
-  // Versão monocromática: contorno do arco + dobras do véu, com centelha e códex preenchidos.
-  const body = options.monochrome
-    ? [
-        `<path d="${emblemPaths.arch}" fill="none" stroke="${options.monochrome}" stroke-width="3" stroke-linejoin="round"/>`,
-        `<path d="${emblemPaths.opening}" fill="none" stroke="${options.monochrome}" stroke-width="2" stroke-linejoin="round"/>`,
-        `<path d="${emblemPaths.star}" fill="${options.monochrome}"/>`,
-        `<path d="${emblemPaths.bookLeft}" fill="${options.monochrome}"/>`,
-        `<path d="${emblemPaths.bookRight}" fill="${options.monochrome}"/>`,
-      ].join('')
-    : [
-        `<path d="${emblemPaths.arch}" fill="${c.veil}" stroke="${c.outline}" stroke-width="2" stroke-linejoin="round"/>`,
-        `<path d="${emblemPaths.opening}" fill="${c.opening}"/>`,
-        `<path d="${emblemPaths.star}" fill="${c.star}"/>`,
-        `<path d="${emblemPaths.bookLeft}" fill="${c.pages}"/>`,
-        `<path d="${emblemPaths.bookRight}" fill="${c.pages}"/>`,
-        `<path d="${emblemPaths.spine}" stroke="${c.spine}" stroke-width="1.5" stroke-linecap="round"/>`,
-      ].join('');
+  // Numa cor só, o fundo do arco e o preenchimento das páginas somem: ficam os traços e a estrela.
+  const paint = (shape: SymbolShape) => {
+    const fill = options.monochrome
+      ? shape.stroke
+        ? 'none'
+        : options.monochrome
+      : shape.fill
+        ? colors[shape.fill]
+        : 'none';
+    const stroke = shape.stroke ? (options.monochrome ?? colors[shape.stroke]) : null;
+    return (
+      `<path d="${shape.d}" fill="${fill}"` +
+      (stroke
+        ? ` stroke="${stroke}" stroke-width="${shape.width ?? 2.5}" stroke-linecap="round" stroke-linejoin="round"`
+        : '') +
+      '/>'
+    );
+  };
+  const body = emblemShapes
+    .filter((shape) => !(options.monochrome && shape.fill === 'ink'))
+    .map(paint)
+    .join('');
 
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${EMBLEM_VIEWBOX}">` +

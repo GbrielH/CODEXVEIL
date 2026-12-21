@@ -34,7 +34,7 @@ import { WallPatterns, WallShape } from './wall-art';
 import { FloorPatterns, MapIconShape, floorPatternId } from './map-decorations';
 
 /** Ferramenta do mestre no tabuleiro. */
-export type MapTool = 'move' | 'image' | 'ruler' | 'area' | 'reveal' | 'hide' | 'wall' | 'erase-wall' | 'draw' | 'note' | 'room' | 'icon' | 'texture' | 'light' | 'erase-drawing';
+export type MapTool = 'move' | 'image' | 'ruler' | 'area' | 'reveal' | 'hide' | 'wall' | 'erase-wall' | 'draw' | 'note' | 'room' | 'icon' | 'texture' | 'erase-texture' | 'light' | 'erase-drawing';
 
 export const CELL = 40;
 const CREATURE_COLOR = '#571F2B';
@@ -99,7 +99,8 @@ interface MapBoardProps {
   secretDrawings?: MapDrawing[];
   onAddArea?: (area: MapArea) => void;
   onAddDrawing?: (drawing: MapDrawing) => void;
-  onPaintTexture?: (area: GridRect, texture: FloorTexture) => void;
+  /** `null` apaga a textura dos quadrados (ferramenta "Apagar textura"). */
+  onPaintTexture?: (area: GridRect, texture: FloorTexture | null) => void;
   floorTexture?: FloorTexture;
   /** Mestre clicou com a ferramenta "anotação": abre a janela do texto. */
   onRequestNote?: (point: Point) => void;
@@ -330,7 +331,7 @@ export function MapBoard({
       onRequestNote?.(point);
       return;
     }
-    if (tool === 'reveal' || tool === 'hide' || tool === 'texture') {
+    if (tool === 'reveal' || tool === 'hide' || tool === 'texture' || tool === 'erase-texture') {
       event.currentTarget.setPointerCapture(event.pointerId);
       const cell = toCell(point);
       setArea({ start: cell, end: cell });
@@ -430,6 +431,7 @@ export function MapBoard({
     if (area) {
       const rect = cellRect(area.start, area.end, map.cols, map.rows);
       if (tool === 'texture') onPaintTexture?.(rect, floorTexture);
+      else if (tool === 'erase-texture') onPaintTexture?.(rect, null);
       else onPaintFog?.(rect, tool === 'reveal');
       setArea(null);
     }

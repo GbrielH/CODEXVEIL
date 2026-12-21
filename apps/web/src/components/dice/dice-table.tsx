@@ -8,6 +8,7 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
 import { DICE_COLORS, useCampaignColors } from './campaign-colors';
 import { TABLE_SETTLED_EVENT, throwDice } from './dice-scene';
+import { canPlayEphemeral } from '@/components/effects/ephemeral';
 import { applyDiceLook, loadCharacterLook } from './dice-look';
 import { revealRoll } from './roll-reveal';
 import { diceNotation, textColorFor, type TrayRoll } from './dice-tray';
@@ -81,7 +82,8 @@ export function DiceTable({ campaignId }: { campaignId: string }) {
       const text = diceNotation(next.roll);
       // Fila atrasada (muita gente rolando junto): a que já passou do tempo na mesa vai direto
       // para o resultado, sem animação, para as seguintes não ficarem cada vez mais para trás.
-      const late = Date.now() > next.expiresAt;
+      // Aba em segundo plano conta como atrasada: sem animação nem crítico, direto ao resultado.
+      const late = Date.now() > next.expiresAt || !canPlayEphemeral();
       setCurrent(late ? null : next);
       if (box && text && !late) {
         // Dado vinculado ao personagem primeiro; senão o padrão de quem rolou.

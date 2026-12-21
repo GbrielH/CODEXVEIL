@@ -492,7 +492,9 @@
 .arcane-sigil .sigil-spin-reverse,
 .arcane-sigil .sigil-spin-fast,
 .arcane-sigil .sigil-pulse {
-  transform-box: view-box;
+  /* O centro é o do próprio anel. Com `view-box`, o navegador conta o centro a partir do 0,0 do
+     desenho (que aqui já é o meio): os anéis giravam em volta do canto e fugiam do Tomo. */
+  transform-box: fill-box;
   transform-origin: center;
 }
 .arcane-sigil .sigil-spin-slow {
@@ -848,7 +850,7 @@ html[data-intro='off'] .cinema-intro { display: none; }
   height: min(86vmin, 720px);
 }
 .cinema-circle-glow { opacity: 0; animation: cinema-glow-pulse 5.2s ease-out forwards; }
-.cinema-ring { transform-origin: 0 0; }
+.cinema-ring { transform-box: fill-box; transform-origin: center; }
 .cinema-ring circle,
 .cinema-ring polygon {
   fill: none;

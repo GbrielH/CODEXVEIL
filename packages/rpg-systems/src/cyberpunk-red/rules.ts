@@ -208,9 +208,84 @@ export const CP_SIDED_CYBERWARE = ['cyberbraco', 'cyberperna', 'cyberolho'] as c
 export const isSidedCyberware = (key: string) =>
   (CP_SIDED_CYBERWARE as readonly string[]).includes(key);
 
-/** Lado ainda livre para um membro ou olho novo (direito primeiro). */
-function freeSide(sheet: CyberpunkSheet, key: string): CpCyberware['side'] {
-  const taken = sheet.cyberware.filter((piece) => piece.key === key).map((piece) => piece.side);
+export type CpSide = 'esquerdo' | 'direito';
+export type CpLimb = 'cyberbraco' | 'cyberperna' | 'cyberolho';
+/** Mão e pé cibernéticos não ocupam espaço nem impedem outra peça no braço ou na perna de carne. */
+const PLAIN_ENDS = ['mao-padrao', 'pe-padrao'];
+const LEG_PIECES = ['lamina-embutida', 'pe-padrao'];
+
+/**
+ * Em que parte de dois lados a peça vai: braço, perna ou olho; `limb` = braço ou perna (as
+ * coberturas); `''` = a peça não tem lado. Vale para o membro e para as opções dele.
+ */
+export function cyberwareLimb(item: {
+  key: string;
+  base: string;
+  group: string;
+}): CpLimb | 'limb' | '' {
+  if (isSidedCyberware(item.key)) return item.key as CpLimb;
+  if (item.base === 'limb' || isSidedCyberware(item.base)) return item.base as CpLimb | 'limb';
+  if (item.group !== 'cyberlimbs') return '';
+  return LEG_PIECES.includes(item.key) ? 'cyberperna' : 'cyberbraco';
+}
+
+/** Peça que cabe também no braço ou na perna de carne, mas só uma por membro. */
+export const isMeatLimbPiece = (item: { key: string; group: string; flesh: boolean }) =>
+  item.flesh && item.group === 'cyberlimbs' && !PLAIN_ENDS.includes(item.key);
+
+/** Lado da peça: o anotado nela ou, nas opções antigas, o do membro em que está instalada. */
+export function pieceSide(
+  sheet: Pick<CyberpunkSheet, 'cyberware'>,
+  piece: CpCyberware,
+): CpCyberware['side'] {
+  if (piece.side || !cyberwareLimb(piece)) return piece.side;
+  return sheet.cyberware.find((item) => item.id === piece.host)?.side ?? '';
+}
+
+/** Parte do corpo da peça, já resolvendo braço ou perna nas coberturas. */
+export function pieceLimb(
+  sheet: Pick<CyberpunkSheet, 'cyberware'>,
+  piece: CpCyberware,
+): CpLimb | '' {
+  const limb = cyberwareLimb(piece);
+  if (limb !== 'limb') return limb;
+  const host = sheet.cyberware.find((item) => item.id === piece.host);
+  return host && isSidedCyberware(host.key) ? (host.key as CpLimb) : '';
+}
+
+/** "braço direito", "perna esquerda", "olho direito". */
+export function limbSideLabel(limb: CpLimb | '', side: CpCyberware['side']): string {
+  if (!side) return '';
+  if (limb === 'cyberperna') return `perna ${side === 'direito' ? 'direita' : 'esquerda'}`;
+  if (!limb) return `lado ${side}`;
+  return `${limb === 'cyberbraco' ? 'braço' : 'olho'} ${side}`;
+}
+
+/** Onde a peça está, para mostrar ao lado do nome ('' = peça sem lado ou lado não anotado). */
+export const pieceSideLabel = (
+  sheet: Pick<CyberpunkSheet, 'cyberware'>,
+  piece: CpCyberware,
+): string => limbSideLabel(pieceLimb(sheet, piece), pieceSide(sheet, piece));
+
+/** A peça tem lado, mas a ficha ainda não sabe qual (compras de antes desta regra). */
+export const isSideMissing = (sheet: Pick<CyberpunkSheet, 'cyberware'>, piece: CpCyberware) =>
+  cyberwareLimb(piece) !== '' && !pieceSide(sheet, piece);
+
+/** Anota o lado de uma peça que já está na ficha. */
+export const setCyberwareSide = (
+  sheet: CyberpunkSheet,
+  id: string,
+  side: CpSide,
+): CyberpunkSheet => ({
+  ...sheet,
+  cyberware: sheet.cyberware.map((piece) => (piece.id === id ? { ...piece, side } : piece)),
+});
+
+/** Lado ainda livre para uma peça de membro (direito primeiro). */
+export function freeSide(sheet: CyberpunkSheet, key: string): CpCyberware['side'] {
+  const taken = sheet.cyberware
+    .filter((piece) => piece.key === key)
+    .map((piece) => pieceSide(sheet, piece));
   return !taken.includes('direito') ? 'direito' : !taken.includes('esquerdo') ? 'esquerdo' : '';
 }
 
@@ -233,6 +308,7 @@ export function relinkOrphanCyberware(sheet: CyberpunkSheet): CyberpunkSheet {
         piece.id !== orphan.id &&
         fitsBase(piece, orphan.base) &&
         used(piece.id) + orphan.uses <= piece.gives + (piece.gives ? 0 : orphan.uses) &&
+        !(orphan.side && piece.side && orphan.side !== piece.side) &&
         !(orphan.paired && taken.includes(piece.id)),
     );
     if (host)
@@ -243,12 +319,22 @@ export function relinkOrphanCyberware(sheet: CyberpunkSheet): CyberpunkSheet {
   return pieces === sheet.cyberware ? sheet : { ...sheet, cyberware: pieces };
 }
 
-/** Cria as peças de um item do livro, já encaixadas na primeira base com slots livres. */
+/** Base que a peça ocupa ao ser instalada (garras no cyberbraço também gastam um espaço dele). */
+const hostBase = (item: CpBook['cyberware'][number]): string =>
+  cyberwareBase(item) ||
+  (isMeatLimbPiece({ key: item.key, ...item.data })
+    ? cyberwareLimb({ key: item.key, base: '', group: item.data.group })
+    : '');
+
+/**
+ * Cria a peça de um item do livro, já encaixada numa base com slots livres. Com `side`, a base tem
+ * de ser a daquele lado; sem ele, vai na primeira que couber e guarda o lado dela.
+ */
 export function installCyberware(
   sheet: CyberpunkSheet,
   item: CpBook['cyberware'][number],
   humanityLost: number,
-  options: { skill?: string; side?: CpCyberware['side'] } = {},
+  options: { skill?: string; side?: CpCyberware['side']; limb?: CpLimb } = {},
 ): CyberpunkSheet {
   const data = { ...item.data, base: cyberwareBase(item) };
   const used = (id: string) =>
@@ -258,16 +344,31 @@ export function installCyberware(
   const taken = sheet.cyberware
     .filter((piece) => piece.key === item.key)
     .map((piece) => piece.host);
-  const host = data.base
-    ? sheet.cyberware.find(
+  const base = hostBase(item);
+  const limb = cyberwareLimb({ key: item.key, base: data.base, group: data.group });
+  const wanted = limb ? options.side : undefined;
+  const hosts = base
+    ? sheet.cyberware.filter(
         (piece) =>
-          (data.base === 'limb'
-            ? ['cyberbraco', 'cyberperna'].includes(piece.key)
-            : piece.key === data.base) &&
+          fitsBase(piece, base) &&
+          (!options.limb || piece.key === options.limb) &&
           used(piece.id) + data.uses <= piece.gives + (piece.gives ? 0 : data.uses) &&
           !(data.paired && taken.includes(piece.id)),
       )
-    : undefined;
+    : [];
+  // O lado só escolhe o membro quando a base é o membro (a Empunhadura vai no Link Neural).
+  const sidedHost = isSidedCyberware(base) || base === 'limb';
+  const host =
+    wanted && sidedHost
+      ? (hosts.find((piece) => piece.side === wanted) ??
+        hosts.find((piece) => !piece.side) ??
+        (data.paired ? hosts[0] : undefined))
+      : hosts[0];
+  const side = !limb
+    ? ''
+    : data.paired && host?.side
+      ? host.side
+      : wanted || (sidedHost && host ? host.side : freeSide(sheet, item.key));
   let number = sheet.cyberware.length + 1;
   while (sheet.cyberware.some((piece) => piece.id === `c${number}`)) number += 1;
   const armor = /\bSP\s?(\d+)/.exec(data.group === 'external' ? data.text : '');
@@ -288,7 +389,7 @@ export function installCyberware(
     sp,
     maxSp: sp,
     active: false,
-    side: isSidedCyberware(item.key) ? (options.side ?? freeSide(sheet, item.key)) : '',
+    side,
     ...(data.weapon ? { weapon: data.weapon } : {}),
     text: data.text.slice(0, 2000),
   };

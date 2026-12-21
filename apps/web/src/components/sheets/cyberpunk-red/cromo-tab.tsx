@@ -4,8 +4,13 @@ import {
   CP_BODY_REGIONS,
   CP_CHROME_TERMS,
   chromeCounts,
+  chromeSides,
   chromeCoversHead,
   chromeLook,
+  isSideMissing,
+  pieceSideLabel,
+  setCyberwareSide,
+  withPieceSide,
   chromeRegion,
   chromeState,
   chromeSummary,
@@ -46,6 +51,7 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
   const [confirm, confirmDialog] = useConfirm();
   const issues = cyberwareIssues(sheet);
   const counts = chromeCounts(sheet);
+  const sides = chromeSides(sheet);
   const total = sheet.cyberware.length;
   const regionInfo = region === 'all' ? null : CP_BODY_REGIONS.find((item) => item.id === region);
   const pieces =
@@ -87,7 +93,7 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
           </div>
         ) : null}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-          <BodyMap counts={counts} selected={region} onSelect={setRegion} />
+          <BodyMap counts={counts} sides={sides} selected={region} onSelect={setRegion} />
           <section aria-live="polite" className="flex min-w-0 flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -135,7 +141,9 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
                           <span className="flex flex-wrap items-center gap-2">
                             <span className="font-medium text-fg">
                               {piece.name}
-                              {piece.side ? ` (${piece.side})` : ''}
+                              {pieceSideLabel(sheet, piece)
+                                ? ` (${pieceSideLabel(sheet, piece)})`
+                                : ''}
                             </span>
                             {region === 'all' && where ? <Badge>{where.label}</Badge> : null}
                             {piece.active ? <Badge tone="success">Ligado</Badge> : null}
@@ -165,7 +173,9 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
                                 size="sm"
                                 variant="ghost"
                                 icon={<ImageIcon className="h-4 w-4" aria-hidden="true" />}
-                                onClick={() => setPhoto({ piece, mode: 'add' })}
+                                onClick={() =>
+                                  setPhoto({ piece: withPieceSide(sheet, piece), mode: 'add' })
+                                }
                               >
                                 Prompt para a foto
                               </Button>
@@ -206,7 +216,10 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
                                     removeCyberware(current, piece.id),
                                   );
                                   if (done && chromeLook(piece))
-                                    setPhoto({ piece, mode: 'remove' });
+                                    setPhoto({
+                                      piece: withPieceSide(sheet, piece),
+                                      mode: 'remove',
+                                    });
                                 })
                               }
                             >
@@ -214,6 +227,29 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
                             </Button>
                           </span>
                         </div>
+                        {isSideMissing(sheet, piece) ? (
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+                            <span>
+                              De que lado do corpo está? A ficha ainda não sabe; anote para o mapa,
+                              o prompt da foto e a loja acertarem.
+                            </span>
+                            {(['direito', 'esquerdo'] as const).map((side) => (
+                              <Button
+                                key={side}
+                                size="sm"
+                                variant="secondary"
+                                disabled={!canPlay || busy}
+                                onClick={() =>
+                                  void api.update((current) =>
+                                    setCyberwareSide(current, piece.id, side),
+                                  )
+                                }
+                              >
+                                Lado {side}
+                              </Button>
+                            ))}
+                          </div>
+                        ) : null}
                         <p className="whitespace-pre-wrap text-fg-secondary">
                           {(piece.text && fixCpItemText(piece.key, piece.text)) ||
                             cpCyberwareGroupHelp[piece.group]}

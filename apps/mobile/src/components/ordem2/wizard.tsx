@@ -16,14 +16,17 @@ import {
   type Ordem2Setting,
   type Ordem2Sheet,
 } from '@codexveil/rpg-systems/ordem2';
+import { pendingItems } from '@codexveil/rpg-systems';
 import { router } from 'expo-router';
+import { Ordem2Example } from './example';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import {
   CreationAnswersCard,
   answersComplete,
   answersFor,
 } from '@/components/characters/creation-answers';
+import { PendingList, Step, StepScrollView } from '@/components/characters/pending-steps';
 import { Button } from '@/components/ui/button';
 import { Chip, ChipRow } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
@@ -31,7 +34,7 @@ import { AppText, Card } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
-import { colors, spacing } from '@/lib/theme';
+import { spacing } from '@/lib/theme';
 
 const DICE: Ordem2Die[] = [4, 6, 8, 10, 12];
 
@@ -60,6 +63,12 @@ export function Ordem2MobileWizard({
   const [vitalsConfirmed, setVitalsConfirmed] = useState(false);
   const issues = ordem2CreationIssues(sheet, { vitalsConfirmed });
 
+  const pending = pendingItems('ordem2', {
+    issues,
+    nameMissing: !name.trim() && 'Dê um nome ao agente.',
+    answersMissing: !answersComplete(questions, answers),
+  });
+
   const submit = async () => {
     setBusy(true);
     try {
@@ -85,10 +94,7 @@ export function Ordem2MobileWizard({
   };
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.canvas }}
-      contentContainerStyle={{ padding: spacing[4], gap: spacing[4] }}
-    >
+    <StepScrollView>
       <AppText variant="eyebrow">
         {campaign ? `Campanha: ${campaign.name}` : 'Ficha pessoal · Ordem Paranormal 2'}
       </AppText>
@@ -97,6 +103,7 @@ export function Ordem2MobileWizard({
         Copie a ficha pronta que você escolheu. Habilidades, equipamento e relações você completa na
         própria ficha depois.
       </AppText>
+      <Ordem2Example />
       <Card>
         <AppText variant="heading">Passo a passo</AppText>
         {ORDEM2_GUIDE.map((step, index) => (
@@ -111,135 +118,136 @@ export function Ordem2MobileWizard({
           </AppText>
         ))}
       </Card>
-      <Card>
-        <Field label="Nome" value={name} onChangeText={setName} maxLength={80} />
-        <AppText variant="small">Perfil</AppText>
-        <ChipRow>
-          {ORDEM2_PROFILES.map((profile) => (
-            <Chip
-              key={profile}
-              label={ordem2ProfileLabels[profile]}
-              selected={sheet.profile === profile}
-              onPress={() => setSheet({ ...sheet, profile })}
-            />
-          ))}
-        </ChipRow>
-        {sheet.profile ? (
-          <AppText variant="small">{ordem2ProfileDescriptions[sheet.profile]}</AppText>
-        ) : null}
-        <Field
-          label="Vocação"
-          value={sheet.vocation}
-          maxLength={120}
-          onChangeText={(vocation) => setSheet({ ...sheet, vocation })}
-        />
-        <AppText variant="small">Nível</AppText>
-        <ChipRow>
-          {Array.from({ length: 10 }, (_, index) => index + 1).map((level) => (
-            <Chip
-              key={level}
-              label={String(level)}
-              selected={sheet.level === level}
-              onPress={() => setSheet({ ...sheet, level })}
-            />
-          ))}
-        </ChipRow>
-        <Field
-          label="PV máximos"
-          keyboardType="number-pad"
-          value={String(sheet.maxHitPoints)}
-          onChangeText={(text) =>
-            setSheet({ ...sheet, maxHitPoints: Math.max(1, Number(text) || 1) })
-          }
-        />
-        <Field
-          label="PD máximos"
-          keyboardType="number-pad"
-          value={String(sheet.maxDetermination)}
-          onChangeText={(text) =>
-            setSheet({ ...sheet, maxDetermination: Math.max(1, Number(text) || 1) })
-          }
-        />
-        {ordem2VitalsAreDefaults(sheet) ? (
-          <>
-            <AppText variant="small">
-              PV 20 e PD 12 são só valores iniciais: o playtest não traz cálculo. Copie os da ficha
-              pronta.
-            </AppText>
-            <Chip
-              role="checkbox"
-              label="A ficha pronta tem mesmo PV 20 e PD 12"
-              selected={vitalsConfirmed}
-              onPress={() => setVitalsConfirmed(!vitalsConfirmed)}
-            />
-          </>
-        ) : null}
-      </Card>
-      <Card>
-        {ORDEM2_ATTRIBUTES.map((attribute) => (
-          <View key={attribute} style={{ gap: spacing[1] }}>
-            <AppText variant="heading">{ordem2AttributeLabels[attribute]}</AppText>
-            <ChipRow>
-              {DICE.map((die) => (
-                <Chip
-                  key={die}
-                  label={`d${die}`}
-                  selected={sheet.attributes[attribute] === die}
-                  onPress={() =>
-                    setSheet({ ...sheet, attributes: { ...sheet.attributes, [attribute]: die } })
-                  }
-                />
-              ))}
-            </ChipRow>
-          </View>
-        ))}
-      </Card>
-      <Card>
-        <AppText variant="heading">Perícias</AppText>
-        <AppText variant="small">
-          d4 destreinado · d6 treinado · d8 especialista · d10 mestre · d12 grão-mestre
-        </AppText>
-        {ordem2SkillsFor(sheet.setting).map((skill) => (
-          <View key={skill.key} style={{ gap: spacing[1] }}>
-            <AppText>{skill.labels[sheet.setting]}</AppText>
-            <AppText variant="small">{skill.description}</AppText>
-            <ChipRow>
-              {DICE.map((die) => (
-                <Chip
-                  key={die}
-                  label={`d${die}`}
-                  selected={(sheet.skills[skill.key]?.die ?? 4) === die}
-                  onPress={() =>
-                    setSheet({
-                      ...sheet,
-                      skills: { ...sheet.skills, [skill.key]: { die, modifier: 0 } },
-                    })
-                  }
-                />
-              ))}
-            </ChipRow>
-          </View>
-        ))}
-      </Card>
-      {questions.length ? (
-        <CreationAnswersCard questions={questions} values={answers} onChange={setAnswers} />
-      ) : null}
-      {issues.length || !name.trim() ? (
+      <Step name="nome identidade">
         <Card>
-          {!name.trim() ? <AppText variant="small">• Dê um nome ao agente.</AppText> : null}
-          {issues.map((issue) => (
-            <AppText key={issue} variant="small">
-              • {issue}
-            </AppText>
+          <Field label="Nome" value={name} onChangeText={setName} maxLength={80} />
+          <AppText variant="small">Perfil</AppText>
+          <ChipRow>
+            {ORDEM2_PROFILES.map((profile) => (
+              <Chip
+                key={profile}
+                label={ordem2ProfileLabels[profile]}
+                selected={sheet.profile === profile}
+                onPress={() => setSheet({ ...sheet, profile })}
+              />
+            ))}
+          </ChipRow>
+          {sheet.profile ? (
+            <AppText variant="small">{ordem2ProfileDescriptions[sheet.profile]}</AppText>
+          ) : null}
+          <Field
+            label="Vocação"
+            value={sheet.vocation}
+            maxLength={120}
+            onChangeText={(vocation) => setSheet({ ...sheet, vocation })}
+          />
+          <AppText variant="small">Nível</AppText>
+          <ChipRow>
+            {Array.from({ length: 10 }, (_, index) => index + 1).map((level) => (
+              <Chip
+                key={level}
+                label={String(level)}
+                selected={sheet.level === level}
+                onPress={() => setSheet({ ...sheet, level })}
+              />
+            ))}
+          </ChipRow>
+        </Card>
+      </Step>
+      <Step name="vitais">
+        <Card>
+          <Field
+            label="PV máximos"
+            keyboardType="number-pad"
+            value={String(sheet.maxHitPoints)}
+            onChangeText={(text) =>
+              setSheet({ ...sheet, maxHitPoints: Math.max(1, Number(text) || 1) })
+            }
+          />
+          <Field
+            label="PD máximos"
+            keyboardType="number-pad"
+            value={String(sheet.maxDetermination)}
+            onChangeText={(text) =>
+              setSheet({ ...sheet, maxDetermination: Math.max(1, Number(text) || 1) })
+            }
+          />
+          {ordem2VitalsAreDefaults(sheet) ? (
+            <>
+              <AppText variant="small">
+                PV 20 e PD 12 são só valores iniciais: o playtest não traz cálculo. Copie os da
+                ficha pronta.
+              </AppText>
+              <Chip
+                role="checkbox"
+                label="A ficha pronta tem mesmo PV 20 e PD 12"
+                selected={vitalsConfirmed}
+                onPress={() => setVitalsConfirmed(!vitalsConfirmed)}
+              />
+            </>
+          ) : null}
+        </Card>
+      </Step>
+      <Step name="atributos">
+        <Card>
+          {ORDEM2_ATTRIBUTES.map((attribute) => (
+            <View key={attribute} style={{ gap: spacing[1] }}>
+              <AppText variant="heading">{ordem2AttributeLabels[attribute]}</AppText>
+              <ChipRow>
+                {DICE.map((die) => (
+                  <Chip
+                    key={die}
+                    label={`d${die}`}
+                    selected={sheet.attributes[attribute] === die}
+                    onPress={() =>
+                      setSheet({ ...sheet, attributes: { ...sheet.attributes, [attribute]: die } })
+                    }
+                  />
+                ))}
+              </ChipRow>
+            </View>
           ))}
         </Card>
-      ) : null}
+      </Step>
+      <Step name="pericias">
+        <Card>
+          <AppText variant="heading">Perícias</AppText>
+          <AppText variant="small">
+            d4 destreinado · d6 treinado · d8 especialista · d10 mestre · d12 grão-mestre
+          </AppText>
+          {ordem2SkillsFor(sheet.setting).map((skill) => (
+            <View key={skill.key} style={{ gap: spacing[1] }}>
+              <AppText>{skill.labels[sheet.setting]}</AppText>
+              <AppText variant="small">{skill.description}</AppText>
+              <ChipRow>
+                {DICE.map((die) => (
+                  <Chip
+                    key={die}
+                    label={`d${die}`}
+                    selected={(sheet.skills[skill.key]?.die ?? 4) === die}
+                    onPress={() =>
+                      setSheet({
+                        ...sheet,
+                        skills: { ...sheet.skills, [skill.key]: { die, modifier: 0 } },
+                      })
+                    }
+                  />
+                ))}
+              </ChipRow>
+            </View>
+          ))}
+        </Card>
+      </Step>
+      <Step name="perguntas">
+        <CreationAnswersCard questions={questions} values={answers} onChange={setAnswers} />
+      </Step>
+      <PendingList title="Falta para criar" items={pending} />
       <Button
         label="Criar agente"
         loading={busy}
-        disabled={!name.trim() || issues.length > 0 || !answersComplete(questions, answers)}
+        disabled={pending.length > 0}
         onPress={() => void submit()}
       />
-    </ScrollView>
+    </StepScrollView>
   );
 }

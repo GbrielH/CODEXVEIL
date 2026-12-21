@@ -254,14 +254,24 @@ export interface StoredSessionBlock {
   content: SessionBlockContent | null;
   type: Tables<'session_blocks'>['type'];
   updatedAt: string;
+  /** Hora em que o mestre liberou o trecho (nulo enquanto oculto): ordem da lista do jogador. */
+  revealedAt: string | null;
 }
 
 const BLOCK_COLUMNS =
-  'id, session_id, type, position, visibility, revealable, data, updated_at' as const;
+  'id, session_id, type, position, visibility, revealable, data, updated_at, revealed_at' as const;
 
 type BlockRow = Pick<
   Tables<'session_blocks'>,
-  'id' | 'session_id' | 'type' | 'position' | 'visibility' | 'revealable' | 'data' | 'updated_at'
+  | 'id'
+  | 'session_id'
+  | 'type'
+  | 'position'
+  | 'visibility'
+  | 'revealable'
+  | 'data'
+  | 'updated_at'
+  | 'revealed_at'
 >;
 
 function toStoredBlock(row: BlockRow): StoredSessionBlock {
@@ -276,7 +286,22 @@ function toStoredBlock(row: BlockRow): StoredSessionBlock {
     content: parsed.success ? parsed.data : null,
     type: row.type,
     updatedAt: row.updated_at,
+    revealedAt: row.revealed_at,
   };
+}
+
+/**
+ * Trechos liberados na ordem em que o mestre liberou (o mais antigo primeiro): a lista que o
+ * jogador vê na aba Sessão. Empate (liberados juntos, em lote) segue a ordem do roteiro.
+ */
+export function inRevealOrder(blocks: readonly StoredSessionBlock[]): StoredSessionBlock[] {
+  return blocks
+    .filter((block) => block.visibility === 'members')
+    .sort(
+      (a, b) =>
+        (a.revealedAt ?? a.updatedAt).localeCompare(b.revealedAt ?? b.updatedAt) ||
+        a.position - b.position,
+    );
 }
 
 export async function listSessionBlocks(

@@ -14,8 +14,6 @@ import { CopyButton } from '@/components/ui/copy-button';
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field';
 import { formatDateTime } from '@/lib/format';
 
-type WritableScope = Exclude<ApiScope, 'imagens'>;
-
 /** O que cada permissão deixa o Muse fazer — e o que continua fora do alcance dele. */
 const SCOPES: { id: ApiScope; label: string; can: string; cannot: string }[] = [
   {
@@ -33,7 +31,7 @@ const SCOPES: { id: ApiScope; label: string; can: string; cannot: string }[] = [
   {
     id: 'sessoes',
     label: 'Criar e editar sessões',
-    can: 'Sessões, roteiro em blocos, quadros, revelações e liberar ou ocultar trechos para os jogadores.',
+    can: 'Sessões, roteiro em blocos, quadros, revelações, liberar ou ocultar trechos e conduzir o combate.',
     cannot: 'Não libera trecho não marcado sem confirmar, como a tela.',
   },
   {
@@ -56,22 +54,23 @@ const SCOPES: { id: ApiScope; label: string; can: string; cannot: string }[] = [
   },
   {
     id: 'imagens',
-    label: 'Enviar imagens (em breve)',
-    can: 'Ainda não disponível pela API.',
-    cannot: 'Por enquanto, envie capas, retratos e fundos de mapa pela tela.',
+    label: 'Enviar imagens',
+    can: 'Capas, retratos, NPCs, tokens, fundos de mapa e imagens de quadro e roteiro (PNG, JPEG ou WebP, até 2 MB).',
+    cannot: 'Só põe imagem onde você poderia pôr, e cada uso pede também a permissão daquele conteúdo.',
   },
 ];
 const SCOPE_LABEL = Object.fromEntries(SCOPES.map((scope) => [scope.id, scope.label])) as Record<
   ApiScope,
   string
 >;
-const CREATE_ALL: WritableScope[] = [
+const CREATE_ALL: ApiScope[] = [
   'ler',
   'campanhas',
   'sessoes',
   'biblioteca',
   'mapas',
   'personagens',
+  'imagens',
 ];
 
 const EXPIRY_OPTIONS = [
@@ -107,7 +106,7 @@ export function MuseConnect({
   const router = useRouter();
   const [step, setStep] = useState<number | null>(null);
   const [name, setName] = useState('Muse');
-  const [scopes, setScopes] = useState<WritableScope[]>(CREATE_ALL);
+  const [scopes, setScopes] = useState<ApiScope[]>(CREATE_ALL);
   const [expiry, setExpiry] = useState<string>('90');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -116,13 +115,29 @@ export function MuseConnect({
     { ok: true; who: WhoAmI } | { ok: false; message: string } | null
   >(null);
 
+  // O que acabou de acontecer aqui aparece na lista na hora; o servidor confirma em seguida.
+  const [added, setAdded] = useState<ApiKeySummary[]>([]);
+  const [revokedNow, setRevokedNow] = useState<Record<string, string>>({});
+  const [usedNow, setUsedNow] = useState<Record<string, string>>({});
+  const shownKeys = [
+    ...added.filter((entry) => !keys.some((key) => key.id === entry.id)),
+    ...keys,
+  ].map((key) => ({
+    ...key,
+    revokedAt: key.revokedAt ?? revokedNow[key.id] ?? null,
+    firstUsedAt: key.firstUsedAt ?? usedNow[key.id] ?? null,
+    lastUsedAt: key.lastUsedAt ?? usedNow[key.id] ?? null,
+  }));
+  const markRevoked = (id: string) =>
+    setRevokedNow((current) => ({ ...current, [id]: new Date().toISOString() }));
+
   const start = () => {
     setStep(0);
     setCreated(null);
     setTest(null);
     setError(null);
   };
-  const toggle = (scope: WritableScope, on: boolean) =>
+  const toggle = (scope: ApiScope, on: boolean) =>
     setScopes((current) =>
       on ? [...new Set([...current, scope])] : current.filter((entry) => entry !== scope),
     );
@@ -138,14 +153,37 @@ export function MuseConnect({
     setBusy(false);
     if (!result.ok) return setError(result.message);
     setCreated({ id: result.id, key: result.key, prefix: result.prefix });
+    const now = new Date();
+    setAdded((current) => [
+      {
+        id: result.id,
+        name: name.trim(),
+        prefix: result.prefix,
+        scopes: [...new Set<ApiScope>(['ler', ...scopes])],
+        createdAt: now.toISOString(),
+        expiresAt:
+          expiry === 'never'
+            ? null
+            : new Date(now.getTime() + Number(expiry) * 86_400_000).toISOString(),
+        revokedAt: null,
+        firstUsedAt: null,
+        lastUsedAt: null,
+        lastUsedIp: null,
+        callsToday: 0,
+      },
+      ...current,
+    ]);
     setStep(1);
+    router.refresh();
   };
 
   const replace = async () => {
     if (!created) return;
     setBusy(true);
-    await revokeMuseKeyAction(created.id);
+    const result = await revokeMuseKeyAction(created.id);
     setBusy(false);
+    if (!result.ok) return setError(result.message);
+    markRevoked(created.id);
     setCreated(null);
     setTest(null);
     setStep(0);
@@ -168,6 +206,10 @@ export function MuseConnect({
           ? { ok: true, who: body }
           : { ok: false, message: body.erro?.mensagem ?? 'A chave não respondeu.' },
       );
+      if (response.ok) {
+        setUsedNow((current) => ({ ...current, [created.id]: new Date().toISOString() }));
+        router.refresh();
+      }
     } catch {
       setTest({ ok: false, message: 'Não foi possível falar com o Codexveil. Tente de novo.' });
     } finally {
@@ -182,17 +224,16 @@ export function MuseConnect({
     router.refresh();
   };
 
-  const museText = created
-    ? [
-        'Integração Codexveil (API do Muse)',
-        `Endereço base: ${apiBase}`,
-        `Chave: ${created.key}`,
-        'Envie em cada chamada o cabeçalho: Authorization: Bearer <chave>',
-        `Teste de conexão: GET ${apiBase}/whoami`,
-        'Erros vêm como { "erro": { "codigo", "mensagem", "campo" } }.',
-        'Em criações, mande Idempotency-Key para poder repetir sem duplicar.',
-      ].join('\n')
-    : '';
+  // A chave só é mostrada no passo em que nasce; o texto traz o lugar dela marcado.
+  const museText = [
+    'Integração Codexveil (API do Muse)',
+    `Endereço base: ${apiBase}`,
+    'Chave: COLE AQUI A CHAVE QUE VOCÊ COPIOU',
+    'Envie em cada chamada o cabeçalho: Authorization: Bearer <chave>',
+    `Teste de conexão: GET ${apiBase}/whoami`,
+    'Erros vêm como { "erro": { "codigo", "mensagem", "campo" } }.',
+    'Em criações, mande Idempotency-Key para poder repetir sem duplicar.',
+  ].join('\n');
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_24rem]">
@@ -253,11 +294,9 @@ export function MuseConnect({
                         key={scope.id}
                         id={`muse-scope-${scope.id}`}
                         label={scope.label}
-                        checked={scope.id === 'ler' || scopes.includes(scope.id as WritableScope)}
-                        disabled={scope.id === 'ler' || scope.id === 'imagens'}
-                        onChange={(event) =>
-                          toggle(scope.id as WritableScope, event.target.checked)
-                        }
+                        checked={scope.id === 'ler' || scopes.includes(scope.id)}
+                        disabled={scope.id === 'ler'}
+                        onChange={(event) => toggle(scope.id, event.target.checked)}
                         description={
                           <>
                             {scope.can} <span className="text-fg-muted">{scope.cannot}</span>
@@ -315,8 +354,10 @@ export function MuseConnect({
               {step === 2 && created ? (
                 <div className="flex flex-col gap-4 text-sm">
                   <p>
-                    No Muse, abra as integrações (ou ferramentas) e cole o texto abaixo. Ele diz ao
-                    Muse onde fica o Codexveil e qual chave usar.
+                    No Muse, abra as integrações (ou ferramentas) e cole o texto abaixo. Depois troque{' '}
+                    <strong>COLE AQUI A CHAVE</strong> pela chave que você copiou no passo anterior
+                    (ela começa com <code>{created.prefix}</code>). Por segurança, a chave não
+                    aparece de novo aqui.
                   </p>
                   <pre className="whitespace-pre-wrap break-all rounded-lg border border-border bg-card p-3 text-xs">
                     {museText}
@@ -324,6 +365,9 @@ export function MuseConnect({
                   <div className="flex flex-wrap gap-2">
                     <CopyButton value={museText} label="Copiar o texto para o Muse" />
                     <Button onClick={() => setStep(3)}>Já colei</Button>
+                    <Button variant="ghost" size="sm" onClick={replace} disabled={busy}>
+                      Perdi a chave: revogar e gerar outra
+                    </Button>
                   </div>
                 </div>
               ) : null}
@@ -412,11 +456,11 @@ export function MuseConnect({
           icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
           title="Suas chaves"
         />
-        {keys.length === 0 ? (
+        {shownKeys.length === 0 ? (
           <p className="text-sm text-fg-muted">Nenhuma chave gerada.</p>
         ) : (
           <ul className="flex flex-col gap-4">
-            {keys.map((key) => {
+            {shownKeys.map((key) => {
               const status = keyStatus(key);
               return (
                 <li
@@ -434,6 +478,8 @@ export function MuseConnect({
                   <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-xs">
                     <dt className="text-fg-muted">Criada</dt>
                     <dd>{formatDateTime(key.createdAt)}</dd>
+                    <dt className="text-fg-muted">Primeiro uso</dt>
+                    <dd>{key.firstUsedAt ? formatDateTime(key.firstUsedAt) : 'Ainda não usada'}</dd>
                     <dt className="text-fg-muted">Último uso</dt>
                     <dd>
                       {key.lastUsedAt
@@ -461,6 +507,7 @@ export function MuseConnect({
                       onConfirm={async () => {
                         const result = await revokeMuseKeyAction(key.id);
                         if (!result.ok) throw new Error(result.message);
+                        markRevoked(key.id);
                         router.refresh();
                       }}
                     />

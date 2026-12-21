@@ -34,6 +34,7 @@ import {
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import {
   LinkExistingCharacter,
+  UnlinkOwnCharacter,
   campaignRuleIssues,
 } from '@/components/campaign/link-existing-character';
 import { ScheduleVotes } from '@/components/campaign/schedule-votes';
@@ -273,6 +274,11 @@ export default function CampaignScreen() {
               }
             />
           </QuickActions>
+          <UnlinkOwnCharacter
+            characterId={ownCharacter.id}
+            name={ownCharacter.name}
+            onUnlinked={reload}
+          />
         </HeroCard>
       ) : isActive && !isGm ? (
         <HeroCard>

@@ -363,15 +363,37 @@ export function attackBonus(
   weapon: SdsWeaponEntry | null,
   options: { close?: boolean; letsDance?: boolean } = {},
 ): number {
+  return attackBonusBreakdown(sheet, weapon, options).reduce((sum, part) => sum + part.value, 0);
+}
+
+/** De onde vem o bônus de ataque, parte a parte, para mostrar a conta ao lado do botão. */
+export function attackBonusBreakdown(
+  sheet: SdsSheet,
+  weapon: SdsWeaponEntry | null,
+  options: { close?: boolean; letsDance?: boolean } = {},
+): { label: string; value: number }[] {
   const base = weapon ? sdsWeaponByKey.get(weapon.key) : undefined;
-  let bonus = sheet.backgrounds.combate;
-  if (base?.ability && base.ability !== 'war-pigs' && has(sheet, base.ability)) bonus += 1;
-  if (weapon?.mods.includes('acerto')) bonus += 1;
-  if (options.close && base?.closeAttack) bonus += base.closeAttack;
-  if (options.letsDance) bonus -= 1;
-  if (sheet.drunk) bonus -= 1;
-  if (sheet.defenseItem === 1 || sheet.defenseItem === 3) bonus -= 1;
-  return bonus;
+  const ability = base?.ability;
+  const trained = Boolean(ability && ability !== 'war-pigs' && has(sheet, ability));
+  return [
+    { label: 'Combate', value: sheet.backgrounds.combate },
+    { label: (ability && sdsAbilityByKey.get(ability)?.name) ?? '', value: trained ? 1 : 0 },
+    { label: 'arma melhorada', value: weapon?.mods.includes('acerto') ? 1 : 0 },
+    { label: 'alvo perto', value: (options.close && base?.closeAttack) || 0 },
+    { label: "Let's Dance", value: options.letsDance ? -1 : 0 },
+    { label: 'bêbada', value: sheet.drunk ? -1 : 0 },
+    {
+      label: 'peso do item de defesa',
+      value: sheet.defenseItem === 1 || sheet.defenseItem === 3 ? -1 : 0,
+    },
+  ].filter((part, index) => index === 0 || part.value !== 0);
+}
+
+/** "Combate +2, Light My Fire +1, bêbada −1". */
+export function formatBonusParts(parts: readonly { label: string; value: number }[]): string {
+  return parts
+    .map((part) => `${part.label} ${part.value < 0 ? '−' : '+'}${Math.abs(part.value)}`)
+    .join(', ');
 }
 
 /** Dano com uma arma, com os bônus das habilidades e da modificação de +1d6. */

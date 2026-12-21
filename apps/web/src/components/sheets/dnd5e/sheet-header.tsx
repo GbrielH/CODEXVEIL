@@ -6,13 +6,14 @@ import {
   ABILITIES,
   DND5E_RESOURCE_KEYS,
   abilityLabels,
+  dnd5eNumbersHelp,
   dnd5eSystem,
   effectiveSpeed,
   formatModifier,
   passiveWithConditions,
 } from '@codexveil/rpg-systems/dnd5e';
 import { rollModeFrom } from './condition-badges';
-import { Crosshair, Footprints, Heart, Shield, Sparkles, Zap } from 'lucide-react';
+import { Crosshair, Footprints, Heart, Shield, Sparkles, Star, Zap } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
@@ -152,8 +153,8 @@ export function SheetHeader({
           </div>
 
           {/* Números principais */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="col-span-2 flex flex-col justify-center gap-1.5 rounded-xl border border-line bg-charcoal-950/60 px-4 py-2.5 backdrop-blur sm:col-span-3 lg:col-span-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-8">
+            <div className="col-span-2 flex flex-col justify-center gap-1.5 rounded-xl border border-line bg-charcoal-950/60 px-4 py-2.5 backdrop-blur sm:col-span-3 xl:col-span-2">
               <span className="flex items-center justify-between text-[10px] tracking-wider text-fg-muted uppercase">
                 <span className="flex items-center gap-1">
                   <Heart className="h-3.5 w-3.5 text-ember-400" aria-hidden="true" />
@@ -177,6 +178,19 @@ export function SheetHeader({
             </div>
             <StatTile icon={<Shield className="h-3.5 w-3.5" aria-hidden="true" />} label="CA">
               {derived.armorClass}
+            </StatTile>
+            <StatTile
+              icon={<Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
+              label="CD"
+              hint={derived.spellcasting ? 'das suas magias' : 'não conjura'}
+            >
+              {derived.spellcasting?.saveDc ?? '—'}
+            </StatTile>
+            <StatTile
+              icon={<Star className="h-3.5 w-3.5" aria-hidden="true" />}
+              label="Proficiência"
+            >
+              +{derived.proficiencyBonus}
             </StatTile>
             <StatTile icon={<Zap className="h-3.5 w-3.5" aria-hidden="true" />} label="Iniciativa">
               <RollButton
@@ -241,8 +255,23 @@ export function SheetHeader({
           </ul>
           <p className="flex items-center gap-1 text-[11px] text-fg-subtle">
             <Sparkles className="h-3 w-3" aria-hidden="true" />
-            Proficiência +{derived.proficiencyBonus} · clique num número para rolar
+            Clique na iniciativa ou num atributo para rolar
           </p>
+          <details className="rounded-lg border border-line bg-charcoal-950/60 px-3 py-2 text-sm">
+            <summary className="cursor-pointer text-fg-secondary">
+              O que são CA, CD e proficiência?
+            </summary>
+            <dl className="mt-2 flex flex-col gap-2">
+              {dnd5eNumbersHelp(derived).map((entry) => (
+                <div key={entry.key}>
+                  <dt className="font-medium text-fg-accent">
+                    {entry.label} {entry.value}
+                  </dt>
+                  <dd className="text-fg-muted">{entry.text}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
         </div>
       </header>
     </GhostAura>

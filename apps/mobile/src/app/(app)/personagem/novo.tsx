@@ -57,6 +57,7 @@ import {
   type RollState,
 } from '@/components/creation/ability-scores';
 import { SourcebookChips } from '@/components/campaign-rules-editor';
+import { SystemSymbol } from '@/components/brand/emblem';
 import { CharacterIcon } from '@/components/creation/character-icon';
 import { ImagePromptCard } from '@/components/creation/image-prompt-card';
 import { ChoiceField, OptionCard } from '@/components/creation/choice-fields';
@@ -348,6 +349,7 @@ export default function NewCharacterScreen() {
             selected={false}
             title={option.label}
             description={systemDescriptions[option.value]}
+            icon={() => <SystemSymbol systemId={option.value} size={40} />}
             onPress={() => setSystem(option.value)}
           />
         ))}

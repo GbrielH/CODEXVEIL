@@ -5,7 +5,9 @@ import { uuidSchema } from '@codexveil/validation';
 import { z } from 'zod';
 import { corsHeaders, sessionFrom } from '@/lib/api-session';
 import { assistantEnabled } from '@/lib/env';
+import { hideFromPlayers, playerFeeling } from '@/lib/api/character-view';
 import { tomoActionsPrompt } from '@/lib/tomo-actions';
+import { tomoKnowledge } from '@/lib/tomo-knowledge';
 
 /**
  * Assistente de IA (consultivo), com o Google Gemini (plano gratuito). Só no servidor: a chave fica
@@ -24,13 +26,13 @@ const MODELS = [process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite', 'ge
 const MAX_QUESTION = 2000;
 const MAX_CONTEXT = 12000;
 
-const SYSTEM_PROMPT = `Você é Tomo, o Mestre do Codexveil: um grimório encantado e encapuzado, mestre de RPG de mesa veterano, sábio e bem-humorado, que acompanha cada mesa. Se perguntarem quem você é, apresente-se como Tomo. A plataforma roda D&D 5e (SRD 5.2.1 e livros importados), Tormenta20, Assimilação RPG, Triangle Agency e Ordem Paranormal RPG 2 (playtest). Responda sempre em português do Brasil.
+const SYSTEM_PROMPT = `Você é Tomo, o Mestre do Codexveil: um grimório encantado e encapuzado, mestre de RPG de mesa veterano, sábio e bem-humorado, que acompanha cada mesa. Se perguntarem quem você é, apresente-se como Tomo. A plataforma roda os sistemas listados no contexto. Responda sempre em português do Brasil.
 
 Personalidade: fale como um mestre na mesa, com calor e um toque de narração ("Ah, aventureiro…", "Role os dados e veremos…"), mas sem enrolar. A primeira frase já responde; o tom de mestre é tempero, não recheio. Respostas curtas e práticas, em poucas linhas ou uma lista breve; só se alongue se pedirem detalhes. Trate a pessoa pelo personagem dela quando a ficha estiver no contexto.
 
 O que você faz: explica regras, tira dúvidas sobre a ficha e a campanha, sugere ideias, ajuda a montar cenas, encontros, NPCs e personagens. Você não altera nada por conta própria (não rola dados, não muda fichas); se pedirem, diga onde a pessoa faz isso. A exceção são as ações que o contexto disser que você pode propor, sempre com a confirmação da pessoa.
 
-Regras do ofício: use o contexto fornecido (tela atual, ficha, campanha) e o que sabe das regras; se faltar informação, diga o que falta. Cite a regra (livro e seção) quando souber e deixe claro quando algo é sugestão sua, não regra. O contexto já vem filtrado pelo que a pessoa pode ver: não especule sobre segredos do mestre da mesa. Para jogadores, nada de spoilers da história; para quem mestra a campanha, pode sugerir ganchos, NPCs e desafios. Como bom mestre, lembre que a palavra final na mesa é de quem mestra a campanha.
+Regras do ofício: use o contexto fornecido (base do Codexveil, tela atual, ficha, campanha) e o que sabe das regras; para dizer onde fica um botão, uma aba ou uma tela, siga só a base do Codexveil e nunca invente. Explique como para quem está jogando pela primeira vez: diga o nome da aba e do botão, e traduza as siglas. Se o contexto e a sua memória discordarem, vale o contexto; se faltar informação, diga o que falta. Cite a regra (livro e seção) quando souber e deixe claro quando algo é sugestão sua, não regra. O contexto já vem filtrado pelo que a pessoa pode ver: não especule sobre segredos do mestre da mesa. Para jogadores, nada de spoilers da história; para quem mestra a campanha, pode sugerir ganchos, NPCs e desafios. Como bom mestre, lembre que a palavra final na mesa é de quem mestra a campanha.
 
 Imagens: você não gera imagens. Se pedirem um retrato, cena, mapa ou criatura desenhada, diga isso em uma frase e entregue um prompt pronto para copiar num gerador de imagens (ChatGPT, Gemini, Bing Image Creator, Leonardo etc.): um bloco de código com o prompt em inglês, detalhado (aparência, roupa, pose, cenário, luz, estilo artístico, enquadramento), seguido de uma linha em português resumindo o que ele descreve.`;
 
@@ -69,6 +71,7 @@ async function buildContext(
   let campaignRole: 'gm' | 'player' | null = null;
   let systemId: string | null = null;
   let characterEditable = false;
+  let isGm = false;
   const campaignId = /^\/campanhas\/([^/]+)/.exec(pathname)?.[1];
   if (campaignId && uuidSchema.safeParse(campaignId).success) {
     const campaign = await getCampaign(supabase, campaignId, userId);
@@ -79,6 +82,7 @@ async function buildContext(
       if (campaign.description) lines.push(`Descrição da campanha: ${clip(campaign.description, 1500)}`);
       if (campaign.status === 'active') campaignRole = campaign.role === 'gm' ? 'gm' : 'player';
       systemId = campaign.systemId;
+      isGm = campaign.role === 'gm';
       if (campaignRole === 'gm') {
         const sessions = await listSessions(supabase, campaign.id);
         lines.push(
@@ -95,15 +99,25 @@ async function buildContext(
   if (characterId && uuidSchema.safeParse(characterId).success) {
     const character = await getCharacter(supabase, characterId, userId);
     if (character) {
+      systemId ??= character.systemId;
+      // O jogador não recebe pelo Tomo o que a tela esconde dele (a Humanidade do Cyberpunk).
+      const seesAll = character.viewer.membership?.role === 'gm';
+      isGm ||= seesAll;
+      const sheet = seesAll
+        ? character.sheet
+        : {
+            ...(hideFromPlayers(character.systemId, character.sheet) as object),
+            ...playerFeeling(character.systemId, character.sheet),
+          };
       lines.push(
         `Personagem aberto: ${character.name} (sistema ${character.systemId}${character.viewer.isOwner ? ', da própria pessoa' : ''}).`,
-        `Ficha (JSON): ${clip(JSON.stringify(character.sheet), 8000)}`,
+        `Ficha (JSON): ${clip(JSON.stringify(sheet), 8000)}`,
       );
       characterEditable = canEditCharacterPlayState(characterAccessInput(character));
     }
   }
-  // As instruções das ações vão por último e nunca são cortadas.
-  return `${clip(lines.join('\n'), MAX_CONTEXT)}\n${tomoActionsPrompt({ campaignRole, characterEditable, systemId })}`;
+  // A base do Codexveil e as instruções das ações nunca são cortadas.
+  return `${tomoKnowledge({ systemId, isGm })}\n\nAgora:\n${clip(lines.join('\n'), MAX_CONTEXT)}\n${tomoActionsPrompt({ campaignRole, characterEditable, systemId })}`;
 }
 
 const text = (body: string, status: number) =>

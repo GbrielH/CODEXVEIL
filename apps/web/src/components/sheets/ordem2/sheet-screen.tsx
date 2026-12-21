@@ -47,6 +47,7 @@ import {
 import { Dices, Minus, Plus, Shield, Skull } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { DiceProvider, useDice } from '@/components/dice/dice-roller';
+import { Ordem2Example } from '@/components/sheets/ordem2/example';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -806,6 +807,7 @@ function Ordem2SheetBody({
             content: (
               <Card>
                 <div className="flex flex-col gap-6">
+                  <Ordem2Example />
                   <Ordem2IdentityEditor
                     sheet={sheet}
                     onChange={(next) => void saveSheet(next)}

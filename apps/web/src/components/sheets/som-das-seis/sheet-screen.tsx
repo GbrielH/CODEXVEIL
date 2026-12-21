@@ -1,5 +1,6 @@
 'use client';
 
+import { sheetTabs, type SheetTab } from '@codexveil/rpg-systems';
 import { mirrorHealthResource, saveCharacterSheet, signedMediaUrls } from '@codexveil/database';
 import {
   FORTUNATE_SON_USE,
@@ -26,6 +27,7 @@ import {
   addAbility,
   applyDamage,
   attackBonus,
+  attackBonusBreakdown,
   bountyFor,
   canDrawFate,
   canLevelUp,
@@ -53,6 +55,7 @@ import {
   resolveAttributeTest,
   resolveTest,
   fateReduceDamage,
+  formatBonusParts,
   formatBreakdown,
   sdsCanAfford,
   sdsDerivedBreakdown,
@@ -85,7 +88,7 @@ import {
   type SdsTestResult,
   type SdsWeaponEntry,
 } from '@codexveil/rpg-systems/som-das-seis';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Portrait } from '@/components/characters/portrait';
 import { PortraitCard } from '@/components/characters/portrait-card';
 import { TokenImageCard } from '@/components/characters/token-image-card';
@@ -122,18 +125,9 @@ interface Props {
   variant?: 'full' | 'campaign';
 }
 
-const TABS = [
-  { value: 'testes', label: 'Testes' },
-  { value: 'combate', label: 'Combate' },
-  { value: 'sina', label: 'Cartas de Sina' },
-  { value: 'habilidades', label: 'Habilidades e Tormento' },
-  { value: 'montaria', label: 'Montaria e bolsa' },
-  { value: 'progresso', label: 'XP e reputação' },
-  { value: 'duelo', label: 'Duelo' },
-  { value: 'retrato', label: 'Retrato' },
-] as const;
-
-type Tab = (typeof TABS)[number]['value'];
+/** As mesmas abas do app (fonte única em `sheet-tabs.ts`). */
+const TABS = sheetTabs('som-das-seis');
+type Tab = SheetTab<'som-das-seis'>;
 
 const pick = <T,>(list: readonly T[], value: number) => list[Math.max(0, value - 1)]!;
 
@@ -157,7 +151,7 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
   const dice = useDice();
   const [sheet, setSheet] = useState(initial);
   const [version, setVersion] = useState(character.version);
-  const [tab, setTab] = useState<Tab>('testes');
+  const [tab, setTab] = useState<Tab>('jogo');
   const [busy, setBusy] = useState(false);
   const [lastTest, setLastTest] = useState<LastTest | null>(null);
   const derived = sdsDerived(sheet, rules.backgroundPoints);
@@ -298,19 +292,19 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
         </p>
         {sheet.dying ? (
           <Alert tone="danger" title="À beira da morte" className="mt-4">
-            0 PV. Na aba Combate, role 1d6: 1 ou 6 volta com 1 PV.
+            0 PV. Na aba Jogo, em Vida, role 1d6: 1 ou 6 volta com 1 PV.
           </Alert>
         ) : null}
         {sheet.pendingAttributePoints || sheet.pendingAbilityPicks ? (
           <Alert tone="info" className="mt-4">
             Subida de nível pendente: {sheet.pendingAttributePoints} ponto(s) de atributo e{' '}
-            {sheet.pendingAbilityPicks} habilidade(s). Veja a aba XP e reputação.
+            {sheet.pendingAbilityPicks} habilidade(s). Veja a aba Evolução.
           </Alert>
         ) : null}
       </Card>
 
       <nav className="flex flex-wrap gap-2" aria-label="Seções da ficha">
-        {TABS.filter((item) => item.value !== 'retrato' || canEdit).map((item) => (
+        {TABS.map((item) => (
           <Button
             key={item.value}
             size="sm"
@@ -323,8 +317,12 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
         ))}
       </nav>
 
-      {tab === 'testes' ? <TestsTab {...shared} lastTest={lastTest} runTest={runTest} /> : null}
-      {tab === 'combate' ? <CombatTab {...shared} hpMax={derived.hpMax} /> : null}
+      {tab === 'jogo' ? (
+        <>
+          <CombatTab {...shared} hpMax={derived.hpMax} />
+          <TestsTab {...shared} lastTest={lastTest} runTest={runTest} />
+        </>
+      ) : null}
       {tab === 'sina' ? (
         <FateTab
           {...shared}
@@ -334,26 +332,37 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions }: Props) 
             if (!lastTest) return;
             if (await runTest(lastTest.spec, ' · Carta de Sina')) {
               await save(spendFate(sheet, index));
-              setTab('testes');
+              setTab('jogo');
             }
           }}
         />
       ) : null}
       {tab === 'habilidades' ? <AbilitiesTab {...shared} /> : null}
       {tab === 'montaria' ? <MountTab {...shared} /> : null}
-      {tab === 'progresso' ? <ProgressTab {...shared} rules={rules} /> : null}
+      {tab === 'evolucao' ? <ProgressTab {...shared} rules={rules} /> : null}
       {tab === 'duelo' ? <DuelTab {...shared} /> : null}
-      {tab === 'retrato' && canEdit ? (
-        <div className="grid gap-5 lg:grid-cols-2">
-          <PortraitCard
-            characterId={character.id}
-            name={character.name}
-            portraitPath={character.portraitPath}
-            portraitUrl={character.portraitUrl}
-            onVersion={setVersion}
-            description="A foto da personagem: aparece na ficha, na lista de personagens e na mesa. Visível para quem pode ver a ficha. PNG, JPEG ou WebP, até 5 MB."
-          />
-          <TokenImageCard characterId={character.id} portraitUrl={character.portraitUrl} />
+      {tab === 'personagem' ? (
+        <div className="flex flex-col gap-5">
+          {canEdit ? (
+            <div className="grid gap-5 lg:grid-cols-2">
+              <PortraitCard
+                characterId={character.id}
+                name={character.name}
+                portraitPath={character.portraitPath}
+                portraitUrl={character.portraitUrl}
+                onVersion={setVersion}
+                description="A foto da personagem: aparece na ficha, na lista de personagens e na mesa. Visível para quem pode ver a ficha. PNG, JPEG ou WebP, até 5 MB."
+              />
+              <TokenImageCard characterId={character.id} portraitUrl={character.portraitUrl} />
+            </div>
+          ) : null}
+          <Card>
+            <CardHeader
+              title="Quem é a personagem"
+              description="Só para interpretar: nada aqui muda os números."
+            />
+            <NotesFields sheet={sheet} save={save} canEdit={canEdit || canPlay} />
+          </Card>
         </div>
       ) : null}
 
@@ -393,6 +402,58 @@ interface Shared {
 
 // ------------------------------------------------------------------------------------ testes
 
+interface TestSettings {
+  target: number;
+  situation: number;
+}
+const DEFAULT_SETTINGS: TestSettings = { target: SDS_DEFAULT_TARGET, situation: 0 };
+const SETTINGS_CHANGE = 'codexveil:sds-ajustes';
+
+function subscribeSettings(callback: () => void) {
+  window.addEventListener('storage', callback);
+  window.addEventListener(SETTINGS_CHANGE, callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener(SETTINGS_CHANGE, callback);
+  };
+}
+
+/** Ajustes do teste, lembrados por personagem neste navegador. */
+function useTestSettings(characterId: string) {
+  const key = `codexveil:sds-ajustes:${characterId}`;
+  const raw = useSyncExternalStore(
+    subscribeSettings,
+    () => {
+      try {
+        return window.localStorage.getItem(key) ?? '';
+      } catch {
+        return '';
+      }
+    },
+    () => '',
+  );
+  const settings = useMemo(() => {
+    try {
+      const saved = JSON.parse(raw || '{}') as Partial<TestSettings>;
+      return {
+        target: Number(saved.target) || DEFAULT_SETTINGS.target,
+        situation: Number(saved.situation) || 0,
+      };
+    } catch {
+      return DEFAULT_SETTINGS;
+    }
+  }, [raw]);
+  const save = (next: TestSettings) => {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(next));
+      window.dispatchEvent(new Event(SETTINGS_CHANGE));
+    } catch {
+      // Sem armazenamento (modo privado): o ajuste não é lembrado.
+    }
+  };
+  return [settings, save] as const;
+}
+
 function TestsTab({
   sheet,
   save,
@@ -400,16 +461,24 @@ function TestsTab({
   busy,
   canPlay,
   canEdit,
+  characterId,
+  toast,
   lastTest: last,
   runTest,
 }: Shared & {
   lastTest: LastTest | null;
   runTest: (spec: TestSpec) => Promise<boolean>;
 }) {
-  const [target, setTarget] = useState(SDS_DEFAULT_TARGET);
+  const [settings, setSettings] = useTestSettings(characterId);
+  const { target, situation } = settings;
   const [forced, setForced] = useState(false);
-  const [situation, setSituation] = useState(0);
   const [luck, setLuck] = useState<{ roll: number; yes: boolean } | null>(null);
+
+  /** Grava os pontos e avisa: a bolinha muda a ficha na hora. */
+  const saveScore = async (label: string, value: number, next: SdsSheet) => {
+    if (await save(next))
+      toast({ tone: 'success', title: `${label}: ${value}`, description: 'Salvo na ficha.' });
+  };
 
   const testBackground = async (key: (typeof SDS_BACKGROUNDS)[number]) => {
     if (await runTest({ kind: 'background', key, target, forced, situation })) setForced(false);
@@ -437,7 +506,7 @@ function TestsTab({
                   onChange={
                     canEdit
                       ? (value) =>
-                          void save({
+                          void saveScore(sdsBackgroundLabels[key], value, {
                             ...sheet,
                             backgrounds: { ...sheet.backgrounds, [key]: value },
                           })
@@ -471,7 +540,10 @@ function TestsTab({
                   onChange={
                     canEdit
                       ? (value) =>
-                          void save({ ...sheet, attributes: { ...sheet.attributes, [key]: value } })
+                          void saveScore(sdsAttributeLabels[key], value, {
+                            ...sheet,
+                            attributes: { ...sheet.attributes, [key]: value },
+                          })
                       : undefined
                   }
                 />
@@ -490,13 +562,19 @@ function TestsTab({
       </div>
       <div className="flex flex-col gap-4">
         <Card>
-          <CardHeader title="Ajustes do teste" />
+          <CardHeader
+            title="Ajustes do teste"
+            description="Valem para os próximos testes, até você mudar. Ficam guardados neste navegador."
+          />
           <div className="flex flex-col gap-3">
             <SelectField
               id="sds-target"
               label="Alvo (Antecedentes)"
               value={String(target)}
-              onChange={(event) => setTarget(Number(event.target.value))}
+              onChange={(event) => {
+                setSettings({ ...settings, target: Number(event.target.value) });
+                toast({ tone: 'success', title: `Alvo dos testes: ${event.target.value}` });
+              }}
             >
               {[5, 6, 7, 8, 9, 10, 11].map((value) => (
                 <option key={value} value={value}>
@@ -509,7 +587,14 @@ function TestsTab({
               id="sds-situation"
               label="Bônus ou penalidade da situação/reputação"
               value={String(situation)}
-              onChange={(event) => setSituation(Number(event.target.value))}
+              onChange={(event) => {
+                setSettings({ ...settings, situation: Number(event.target.value) });
+                toast({
+                  tone: 'success',
+                  title: `Bônus da situação: ${event.target.value}`,
+                  description: 'Volte para 0 quando a situação passar.',
+                });
+              }}
             >
               {[-2, -1, 0, 1, 2].map((value) => (
                 <option key={value} value={value}>
@@ -702,8 +787,17 @@ function CombatTab({
         <Card>
           <CardHeader
             title="Atacar"
-            description={`1d6 + ${bonus} contra a Defesa do alvo. 6 ou 1 no dado: role de novo para confirmar o crítico.`}
+            description={`1d6 ${bonus < 0 ? '−' : '+'} ${Math.abs(bonus)} contra a Defesa do alvo. 6 ou 1 no dado: role de novo para confirmar o crítico.`}
           />
+          <p className="-mt-2 mb-3 text-sm text-fg-secondary">
+            Seu bônus é{' '}
+            <strong className="text-fg-accent">
+              {bonus < 0 ? '−' : '+'}
+              {Math.abs(bonus)}
+            </strong>{' '}
+            = {formatBonusParts(attackBonusBreakdown(sheet, weapon, { close }))}
+            {aimed ? ', mirou +1' : ''}.
+          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <SelectField
               id="sds-weapon"
@@ -1164,7 +1258,7 @@ function FateTab({
   reroll: (index: number) => Promise<void>;
 }) {
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="flex flex-col gap-6">
       <Card>
         <CardHeader
           title="Cartas de Sina"
@@ -1178,7 +1272,7 @@ function FateTab({
                 size="sm"
                 variant="secondary"
                 disabled={!canPlay || busy || !lastTest}
-                title={lastTest ? undefined : 'Faça um teste na aba Testes primeiro.'}
+                title={lastTest ? undefined : 'Faça um teste na aba Jogo primeiro.'}
                 onClick={() => void reroll(index)}
               >
                 {lastTest ? `Refazer: ${lastTest.label}` : 'Refazer teste (faça um teste antes)'}
@@ -1242,23 +1336,6 @@ function FateTab({
         <p className="mt-2 text-xs text-fg-muted">
           Fim da sessão: as cartas voltam ao baralho e os usos por sessão das habilidades recomeçam.
         </p>
-      </Card>
-      <Card>
-        <CardHeader title="Tormento" description="A mácula que nunca deixa a personagem em paz." />
-        <p className="font-serif text-xl text-fg-accent">
-          {sheet.torment.text || 'Sem Tormento definido.'}
-        </p>
-        <label className="mt-4 flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={sheet.torment.redeemed}
-            disabled={!canPlay}
-            onChange={(event) =>
-              void save({ ...sheet, torment: { ...sheet.torment, redeemed: event.target.checked } })
-            }
-          />
-          Tormento resolvido (a Juíza pode dar um novo)
-        </label>
       </Card>
     </div>
   );
@@ -1329,8 +1406,24 @@ function AbilitiesTab({ sheet, save, canPlay, canEdit }: Shared) {
         </ul>
       </Card>
       <Card>
-        <CardHeader title="Aparência, história e notas" />
-        <NotesFields sheet={sheet} save={save} canEdit={canEdit || canPlay} />
+        <CardHeader
+          title="Tormento"
+          description="A mácula que nunca deixa a personagem em paz. Quando ela atrapalha uma cena, a Juíza pode dar uma Carta de Sina."
+        />
+        <p className="font-serif text-xl text-fg-accent">
+          {sheet.torment.text || 'Sem Tormento definido.'}
+        </p>
+        <label className="mt-4 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={sheet.torment.redeemed}
+            disabled={!canPlay}
+            onChange={(event) =>
+              void save({ ...sheet, torment: { ...sheet.torment, redeemed: event.target.checked } })
+            }
+          />
+          Tormento resolvido (a Juíza pode dar um novo)
+        </label>
       </Card>
     </div>
   );
@@ -1386,16 +1479,7 @@ function useSignedImage(path: string | null): string | null {
   return path ? (urls[path] ?? null) : null;
 }
 
-function MountTab({
-  sheet,
-  save,
-  rollDice,
-  busy,
-  canPlay,
-  canEdit,
-  toast,
-  characterId,
-}: Shared) {
+function MountTab({ sheet, save, rollDice, busy, canPlay, canEdit, toast, characterId }: Shared) {
   const mount = sheet.mount;
   const mountImage = useSignedImage(mount.imagePath);
   const stats = mountDerived(mount);
@@ -1550,7 +1634,7 @@ function MountTab({
                 <span>
                   {entry.name} <span className="text-xs text-fg-muted">({entry.detail})</span>
                 </span>
-                <span className="text-xs text-fg-subtle">arma · na aba Combate</span>
+                <span className="text-xs text-fg-subtle">arma · na aba Jogo</span>
               </li>
             ))}
           {sheet.equipment.map((entry, index) => (
@@ -1992,7 +2076,9 @@ function DuelTab({ sheet, save, canPlay, toast }: Shared) {
         por padrão, é um tiro de desarme no revólver do oponente.
       </p>
       <details className="mt-3 rounded-lg border border-line p-3 text-sm">
-        <summary className="cursor-pointer font-medium">Como funciona o duelo (mãos do pôquer)</summary>
+        <summary className="cursor-pointer font-medium">
+          Como funciona o duelo (mãos do pôquer)
+        </summary>
         <p className="mt-2 text-fg-muted">{SDS_DUEL_HELP}</p>
         <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-fg-muted">
           {SDS_HAND_RANKING.map((hand) => (

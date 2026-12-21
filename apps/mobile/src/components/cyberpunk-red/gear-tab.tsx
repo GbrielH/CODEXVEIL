@@ -3,12 +3,14 @@ import {
   CP_GEAR_TYPES,
   CP_QUALITIES,
   buyItem,
+  chromeConfirmCopy,
   chromeLook,
   cpGearTypeLabels,
   cpQualityLabels,
   findCpSkill,
   humanitySign,
   purchaseCost,
+  withPieceSide,
   type CpQuality,
   type CyberpunkSheet,
   type CpCyberware,
@@ -314,18 +316,19 @@ export function GearTab({ api }: { api: CpMobileApi }) {
                 gm={api.showHumanity}
                 onAdd={(line, item, check) =>
                   void api.run(async () => {
+                    const copy = chromeConfirmCopy(item.name, check);
                     if (
                       line.kind === 'cp_cyberware' &&
                       !(await confirm({
-                        title: `Instalar ${item.name}?`,
+                        title: copy.title,
                         message: [
-                          check?.danger ?? '',
+                          copy.warning,
                           ...(check?.lines ?? []).map((text) => `• ${text}`),
                           api.showHumanity ? '' : CP_CHROME_WARNING,
                         ]
                           .filter(Boolean)
                           .join('\n'),
-                        confirmLabel: check?.danger ? 'Instalar mesmo assim' : 'Instalar',
+                        confirmLabel: copy.confirmLabel,
                       }))
                     )
                       return;
@@ -350,7 +353,7 @@ export function GearTab({ api }: { api: CpMobileApi }) {
                     const fresh = bought.sheet.cyberware.find(
                       (piece) => !before.has(piece.id) && chromeLook(piece),
                     );
-                    if (fresh) setInstalled(fresh);
+                    if (fresh) setInstalled(withPieceSide(bought.sheet, fresh));
                     api.notify(
                       'success',
                       `${item.name}: −${eb(bought.cost)}`,

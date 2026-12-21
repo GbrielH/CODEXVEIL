@@ -7,7 +7,14 @@ import { signOutEverywhere } from '@/lib/sign-out';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 /** Sair da conta de qualquer página (aba Jogo, ficha, painel); ver `lib/sign-out.ts`. */
-export function SignOutButton({ compact = false }: { compact?: boolean }) {
+export function SignOutButton({
+  compact = false,
+  sidebar = false,
+}: {
+  compact?: boolean;
+  /** No menu lateral: o ícone alinha com os outros e o nome apaga quando o menu encolhe. */
+  sidebar?: boolean;
+}) {
   const [pending, startTransition] = useTransition();
   return (
     <button
@@ -23,14 +30,23 @@ export function SignOutButton({ compact = false }: { compact?: boolean }) {
         })
       }
       className={
-        compact
-          ? 'flex h-11 w-11 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-60'
-          : 'flex h-9 items-center gap-2 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-60'
+        sidebar
+          ? 'flex h-9 items-center gap-3 overflow-hidden rounded-md px-3.5 text-sm text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-60'
+          : compact
+            ? 'flex h-11 w-11 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-60'
+            : 'flex h-9 items-center gap-2 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-60'
       }
-      aria-label={compact ? 'Sair da conta' : undefined}
+      aria-label={compact || sidebar ? 'Sair da conta' : undefined}
+      title={sidebar ? 'Sair da conta' : undefined}
     >
-      <LogOut className="h-4 w-4" aria-hidden="true" />
-      {compact ? null : 'Sair'}
+      <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+      {sidebar ? (
+        <span className="transition-opacity duration-150 group-data-[collapsed=true]/shell:opacity-0 whitespace-nowrap">
+          Sair da conta
+        </span>
+      ) : compact ? null : (
+        'Sair'
+      )}
     </button>
   );
 }

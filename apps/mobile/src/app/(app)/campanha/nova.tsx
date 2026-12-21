@@ -4,7 +4,13 @@ import {
   createCampaign,
   setCampaignCover,
 } from '@codexveil/database';
-import { DEFAULT_SYSTEM_ID, getSystem, listSystems, type SystemId } from '@codexveil/rpg-systems';
+import {
+  DEFAULT_SYSTEM_ID,
+  SYSTEM_DESCRIPTIONS,
+  getSystem,
+  listSystems,
+  type SystemId,
+} from '@codexveil/rpg-systems';
 import { SDS_CONSENT_NOTICE, SDS_CREDIT } from '@codexveil/rpg-systems/som-das-seis';
 import { defaultDnd5eCampaignRules, dnd5eCampaignRulesSchema } from '@codexveil/rpg-systems/dnd5e';
 import { campaignCreateSchema, fieldErrorsFrom, type FieldErrors } from '@codexveil/validation';
@@ -14,7 +20,8 @@ import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { Dnd5eRulesEditor } from '@/components/campaign-rules-editor';
 import { Button } from '@/components/ui/button';
-import { Chip } from '@/components/ui/controls';
+import { SystemSymbol } from '@/components/brand/emblem';
+import { OptionCard } from '@/components/creation/choice-fields';
 import { Field } from '@/components/ui/field';
 import { AppText, Card } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
@@ -161,19 +168,19 @@ export default function NewCampaignScreen() {
           ) : null}
         </View>
         <AppText variant="heading">Sistema</AppText>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] }}>
-          {listSystems().map((entry) => (
-            <Chip
-              key={entry.id}
-              label={entry.name}
-              selected={entry.id === systemId}
-              onPress={() => setSystemId(entry.id as SystemId)}
-            />
-          ))}
-        </View>
         <AppText variant="muted">
-          {system.rulesReference}. O sistema não pode ser trocado depois.
+          O jogo que a mesa vai usar. Ele define as fichas e não pode ser trocado depois.
         </AppText>
+        {listSystems().map((entry) => (
+          <OptionCard
+            key={entry.id}
+            selected={entry.id === systemId}
+            title={entry.name}
+            description={SYSTEM_DESCRIPTIONS[entry.id as SystemId]}
+            icon={() => <SystemSymbol systemId={entry.id} size={40} />}
+            onPress={() => setSystemId(entry.id as SystemId)}
+          />
+        ))}
         {system.id === 'som-das-seis' ? (
           <Notice
             tone="warning"

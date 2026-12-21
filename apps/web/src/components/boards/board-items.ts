@@ -20,6 +20,8 @@ interface BoxBase {
   y: number;
   w: number;
   h: number;
+  /** Revelação criada ao liberar este bloco aos jogadores (botão direito → Liberar). */
+  handoutId?: string;
 }
 export interface NoteItem extends BoxBase {
   type: 'note';
@@ -51,6 +53,7 @@ export type BoxItem = NoteItem | TextItem | FrameItem | ImageItem;
 export type BoardItem = BoxItem | ArrowItem;
 
 export const MIN_SIZE = 60;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_TEXT = 5000;
 
 const num = (value: unknown, fallback: number) =>
@@ -73,6 +76,7 @@ export function parseBoardItems(raw: unknown): BoardItem[] {
       y: num(value.y, 0),
       w: Math.max(MIN_SIZE, num(value.w, 200)),
       h: Math.max(MIN_SIZE, num(value.h, 140)),
+      ...(typeof value.handoutId === 'string' && UUID.test(value.handoutId) ? { handoutId: value.handoutId } : {}),
     };
     if (value.type === 'note') items.push({ ...box, type: 'note', color: color(value.color), text: str(value.text) });
     else if (value.type === 'text')
@@ -100,3 +104,26 @@ export function edgePoint(box: BoxBase, toward: { x: number; y: number }) {
 }
 
 export const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+
+/**
+ * Título e texto da Revelação criada ao liberar um bloco do quadro: nota e texto viram o próprio
+ * texto (a primeira linha é o título); imagem leva o título da moldura em que está, se houver.
+ */
+export function boardReleaseFields(item: BoxItem, items: readonly BoardItem[]): { title: string; body: string } {
+  const clip = (value: string) => {
+    const line = value.split('\n').find((entry) => entry.trim())?.trim() ?? '';
+    return line.length > 120 ? `${line.slice(0, 117)}…` : line;
+  };
+  if (item.type === 'note' || item.type === 'text') {
+    const title = clip(item.text) || 'Anotação do mestre';
+    return { title, body: item.text.trim() };
+  }
+  if (item.type === 'frame') return { title: clip(item.title) || 'Moldura', body: '' };
+  const cx = item.x + item.w / 2;
+  const cy = item.y + item.h / 2;
+  const frame = items.find(
+    (entry) =>
+      entry.type === 'frame' && cx >= entry.x && cx <= entry.x + entry.w && cy >= entry.y && cy <= entry.y + entry.h,
+  );
+  return { title: (frame?.type === 'frame' && clip(frame.title)) || 'Imagem', body: '' };
+}

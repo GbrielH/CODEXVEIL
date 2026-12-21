@@ -5,6 +5,7 @@
 import type { CodexveilClient } from '../client';
 import { AppError } from '@codexveil/domain';
 import { toAppError } from '../errors';
+import { CAMPAIGN_MEDIA_BUCKET } from './storage';
 import type { Tables } from '../types.gen';
 
 export type HandoutAudience = 'all' | 'characters';
@@ -118,4 +119,47 @@ export async function setCampaignHandoutImage(client: CodexveilClient, handoutId
   const { data, error } = await client.from('campaign_handouts').update({ image_path: imagePath }).eq('id', handoutId).select('id');
   if (error) throw toAppError(error);
   if (data.length === 0) throw new AppError('forbidden');
+}
+
+/**
+ * Libera aos jogadores um bloco do quadro do mestre (botão direito → Liberar): reaproveita a
+ * Revelação já criada para ele, se ainda existir, ou cria uma nova com o texto e uma cópia da
+ * imagem na pasta das Revelações (o quadro é só do mestre). A Revelação só é marcada como
+ * revelada depois que a imagem está no lugar. Devolve o id da Revelação.
+ */
+export async function releaseBoardItem(
+  client: CodexveilClient,
+  campaignId: string,
+  item: { handoutId?: string | undefined; title: string; body: string; imagePath?: string | null | undefined },
+): Promise<string> {
+  if (item.handoutId) {
+    try {
+      return (await setCampaignHandoutRevealed(client, item.handoutId, true)).id;
+    } catch (error) {
+      // Revelação apagada pelo mestre: cria outra.
+      if (!(error instanceof AppError) || error.code !== 'forbidden') throw error;
+    }
+  }
+  const handout = await createCampaignHandout(client, campaignId, {
+    title: item.title,
+    body: item.body,
+    audience: 'all',
+    characterIds: [],
+    isRevealed: false,
+  });
+  try {
+    if (item.imagePath) {
+      const fileName = item.imagePath.split('/').pop() ?? 'imagem.webp';
+      const target = handoutImagePath(campaignId, handout.id, fileName);
+      const { error } = await client.storage.from(CAMPAIGN_MEDIA_BUCKET).copy(item.imagePath, target);
+      if (error) throw toAppError(error);
+      await setCampaignHandoutImage(client, handout.id, target);
+    }
+    await setCampaignHandoutRevealed(client, handout.id, true);
+  } catch (error) {
+    // Não deixa uma Revelação pela metade para trás.
+    await client.from('campaign_handouts').delete().eq('id', handout.id);
+    throw error;
+  }
+  return handout.id;
 }
