@@ -3,7 +3,8 @@
 ## 2026-12-21 (tarde) — Cutscene, Biblioteca, NPC completo, cromo e ferimento
 
 1. [x] As 43 entregas do prompt. Resumo em `PROGRESS.md`.
-2. [ ] Conferir na produção o envio de vídeo ao R2, a Call com duas pessoas e a transcrição pela API.
+2. [ ] Gabriel: colar o CORS no bucket `codexveil-videos` (JSON em [`DEPLOY.md`](DEPLOY.md)). Sem isso o envio
+       de vídeo pelo site é recusado.
 3. [ ] Gabriel: antes da próxima mesa, subir a cutscene em Biblioteca → Vídeos e usar "Prévia (só você)".
 4. [ ] Gabriel: pedir aos jogadores para abrir o app e aceitar "Atualização pronta".
 5. [ ] Próximo APK: ícone novo, ícone monocromático e correções nativas do Expo, tudo junto.

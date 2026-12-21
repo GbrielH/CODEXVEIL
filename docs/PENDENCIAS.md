@@ -4,9 +4,12 @@
 
 As 43 entregas do prompt estão em `PROGRESS.md`. Em aberto:
 
-- [ ] **Conferir na produção:** envio de vídeo do navegador para o R2 (depende do CORS do bucket, ver
-      [`DEPLOY.md`](DEPLOY.md)), Call com duas pessoas e transcrição lida pela chave do mestre. As chaves
-      desses três serviços só existem na Vercel de produção; Preview e Development estão sem as do R2.
+- [ ] **Gabriel, antes de usar a cutscene: liberar o CORS do bucket.** O R2 recusa o envio pelo site ("CORS not
+      configured for this bucket"). Colar o JSON de [`DEPLOY.md`](DEPLOY.md) em R2 → `codexveil-videos` →
+      Settings → CORS Policy. O token só lê e grava arquivos, então o Codexveil não faz isso sozinho. O resto
+      (assinar, gravar, tocar, sincronizar e apagar) foi testado na produção. Depois, enviar um vídeo curto.
+- [ ] **R2 em Preview e Development:** as variáveis só existem em Production; fora dela a tela avisa que o
+      armazenamento não está ligado.
 - [ ] **Ícone do app no Android** (símbolo novo e monocromático): só no próximo APK, porque mexer nele
       muda o `fingerprint` e o OTA deixaria de chegar aos aparelhos atuais. Plano: trocar os arquivos em
       `apps/mobile/assets`, somar `android.adaptiveIcon.monochromeImage` em `app.config.ts`, gerar o APK
@@ -36,7 +39,7 @@ O que ficou em aberto nesta rodada (o que foi feito está em `PROGRESS.md`):
       Sessão, zoom do Quadro e do mapa, borracha do mapa, tela cheia, crítico com três abas abertas,
       card fixo rolando, colapso da barra lateral, auras, Taverna, anéis do Tomo, pendência que rola
       até a etapa.
-- [ ] **Voz na Call:** ouvir os efeitos com um microfone de verdade e um segundo participante. Aqui
+- [x] (Testado na produção em 2026-12-21, com fala gravada; falta só o ouvido do Gabriel.) **Voz na Call:** ouvir os efeitos com um microfone de verdade e um segundo participante. Aqui
       não há dispositivo de áudio: só o código e os testes de unidade foram conferidos. Também não foi
       aberta a página da Call com a conta de jogador (o controle só é montado para o mestre).
 - [ ] (Plano na seção acima.) **Ícone do app no Android:** o símbolo novo já está no site e dentro do app; o ícone na tela
@@ -54,7 +57,7 @@ O que ficou em aberto nesta rodada (o que foi feito está em `PROGRESS.md`):
       frase no topo de cada etapa dizendo o que se decide ali.
 - [x] (Resolvido na tarde de 2026-12-21.) **Som das Seis no app:** as rolagens da ficha seguem locais (não vão ao mural), como antes; o
       token para o mapa se troca pelo site.
-- [ ] Transcrição pela API: conferidos ao vivo "sem transcrição" e a recusa ao jogador; ler falas de
+- [x] (Lida na produção em 2026-12-21.) Transcrição pela API: conferidos ao vivo "sem transcrição" e a recusa ao jogador; ler falas de
       uma call real pela chave não foi testado ao vivo (não há call gravada numa conta de teste).
 
 ## 2026-12-20 (noite) — API do Muse

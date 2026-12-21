@@ -57,8 +57,18 @@
   grid, borracha, zoom, tela cheia, crítico só na aba em foco, aura, anéis, pendência clicável e barra lateral.
   O vídeo dessa bateria veio do próprio navegador, porque as chaves do R2 só existem na produção.
 - API e dados da página do jogador conferidos ao vivo: nenhum número de Humanidade chega a ele.
-- R2, Call com duas pessoas e transcrição lida pela API dependem de chaves que só existem na produção: ver
-  [`PENDENCIAS.md`](PENDENCIAS.md).
+- Publicado em `98920c2`: CI 50848720382 verde e OTA `be1a2c3d-7f86-413a-96ac-84f1778e9748`.
+- Na produção, com a mesma mesa descartável:
+  - R2: gravação com o endereço assinado, prévia, cutscene nos dois (0,08 s de diferença), pausa no mesmo
+    quadro, encerrar e apagar (o arquivo passa a responder 404). **O envio pelo navegador foi recusado**: o
+    bucket está sem CORS ([`PENDENCIAS.md`](PENDENCIAS.md)). No teste, o arquivo foi gravado por fora dele.
+  - Call com duas pessoas e fala gravada no lugar do microfone: seis efeitos de voz medidos no som que chega
+    ao jogador, "Ouvir antes de usar" mudo para a mesa, e nenhum controle de mestre na página do jogador.
+  - Transcrição: falas do mestre e do jogador reconhecidas pelo Chrome, lidas em ordem pela chave do mestre;
+    a chave do jogador recebeu 403.
+  - Tomo: respondeu com dados do livro importado para os dois e não entregou o capítulo do mestre ao jogador.
+  - API e dados da página do jogador: 16 de 16 testes ao vivo.
+- Contas, campanha, imagens e vídeo de teste apagados e conferidos.
 
 ## 2026-12-21 — Sessão, Call, API completa, visual, outros sistemas e vincular personagem
 
