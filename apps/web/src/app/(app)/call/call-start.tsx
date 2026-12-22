@@ -1,5 +1,6 @@
 'use client';
 
+import { sessionLabel } from '@codexveil/domain';
 import {
   callAccessModeLabels,
   createCallRoom,
@@ -44,7 +45,7 @@ export function CallStart({ campaigns }: { campaigns: { id: string; name: string
         setSessions(
           list.map((session) => ({
             id: session.id,
-            label: `Sessão ${session.number}: ${session.title}`,
+            label: `${sessionLabel(session)}: ${session.title}`,
           })),
         );
         const live = list.find((session) => session.status === 'in_progress') ?? list.at(-1);

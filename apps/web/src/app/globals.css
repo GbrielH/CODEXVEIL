@@ -2407,3 +2407,20 @@ html[data-motion='light'] :is(.cp-strain-5, .cp-strain-6) .cp-doll-base {
 html[data-motion='light'] .cp-strain-6 .cp-doll-base {
   filter: hue-rotate(150deg) contrast(1.7) saturate(2.5);
 }
+
+/* ===========================================================================
+   Clima do mapa (2026-12-22): ao mudar, o novo se forma em camadas e o antigo se desfaz. Transição
+   (e não animação) para uma troca no meio do caminho seguir de onde estava, sem salto.
+   =========================================================================== */
+.weather-forming .weather-part {
+  transition: opacity 7s cubic-bezier(0.45, 0, 0.6, 1) var(--weather-delay, 0s);
+}
+@starting-style {
+  .weather-forming .weather-part {
+    opacity: 0;
+  }
+}
+.weather-leaving .weather-part {
+  opacity: 0;
+  transition: opacity 7s cubic-bezier(0.4, 0, 0.6, 1) 0s;
+}

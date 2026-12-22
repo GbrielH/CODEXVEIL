@@ -51,6 +51,7 @@ export * from './queries/book-updates';
 export * from './queries/drafts';
 export * from './queries/dice';
 export * from './queries/maps';
+export * from './queries/music';
 export * from './queries/turns';
 export * from './queries/notifications';
 export * from './queries/api-keys';

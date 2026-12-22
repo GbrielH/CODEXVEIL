@@ -82,6 +82,7 @@ export function CyberpunkSheetScreen(props: Props) {
   const [open, setOpen] = useState(false);
   return (
     <DiceProvider
+      systemId="cyberpunk-red"
       campaignId={
         npc
           ? npc.campaignId

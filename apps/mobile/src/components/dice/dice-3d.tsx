@@ -1,7 +1,9 @@
 import { getMyCampaignDice, signedMediaUrls } from '@codexveil/database';
+import { naturalCheck } from '@codexveil/domain';
 import { diceLookSchema, preferencesSchema, type DiceLook } from '@codexveil/validation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { AppText } from '@/components/ui/primitives';
 import { getSupabase } from '@/lib/supabase';
@@ -12,7 +14,7 @@ import type { ShownRoll } from './dice';
 const SUPPORTED_SIDES = new Set([4, 6, 8, 10, 12, 20, 100]);
 const MAX_DICE = 8;
 /** Sem resposta da cena (sem internet, aparelho lento): fecha e fica só o aviso com o total. */
-const GIVE_UP_MS = 9000;
+const GIVE_UP_MS = 12_000;
 const DEFAULT_COLOR = '#6b1d2a';
 
 /** Aparência pronta para a cena: a imagem já como endereço assinado. */
@@ -150,10 +152,16 @@ try {
 export function Dice3DThrow({
   roll,
   look,
+  systemId,
+  onLanded,
   onDone,
 }: {
   roll: ShownRoll & { key: number };
   look: DiceAppearance | null;
+  /** Sistema da ficha ou da campanha: diz qual dado dá crítico. */
+  systemId?: string | null | undefined;
+  /** Os dados pararam: o total já pode aparecer. */
+  onLanded: () => void;
   onDone: () => void;
 }) {
   const notation = useMemo(() => diceNotation(roll), [roll]);
@@ -169,9 +177,10 @@ export function Dice3DThrow({
       done.current();
       return;
     }
+    if (stopped) return;
     const giveUp = setTimeout(() => done.current(), GIVE_UP_MS);
     return () => clearTimeout(giveUp);
-  }, [html]);
+  }, [html, stopped]);
   useEffect(() => {
     if (!stopped) return;
     const close = setTimeout(() => done.current(), 2200);
@@ -179,8 +188,13 @@ export function Dice3DThrow({
   }, [stopped]);
 
   if (!html) return null;
+  const natural = naturalCheck(roll, systemId, roll.critRange);
+  const tone = natural?.kind === 'critical' ? colors.success : colors.danger;
   const onMessage = (event: WebViewMessageEvent) => {
-    if (event.nativeEvent.data === 'parou') setStopped(true);
+    if (event.nativeEvent.data === 'parou') {
+      setStopped(true);
+      onLanded();
+    }
     if (event.nativeEvent.data === 'falhou') done.current();
   };
   return (
@@ -198,7 +212,16 @@ export function Dice3DThrow({
         />
         {stopped ? (
           <View style={styles.total} pointerEvents="none">
-            <AppText style={styles.totalText}>{roll.total}</AppText>
+            {natural ? (
+              <Animated.View entering={ZoomIn.springify().damping(9)}>
+                <AppText style={[styles.critText, { color: tone }]}>
+                  {natural.kind === 'critical' ? 'Crítico!' : 'Falha crítica'}
+                </AppText>
+              </Animated.View>
+            ) : null}
+            <AppText style={[styles.totalText, natural ? { color: tone } : null]}>
+              {roll.total}
+            </AppText>
             {roll.label ? <AppText variant="small">{roll.label}</AppText> : null}
           </View>
         ) : null}
@@ -220,5 +243,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
   },
+  critText: { fontFamily: fonts.displayBold, fontSize: 30 },
   totalText: { fontFamily: fonts.displayBold, fontSize: 40, color: colors.fgAccent },
 });

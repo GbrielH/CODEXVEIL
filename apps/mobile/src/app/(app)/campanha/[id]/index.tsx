@@ -12,7 +12,7 @@ import {
   signedMediaUrls,
 } from '@codexveil/database';
 import { Avatar } from '@/components/ui/avatar';
-import { campaignRoleLabels } from '@codexveil/domain';
+import { campaignRoleLabels, sessionLabel } from '@codexveil/domain';
 import { conditionLabel, findSystem, summarizeSheet } from '@codexveil/rpg-systems';
 import { campaignSourcebooks, dnd5eCampaignLinks } from '@codexveil/rpg-systems/dnd5e';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -332,7 +332,7 @@ export default function CampaignScreen() {
           <NavTile
             icon={<CalendarClock size={20} color={colors.fgAccent} />}
             label="Sessão"
-            hint={`Sessão ${currentSession.number}: o que o mestre liberou`}
+            hint={`${sessionLabel(currentSession)}: o que o mestre liberou`}
             onPress={() =>
               router.push({ pathname: '/sessao/[id]', params: { id: currentSession.id } })
             }
@@ -465,7 +465,7 @@ export default function CampaignScreen() {
         {sessions.map((session) => (
           <ListRow
             key={session.id}
-            title={`Sessão ${session.number}: ${session.title}`}
+            title={`${sessionLabel(session)}: ${session.title}`}
             subtitle={
               sessionStatusLabels[session.status] +
               (isGm && !session.isPublished ? ' · não publicada' : '')

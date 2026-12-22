@@ -1,3 +1,4 @@
+import { sessionLabel } from '@codexveil/domain';
 import { callsEnabled } from '@/lib/env';
 import { listSessionTranscript } from '@codexveil/database';
 import { SessionTranscript } from '@/components/call/session-transcript';
@@ -78,7 +79,7 @@ export default async function SessionEditorPage({
       href={sessionPath(campaign.id, session.id) as Route}
       className="text-sm text-fg-muted hover:text-fg"
     >
-      ← Ver sessão {session.number} em modo leitura
+      ← Ver {sessionLabel(session).toLowerCase()} em modo leitura
     </Link>
   );
 
@@ -94,7 +95,7 @@ export default async function SessionEditorPage({
           segments={segments}
           header={{
             campaign: campaign.name,
-            session: `Sessão ${session.number}: ${session.title}`,
+            session: `${sessionLabel(session)}: ${session.title}`,
             title: session.title,
           }}
         />

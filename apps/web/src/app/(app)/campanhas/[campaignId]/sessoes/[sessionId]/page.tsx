@@ -1,3 +1,4 @@
+import { sessionLabel } from '@codexveil/domain';
 import { callsEnabled } from '@/lib/env';
 import {
   listBlockBranches,
@@ -12,7 +13,7 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { CreatureSheet } from '@/components/library/creature-sheet';
 import { BlockRenderer } from '@/components/sessions/block-renderer';
-import { BranchButtons } from '@/components/sessions/branch-buttons';
+import { BranchBack, BranchButtons } from '@/components/sessions/branch-buttons';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Divider } from '@/components/ui/divider';
@@ -30,7 +31,7 @@ export async function generateMetadata({
 }: PageProps<'/campanhas/[campaignId]/sessoes/[sessionId]'>): Promise<Metadata> {
   const { campaignId, sessionId } = await params;
   const { session } = await loadSessionOrNotFound(campaignId, sessionId);
-  return { title: `Sessão ${session.number}: ${session.title}` };
+  return { title: `${sessionLabel(session)}: ${session.title}` };
 }
 
 /** Modo leitura do roteiro. Jogadores recebem do banco apenas os blocos públicos. */
@@ -71,13 +72,15 @@ export default async function SessionReaderPage({
       {session.coverPath && imageUrls[session.coverPath] ? (
         <ZoomableImage
           src={imageUrls[session.coverPath]!}
-          alt={`Capa da sessão ${session.number}`}
+          alt={`Capa: ${sessionLabel(session)}`}
           className="aspect-[3/1] w-full rounded-xl border border-line object-cover"
         />
       ) : null}
       <header className="flex flex-col gap-4 border-b border-line pb-5">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="parchment">Sessão {session.number}</Badge>
+          <Badge tone={session.isExtra ? 'info' : 'parchment'}>
+            {session.isExtra ? 'Extra' : sessionLabel(session)}
+          </Badge>
           <Badge tone={session.status === 'in_progress' ? 'brand' : 'neutral'}>
             {sessionStatusLabels[session.status]}
           </Badge>
@@ -134,6 +137,9 @@ export default async function SessionReaderPage({
       ) : (
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
           <Divider label="Roteiro" />
+          {isGm ? (
+            <BranchBack sessionId={session.id} className="fixed bottom-20 left-4 z-30" />
+          ) : null}
           {blocks.map((block) => {
             const buttons = branches[block.id] ?? [];
             const drawn = (
@@ -149,7 +155,12 @@ export default async function SessionReaderPage({
             const rendered = buttons.length ? (
               <div key={block.id} className="flex flex-col gap-2">
                 {drawn}
-                <BranchButtons campaignId={campaign.id} sessionId={session.id} buttons={buttons} />
+                <BranchButtons
+                  campaignId={campaign.id}
+                  sessionId={session.id}
+                  buttons={buttons}
+                  from={{ kind: 'bloco', blockId: block.id }}
+                />
               </div>
             ) : (
               drawn

@@ -1,7 +1,7 @@
 'use client';
 
 import { CharacterDiceCard } from '@/components/dice/character-dice-card';
-import { CAMPAIGN_MEDIA_BUCKET, deleteCharacter } from '@codexveil/database';
+import { CAMPAIGN_MEDIA_BUCKET, deleteCharacter, getNpcCampaignId } from '@codexveil/database';
 import { characterImagePrompt, characterTokenPrompt } from '@codexveil/domain';
 import { dnd5eCampaignIssues, parseDnd5eCampaignRules } from '@codexveil/rpg-systems/dnd5e';
 import { Trash2 } from 'lucide-react';
@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { failureMessage } from '@/lib/client-errors';
-import { routes } from '@/lib/routes';
+import { afterCharacterDelete } from '@/lib/routes';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useSheet } from './context';
 
@@ -121,6 +121,7 @@ function DangerCard() {
   const router = useRouter();
   const remove = async () => {
     const client = getSupabaseBrowserClient();
+    const npcCampaignId = await getNpcCampaignId(client, character.id);
     try {
       await deleteCharacter(client, character.id);
     } catch (cause) {
@@ -128,7 +129,7 @@ function DangerCard() {
     }
     if (character.portraitPath)
       await client.storage.from(CAMPAIGN_MEDIA_BUCKET).remove([character.portraitPath]);
-    router.replace(`${routes.characters}?aviso=personagem-excluido` as Route);
+    router.replace(afterCharacterDelete(npcCampaignId) as Route);
     router.refresh();
   };
   return (

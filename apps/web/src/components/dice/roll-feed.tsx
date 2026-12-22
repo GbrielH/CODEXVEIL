@@ -9,7 +9,7 @@ import {
   type DiceRoll,
   type TurnAction,
 } from '@codexveil/database';
-import { diceRollModeLabels, naturalD20, turnActionKindLabels } from '@codexveil/domain';
+import { diceRollModeLabels, naturalCheck, turnActionKindLabels } from '@codexveil/domain';
 import { EyeOff, Radio, Trash2 } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +20,7 @@ import { failureMessage } from '@/lib/client-errors';
 import { syncServerClock, toLocalTime } from '@/lib/server-clock';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
+import { useCampaignColors } from './campaign-colors';
 import { expectRoll, useHiddenRolls } from './roll-reveal';
 
 function timeLabel(iso: string): string {
@@ -48,6 +49,7 @@ export function RollFeed({
   limit?: number;
   compact?: boolean;
 }) {
+  const colors = useCampaignColors();
   const [rolls, setRolls] = useState(initialRolls);
   const [actions, setActions] = useState<TurnAction[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +65,8 @@ export function RollFeed({
       // Rolagem recém-chegada: espera os dados 3D pararem antes de mostrar o número.
       const now = Date.now();
       for (const roll of nextRolls)
-        if (now - toLocalTime(roll.createdAt) < 3_000) expectRoll(roll.id);
+        if (now - toLocalTime(roll.createdAt) < 5_000)
+          expectRoll(roll.id, roll.visibility === 'gm');
       setRolls(nextRolls);
       setActions(nextActions);
       setError(null);
@@ -175,7 +178,7 @@ export function RollFeed({
               );
             }
             const { roll } = entry;
-            const natural = naturalD20(roll);
+            const natural = naturalCheck(roll, colors?.systemId);
             return (
               <li
                 key={roll.id}
@@ -189,9 +192,9 @@ export function RollFeed({
                 <span
                   className={cx(
                     'tabular w-12 shrink-0 text-center font-display text-2xl',
-                    natural === 20
+                    natural?.kind === 'critical'
                       ? 'text-verdigris-300'
-                      : natural === 1
+                      : natural?.kind === 'fumble'
                         ? 'text-ember-300'
                         : 'text-fg-accent',
                   )}
@@ -211,7 +214,9 @@ export function RollFeed({
                   <span className="block text-xs text-fg-muted">
                     {roll.expression} → {describeRoll(roll)}
                     {roll.mode !== 'normal' ? ` · ${diceRollModeLabels[roll.mode]}` : ''}
-                    {natural === 20 ? ' · 20 natural' : natural === 1 ? ' · 1 natural' : ''}
+                    {natural
+                      ? ` · ${natural.face} natural: ${natural.kind === 'critical' ? 'crítico' : 'falha crítica'}`
+                      : ''}
                   </span>
                 </span>
                 <time dateTime={roll.createdAt} className="shrink-0 text-xs text-fg-subtle">

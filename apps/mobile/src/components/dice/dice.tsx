@@ -3,8 +3,9 @@ import { systemDiceDefaults } from '@codexveil/rpg-systems';
 import {
   COMMON_DICE,
   DICE_ROLL_MODES,
+  clipRollLabel,
   diceRollModeLabels,
-  naturalD20,
+  naturalCheck,
   parseDiceExpression,
   rollDiceLocally,
   type DiceRollMode,
@@ -40,6 +41,7 @@ import { getSupabase } from '@/lib/supabase';
 import { colors, radii, spacing } from '@/lib/theme';
 import { Dice3DThrow, loadDiceAppearance, type DiceAppearance } from './dice-3d';
 import { DiceThrow } from './dice-throw';
+import { holdRolls } from './roll-hold';
 import { describeRoll, rollHeadline } from '@/lib/roll-display';
 
 export interface RollRequest {
@@ -47,12 +49,14 @@ export interface RollRequest {
   label?: string;
   mode?: DiceRollMode;
   secret?: boolean;
+  /** Ataque: menor número do d20 que é crítico (19 = 19–20). */
+  critRange?: number | undefined;
 }
 
 export type ShownRoll = Pick<
   DiceRollResult,
   'expression' | 'mode' | 'dice' | 'modifier' | 'total'
-> & { label: string; secret: boolean };
+> & { label: string; secret: boolean; critRange?: number | undefined };
 
 interface DiceContextValue {
   roll: (request: RollRequest) => Promise<ShownRoll | null>;
@@ -71,24 +75,36 @@ function fromServer(roll: DiceRoll): ShownRoll {
  */
 export function DiceProvider({
   campaignId,
+  systemId = null,
   characterId = null,
   enabled = true,
   children,
 }: {
   campaignId: string | null;
+  /** Diz qual é o dado de acerto (crítico e falha). */
+  systemId?: string | null;
   characterId?: string | null;
   enabled?: boolean;
   children: ReactNode;
 }) {
   const toast = useToast();
   const [throwing, setThrowing] = useState<(ShownRoll & { key: number }) | null>(null);
+  // Quem rolou só recebe o resultado quando os dados param; a ficha e o painel não o mostram antes.
+  const landing = useRef<(() => void) | null>(null);
+  const land = useCallback(() => {
+    landing.current?.();
+    landing.current = null;
+  }, []);
+  // Saiu da tela no meio da animação: ninguém fica esperando.
+  useEffect(() => land, [land]);
   // O aviso com o resultado só aparece quando a animação termina (antes ele chegava primeiro).
   const pendingToast = useRef<(() => void) | null>(null);
   const clearThrow = useCallback(() => {
     setThrowing(null);
+    land();
     pendingToast.current?.();
     pendingToast.current = null;
-  }, []);
+  }, [land]);
   // Aparência dos dados (dado do personagem ou o padrão de "Meus dados"), lida uma vez.
   const [look, setLook] = useState<DiceAppearance | null>(null);
   useEffect(() => {
@@ -106,13 +122,15 @@ export function DiceProvider({
     async (request: RollRequest): Promise<ShownRoll | null> => {
       const mode = request.mode ?? 'normal';
       let shown: ShownRoll;
+      // O mural desta tela também espera (a linha chega pelo tempo real antes dos dados pararem).
+      const release = holdRolls();
       try {
         if (campaignId) {
           shown = fromServer(
             await rollDice(getSupabase(), {
               campaignId,
               expression: request.expression,
-              label: request.label ?? '',
+              label: clipRollLabel(request.label ?? ''),
               mode,
               visibility: request.secret ? 'gm' : 'members',
               characterId,
@@ -124,6 +142,7 @@ export function DiceProvider({
           shown = { ...local, label: request.label ?? '', secret: false };
         }
       } catch (cause) {
+        release();
         toast({
           tone: 'danger',
           title: 'Os dados não foram rolados',
@@ -131,19 +150,33 @@ export function DiceProvider({
         });
         return null;
       }
+      shown = { ...shown, critRange: request.critRange };
       // Uma rolagem nova substitui a animação anterior (só uma por vez na tela).
+      land();
       pendingToast.current?.();
+      const landed = new Promise<void>((resolve) => {
+        landing.current = () => {
+          release();
+          resolve();
+        };
+      });
       setThrowing({ ...shown, key: Date.now() });
-      const natural = naturalD20(shown);
+      const natural = naturalCheck(shown, systemId, shown.critRange);
       pendingToast.current = () =>
         toast({
-          tone: natural === 20 ? 'success' : natural === 1 ? 'danger' : 'info',
-          title: `${shown.label ? `${shown.label}: ` : ''}${rollHeadline(shown)}${natural === 20 ? ' (20 natural!)' : natural === 1 ? ' (1 natural)' : ''}`,
+          tone:
+            natural?.kind === 'critical'
+              ? 'success'
+              : natural?.kind === 'fumble'
+                ? 'danger'
+                : 'info',
+          title: `${shown.label ? `${shown.label}: ` : ''}${rollHeadline(shown)}${natural?.kind === 'critical' ? ` (${natural.face} natural: crítico!)` : natural ? ` (${natural.face} natural: falha crítica)` : ''}`,
           description: `${describeRoll(shown)}${shown.mode !== 'normal' ? ` · ${diceRollModeLabels[shown.mode]}` : ''}${shown.secret ? ' · secreta' : ''}`,
         });
+      await landed;
       return shown;
     },
-    [campaignId, characterId, toast],
+    [campaignId, systemId, characterId, toast, land],
   );
   const value = useMemo(() => (enabled ? { roll, campaignId } : null), [enabled, roll, campaignId]);
   return (
@@ -152,9 +185,16 @@ export function DiceProvider({
       {throwing ? (
         // Dados 3D caindo pela tela no aparelho; no navegador (desenvolvimento), a animação 2D.
         Platform.OS === 'web' ? (
-          <DiceThrow key={throwing.key} roll={throwing} onDone={clearThrow} />
+          <DiceThrow key={throwing.key} roll={throwing} systemId={systemId} onDone={clearThrow} />
         ) : (
-          <Dice3DThrow key={throwing.key} roll={throwing} look={look} onDone={clearThrow} />
+          <Dice3DThrow
+            key={throwing.key}
+            roll={throwing}
+            look={look}
+            systemId={systemId}
+            onLanded={land}
+            onDone={clearThrow}
+          />
         )
       ) : null}
     </DiceContext.Provider>
@@ -170,12 +210,14 @@ export function RollButton({
   expression,
   label,
   mode = 'normal',
+  critRange,
   children,
   style,
 }: {
   expression: string | null;
   label: string;
   mode?: DiceRollMode;
+  critRange?: number | undefined;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -187,7 +229,7 @@ export function RollButton({
       disabled={busy}
       onPress={async () => {
         setBusy(true);
-        await dice.roll({ expression, label, mode });
+        await dice.roll({ expression, label, mode, critRange });
         setBusy(false);
       }}
       accessibilityRole="button"
@@ -240,7 +282,7 @@ export function DicePanel({
     if (shown) setLast(shown);
     setBusy(false);
   };
-  const natural = last ? naturalD20(last) : null;
+  const natural = last ? naturalCheck(last, systemId) : null;
 
   return (
     <View style={{ gap: spacing[3] }}>
@@ -361,9 +403,9 @@ export function DicePanel({
           accessibilityLiveRegion="polite"
           style={[
             styles.result,
-            natural === 20
+            natural?.kind === 'critical'
               ? { borderColor: colors.success }
-              : natural === 1
+              : natural?.kind === 'fumble'
                 ? { borderColor: colors.danger }
                 : null,
           ]}
@@ -379,7 +421,7 @@ export function DicePanel({
             <AppText variant="small">{describeRoll(last)}</AppText>
             <AppText variant="small" style={{ color: colors.fgMuted }}>
               {last.mode !== 'normal' ? `${diceRollModeLabels[last.mode]} · ` : ''}
-              {natural === 20 ? '20 natural · ' : natural === 1 ? '1 natural · ' : ''}
+              {natural ? `${natural.face} natural · ` : ''}
               {inCampaign
                 ? last.secret
                   ? 'Rolagem secreta'

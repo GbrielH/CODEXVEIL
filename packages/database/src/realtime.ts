@@ -29,9 +29,11 @@ import type { CodexveilClient } from './client';
 let topicSequence = 0;
 
 export type RealtimeTable =
+  | 'campaign_boards'
   | 'campaign_cutscenes'
   | 'campaign_handouts'
   | 'campaign_members'
+  | 'campaign_music'
   | 'characters'
   | 'character_resources'
   | 'character_conditions'

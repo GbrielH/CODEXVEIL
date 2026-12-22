@@ -1,7 +1,7 @@
 'use client';
 
 import type { DiceRoll } from '@codexveil/database';
-import { naturalD20 } from '@codexveil/domain';
+import { naturalCheck } from '@codexveil/domain';
 import { useEffect, useRef } from 'react';
 import { canPlayEphemeral } from '@/components/effects/ephemeral';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
@@ -48,7 +48,7 @@ export function CampaignRollEffects({ campaignId }: { campaignId: string }) {
       if (!known) return;
       void getSupabaseBrowserClient()
         .from('dice_rolls')
-        .select('id, user_id, character_id, dice')
+        .select('id, user_id, character_id, dice, label')
         .eq('campaign_id', campaignId)
         .order('created_at', { ascending: false })
         .limit(5)
@@ -60,8 +60,11 @@ export function CampaignRollEffects({ campaignId }: { campaignId: string }) {
             // Com a caixinha ou a mesa grande na página, o efeito já sai por elas (senão sairia duas vezes).
             const page = document.documentElement.dataset;
             if (page.diceTray === 'on' || page.diceTable === 'on') continue;
-            const natural = naturalD20({ dice: row.dice as unknown as DiceRoll['dice'] });
-            if (natural !== 20 && natural !== 1) continue;
+            const natural = naturalCheck(
+              { dice: row.dice as unknown as DiceRoll['dice'], label: row.label },
+              colors?.systemId,
+            );
+            if (!natural) continue;
             if (!canPlayEphemeral()) continue;
             const look =
               (row.character_id ? await loadCharacterLook(row.character_id) : null) ??
@@ -71,7 +74,7 @@ export function CampaignRollEffects({ campaignId }: { campaignId: string }) {
             const aura = look?.aura;
             if (!aura) continue;
             window.setTimeout(
-              () => void playAuraBurst(aura, natural === 20 ? 'critical' : 'fumble', row.user_id),
+              () => void playAuraBurst(aura, natural.kind, row.user_id),
               LANDING_DELAY_MS,
             );
           }

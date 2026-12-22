@@ -1057,6 +1057,66 @@ export type Database = {
           },
         ];
       };
+      campaign_music: {
+        Row: {
+          artist: string;
+          campaign_id: string;
+          cover_url: string | null;
+          duration_ms: number;
+          position_ms: number;
+          run_id: string;
+          session_id: string | null;
+          since: string;
+          state: string;
+          title: string;
+          track_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          artist?: string;
+          campaign_id: string;
+          cover_url?: string | null;
+          duration_ms: number;
+          position_ms?: number;
+          run_id?: string;
+          session_id?: string | null;
+          since?: string;
+          state: string;
+          title: string;
+          track_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          artist?: string;
+          campaign_id?: string;
+          cover_url?: string | null;
+          duration_ms?: number;
+          position_ms?: number;
+          run_id?: string;
+          session_id?: string | null;
+          since?: string;
+          state?: string;
+          title?: string;
+          track_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'campaign_music_campaign_id_fkey';
+            columns: ['campaign_id'];
+            isOneToOne: true;
+            referencedRelation: 'campaigns';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'campaign_music_session_id_fkey';
+            columns: ['session_id'];
+            isOneToOne: false;
+            referencedRelation: 'sessions';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       campaign_notes: {
         Row: {
           author_id: string;
@@ -3712,9 +3772,10 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           id: string;
+          is_extra: boolean;
           is_published: boolean;
           mode: string;
-          number: number;
+          number: number | null;
           physical_dice: boolean;
           recap: string;
           scheduled_at: string | null;
@@ -3729,9 +3790,10 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           id?: string;
+          is_extra?: boolean;
           is_published?: boolean;
           mode?: string;
-          number?: number;
+          number?: number | null;
           physical_dice?: boolean;
           recap?: string;
           scheduled_at?: string | null;
@@ -3746,9 +3808,10 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           id?: string;
+          is_extra?: boolean;
           is_published?: boolean;
           mode?: string;
-          number?: number;
+          number?: number | null;
           physical_dice?: boolean;
           recap?: string;
           scheduled_at?: string | null;
@@ -3769,6 +3832,38 @@ export type Database = {
             foreignKeyName: 'sessions_created_by_fkey';
             columns: ['created_by'];
             isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      spotify_accounts: {
+        Row: {
+          connected_at: string;
+          sealed: string;
+          status: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          connected_at?: string;
+          sealed: string;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          connected_at?: string;
+          sealed?: string;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'spotify_accounts_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: true;
             referencedRelation: 'profiles';
             referencedColumns: ['id'];
           },
@@ -4386,6 +4481,13 @@ export type Database = {
         };
         Returns: undefined;
       };
+      control_music: {
+        Args: {
+          p_campaign_id: string;
+          p_action: string;
+        };
+        Returns: undefined;
+      };
       create_call_room: {
         Args: {
           p_title?: string;
@@ -4424,6 +4526,12 @@ export type Database = {
         Returns: Json;
       };
       current_cutscene: {
+        Args: {
+          p_campaign_id: string;
+        };
+        Returns: Json;
+      };
+      current_music: {
         Args: {
           p_campaign_id: string;
         };
@@ -4769,6 +4877,19 @@ export type Database = {
       play_cutscene: {
         Args: {
           p_video_id: string;
+        };
+        Returns: string;
+      };
+      play_music: {
+        Args: {
+          p_campaign_id: string;
+          p_session_id: string;
+          p_track_id: string;
+          p_title: string;
+          p_artist: string;
+          p_cover_url: string;
+          p_duration_ms: number;
+          p_position_ms?: number;
         };
         Returns: string;
       };

@@ -407,6 +407,7 @@ describe.skipIf(!live)('Supabase real (integração)', () => {
       title: '[TESTE] Sessão 1',
       scheduledAt: null,
       isPublished: false,
+      isExtra: false,
       mode: 'presencial',
       physicalDice: false,
     });
@@ -433,6 +434,7 @@ describe.skipIf(!live)('Supabase real (integração)', () => {
       title: '[TESTE] Sessão 1',
       scheduledAt: null,
       isPublished: true,
+      isExtra: false,
       mode: 'presencial',
       physicalDice: false,
       recap: '',

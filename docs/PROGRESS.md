@@ -1,5 +1,54 @@
 # Progresso do Codexveil
 
+## 2026-12-22 (tarde) — Música na Call, Quadro ao vivo, vídeo no Quadro e crítico por sistema
+
+Prompt "22-12-v3", de 17 itens. Os itens 4 a 16 estão feitos; o que depende do Gabriel está em `PENDENCIAS.md`.
+
+- **Quadro ao vivo:** o que outra pessoa ou a API muda aparece sem recarregar, mesmo com o mestre editando. O zoom anda
+  mais por giro da roda e segue o cursor.
+- **Imagem no grid:** botão direito → "Colocar no grid e mostrar aos jogadores". Também pela API.
+- **Voltar:** depois de um botão de ramificação, "Voltar" leva ao bloco ou quadro anterior, na mesma posição e no mesmo
+  zoom. Vale para vários pulos seguidos.
+- **Vídeo no Quadro:** botão ao lado do PDF, com progresso e cancelar. O card fica só com o mestre e toca para todos pelo
+  botão ou pelo botão direito. Apagar o card apaga o arquivo. Também pela API.
+- **Quadro e Biblioteca:** o painel não diz mais "sem roteiro" quando há cards, e excluir uma ficha pela Biblioteca
+  continua na Biblioteca.
+- **Música na Call:** cada pessoa conecta o próprio Spotify Premium, e o mestre toca a caixinha para todos que conectaram.
+  "Copiar" continua como reserva. Também pela API. Só funciona depois de ligar o Spotify, em `DEPLOY.md`.
+- **Sessão extra:** selo "Extra", sem número e fora da contagem, na tela e na API.
+- **Muse:** botão para adicionar a permissão de imagens à chave atual, sem trocar a chave.
+- **Dados:** o número só aparece quando o dado para. Crítico e falha seguem o dado de acerto do sistema (d20, ou d10 no
+  Cyberpunk RED), nunca o de dano, no mural, na mesa, na ficha e no app. A margem da arma (19–20)
+  dispara o efeito para quem rolou, no site e no app; o mural e os outros da mesa ainda só reconhecem o 20.
+- **Clima do mapa:** neve, névoa e cinzas entram e saem aos poucos. Só no site: o app não desenha clima.
+- **Banco:** `20261226100000`, `20261226110000` e `20261227100000`, aplicadas no projeto CODEXVEIL depois do dry-run.
+  `notify-session` publicada de novo.
+
+### Verificações
+
+- As 20 tarefas do `pnpm check` passaram no código final, rodadas em partes: 1.214 testes, sendo 522 de regras, 356 do
+  banco, 151 do site, 127 de domínio, 39 de interface e 19 de validação. `pnpm build` passou.
+- **API pela HTTP:** 15 de 15 no teste ao vivo. Aqui não há R2, então o trecho do vídeo só confere a recusa clara; o envio
+  de verdade fica para a produção.
+
+- **Clicando de verdade** (site compilado aqui, Supabase de produção, contas `[TESTE]`), durante a rodada: Quadro ao vivo,
+  zoom e grid 14 de 14; clima 6 de 6; Voltar 12 de 12; crítico por sistema 9 de 9. O vídeo no Quadro passou 15 de 15 com um
+  MP4 de verdade, mas com o armazenamento simulado. A música passou 14 de 14 com um Spotify simulado.
+
+- **Repetido no build final:** Voltar 12 de 12, vídeo 15 de 15, crítico 14 de 14 (com o Solo que ignora a falha e a faixa
+  cobrindo a janela inteira). O número novo nunca apareceu antes de o dado parar. Neste PC, rolagens antigas reaparecem ao
+  abrir a página: o relógio dele está 104 s atrás do banco e o site local mede a hora pelo próprio PC.
+
+- **Corrigido na revisão final:** o salvamento automático podia apagar o que o Muse acabou de gravar, se o mestre saísse do
+  quadro naquele instante. Reproduzido clicando antes da correção e refeito depois: ficam os dois cartões.
+- **Sem verificar:** o app num Android (telas novas só no lint e no typecheck), Safari, microfone e o Spotify com contas
+  reais.
+
+- **Falta conferir na produção:** o envio de um vídeo de verdade, na Biblioteca e no Quadro (o CORS já está liberado).
+
+**Próximo passo exato:** Gabriel adiciona a permissão de imagens à chave do Muse, decide se liga o Spotify, segue o roteiro de
+aparelho e responde às duas decisões da transferência de corpo, em `PENDENCIAS.md`.
+
 ## 2026-12-22 — PDF no Quadro, grupos com itens e paridade do app
 
 Prompt "21-12-madrugada". Os itens 4 a 11 estão feitos; 1, 2 e 3 dependem do Gabriel (ver `PENDENCIAS.md`).

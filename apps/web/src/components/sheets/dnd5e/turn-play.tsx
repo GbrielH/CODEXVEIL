@@ -35,6 +35,8 @@ import {
 } from '@codexveil/rpg-systems/dnd5e';
 import { Footprints, Hourglass, ShieldAlert, Sparkles, Swords } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { expectRoll, useHiddenRolls, waitRevealed } from '@/components/dice/roll-reveal';
+import { toLocalTime } from '@/lib/server-clock';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -59,6 +61,13 @@ interface Option {
   damage?: string | null;
 }
 
+/** Ação recém-chegada com rolagem: o número espera os dados pararem. */
+function expectActions(actions: readonly TurnAction[]) {
+  for (const action of actions)
+    if (action.rollId && Date.now() - toLocalTime(action.createdAt) < 5_000)
+      expectRoll(action.rollId);
+}
+
 /**
  * Turno do personagem na campanha: de quem é a vez e, na vez dele, as ações com o orçamento do
  * D&D (1 ação, 1 ação bônus, movimento e 1 reação), rolagem registrada no mural e o botão de
@@ -78,6 +87,7 @@ export function TurnPlay() {
     setResources,
     resolveAttack,
   } = useSheet();
+  const isHidden = useHiddenRolls();
   const campaignId = character.campaign?.id ?? null;
   const { toast } = useToast();
   const id = useId();
@@ -118,6 +128,7 @@ export function TurnPlay() {
         getSessionState(client, campaignId),
       ]);
       setTurn(nextTurn);
+      expectActions(nextActions);
       setActions(nextActions);
       setPlaying(inProgress.playing);
       setPhysicalDice(inProgress.physicalDice);
@@ -138,6 +149,7 @@ export function TurnPlay() {
       .then(([nextTurn, nextActions, inProgress]) => {
         if (!active) return;
         setTurn(nextTurn);
+        expectActions(nextActions);
         setActions(nextActions);
         setPlaying(inProgress.playing);
         setPhysicalDice(inProgress.physicalDice);
@@ -278,6 +290,8 @@ export function TurnPlay() {
           current.map((entry) => (entry.id === updated.id ? updated : entry)),
         );
       }
+      // O número só sai quando os dados param.
+      if (done.rollId) await waitRevealed(done.rollId);
       toast({
         tone: 'success',
         title: `${turnActionKindLabels[kind]}: ${done.label}${done.targetName ? ` → ${done.targetName}` : ''}`,
@@ -379,7 +393,10 @@ export function TurnPlay() {
           <ShieldAlert className="h-4 w-4 text-ember-300" aria-hidden="true" />
           <span className="min-w-0 flex-1">
             <strong>{action.actorName}</strong> mirou você: {action.label}
-            {action.rollTotal !== null ? ` (resultado ${action.rollTotal})` : ''}.
+            {action.rollTotal !== null && !isHidden(action.rollId)
+              ? ` (resultado ${action.rollTotal})`
+              : ''}
+            .
           </span>
           {canAct && budget.reaction > 0 && turn.status === 'active'
             ? [
@@ -581,7 +598,9 @@ export function TurnPlay() {
             <li key={action.id}>
               {turnActionKindLabels[action.kind]}: {action.label}
               {action.targetName ? ` → ${action.targetName}` : ''}
-              {action.rollTotal !== null ? ` (${action.rollTotal})` : ''}
+              {action.rollTotal !== null
+                ? ` (${isHidden(action.rollId) ? '…' : action.rollTotal})`
+                : ''}
             </li>
           ))}
         </ul>

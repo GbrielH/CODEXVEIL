@@ -107,7 +107,7 @@ export default function CampaignGameScreen() {
           <Dices size={16} color={colors.fgAccent} /> Dados
         </AppText>
         {session.playing && !session.physicalDice ? (
-          <DiceProvider campaignId={campaign.id} characterId={own?.id ?? null}>
+          <DiceProvider systemId={campaign.systemId} campaignId={campaign.id} characterId={own?.id ?? null}>
             <DicePanel
               isGm={false}
               characterName={own?.name ?? null}
@@ -125,7 +125,7 @@ export default function CampaignGameScreen() {
       </Card>
       <Card>
         <AppText variant="heading">Mural de rolagens</AppText>
-        <RollFeed campaignId={campaign.id} canClear={false} />
+        <RollFeed systemId={campaign.systemId} campaignId={campaign.id} canClear={false} />
       </Card>
     </Screen>
   );

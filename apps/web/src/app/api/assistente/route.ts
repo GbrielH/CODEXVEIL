@@ -90,7 +90,7 @@ async function buildContext(
       if (campaignRole === 'gm') {
         const sessions = await listSessions(supabase, campaign.id);
         lines.push(
-          `Sessões: ${sessions.length ? sessions.slice(0, 30).map((session) => `${session.number}. ${session.title} (${session.status})`).join('; ') : 'nenhuma ainda'}.`,
+          `Sessões: ${sessions.length ? sessions.slice(0, 30).map((session) => `${session.number ?? 'extra'}. ${session.title} (${session.status})`).join('; ') : 'nenhuma ainda'}.`,
         );
       }
     }

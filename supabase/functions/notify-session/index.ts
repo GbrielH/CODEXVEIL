@@ -126,7 +126,7 @@ Deno.serve(async (request) => {
     minute: '2-digit',
   }).format(scheduledAt);
   const title = previous ? `Sessão remarcada · ${campaign.name}` : `Nova sessão agendada · ${campaign.name}`;
-  const body = `Sessão ${session.number}: ${session.title} — ${when} (horário de Brasília).`;
+  const body = `${session.number === null ? 'Sessão extra' : `Sessão ${session.number}`}: ${session.title} — ${when} (horário de Brasília).`;
 
   let sent = 0;
   let failed = 0;

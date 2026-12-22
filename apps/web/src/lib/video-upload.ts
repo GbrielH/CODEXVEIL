@@ -1,5 +1,7 @@
 /** Envio de vídeo pelo navegador: confere o arquivo, tira a miniatura e manda direto ao armazenamento. */
 
+import { VIDEO_MAX_BYTES, VIDEO_TOTAL_BYTES, VIDEO_TYPES } from '@codexveil/database';
+
 const decimals = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
 export function formatBytes(bytes: number): string {
@@ -129,4 +131,75 @@ export function sendVideo(
   for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
   request.send(file);
   return { done, cancel: () => request.abort() };
+}
+
+/** O que impede o envio, em pt-BR, ou `null`. `used`: espaço já ocupado no Codexveil inteiro. */
+export function videoFileProblem(file: File, used: number | null): string | null {
+  if (!(VIDEO_TYPES as readonly string[]).includes(file.type))
+    return `“${file.name}” não é MP4 nem WebM. Converta o vídeo (o HandBrake, grátis, faz isso) e envie de novo.`;
+  if (file.size > VIDEO_MAX_BYTES)
+    return `“${file.name}” tem ${formatBytes(file.size)} e o limite é ${formatBytes(VIDEO_MAX_BYTES)}. Corte o trecho que vai usar ou exporte com qualidade menor (1080p costuma bastar).`;
+  if (used !== null && used + file.size > VIDEO_TOTAL_BYTES)
+    return `Não cabe: faltam ${formatBytes(Math.max(0, VIDEO_TOTAL_BYTES - used))} no espaço de vídeo e o arquivo tem ${formatBytes(file.size)}. Apague um vídeo que não usa mais.`;
+  return null;
+}
+
+export interface VideoSending {
+  name: string;
+  progress: number;
+  /** `null` enquanto prepara; depois, cancela o envio. */
+  cancel: (() => void) | null;
+}
+
+/**
+ * Envio inteiro de um vídeo: confere o arquivo, manda direto ao armazenamento e libera o registro.
+ * Devolve `null` se a pessoa cancelou. Se algo falha, não sobra registro nem arquivo.
+ */
+export async function uploadCampaignVideo(
+  input: { campaignId: string; sessionId: string | null; file: File },
+  onSending: (state: VideoSending) => void,
+): Promise<{ id: string; name: string } | null> {
+  const { file } = input;
+  const state: VideoSending = { name: file.name, progress: 0, cancel: null };
+  onSending(state);
+  const probe = await probeVideo(file);
+  if (!probe.ok) throw new VideoRequestError(probe.message);
+  const name = file.name.replace(/\.\w+$/, '').slice(0, 120) || 'Vídeo';
+  let created: string | null = null;
+  const discard = () =>
+    created
+      ? videoRequest(`/api/videos/${created}`, 'DELETE').catch(() => undefined)
+      : Promise.resolve();
+  try {
+    const start = await videoRequest<{
+      id: string;
+      url: string;
+      headers: Record<string, string>;
+    }>('/api/videos', 'POST', {
+      campaignId: input.campaignId,
+      sessionId: input.sessionId,
+      name,
+      contentType: file.type,
+      sizeBytes: file.size,
+    });
+    created = start.id;
+    const job = sendVideo(start.url, start.headers, file, (progress) => {
+      state.progress = progress;
+      onSending({ ...state });
+    });
+    state.cancel = job.cancel;
+    onSending({ ...state });
+    if ((await job.done) === 'cancelado') {
+      await discard();
+      return null;
+    }
+    await videoRequest(`/api/videos/${created}`, 'POST', {
+      durationSeconds: probe.duration,
+      thumbnail: probe.thumbnail,
+    });
+    return { id: created, name };
+  } catch (failure) {
+    await discard();
+    throw failure;
+  }
 }

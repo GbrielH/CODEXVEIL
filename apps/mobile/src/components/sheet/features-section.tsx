@@ -240,6 +240,11 @@ export function FeaturesSection({ show = 'all' }: { show?: 'all' | 'usable' | 'p
                       key={roll.key}
                       expression={roll.expression}
                       label={roll.label}
+                      critRange={
+                        roll.key === 'acerto'
+                          ? (resolved?.critRange ?? attack.data.critRange)
+                          : undefined
+                      }
                       style={{ flex: 1 }}
                     >
                       <View

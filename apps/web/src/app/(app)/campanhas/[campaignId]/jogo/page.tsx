@@ -1,3 +1,4 @@
+import { sessionLabel } from '@codexveil/domain';
 import {
   getCampaignTurn,
   getOpenEncounter,
@@ -259,7 +260,7 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
                 <div className="flex flex-col gap-2 text-sm">
                   <p>
                     {current
-                      ? `Sessão ${current.number}: ${current.title}`
+                      ? `${sessionLabel(current)}: ${current.title}`
                       : 'Nenhuma sessão em andamento.'}
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -292,7 +293,7 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
 
   // ---- Mestre ------------------------------------------------------------------------------
   const session = pickCurrentSession(sessions);
-  const mapSession = session ?? [...sessions].sort((a, b) => b.number - a.number)[0] ?? null;
+  const mapSession = session ?? sessions[0] ?? null;
   if (!session || !mapSession) {
     return (
       <EmptyState

@@ -83,6 +83,46 @@ export async function listCampaignVideos(
   return data.map(toVideo);
 }
 
+/** Os vídeos pedidos que existem nesta campanha (cards do Quadro). */
+export async function listVideosById(
+  client: CodexveilClient,
+  campaignId: string,
+  videoIds: readonly string[],
+): Promise<CampaignVideo[]> {
+  if (videoIds.length === 0) return [];
+  const { data, error } = await client
+    .from('campaign_videos')
+    .select(VIDEO_COLUMNS)
+    .eq('campaign_id', campaignId)
+    .in('id', [...new Set(videoIds)]);
+  if (error) throw toAppError(error);
+  return data.map(toVideo);
+}
+
+/** Vídeos usados em algum quadro da campanha, ou só no quadro indicado. */
+export async function listBoardVideoIds(
+  client: CodexveilClient,
+  campaignId: string,
+  boardId?: string,
+): Promise<Set<string>> {
+  const query = client.from('campaign_boards').select('items').eq('campaign_id', campaignId);
+  const { data, error } = await (boardId ? query.eq('id', boardId) : query);
+  if (error) throw toAppError(error);
+  const ids = new Set<string>();
+  for (const { items } of data)
+    for (const item of Array.isArray(items) ? items : [])
+      if (
+        item &&
+        typeof item === 'object' &&
+        'videoId' in item &&
+        'type' in item &&
+        item.type === 'video' &&
+        typeof item.videoId === 'string'
+      )
+        ids.add(item.videoId);
+  return ids;
+}
+
 /** Registro com a chave do arquivo (uso do servidor). */
 export async function getCampaignVideo(
   client: CodexveilClient,
@@ -206,6 +246,20 @@ export async function controlCutscene(
     p_action: action,
   });
   if (error) throw toAppError(error);
+}
+
+/** Pausa, retoma ou fecha para a mesa, só se é este vídeo que está tocando. */
+export async function controlCampaignVideo(
+  client: CodexveilClient,
+  videoId: string,
+  action: 'pausar' | 'retomar' | 'encerrar',
+): Promise<void> {
+  const video = await getCampaignVideo(client, videoId);
+  if (!video) throw new AppError('not_found', 'Este vídeo não existe mais.');
+  const scene = await getCurrentCutscene(client, video.campaignId);
+  if (scene?.objectKey !== video.objectKey)
+    throw new AppError('conflict', 'Este vídeo não está tocando para a mesa agora.');
+  await controlCutscene(client, video.campaignId, scene.runId, action);
 }
 
 export async function getCurrentCutscene(

@@ -82,3 +82,14 @@ export function r2Config(): {
     ? { endpoint, bucket, accessKeyId, secretAccessKey }
     : null;
 }
+
+/**
+ * Spotify (música da mesa na Call). Só no servidor. O segredo também cifra as conexões guardadas:
+ * trocá-lo obriga cada pessoa a conectar de novo. Sem as duas variáveis, tudo do Spotify some da
+ * tela e a caixinha de música segue copiando o comando do bot.
+ */
+export function spotifyConfig(): { clientId: string; clientSecret: string } | null {
+  const clientId = process.env.SPOTIFY_CLIENT_ID?.trim();
+  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET?.trim();
+  return clientId && clientSecret ? { clientId, clientSecret } : null;
+}

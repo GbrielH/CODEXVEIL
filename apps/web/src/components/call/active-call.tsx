@@ -32,6 +32,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { CallMusic } from '@/components/call/call-music';
 import { CallStage } from '@/components/call/call-stage';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
@@ -505,6 +506,7 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
             onError={reportNoise}
           />
           <LiveRosterBridge onChange={setLiveIdentities} />
+          {connected ? <CallMusic roomId={call.roomId} returnTo={callPath(call.slug)} /> : null}
           {stage ? (
             createPortal(
               <div className="relative h-full">

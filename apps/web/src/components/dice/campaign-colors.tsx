@@ -27,6 +27,8 @@ export { DICE_COLORS };
 
 interface CampaignColorsValue {
   campaignId: string;
+  /** Sistema da campanha: diz qual é o dado de acerto (crítico e falha). */
+  systemId: string | null;
   userId: string | null;
   /** Cor dos dados de quem está usando (null = ainda não escolheu; não pode rolar). */
   myColor: string | null;
@@ -53,9 +55,11 @@ const CampaignColorsContext = createContext<CampaignColorsValue | null>(null);
 /** Cores dos dados de cada participante da campanha, em tempo real. */
 export function CampaignColorsProvider({
   campaignId,
+  systemId = null,
   children,
 }: {
   campaignId: string;
+  systemId?: string | null;
   children: ReactNode;
 }) {
   const { toast } = useToast();
@@ -127,6 +131,7 @@ export function CampaignColorsProvider({
       id ? (palette.looks[id]?.color ?? null) : null;
     return {
       campaignId,
+      systemId,
       userId,
       myColor: userId ? (palette.looks[userId]?.color ?? null) : null,
       isGm: me?.role === 'gm',
@@ -169,7 +174,7 @@ export function CampaignColorsProvider({
         }
       },
     };
-  }, [palette, userId, campaignId, toast, reload, needsDice]);
+  }, [palette, userId, campaignId, systemId, toast, reload, needsDice]);
 
   return <CampaignColorsContext.Provider value={value}>{children}</CampaignColorsContext.Provider>;
 }

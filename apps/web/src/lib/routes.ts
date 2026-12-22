@@ -38,6 +38,13 @@ export function characterPath(characterId: string): string {
   return `/personagens/${characterId}`;
 }
 
+/** Para onde ir depois de excluir uma ficha: NPC e inimigo voltam à Biblioteca da campanha deles. */
+export function afterCharacterDelete(npcCampaignId: string | null): string {
+  return npcCampaignId
+    ? `${campaignPath(npcCampaignId, '/biblioteca')}?aviso=registro-excluido`
+    : `${routes.characters}?aviso=personagem-excluido`;
+}
+
 /** Ficha completa de NPC/Inimigo aberta dentro da Biblioteca: a campanha e a aba continuam no lugar. */
 export function librarySheetPath(campaignId: string, characterId: string): string {
   return campaignPath(campaignId, `/biblioteca/ficha/${characterId}`);

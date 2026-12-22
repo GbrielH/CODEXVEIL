@@ -61,6 +61,22 @@ pgrst.db_pre_request; notify pgrst, 'reload config';`. As chamadas com bilhete p
   até ele vencer. O vídeo é feito para essa pessoa ver, então o risco foi aceito.
 - **Dependências:** `pnpm audit` sem avisos. As correções ficam em `overrides` no `pnpm-workspace.yaml`.
 
+## Vídeo no Quadro (2026-12-22)
+
+- O card guarda só o id e o nome do vídeo. O quadro é do mestre, então o jogador não recebe nem o nome antes do play.
+- Vídeo não vira Revelação: a API recusa `liberar` (422). O jogador só recebe o endereço temporário do que está tocando.
+- Pela chave do Muse, enviar, tocar e apagar pedem a permissão `sessoes` e conta de mestre. A API recusa pôr no quadro um
+  vídeo de outra campanha.
+
+## Spotify da mesa (2026-12-22)
+
+- Os tokens ficam só no servidor, cifrados com AES-256-GCM e presos à conta: uma linha copiada para outra pessoa não
+  abre. A chave deriva de `SPOTIFY_CLIENT_SECRET`; trocar o segredo obriga todos a conectar de novo.
+- O navegador, o app e a API do Muse nunca recebem token. A chave do Muse não alcança `spotify_accounts`.
+- Permissões pedidas: tocar/pausar e ver o aparelho em uso. Nada de e-mail, biblioteca ou histórico.
+- O retorno do Spotify confere um `state` guardado em cookie `httpOnly`, para ninguém ligar a própria conta à de outro.
+- "Desconectar" apaga a linha inteira.
+
 ## Call (revisão de 2026-11-03)
 
 A migração `20261102110000_call_security_hardening.sql` separa localizar uma sala de

@@ -136,6 +136,7 @@ describe.skipIf(!live)('visão do jogador com segunda conta (site + Supabase rea
       title: 'Noite de teste',
       scheduledAt: null,
       isPublished: true,
+      isExtra: false,
       mode: 'online',
       physicalDice: false,
     } as never);

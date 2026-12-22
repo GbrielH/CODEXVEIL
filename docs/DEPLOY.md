@@ -123,7 +123,8 @@ armazenamento não está ligado. Para ligar em outro ambiente, crie na Cloudflar
 (`codexveil-videos-dev`) com token só dele e cadastre as quatro variáveis em Vercel → Settings →
 Environment Variables, marcando Preview ou Development (no computador, `apps/web/.env.local`).
 
-**Liberar o envio pelo navegador (uma vez, dono da conta Cloudflare).** Sem isso o R2 recusa o vídeo antes de
+**Liberar o envio pelo navegador (feito em 2026-12-22 para `https://codexveil.vercel.app`).** Só repita se o bucket ou
+o endereço do site mudar. Sem isso o R2 recusa o vídeo antes de
 começar, e a tela de Vídeos mostra este mesmo passo a passo com o botão de copiar:
 
 1. Entre em `dash.cloudflare.com` e abra **R2**.
@@ -149,6 +150,20 @@ O bucket `insuma-anexos`, na mesma conta, é de outro projeto: não mexer.
 segurança que o Expo e o ESLint ainda pedem; `patches/query-string@7.1.3.patch` adapta um pacote a uma delas.
 Antes e depois de mexer, rode `npx @expo/fingerprint fingerprint:generate` em `apps/mobile` e compare o
 `hash`: se mudar, o OTA deixa de chegar aos aparelhos atuais.
+
+**Spotify da mesa (só web, opcional):** `SPOTIFY_CLIENT_ID` e `SPOTIFY_CLIENT_SECRET`. Sem elas, a música da mesa não aparece
+na Call e "Copiar" continua servindo ao bot do Discord. Passos do responsável:
+
+1. Entrar em developer.spotify.com/dashboard com uma conta **Premium** e criar um app com a "Web API" marcada.
+2. Em "Redirect URIs", colar exatamente `https://codexveil.vercel.app/api/spotify/retorno`.
+3. Em "User Management", adicionar o nome e o e-mail do Spotify de cada pessoa da mesa. Neste modo o Spotify aceita o dono e
+   **até 5 pessoas**.
+4. Na Vercel, projeto `codexveil`, cadastrar as duas variáveis em Production, como sensíveis, e publicar de novo.
+
+A conexão de cada pessoa vence em 180 dias; depois é só conectar de novo. **Atenção às regras do Spotify:** os termos para
+desenvolvedores que valem a partir de 2027-01-07 proíbem tocar de uma fonte só para vários ouvintes ao mesmo tempo e
+sincronizar música com jogos ou imagens. O Codexveil manda cada conta Premium tocar sozinha, mas o Spotify pode entender
+diferente e desligar o app. Se acontecer, "Copiar" continua funcionando.
 
 ## 4. Site (Next.js)
 

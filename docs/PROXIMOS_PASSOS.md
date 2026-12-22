@@ -1,5 +1,14 @@
 # Próximos passos
 
+## 2026-12-22 (tarde) — Música na Call, Quadro ao vivo, vídeo no Quadro e crítico por sistema
+
+1. [x] Itens 4 a 16 do prompt "22-12-v3", com CORS do R2 já liberado pelo Gabriel. Resumo e testes em `PROGRESS.md`.
+2. [ ] Conferir envio real de vídeo na produção, na Biblioteca e no Quadro, e apagar o de teste.
+3. [ ] Gabriel: decidir se liga o Spotify, lendo antes o aviso em `DEPLOY.md`, e testar com duas contas Premium.
+4. [ ] Gabriel: adicionar a permissão de imagens à chave do Muse.
+5. [ ] Gabriel: seguir o roteiro de aparelho e responder às duas decisões, em `PENDENCIAS.md`.
+6. [ ] Próxima: desenhar o clima do mapa no app.
+
 ## 2026-12-22 — PDF no Quadro, grupos com itens e paridade do app
 
 1. [x] Itens 4 a 11 do prompt "21-12-madrugada". Resumo e testes em `PROGRESS.md`.

@@ -13,7 +13,7 @@ import {
   type BlockReferences,
   type StoredSessionBlock,
 } from '@codexveil/database';
-import { parseBranchTarget, type BranchButton } from '@codexveil/domain';
+import { parseBranchTarget, type BranchButton, sessionLabel } from '@codexveil/domain';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { CornerDownRight, Eye, EyeOff, Lock } from 'lucide-react-native';
 import { useRef, useState } from 'react';
@@ -210,7 +210,7 @@ function BlockView({
         <Card>
           <AppText style={{ fontFamily: 'Cinzel_600SemiBold', color: colors.fgAccent }}>
             {session
-              ? `Sessão ${session.number}: ${session.title}`
+              ? `${sessionLabel(session)}: ${session.title}`
               : (note?.title ?? 'Conteúdo indisponível')}
           </AppText>
           {content.data.note ? <AppText variant="small">{content.data.note}</AppText> : null}
@@ -295,14 +295,14 @@ export default function SessionScreen() {
   return (
     <Screen
       eyebrow={
-        campaignName ? `${campaignName} · Sessão ${session.number}` : `Sessão ${session.number}`
+        campaignName ? `${campaignName} · ${sessionLabel(session)}` : sessionLabel(session)
       }
       title={session.title}
       refreshing={refreshing}
       onRefresh={reload}
       scrollRef={scroll}
     >
-      <Stack.Screen options={{ title: `Sessão ${session.number}` }} />
+      <Stack.Screen options={{ title: sessionLabel(session) }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Badge
           label={sessionStatusLabels[session.status]}

@@ -832,4 +832,113 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
     expect(denied.body.erro?.mensagem).toContain('transfere o corpo');
     await admin.from('characters').delete().eq('id', String(alone));
   }, 180_000);
+
+  it('sessão extra, imagem do quadro no grid e música da mesa', async () => {
+    const created = await call(key.gm, 'POST', 'campanhas', {
+      name: `[TESTE] Extra ${runId}`,
+      systemId: 'dnd5e',
+    });
+    const home = String(created.body.id);
+    createdCampaigns.push(home);
+    const invite = await call(key.gm, 'POST', `campanhas/${home}/convites`, { maxUses: 1 });
+    await acceptCampaignInvite(player.client, String(invite.body.codigo));
+
+    // A extra não gasta número: a próxima comum segue a contagem.
+    const add = (body: Json) => call(key.gm, 'POST', `campanhas/${home}/sessoes`, body);
+    const first = await add({ title: 'Um' });
+    const extra = await add({ title: 'Flashback', isExtra: true });
+    const second = await add({ title: 'Dois' });
+    expect([first.body.number, extra.body.number, second.body.number]).toEqual([1, null, 2]);
+    expect(extra.body.isExtra).toBe(true);
+
+    // Imagem do quadro vira mapa com grade, já à vista dos jogadores.
+    const session = String(first.body.id);
+    const board = await call(key.gm, 'POST', `sessoes/${session}/quadros`, { titulo: 'Quadro' });
+    const path = `campaigns/${home}/boards/ponte-${runId}.png`;
+    createdImages.push(path);
+    const upload = await admin.storage
+      .from('campaign-media')
+      .upload(path, Buffer.from(PNG, 'base64'), { contentType: 'image/png' });
+    expect(upload.error).toBeNull();
+    const saved = await call(key.gm, 'PUT', `quadros/${String(board.body.id)}`, {
+      versao: board.body.version,
+      itens: [
+        { id: 'img', type: 'image', x: 0, y: 0, w: 480, h: 270, path },
+        { id: 'nota', type: 'note', x: 0, y: 300, w: 200, h: 100, color: 'amber', text: 'Oi' },
+      ],
+    });
+    expect(saved.status).toBe(200);
+    const grid = (item: string) => `quadros/${String(board.body.id)}/itens/${item}/grid`;
+    const map = await call(key.gm, 'POST', grid('img'), { nome: 'A Ponte' });
+    expect(map.status).toBe(201);
+    expect(map.body).toMatchObject({ name: 'A Ponte', cols: 30, rows: 17, showGrid: true });
+    const { data: seen } = await player.client
+      .from('session_maps')
+      .select('id, is_active')
+      .eq('campaign_id', home);
+    expect(seen).toEqual([{ id: map.body.id, is_active: true }]);
+    expect((await call(key.gm, 'POST', grid('nota'), {})).status).toBe(422);
+    expect([403, 404]).toContain((await call(key.player, 'POST', grid('img'), {})).status);
+
+    // Música: o estado é da mesa. Tocar depende do Spotify ligado no servidor.
+    const music = `sessoes/${session}/musica`;
+    // Sessão não publicada não existe para o jogador.
+    expect((await call(key.player, 'GET', music)).status).toBe(404);
+    await admin.from('sessions').update({ is_published: true }).eq('id', session);
+    const silence = await call(key.gm, 'GET', music);
+    expect(silence.status).toBe(200);
+    expect((await call(key.gm, 'POST', music, { acao: 'dançar' })).status).toBe(422);
+    expect((await call(key.gm, 'POST', music, { acao: 'tocar' })).status).toBe(422);
+    expect((await call(key.player, 'POST', music, { acao: 'parar' })).status).toBe(403);
+    const link = 'https://open.spotify.com/track/0123456789abcdefghijAB';
+    const play = await call(key.gm, 'POST', music, { acao: 'tocar', musica: link });
+    expect([200, 404, 503]).toContain(play.status);
+    if (play.status === 200) {
+      expect(JSON.stringify((await call(key.player, 'GET', music)).body)).toContain('tocando');
+      const paused = await call(key.gm, 'POST', music, { acao: 'pausar' });
+      expect(JSON.stringify(paused.body)).toContain('pausad');
+      await call(key.gm, 'POST', music, { acao: 'retomar' });
+    }
+    const stopped = await call(key.gm, 'POST', music, { acao: 'parar' });
+    expect(stopped.status).toBe(200);
+    expect(JSON.stringify(stopped.body)).not.toMatch(/token|sealed|refresh/i);
+
+    // Vídeo no quadro: enviar, tocar, pausar, fechar e apagar. Sem R2 no servidor, responde 503.
+    const boardPath = `quadros/${String(board.body.id)}`;
+    const videos = `${boardPath}/videos`;
+    const file = Buffer.alloc(2048, 7);
+    const start = { nome: 'Cena [TESTE]', tipo: 'video/mp4', tamanho: file.length };
+    expect([403, 404]).toContain((await call(key.player, 'POST', videos, start)).status);
+    expect((await call(key.gm, 'POST', videos, { ...start, tipo: 'image/png' })).status).toBe(422);
+    const sending = await call(key.gm, 'POST', videos, start);
+    expect([202, 503]).toContain(sending.status);
+    if (sending.status === 202) {
+      const target = sending.body.envio as { url: string; cabecalhos: Record<string, string> };
+      const put = await fetch(target.url, {
+        method: 'PUT',
+        headers: target.cabecalhos,
+        body: file,
+      });
+      expect(put.status).toBe(200);
+      const videoId = String(sending.body.video_id);
+      const card = await call(key.gm, 'POST', videos, { video_id: videoId, duracao: 3 });
+      expect([card.status, card.body.type, card.body.videoId]).toEqual([201, 'video', videoId]);
+      const item = `${boardPath}/itens/${String(card.body.id)}`;
+      const scene = async () =>
+        (await player.client.rpc('current_cutscene', { p_campaign_id: home })).data;
+      const rows = await player.client.from('campaign_videos').select('id').eq('id', videoId);
+      expect(rows.data ?? []).toEqual([]);
+      expect(await scene()).toBeNull();
+      const act = (acao: string) => call(key.gm, 'POST', `${item}/video`, { acao });
+      expect((await act('pausar')).status).toBe(409);
+      expect((await call(key.gm, 'POST', `${item}/liberar`, { confirmar: true })).status).toBe(422);
+      expect((await act('tocar')).status).toBe(200);
+      expect(await scene()).toMatchObject({ state: 'tocando' });
+      for (const acao of ['pausar', 'retomar', 'fechar'])
+        expect((await act(acao)).status).toBe(200);
+      const gone = await call(key.gm, 'DELETE', item);
+      expect(gone.body.arquivo_apagado).toBe(true);
+      expect((await call(key.gm, 'PATCH', `videos/${videoId}`, { nome: 'x' })).status).toBe(404);
+    }
+  }, 120_000);
 });

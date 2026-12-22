@@ -424,6 +424,46 @@ export async function setActiveMap(
   if (data.length === 0) throw new AppError('forbidden');
 }
 
+/** Lado maior do mapa que nasce de uma imagem do Quadro, em quadrados. */
+const IMAGE_MAP_SIDE = 30;
+
+/** Colunas e linhas que cobrem a imagem inteira, com o lado maior em 30 quadrados. */
+export function gridForImage(width: number, height: number): { cols: number; rows: number } {
+  const ratio = width > 0 && height > 0 ? width / height : 1.5;
+  const side = (value: number) => Math.min(200, Math.max(4, Math.ceil(value - 0.02)));
+  return ratio >= 1
+    ? { cols: IMAGE_MAP_SIDE, rows: side(IMAGE_MAP_SIDE / ratio) }
+    : { cols: side(IMAGE_MAP_SIDE * ratio), rows: IMAGE_MAP_SIDE };
+}
+
+/**
+ * Mapa novo com uma imagem que já está no Storage da campanha (a do Quadro, por exemplo), com
+ * grade. `activate` já mostra aos jogadores. Se algo falhar no meio, o mapa pela metade é apagado.
+ */
+export async function createMapFromImage(
+  client: CodexveilClient,
+  input: {
+    campaignId: string;
+    sessionId: string;
+    name: string;
+    path: string;
+    cols: number;
+    rows: number;
+    activate: boolean;
+  },
+): Promise<string> {
+  const { path, activate, ...map } = input;
+  const mapId = await createSessionMap(client, { ...map, showGrid: true });
+  try {
+    await updateSessionMap(client, mapId, { images: [{ path, x: 0, y: 0, width: input.cols }] });
+    if (activate) await setActiveMap(client, input.campaignId, mapId);
+  } catch (error) {
+    await deleteSessionMap(client, mapId).catch(() => undefined);
+    throw error;
+  }
+  return mapId;
+}
+
 export async function deleteSessionMap(client: CodexveilClient, mapId: string): Promise<void> {
   const { error } = await client.from('session_maps').delete().eq('id', mapId);
   if (error) throw toAppError(error);

@@ -25,5 +25,6 @@ export * from './combat/dungeon-generator';
 export * from './combat/map-conditions';
 export * from './combat/map-lighting';
 export * from './npc-generator';
+export * from './session-label';
 export * from './table-moments';
 export * from './party/rules';

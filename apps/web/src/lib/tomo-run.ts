@@ -447,6 +447,7 @@ export async function executeTomoAction(
           title: data.titulo,
           scheduledAt: null,
           isPublished: false,
+          isExtra: false,
           mode: 'presencial',
           physicalDice: false,
         });
@@ -486,9 +487,7 @@ export async function executeTomoAction(
         if (problem || !campaign) return { ok: false, message: problem ?? '' };
         // O quadro é de uma sessão: a em andamento ou, sem ela, a mais recente.
         const sessions = await listSessions(supabase, campaign.id);
-        const target =
-          sessions.find((entry) => entry.status === 'in_progress') ??
-          [...sessions].sort((a, b) => b.number - a.number)[0];
+        const target = sessions.find((entry) => entry.status === 'in_progress') ?? sessions[0];
         if (!target)
           return {
             ok: false,
@@ -511,7 +510,7 @@ export async function executeTomoAction(
         }
         return {
           ok: true,
-          message: `Quadro criado na sessão ${target.number}.`,
+          message: `Quadro criado em “${target.title}”.`,
           href: boardPath(campaign.id, { s: target.id, quadro: boardId }),
         };
       }

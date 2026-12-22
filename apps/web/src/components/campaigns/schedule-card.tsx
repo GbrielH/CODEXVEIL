@@ -1,5 +1,6 @@
 'use client';
 
+import { sessionLabel } from '@codexveil/domain';
 import {
   confirmSchedule,
   createSchedulePoll,
@@ -73,7 +74,7 @@ export function ScheduleCard({
             .filter((session) => session.status !== 'completed')
             .map((session) => ({
               id: session.id,
-              label: `Sessão ${session.number}: ${session.title}`,
+              label: `${sessionLabel(session)}: ${session.title}`,
             })),
         ),
       )

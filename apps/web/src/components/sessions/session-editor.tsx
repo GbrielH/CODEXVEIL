@@ -22,6 +22,7 @@ import {
   type SessionBlockContent,
   type SessionBlockType,
   type SharedVisibility,
+  sessionLabel,
 } from '@codexveil/domain';
 import { sessionUpdateSchema } from '@codexveil/validation';
 import {
@@ -84,6 +85,7 @@ interface SessionMeta {
   title: string;
   scheduledAt: string;
   isPublished: boolean;
+  isExtra: boolean;
   mode: SessionModeValue;
   physicalDice: boolean;
   recap: string;
@@ -95,6 +97,7 @@ function toUpdate(meta: SessionMeta) {
     title: meta.title,
     scheduledAt: scheduledAt === undefined ? 'data-invalida' : scheduledAt,
     isPublished: meta.isPublished,
+    isExtra: meta.isExtra,
     mode: meta.mode,
     physicalDice: meta.mode === 'online' ? false : meta.physicalDice,
     recap: meta.recap,
@@ -144,6 +147,7 @@ export function SessionEditor({
       title: session.title,
       scheduledAt: toBrasiliaInput(session.scheduledAt),
       isPublished: session.isPublished,
+      isExtra: session.isExtra,
       mode: session.mode,
       physicalDice: session.physicalDice,
       recap: session.recap,
@@ -320,7 +324,13 @@ export function SessionEditor({
       >
         <Card>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-lg">Sessão {session.number}</h2>
+            <h2 className="text-lg">
+              {meta.value.isExtra
+                ? 'Sessão extra'
+                : session.number === null
+                  ? 'Sessão'
+                  : sessionLabel(session)}
+            </h2>
             <SaveStatus status={meta.state.status} />
           </div>
           {meta.state.status === 'conflict' ? (
@@ -357,6 +367,15 @@ export function SessionEditor({
               checked={meta.value.isPublished}
               onChange={(event) =>
                 meta.update((current) => ({ ...current, isPublished: event.target.checked }))
+              }
+            />
+            <CheckboxField
+              id="session-extra"
+              label="Sessão extra"
+              description="Leva o selo “Extra”, sem número, e fica fora da numeração da campanha. As outras sessões se renumeram sozinhas."
+              checked={meta.value.isExtra}
+              onChange={(event) =>
+                meta.update((current) => ({ ...current, isExtra: event.target.checked }))
               }
             />
             <SessionModeFields

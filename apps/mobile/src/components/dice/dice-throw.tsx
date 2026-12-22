@@ -1,3 +1,4 @@
+import { naturalCheck } from '@codexveil/domain';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
@@ -141,15 +142,18 @@ function Die({
 /** Dados grandes caindo e girando no meio da tela (sem caixa); somem sozinhos ou com um toque. */
 export function DiceThrow({
   roll,
+  systemId,
   onDone,
 }: {
   roll: ShownRoll & { key: number };
+  /** Sistema da ficha ou da campanha: diz qual dado dá crítico. */
+  systemId?: string | null | undefined;
   onDone: () => void;
 }) {
   const dice = thrownDice(roll);
   const extra = roll.dice.reduce((sum, group) => sum + group.values.length, 0) - dice.length;
-  const d20 = roll.dice.find((group) => group.sides === 20 && group.kept.length === 1);
-  const natural = d20?.kept[0] === 20 ? 'crit' : d20?.kept[0] === 1 ? 'fumble' : null;
+  const check = naturalCheck(roll, systemId, roll.critRange);
+  const natural = check ? (check.kind === 'critical' ? 'crit' : 'fumble') : null;
   const [showTotal, setShowTotal] = useState(false);
   const size = dice.length > 3 ? 84 : 112;
 

@@ -3,11 +3,23 @@
 import {
   CAMPAIGN_FILES_BUCKET,
   CAMPAIGN_MEDIA_BUCKET,
+  VIDEO_MAX_BYTES,
+  VIDEO_TYPES,
   campaignFileName,
   campaignFilePath,
   campaignFileProblem,
+  controlCampaignVideo,
+  createMapFromImage,
   deleteCampaignFile,
+  getBoard,
+  getBoardVersion,
+  getVideoUsage,
+  gridForImage,
   isCampaignFilePath,
+  listBoardVideoIds,
+  listCampaignHandouts,
+  listVideosById,
+  playCutscene,
   releaseBoardItem,
   releaseNpcSheet,
   saveBoardItems,
@@ -15,10 +27,13 @@ import {
   setCreatureVisibility,
   signedFileUrls,
   signedMediaUrls,
+  type CampaignVideo,
 } from '@codexveil/database';
+import { isAppError } from '@codexveil/domain';
 import { IMAGE_EXTENSIONS, validateImageFile } from '@codexveil/validation';
 import {
   ArrowUpRight,
+  Clapperboard,
   Copy,
   Eye,
   ExternalLink,
@@ -27,6 +42,7 @@ import {
   FileUp,
   Frame,
   GitBranch,
+  Grid3x3,
   ImagePlus,
   Lock,
   LockOpen,
@@ -34,6 +50,8 @@ import {
   MessageCircle,
   Minus,
   Music,
+  Pause,
+  Play,
   Plus,
   Redo2,
   StickyNote,
@@ -41,6 +59,7 @@ import {
   Type,
   Undo2,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
@@ -51,9 +70,10 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { BranchButtons, BranchEditor } from '@/components/sessions/branch-buttons';
+import { BranchBack, BranchButtons, BranchEditor } from '@/components/sessions/branch-buttons';
 import { SpeechBalloon, speechColorLabels } from '@/components/ui/speech-balloon';
 import { boardOptions, type BranchOption } from '@/lib/branches';
+import { registerBoard, type BoardView } from '@/lib/branch-history';
 import { failureMessage } from '@/lib/client-errors';
 import { prepareImageForUpload } from '@/lib/images';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
@@ -63,6 +83,18 @@ import { useToast } from '@/components/ui/toast';
 import { useConfirm } from '@/components/ui/use-confirm';
 import type { CampaignPerson } from '@/lib/campaign-people';
 import { campaignPath } from '@/lib/routes';
+import { useRealtimeRefresh } from '@/lib/use-realtime';
+import { playForTable } from '@/lib/table-music';
+import {
+  StorageBlockedError,
+  VideoRequestError,
+  formatBytes,
+  uploadCampaignVideo,
+  videoFileProblem,
+  videoRequest,
+  type VideoSending,
+} from '@/lib/video-upload';
+import { StorageHelp } from '@/components/videos/storage-help';
 import { PeoplePicker, PersonFace } from './people-picker';
 import {
   BOARD_COLORS,
@@ -72,20 +104,21 @@ import {
   edgePoint,
   musicCommand,
   newId,
+  parseBoardItems,
   personIdOf,
   type BoardColor,
   type BoardItem,
   type BoxItem,
+  type ImageItem,
   type MusicItem,
   type PdfItem,
   type PersonRef,
+  type VideoItem,
 } from './board-items';
+import { catchUp, mergeBoard, sameBoard, type BoardNews } from './board-merge';
+import { VideoCard } from './video-card';
 
-interface View {
-  x: number;
-  y: number;
-  zoom: number;
-}
+type View = BoardView;
 
 type Gesture =
   | { kind: 'pan'; startX: number; startY: number; origin: View }
@@ -97,6 +130,10 @@ const BOARD_CLIPBOARD_KEY = 'codexveil:quadro-copia';
 let memoryClipboard: BoardItem[] = [];
 
 const TEXT_SIZES = { sm: 'text-sm', md: 'text-lg', lg: 'text-3xl font-display' } as const;
+/** Cada volta da roda do mouse aproxima ou afasta isto; o trackpad manda passos pequenos. */
+const WHEEL_STEP = 1.3;
+/** Tempo (ms) em que o zoom percorre cerca de dois terços do caminho até o alvo. */
+const ZOOM_EASE = 55;
 const clampZoom = (zoom: number) => Math.min(2.5, Math.max(0.2, zoom));
 
 /** Personagens com card no quadro, para saber quando o elenco mudou. */
@@ -106,7 +143,10 @@ const castOf = (items: readonly BoardItem[]) =>
     .sort()
     .join();
 
-/** Caixinha de música: nome, link e o botão que copia o comando do bot do Discord. */
+/**
+ * Caixinha de música: nome ou link, o botão que toca para a mesa (Spotify de cada um, na Call) e o
+ * que copia o comando do bot do Discord, como reserva.
+ */
 function MusicBox({
   item,
   editing,
@@ -114,6 +154,7 @@ function MusicBox({
   onChange,
   onDone,
   onCopy,
+  onPlay,
 }: {
   item: MusicItem;
   editing: boolean;
@@ -121,11 +162,13 @@ function MusicBox({
   onChange: (values: Partial<MusicItem>) => void;
   onDone: () => void;
   onCopy: () => void;
+  /** Toca no Spotify de quem está na Call; `null` = pedido em andamento. */
+  onPlay: (() => void) | null;
 }) {
   const command = musicCommand(item);
   const fields = [
     { key: 'name', label: 'Nome da música', max: 200 },
-    { key: 'link', label: 'Link (opcional)', max: 500 },
+    { key: 'link', label: 'Link do Spotify (opcional)', max: 500 },
   ] as const;
   return (
     <div
@@ -163,17 +206,31 @@ function MusicBox({
         )}
       </div>
       {command && !editing ? (
-        <button
-          type="button"
-          title={`Copia “${command}” para colar no Discord`}
-          aria-label={`Copiar ${item.name || item.link} para o Discord`}
-          onPointerDown={(event) => event.stopPropagation()}
-          onDoubleClick={(event) => event.stopPropagation()}
-          onClick={onCopy}
-          className="inline-flex h-9 shrink-0 items-center gap-1 rounded-md border border-line px-2 text-xs text-fg hover:bg-hover"
-        >
-          <Copy className="h-4 w-4" aria-hidden="true" /> Copiar
-        </button>
+        <div className="flex shrink-0 flex-col gap-1">
+          <button
+            type="button"
+            title="Toca no Spotify de quem está na Call"
+            aria-label={`Tocar ${item.name || item.link} para todos na Call`}
+            disabled={onPlay === null}
+            onPointerDown={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
+            onClick={onPlay ?? undefined}
+            className="inline-flex h-8 items-center gap-1 rounded-md bg-wine-600 px-2 text-xs font-semibold text-white hover:bg-wine-500 disabled:opacity-60"
+          >
+            <Play className="h-4 w-4" aria-hidden="true" /> {onPlay ? 'Tocar' : 'Um instante…'}
+          </button>
+          <button
+            type="button"
+            title={`Copia “${command}” para colar no Discord`}
+            aria-label={`Copiar ${item.name || item.link} para o Discord`}
+            onPointerDown={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
+            onClick={onCopy}
+            className="inline-flex h-8 items-center gap-1 rounded-md border border-line px-2 text-xs text-fg hover:bg-hover"
+          >
+            <Copy className="h-4 w-4" aria-hidden="true" /> Copiar
+          </button>
+        </div>
       ) : null}
     </div>
   );
@@ -214,25 +271,31 @@ const formatFileSize = (bytes: number) =>
     : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
 
 /** Largura e altura naturais da imagem (para o bloco nascer com a proporção certa). */
-function imageSize(file: File): Promise<{ w: number; h: number }> {
+async function imageSize(file: File): Promise<{ w: number; h: number }> {
+  const url = URL.createObjectURL(file);
+  const size = await naturalSize(url);
+  URL.revokeObjectURL(url);
+  return size ?? { w: 400, h: 300 };
+}
+
+function naturalSize(url: string): Promise<{ w: number; h: number } | null> {
   return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
     const image = new Image();
-    image.onload = () => {
-      resolve({ w: image.naturalWidth || 400, h: image.naturalHeight || 300 });
-      URL.revokeObjectURL(url);
-    };
-    image.onerror = () => {
-      resolve({ w: 400, h: 300 });
-      URL.revokeObjectURL(url);
-    };
+    image.onload = () =>
+      resolve(
+        image.naturalWidth && image.naturalHeight
+          ? { w: image.naturalWidth, h: image.naturalHeight }
+          : null,
+      );
+    image.onerror = () => resolve(null);
     image.src = url;
   });
 }
 
 /**
  * Quadro livre (estilo Miro): notas, textos, falas (balão), molduras e setas que o mestre arrasta à vontade.
- * Arrastar o fundo move a visão; a roda do mouse aproxima. Salva sozinho, um instante depois de
+ * O que muda fora daqui (API, outra aba, outro mestre) entra sozinho e se junta ao que está sendo
+ * feito, sem recarregar. Arrastar o fundo move a visão; a roda do mouse aproxima. Salva sozinho, um instante depois de
  * cada mudança. Ctrl+Z desfaz e Ctrl+Shift+Z (ou Ctrl+Y) refaz. Imagens entram pelo botão ou
  * colando (Ctrl+V). Shift ou Ctrl + clique seleciona vários; Ctrl+A seleciona tudo; Ctrl+C copia,
  * Ctrl+V cola (inclusive em outro quadro) e Ctrl+D duplica. `readOnly` (campanha arquivada) só deixa mover a visão e aproximar.
@@ -286,6 +349,10 @@ export function BoardCanvas({
   const [editing, setEditing] = useState<string | null>(null);
   const [connectFrom, setConnectFrom] = useState<string | null | undefined>(undefined);
   const [view, setView] = useState<View>({ x: 40, y: 40, zoom: 1 });
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
   const [status, setStatus] = useState<'saved' | 'pending' | 'saving' | 'error'>('saved');
   const [error, setError] = useState<string | null>(null);
   // Personagem liberado ou ocultado aqui: vale na hora, antes de a página recarregar.
@@ -297,6 +364,8 @@ export function BoardCanvas({
   const surface = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const version = useRef(initialVersion);
+  // Última versão em comum com o banco: a partir dela, as mudanças de cá e de lá se juntam.
+  const base = useRef(initialItems);
   const dirty = useRef(false);
   const blocked = useRef(false);
   const [imageUrls, setImageUrls] = useState(initialImageUrls);
@@ -304,48 +373,156 @@ export function BoardCanvas({
   const fileInput = useRef<HTMLInputElement>(null);
   const pdfInput = useRef<HTMLInputElement>(null);
   const [uploadingPdf, setUploadingPdf] = useState(false);
+  const videoInput = useRef<HTMLInputElement>(null);
+  const [sendingVideo, setSendingVideo] = useState<VideoSending | null>(null);
+  const [videoBlocked, setVideoBlocked] = useState(false);
+  // Miniatura e duração dos vídeos dos cards; `null`: o vídeo não existe mais.
+  const [videos, setVideos] = useState<Record<string, CampaignVideo | null>>({});
   // Desfazer/refazer: fotos da lista antes de cada mudança (até 100).
   const past = useRef<BoardItem[][]>([]);
   const future = useRef<BoardItem[][]>([]);
+  const savedCast = useRef(castOf(initialItems));
+  // Até que novidade de fora a lista da tela vai: muda sempre junto com ela.
+  const [seen, setSeen] = useState<BoardNews>(() => ({ before: [], remote: [], next: null }));
+  const lastNews = useRef(seen);
   const itemsRef = useRef(items);
+  const seenRef = useRef(seen);
   useEffect(() => {
     itemsRef.current = items;
-  }, [items]);
+    seenRef.current = seen;
+  }, [items, seen]);
+
+  // Falha de rede: o autosave tenta de novo sozinho.
+  const [retry, setRetry] = useState(0);
+
+  /**
+   * Traz a versão do banco, se for outra, e junta com a tela e com o desfazer. Devolve o que veio e
+   * a base de antes; `null` se nada mudou. Só roda dentro da fila `saving`.
+   */
+  const pull = useCallback(async () => {
+    const client = getSupabaseBrowserClient();
+    if ((await getBoardVersion(client, boardId)) === version.current) return null;
+    const board = await getBoard(client, boardId);
+    if (!board) {
+      blocked.current = true;
+      dirty.current = false;
+      setStatus('error');
+      setError('Este quadro foi apagado.');
+      router.refresh();
+      return null;
+    }
+    const before = base.current;
+    const remote = parseBoardItems(board.items);
+    base.current = remote;
+    version.current = board.version;
+    const news: BoardNews = { before, remote, next: null };
+    lastNews.current.next = news;
+    lastNews.current = news;
+    const join = (list: BoardItem[]) => mergeBoard(before, list, remote);
+    past.current = past.current.map(join);
+    future.current = future.current.map(join);
+    if (dirty.current && sameBoard(join(itemsRef.current), remote)) {
+      dirty.current = false;
+      setStatus('saved');
+    }
+    setItems(join);
+    setSeen(news);
+    // Personagem que entrou ou saiu por fora: o elenco e as fichas da página se atualizam.
+    const cast = castOf(remote);
+    if (cast !== savedCast.current) {
+      savedCast.current = cast;
+      router.refresh();
+    }
+    return { before, remote };
+  }, [boardId, router]);
 
   // Uma gravação por vez: a seguinte espera a anterior devolver a versão nova.
   const saving = useRef<Promise<void>>(Promise.resolve());
-  const savedCast = useRef(castOf(initialItems));
   const persist = useCallback(
-    (list: BoardItem[]) => {
+    (wanted: BoardItem[], upTo: BoardNews) => {
       saving.current = saving.current.then(async () => {
         if (blocked.current) return;
         try {
+          let list = catchUp(wanted, upTo);
+          for (let attempt = 0; ; attempt += 1) {
+            try {
+              version.current = await saveBoardItems(
+                getSupabaseBrowserClient(),
+                boardId,
+                list,
+                version.current,
+              );
+              break;
+            } catch (cause) {
+              // Alguém salvou antes: junta as duas versões e grava o resultado.
+              if (!isAppError(cause) || cause.code !== 'conflict' || attempt >= 4) throw cause;
+              const news = await pull();
+              if (blocked.current) return;
+              if (news) list = mergeBoard(news.before, list, news.remote);
+            }
+          }
+          base.current = list;
           const cast = castOf(list);
-          version.current = await saveBoardItems(
-            getSupabaseBrowserClient(),
-            boardId,
-            list,
-            version.current,
-          );
           // Entrou ou saiu um personagem: o painel do elenco, ao lado, se atualiza.
           if (cast !== savedCast.current) {
             savedCast.current = cast;
             router.refresh();
           }
           // Mudou durante a gravação: continua pendente até a próxima.
-          if (itemsRef.current !== list) return;
+          if (itemsRef.current !== wanted && !sameBoard(itemsRef.current, list)) return;
           dirty.current = false;
           setStatus('saved');
           setError(null);
         } catch (cause) {
-          blocked.current = true;
           setStatus('error');
-          setError(failureMessage(cause, 'Não foi possível salvar o quadro.'));
+          setError(
+            `${failureMessage(cause, 'Não foi possível salvar o quadro.')} Tentando de novo…`,
+          );
+          window.setTimeout(() => setRetry((count) => count + 1), 5000);
         }
       });
     },
-    [boardId, router],
+    [boardId, router, pull],
   );
+
+  // Tempo real: o que a API, outra aba ou outro mestre salvou aparece aqui sozinho.
+  useRealtimeRefresh(
+    `quadro:${boardId}`,
+    [{ table: 'campaign_boards', filter: `id=eq.${boardId}` }],
+    () => {
+      saving.current = saving.current.then(async () => {
+        if (blocked.current) return;
+        // Sem rede: a próxima mudança ou a volta da conexão chama de novo.
+        await pull().catch(() => undefined);
+      });
+    },
+  );
+  useRealtimeRefresh(
+    `quadro-revelacoes:${boardId}`,
+    [{ table: 'campaign_handouts', filter: `campaign_id=eq.${campaignId}` }],
+    () => {
+      void listCampaignHandouts(getSupabaseBrowserClient(), campaignId)
+        .then((list) =>
+          setReleased(Object.fromEntries(list.map((entry) => [entry.id, entry.isRevealed]))),
+        )
+        .catch(() => undefined);
+    },
+  );
+
+  // Imagem que chegou por fora: busca o endereço assinado dela.
+  const asked = useRef(new Set(Object.keys(initialImageUrls)));
+  useEffect(() => {
+    const missing = items.flatMap((item) =>
+      item.type === 'image' && !asked.current.has(item.path) ? [item.path] : [],
+    );
+    if (!missing.length) return;
+    for (const path of missing) asked.current.add(path);
+    void signedMediaUrls(getSupabaseBrowserClient(), missing)
+      .then((urls) => setImageUrls((current) => ({ ...current, ...urls })))
+      .catch(() => {
+        for (const path of missing) asked.current.delete(path);
+      });
+  }, [items]);
 
   // Salvamento automático (espera parar de mexer).
   useEffect(() => {
@@ -353,15 +530,15 @@ export function BoardCanvas({
     setStatus('pending');
     const timer = setTimeout(() => {
       setStatus('saving');
-      persist(items);
+      persist(items, seen);
     }, 800);
     return () => clearTimeout(timer);
-  }, [items, persist, readOnly]);
+  }, [items, seen, persist, readOnly, retry]);
 
   // Trocar de quadro ou de tela logo depois de mexer: grava o que ainda não tinha ido.
   useEffect(
     () => () => {
-      if (dirty.current && !blocked.current) persist(itemsRef.current);
+      if (dirty.current && !blocked.current) persist(itemsRef.current, seenRef.current);
     },
     [persist],
   );
@@ -440,42 +617,75 @@ export function BoardCanvas({
       setSelected(null);
       setMulti([]);
     };
-    // PDF: apagar o último cartão dele apaga também o arquivo, então pergunta antes.
+    // PDF e vídeo: apagar o último cartão apaga também o arquivo, então pergunta antes.
     const left = new Set(kept(itemsRef.current).flatMap((i) => (i.type === 'pdf' ? [i.path] : [])));
     const pdfs = itemsRef.current.filter(
       (item): item is PdfItem => item.type === 'pdf' && ids.has(item.id) && !left.has(item.path),
     );
-    if (!pdfs.length) return drop();
+    const leftVideos = new Set(
+      kept(itemsRef.current).flatMap((i) => (i.type === 'video' ? [i.videoId] : [])),
+    );
+    const clips = itemsRef.current.filter(
+      (item): item is VideoItem =>
+        item.type === 'video' && ids.has(item.id) && !leftVideos.has(item.videoId),
+    );
+    const files = [...pdfs, ...clips];
+    if (!files.length) return drop();
     void (async () => {
       if (
         !(await confirm({
-          title: pdfs.length === 1 ? `Apagar “${pdfs[0]!.name}”?` : `Apagar ${pdfs.length} PDFs?`,
-          description:
-            'O arquivo sai do quadro e some para os jogadores que já o receberam. Não dá para desfazer. Se outro quadro usa o mesmo PDF, ele continua lá.',
-          confirmLabel: 'Apagar o PDF',
+          title:
+            files.length === 1 ? `Apagar “${files[0]!.name}”?` : `Apagar ${files.length} arquivos?`,
+          description: `${pdfs.length ? 'O PDF some também para os jogadores que já o receberam. ' : ''}${clips.length ? 'O vídeo sai também da Biblioteca e do armazenamento. ' : ''}Não dá para desfazer. Se outro quadro usa o mesmo arquivo, ele continua lá.`,
+          confirmLabel:
+            files.length > 1 ? 'Apagar' : pdfs.length ? 'Apagar o PDF' : 'Apagar o vídeo',
         }))
       )
         return;
       const paths = new Set(pdfs.map((item) => item.path));
+      const gone = new Set(clips.map((item) => item.videoId));
       drop();
       // Fora do desfazer: o arquivo não volta mais.
       const without = (list: BoardItem[]) =>
-        list.filter((item) => !(item.type === 'pdf' && paths.has(item.path)));
+        list.filter(
+          (item) =>
+            !(item.type === 'pdf' && paths.has(item.path)) &&
+            !(item.type === 'video' && gone.has(item.videoId)),
+        );
       past.current = past.current.map(without);
       future.current = future.current.map(without);
       // O banco só solta o arquivo depois que o quadro salvo não o usa mais.
-      persist(kept(itemsRef.current));
+      persist(kept(itemsRef.current), seenRef.current);
       await saving.current;
       if (blocked.current) return;
       try {
         for (const path of paths)
           await deleteCampaignFile(getSupabaseBrowserClient(), campaignId, path);
-        toast({ tone: 'success', title: pdfs.length === 1 ? 'PDF apagado.' : 'PDFs apagados.' });
+        if (gone.size) {
+          const used = await listBoardVideoIds(getSupabaseBrowserClient(), campaignId);
+          for (const id of gone)
+            if (!used.has(id)) await videoRequest(`/api/videos/${id}`, 'DELETE');
+        }
+        toast({
+          tone: 'success',
+          title:
+            files.length > 1
+              ? 'Arquivos apagados.'
+              : pdfs.length
+                ? 'PDF apagado.'
+                : 'Vídeo apagado.',
+        });
       } catch (cause) {
         toast({
           tone: 'danger',
-          title: 'O PDF saiu do quadro, mas não foi possível apagar o arquivo',
-          description: failureMessage(cause, 'Confira em Sessão, nas Revelações.'),
+          title: 'O bloco saiu do quadro, mas não foi possível apagar o arquivo',
+          description:
+            cause instanceof VideoRequestError
+              ? cause.message
+              : failureMessage(
+                  cause,
+                  'Confira em Sessão, nas Revelações, ou em Biblioteca → Vídeos.',
+                ),
         });
       }
     })();
@@ -512,18 +722,31 @@ export function BoardCanvas({
     copied = copied.filter(
       (item) => item.type !== 'pdf' || isCampaignFilePath(item.path, campaignId),
     );
-    if (!copied.length) return;
-    const ids = new Map(copied.map((item) => [item.id, newId()]));
-    const pasted = copied.map((item) =>
-      item.type === 'arrow'
-        ? { ...item, id: ids.get(item.id)!, from: ids.get(item.from)!, to: ids.get(item.to)! }
-        : // A cópia nasce solta, mesmo que o original esteja bloqueado.
-          { ...item, id: ids.get(item.id)!, x: item.x + 32, y: item.y + 32, locked: undefined },
-    );
-    change((list) => [...list, ...pasted]);
-    const boxes = pasted.filter((item) => item.type !== 'arrow').map((item) => item.id);
-    setSelected(boxes[0] ?? null);
-    setMulti(boxes.slice(1));
+    const place = (list: BoardItem[]) => {
+      const ids = new Map(list.map((item) => [item.id, newId()]));
+      const pasted = list
+        .filter((item) => item.type !== 'arrow' || (ids.has(item.from) && ids.has(item.to)))
+        .map((item) =>
+          item.type === 'arrow'
+            ? { ...item, id: ids.get(item.id)!, from: ids.get(item.from)!, to: ids.get(item.to)! }
+            : // A cópia nasce solta, mesmo que o original esteja bloqueado.
+              { ...item, id: ids.get(item.id)!, x: item.x + 32, y: item.y + 32, locked: undefined },
+        );
+      if (!pasted.length) return;
+      change((current) => [...current, ...pasted]);
+      const boxes = pasted.filter((item) => item.type !== 'arrow').map((item) => item.id);
+      setSelected(boxes[0] ?? null);
+      setMulti(boxes.slice(1));
+    };
+    // Vídeo também é da campanha: o que já não existe aqui não é colado.
+    const clips = copied.flatMap((item) => (item.type === 'video' ? [item.videoId] : []));
+    if (!clips.length) return place(copied);
+    listVideosById(getSupabaseBrowserClient(), campaignId, clips)
+      .then((found) => {
+        const known = new Set(found.map((video) => video.id));
+        place(copied.filter((item) => item.type !== 'video' || known.has(item.videoId)));
+      })
+      .catch(() => place(copied.filter((item) => item.type !== 'video')));
   }, [change, campaignId]);
 
   useEffect(() => {
@@ -709,36 +932,64 @@ export function BoardCanvas({
 
   // Roda do mouse: só aproxima/afasta o quadro. O listener é nativo e não passivo porque o
   // `onWheel` do React é passivo e não consegue impedir que a página role junto.
+  const zoomFrame = useRef(0);
+  const stopZoom = () => cancelAnimationFrame(zoomFrame.current);
   useEffect(() => {
     const element = surface.current;
     if (!element) return;
-    const onWheel = (event: WheelEvent) => {
-      if (event.deltaY === 0) return;
-      event.preventDefault();
-      const rect = element.getBoundingClientRect();
-      const px = event.clientX - rect.left;
-      const py = event.clientY - rect.top;
-      // Trackpad (pinça) manda passos pequenos; mouse, passos de ~100.
-      const factor =
-        Math.abs(event.deltaY) < 50
-          ? Math.exp(-event.deltaY * 0.01)
-          : event.deltaY < 0
-            ? 1.1
-            : 1 / 1.1;
+    let target = 1;
+    let easing = false;
+    const zoomAt = (px: number, py: number, next: (zoom: number) => number) =>
       setView((current) => {
-        const zoom = clampZoom(current.zoom * factor);
+        const zoom = clampZoom(next(current.zoom));
         return {
           zoom,
           x: px - ((px - current.x) / current.zoom) * zoom,
           y: py - ((py - current.y) / current.zoom) * zoom,
         };
       });
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY === 0) return;
+      event.preventDefault();
+      const rect = element.getBoundingClientRect();
+      const px = event.clientX - rect.left;
+      const py = event.clientY - rect.top;
+      cancelAnimationFrame(zoomFrame.current);
+      // Trackpad (pinça) manda passos pequenos e já é contínuo; mouse, passos de ~100.
+      if (event.deltaMode === 0 && Math.abs(event.deltaY) < 50) {
+        easing = false;
+        zoomAt(px, py, (zoom) => zoom * Math.exp(-event.deltaY * 0.015));
+        return;
+      }
+      const factor = event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        zoomAt(px, py, (zoom) => zoom * factor);
+        return;
+      }
+      // Passo grande, sem tranco: cada volta soma ao alvo e o quadro desliza até ele, preso ao
+      // ponto sob o cursor.
+      target = clampZoom((easing ? target : viewRef.current.zoom) * factor);
+      easing = true;
+      let last = performance.now();
+      const step = (now: number) => {
+        const part = 1 - Math.exp(-Math.max(1, now - last) / ZOOM_EASE);
+        last = now;
+        const near = Math.abs(viewRef.current.zoom / target - 1) < 0.004;
+        zoomAt(px, py, (zoom) => (near ? target : zoom * (target / zoom) ** part));
+        if (near) easing = false;
+        else zoomFrame.current = requestAnimationFrame(step);
+      };
+      zoomFrame.current = requestAnimationFrame(step);
     };
     element.addEventListener('wheel', onWheel, { passive: false });
-    return () => element.removeEventListener('wheel', onWheel);
+    return () => {
+      cancelAnimationFrame(zoomFrame.current);
+      element.removeEventListener('wheel', onWheel);
+    };
   }, []);
 
   const zoomBy = (factor: number) => {
+    stopZoom();
     const rect = surface.current?.getBoundingClientRect();
     const px = (rect?.width ?? 800) / 2;
     const py = (rect?.height ?? 600) / 2;
@@ -752,21 +1003,29 @@ export function BoardCanvas({
 
   /** Centraliza o cartão na tela e o faz brilhar. `false` se ele não está neste quadro. */
   const [flash, setFlash] = useState<string | null>(null);
-  const focusOn = useCallback((id: string) => {
+  const focusOn = useCallback((id: string, back?: View | null) => {
     const item = itemsRef.current.find((entry) => entry.id === id);
     const rect = surface.current?.getBoundingClientRect();
     if (!item || item.type === 'arrow' || !rect) return false;
+    stopZoom();
     const zoom = clampZoom(Math.min(1, (rect.width - 80) / item.w, (rect.height - 80) / item.h));
-    setView({
-      zoom,
-      x: rect.width / 2 - (item.x + item.w / 2) * zoom,
-      y: rect.height / 2 - (item.y + item.h / 2) * zoom,
-    });
+    setView(
+      back ?? {
+        zoom,
+        x: rect.width / 2 - (item.x + item.w / 2) * zoom,
+        y: rect.height / 2 - (item.y + item.h / 2) * zoom,
+      },
+    );
     surface.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setFlash(id);
     window.setTimeout(() => setFlash((current) => (current === id ? null : current)), 3000);
     return true;
   }, []);
+  // Ramificações: os botões e o "Voltar" chegam aos cartões deste quadro sem trocar de página.
+  useEffect(
+    () => registerBoard({ boardId, view: () => viewRef.current, show: focusOn }),
+    [boardId, focusOn],
+  );
   useEffect(() => {
     if (!focusItem) return;
     const timer = window.setTimeout(() => focusOn(focusItem), 100);
@@ -774,6 +1033,7 @@ export function BoardCanvas({
   }, [focusItem, focusOn]);
 
   const fit = () => {
+    stopZoom();
     const boxes = items.filter((item): item is BoxItem => item.type !== 'arrow');
     const rect = surface.current?.getBoundingClientRect();
     if (!boxes.length || !rect) return setView({ x: 40, y: 40, zoom: 1 });
@@ -1006,6 +1266,145 @@ export function BoardCanvas({
     });
   };
 
+  // ---- Vídeos (cutscenes) ----
+  const videoKey = [
+    ...new Set(items.flatMap((item) => (item.type === 'video' ? [item.videoId] : []))),
+  ]
+    .sort()
+    .join();
+  useEffect(() => {
+    if (!videoKey) return;
+    let active = true;
+    const ids = videoKey.split(',');
+    listVideosById(getSupabaseBrowserClient(), campaignId, ids)
+      .then((found) => {
+        if (!active) return;
+        const byId = new Map(found.map((video) => [video.id, video]));
+        setVideos(Object.fromEntries(ids.map((id) => [id, byId.get(id) ?? null])));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [videoKey, campaignId]);
+
+  // Sair no meio do envio perde o que já subiu: o navegador pergunta antes, e o envio para.
+  const sendingNow = sendingVideo !== null;
+  useEffect(() => {
+    if (!sendingNow) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [sendingNow]);
+  const cancelVideo = useRef<(() => void) | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      cancelVideo.current?.();
+    };
+  }, []);
+
+  const addVideo = async (file: File) => {
+    if (readOnly || sendingVideo) return;
+    setError(null);
+    setVideoBlocked(false);
+    setSendingVideo({ name: file.name, progress: 0, cancel: null });
+    try {
+      const usage = await getVideoUsage(getSupabaseBrowserClient(), campaignId).catch(() => null);
+      const problem = videoFileProblem(file, usage?.total ?? null);
+      if (problem) return setError(problem);
+      const sent = await uploadCampaignVideo({ campaignId, sessionId, file }, (state) => {
+        cancelVideo.current = state.cancel;
+        setSendingVideo(state);
+        // Saiu do quadro enquanto o envio ainda se preparava: não sobra vídeo sem card.
+        if (!mounted.current) state.cancel?.();
+      });
+      if (sent && !mounted.current)
+        return toast({
+          tone: 'info',
+          title: 'O vídeo foi enviado, mas ficou fora do quadro',
+          description: 'Você saiu antes do fim. Ele está em Biblioteca → Vídeos.',
+        });
+      if (!sent)
+        return toast({
+          tone: 'info',
+          title: 'Envio cancelado',
+          description: 'Nada ficou guardado.',
+        });
+      const rect = surface.current?.getBoundingClientRect();
+      // A posição de agora: o mestre pode ter andado pelo quadro durante o envio.
+      const now = viewRef.current;
+      const center = {
+        x: ((rect?.width ?? 800) / 2 - now.x) / now.zoom,
+        y: ((rect?.height ?? 600) / 2 - now.y) / now.zoom,
+      };
+      const id = newId();
+      change((list) => [
+        ...list,
+        {
+          id,
+          type: 'video',
+          videoId: sent.id,
+          name: sent.name,
+          x: center.x - 160,
+          y: center.y - 115,
+          w: 320,
+          h: 230,
+        },
+      ]);
+      setSelected(id);
+      setMulti([]);
+      toast({
+        tone: 'success',
+        title: 'Vídeo no quadro',
+        description: 'Só você vê até tocar para todos, pelo botão do card ou pelo botão direito.',
+      });
+    } catch (cause) {
+      setVideoBlocked(cause instanceof StorageBlockedError);
+      setError(
+        cause instanceof VideoRequestError
+          ? cause.message
+          : failureMessage(cause, 'O envio não terminou. Tente de novo.'),
+      );
+    } finally {
+      cancelVideo.current = null;
+      setSendingVideo(null);
+    }
+  };
+
+  const runVideo = async (
+    item: VideoItem,
+    action: 'tocar' | 'pausar' | 'retomar' | 'encerrar' | 'previa',
+  ) => {
+    // A aba da prévia abre já no clique: depois da espera, o navegador a bloquearia.
+    const tab = action === 'previa' ? window.open('', '_blank') : null;
+    try {
+      const client = getSupabaseBrowserClient();
+      if (action === 'tocar') await playCutscene(client, item.videoId);
+      else if (action === 'previa') {
+        const { url } = await videoRequest<{ url: string }>(`/api/videos/${item.videoId}`, 'GET');
+        if (!tab)
+          throw new VideoRequestError(
+            'O navegador bloqueou a nova aba. Libere pop-ups para o Codexveil.',
+          );
+        tab.opener = null;
+        tab.location.href = url;
+      } else await controlCampaignVideo(client, item.videoId, action);
+    } catch (cause) {
+      tab?.close();
+      toast({
+        tone: 'danger',
+        title: 'O vídeo não obedeceu',
+        description:
+          cause instanceof VideoRequestError
+            ? cause.message
+            : failureMessage(cause, 'Tente novamente.'),
+      });
+    }
+  };
+
   // Colar imagem (Ctrl+V) em qualquer lugar da página, fora de campos de texto.
   const pasteHandler = useRef<(event: ClipboardEvent) => void>(() => undefined);
   useEffect(() => {
@@ -1043,9 +1442,38 @@ export function BoardCanvas({
       item.type === 'character' ||
       item.type === 'music' ||
       item.type === 'pdf' ||
+      item.type === 'video' ||
       item.type === 'image',
   );
   const arrows = items.filter((item) => item.type === 'arrow');
+
+  // Música para a mesa: o servidor acha a faixa e grava o que toca; cada um toca na própria conta.
+  const [playing, setPlaying] = useState<string | null>(null);
+  const playMusic = async (item: MusicItem) => {
+    setPlaying(item.id);
+    try {
+      const track = await playForTable({
+        campaignId,
+        sessionId,
+        link: item.link,
+        name: item.name,
+      });
+      toast({
+        tone: 'success',
+        title: `Tocando: ${track.title}${track.artist ? ` · ${track.artist}` : ''}`,
+        description:
+          'Começa junto para quem está na Call com o Spotify conectado. Pausar e parar ficam no cartão de música da Call.',
+      });
+    } catch (cause) {
+      toast({
+        tone: 'warning',
+        title: 'A música não tocou',
+        description: failureMessage(cause, 'Use “Copiar” para o bot do Discord.'),
+      });
+    } finally {
+      setPlaying(null);
+    }
+  };
 
   const copyMusic = async (item: MusicItem) => {
     const command = musicCommand(item);
@@ -1186,6 +1614,37 @@ export function BoardCanvas({
     }
   };
 
+  /** Imagem → mapa com grade do tamanho dela, já na tela dos jogadores. */
+  const putOnGrid = async (item: ImageItem) => {
+    setReleasing(item.id);
+    try {
+      const url = imageUrls[item.path];
+      const size = (url && (await naturalSize(url))) || item;
+      const { title } = boardReleaseFields(item, itemsRef.current);
+      await createMapFromImage(getSupabaseBrowserClient(), {
+        campaignId,
+        sessionId,
+        name: (title === 'Imagem' ? `Mapa: ${boardTitle}` : title).slice(0, 80),
+        path: item.path,
+        ...gridForImage(size.w, size.h),
+        activate: true,
+      });
+      toast({
+        tone: 'success',
+        title: 'No grid, e já na tela dos jogadores.',
+        description: 'O mapa novo está na aba Mapa: ajuste os quadrados e ponha os tokens lá.',
+      });
+    } catch (cause) {
+      toast({
+        tone: 'danger',
+        title: 'O mapa não foi criado',
+        description: failureMessage(cause, 'Tente novamente.'),
+      });
+    } finally {
+      setReleasing(null);
+    }
+  };
+
   const menuFor = (event: ReactMouseEvent, item: BoxItem) => {
     if (readOnly) return;
     // Dentro de uma seleção, bloquear vale para todos os selecionados.
@@ -1216,12 +1675,55 @@ export function BoardCanvas({
                   },
             ]
           : []),
+        ...(item.type === 'image'
+          ? [
+              {
+                label: 'Colocar no grid e mostrar aos jogadores',
+                icon: <Grid3x3 className="h-4 w-4" aria-hidden="true" />,
+                onSelect: () => void putOnGrid(item),
+              },
+            ]
+          : []),
         ...(item.type === 'music' && musicCommand(item)
           ? [
+              {
+                label: 'Tocar para todos na Call',
+                icon: <Play className="h-4 w-4" aria-hidden="true" />,
+                onSelect: () => void playMusic(item),
+              },
               {
                 label: 'Copiar para o Discord',
                 icon: <Copy className="h-4 w-4" aria-hidden="true" />,
                 onSelect: () => void copyMusic(item),
+              },
+            ]
+          : []),
+        ...(item.type === 'video' && videos[item.videoId]?.ready
+          ? [
+              {
+                label: 'Tocar para todos',
+                icon: <Play className="h-4 w-4" aria-hidden="true" />,
+                onSelect: () => void runVideo(item, 'tocar'),
+              },
+              {
+                label: 'Pausar para todos',
+                icon: <Pause className="h-4 w-4" aria-hidden="true" />,
+                onSelect: () => void runVideo(item, 'pausar'),
+              },
+              {
+                label: 'Continuar para todos',
+                icon: <Play className="h-4 w-4" aria-hidden="true" />,
+                onSelect: () => void runVideo(item, 'retomar'),
+              },
+              {
+                label: 'Fechar para todos',
+                icon: <X className="h-4 w-4" aria-hidden="true" />,
+                onSelect: () => void runVideo(item, 'encerrar'),
+              },
+              {
+                label: 'Prévia (só você)',
+                icon: <Eye className="h-4 w-4" aria-hidden="true" />,
+                onSelect: () => void runVideo(item, 'previa'),
               },
             ]
           : []),
@@ -1277,8 +1779,8 @@ export function BoardCanvas({
             ),
         },
       ],
-      item.type === 'frame' || item.type === 'music'
-        ? `${item.type === 'frame' ? 'Moldura' : 'Música'} (só você vê)`
+      item.type === 'frame' || item.type === 'music' || item.type === 'video'
+        ? `${item.type === 'frame' ? 'Moldura' : item.type === 'music' ? 'Música' : 'Vídeo'} (só você vê)`
         : shown
           ? 'Liberado para os jogadores'
           : 'Só você vê este bloco',
@@ -1306,7 +1808,8 @@ export function BoardCanvas({
           if (item.type === 'character') {
             if (person) window.open(person.href, '_blank', 'noopener');
           } else if (item.type === 'pdf') void openPdf(item);
-          else if (!readOnly && item.type !== 'image') startEditing(item.id);
+          else if (!readOnly && item.type !== 'image' && item.type !== 'video')
+            startEditing(item.id);
         }}
       >
         {item.type === 'frame' ? (
@@ -1350,9 +1853,17 @@ export function BoardCanvas({
             onChange={(values) => patch(item.id, values, false)}
             onDone={() => setEditing(null)}
             onCopy={() => void copyMusic(item)}
+            onPlay={playing === item.id ? null : () => void playMusic(item)}
           />
         ) : item.type === 'pdf' ? (
           <PdfCard item={item} ring={ring} onOpen={() => void openPdf(item)} />
+        ) : item.type === 'video' ? (
+          <VideoCard
+            name={item.name}
+            video={videos[item.videoId]}
+            ring={ring}
+            onPlay={readOnly ? null : () => void runVideo(item, 'tocar')}
+          />
         ) : item.type === 'character' ? (
           <div
             className={`flex h-full w-full items-center gap-3 overflow-hidden rounded-lg border border-line-strong bg-raised p-2 shadow-lg ${ring}`}
@@ -1480,7 +1991,7 @@ export function BoardCanvas({
             campaignId={campaignId}
             sessionId={sessionId}
             buttons={item.buttons.filter((button) => button.label.trim() && button.target)}
-            onCard={(board, id) => board === boardId && focusOn(id)}
+            from={{ kind: 'cartao', boardId, itemId: item.id }}
             className={`absolute top-full left-0 z-20 w-max max-w-md ${item.type === 'speech' ? 'mt-7' : 'mt-2'}`}
           />
         ) : null}
@@ -1564,7 +2075,7 @@ export function BoardCanvas({
             type="button"
             className={toolButton}
             onClick={() => add('music')}
-            title="Guarda uma música e copia o comando para o bot do Discord. Não toca aqui."
+            title="Guarda uma música para tocar no Spotify de quem está na Call, ou copiar para o bot do Discord"
           >
             <Music className="h-4 w-4" aria-hidden="true" /> Música
           </button>
@@ -1609,6 +2120,28 @@ export function BoardCanvas({
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (file) void addPdf(file);
+              event.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            className={toolButton}
+            disabled={sendingVideo !== null}
+            title={`Um vídeo MP4 ou WebM de até ${formatBytes(VIDEO_MAX_BYTES)}. Só você vê até tocar para todos.`}
+            onClick={() => videoInput.current?.click()}
+          >
+            <Clapperboard className="h-4 w-4" aria-hidden="true" />
+            {sendingVideo ? 'Enviando…' : 'Vídeo'}
+          </button>
+          <input
+            ref={videoInput}
+            type="file"
+            accept={VIDEO_TYPES.join(',')}
+            aria-label="Escolher um vídeo"
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void addVideo(file);
               event.target.value = '';
             }}
           />
@@ -1762,6 +2295,30 @@ export function BoardCanvas({
           {error}
         </p>
       ) : null}
+      {videoBlocked ? <StorageHelp /> : null}
+      {sendingVideo ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-raised px-3 py-2 text-sm">
+          <span className="min-w-0 truncate">Enviando “{sendingVideo.name}”</span>
+          <progress
+            aria-label="Envio do vídeo"
+            max={1}
+            value={sendingVideo.progress}
+            className="h-2 min-w-32 flex-1"
+          />
+          <span className="tabular w-10 text-right">
+            {Math.round(sendingVideo.progress * 100)}%
+          </span>
+          {sendingVideo.cancel ? (
+            <button
+              type="button"
+              className="font-semibold text-fg-accent hover:underline"
+              onClick={sendingVideo.cancel}
+            >
+              Cancelar
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div
         ref={surface}
@@ -1840,6 +2397,9 @@ export function BoardCanvas({
           {others.map(renderBox)}
         </div>
 
+        {readOnly ? null : (
+          <BranchBack sessionId={sessionId} className="absolute top-3 left-3 z-20" />
+        )}
         <div
           className="absolute right-3 bottom-3 flex items-center gap-1 rounded-md border border-line bg-raised p-1 shadow"
           onPointerDown={(event) => event.stopPropagation()}
@@ -1877,7 +2437,7 @@ export function BoardCanvas({
           <p className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-fg-muted">
             {readOnly
               ? 'O quadro está vazio.'
-              : 'Quadro vazio. Use Nota, Texto, Fala, Personagem, Moldura, Imagem ou PDF acima (ou cole uma imagem); arraste o fundo para mover a visão.'}
+              : 'Quadro vazio. Use Nota, Texto, Fala, Personagem, Moldura, Imagem, PDF ou Vídeo acima (ou cole uma imagem); arraste o fundo para mover a visão.'}
           </p>
         ) : null}
       </div>

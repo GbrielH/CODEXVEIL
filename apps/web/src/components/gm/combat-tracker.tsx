@@ -27,6 +27,7 @@ import {
   type TurnEconomy,
   type TurnMode,
   type TurnOrderMode,
+  sessionLabel,
 } from '@codexveil/domain';
 import { conditionLabel, conditionsLeftAfter, findSystem } from '@codexveil/rpg-systems';
 import type { CpCombatState, CyberpunkStatBlock } from '@codexveil/rpg-systems/cyberpunk-red';
@@ -251,7 +252,7 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
       const encounterId = await createEncounter(client, {
         sessionId: session.id,
         campaignId,
-        name: `${turnModeLabels[newMode]} — sessão ${session.number}`,
+        name: `${turnModeLabels[newMode]} — ${sessionLabel(session).toLowerCase()}`,
         mode: newMode,
         orderMode: turnSettings.defaultOrder,
       });

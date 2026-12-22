@@ -69,6 +69,20 @@ export async function getBoard(client: CodexveilClient, boardId: string): Promis
   };
 }
 
+/** Só o número da versão: diz se vale a pena buscar o quadro inteiro. `null` = apagado. */
+export async function getBoardVersion(
+  client: CodexveilClient,
+  boardId: string,
+): Promise<number | null> {
+  const { data, error } = await client
+    .from('campaign_boards')
+    .select('version')
+    .eq('id', boardId)
+    .maybeSingle();
+  if (error) throw toAppError(error);
+  return data?.version ?? null;
+}
+
 export async function createBoard(client: CodexveilClient, campaignId: string, sessionId: string, title: string): Promise<string> {
   const { data, error } = await client
     .from('campaign_boards')
@@ -97,7 +111,7 @@ export async function saveBoardItems(
     .select('version')
     .maybeSingle();
   if (error) throw toAppError(error);
-  if (!data) throw new AppError('conflict', 'O quadro foi alterado em outra aba. Recarregue para ver a versão mais nova.');
+  if (!data) throw new AppError('conflict', 'O quadro mudou enquanto você salvava. Leia a versão atual e tente de novo.');
   return data.version;
 }
 

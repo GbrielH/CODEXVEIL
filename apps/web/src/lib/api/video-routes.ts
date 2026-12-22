@@ -24,8 +24,8 @@ import { ApiError, invalid, notFound, parseWith } from './http';
 import type { ApiCall, ApiReply, ApiRoute } from './routes';
 
 /**
- * Vídeos (cutscenes) pela API: subir com endereço assinado, associar a sessão, listar e apagar. Dar
- * play continua sendo gesto do mestre na tela.
+ * Vídeos (cutscenes) pela API: subir com endereço assinado, associar a sessão, listar e apagar. O
+ * card no Quadro e o play para a mesa ficam em `routes.ts` (`quadros/:id/videos`).
  */
 export const videoRoutes: ApiRoute[] = [];
 const route = (definition: ApiRoute) => videoRoutes.push(definition);
@@ -53,7 +53,7 @@ const view = (video: CampaignVideo) => ({
 });
 
 /** Falhas do armazenamento viram erros da API, sem repetir endereço assinado nem chave. */
-async function guarded<T>(work: () => Promise<T>): Promise<T> {
+export async function guarded<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {

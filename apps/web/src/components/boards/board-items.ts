@@ -93,8 +93,8 @@ export interface ImageItem extends BoxBase {
   path: string;
 }
 /**
- * Música da cena: só guarda o nome ou o link e copia o comando do bot do Discord. Nada toca no
- * Codexveil, e o item nunca é liberado aos jogadores.
+ * Música da cena: nome ou link. Toca no Spotify de quem está na Call, ou copia o comando do bot do
+ * Discord. O item nunca é liberado aos jogadores.
  */
 export interface MusicItem extends BoxBase {
   type: 'music';
@@ -111,6 +111,16 @@ export interface PdfItem extends BoxBase {
   /** Tamanho em bytes, só para mostrar. */
   size: number;
 }
+/**
+ * Vídeo da campanha (cutscene): o arquivo mora no armazenamento e o card só aponta para ele. Nunca
+ * é liberado como Revelação; o jogador só o vê quando o mestre toca para a mesa.
+ */
+export interface VideoItem extends BoxBase {
+  type: 'video';
+  /** Registro em `campaign_videos`. */
+  videoId: string;
+  name: string;
+}
 export interface ArrowItem {
   id: string;
   type: 'arrow';
@@ -118,7 +128,15 @@ export interface ArrowItem {
   to: string;
 }
 export type BoxItem =
-  NoteItem | TextItem | SpeechItem | CharacterItem | FrameItem | ImageItem | MusicItem | PdfItem;
+  | NoteItem
+  | TextItem
+  | SpeechItem
+  | CharacterItem
+  | FrameItem
+  | ImageItem
+  | MusicItem
+  | PdfItem
+  | VideoItem;
 export type BoardItem = BoxItem | ArrowItem;
 
 export const MIN_SIZE = 60;
@@ -224,6 +242,17 @@ export function parseBoardItems(raw: unknown): BoardItem[] {
         name: campaignFileName(str(value.name, 200)),
         size: byteCount(value.size),
       });
+    else if (
+      value.type === 'video' &&
+      typeof value.videoId === 'string' &&
+      UUID.test(value.videoId)
+    )
+      items.push({
+        ...box,
+        type: 'video',
+        videoId: value.videoId,
+        name: oneLine(value.name, 120) || 'Vídeo',
+      });
     else if (value.type === 'music') {
       const music = { name: oneLine(value.name, 200), link: oneLine(value.link, 500) };
       // Vazia só na tela, recém-criada; pela API, `boardItemsFrom` pede nome ou link.
@@ -259,6 +288,7 @@ export function boardItemLabel(item: BoxItem): string {
   if (item.type === 'frame') return `Moldura: ${item.title || 'sem título'}`;
   if (item.type === 'image') return 'Imagem';
   if (item.type === 'pdf') return `PDF: ${item.name}`;
+  if (item.type === 'video') return `Vídeo: ${item.name}`;
   if (item.type === 'character') return `Personagem: ${item.name || 'sem nome'}`;
   if (item.type === 'speech')
     return `Fala de ${item.speaker || 'NPC'}: ${item.text || 'sem texto'}`;
@@ -302,6 +332,7 @@ export function boardReleaseFields(
   if (item.type === 'character') return { title: item.name || 'Personagem', body: '' };
   if (item.type === 'music') return { title: item.name || 'Música', body: '' };
   if (item.type === 'pdf') return { title: clip(item.name) || 'Documento', body: '' };
+  if (item.type === 'video') return { title: clip(item.name) || 'Vídeo', body: '' };
   const cx = item.x + item.w / 2;
   const cy = item.y + item.h / 2;
   const frame = items.find(

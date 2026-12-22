@@ -4,7 +4,7 @@ import { describeRoll, rollHeadline } from '@/lib/roll-display';
 
 import type { DiceRoll } from '@codexveil/database';
 import type DiceBox from '@3d-dice/dice-box-threejs';
-import { naturalD20 } from '@codexveil/domain';
+import { naturalCheck } from '@codexveil/domain';
 import type { DiceAura } from '@codexveil/validation';
 import { ChevronDown, ChevronUp, Dices, Lock } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
@@ -15,16 +15,17 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
 import Link from 'next/link';
 import { routes } from '@/lib/routes';
+import { CritBanner } from './crit-banner';
 import { DICE_COLORS, DieIcon, useCampaignColors } from './campaign-colors';
 import { TABLE_SETTLED_EVENT, throwDice } from './dice-scene';
 import { canPlayEphemeral } from '@/components/effects/ephemeral';
-import { revealRoll, rollingRoll } from './roll-reveal';
+import { isTaken, revealRoll, rollingRoll } from './roll-reveal';
 import { applyDiceLook, loadCharacterLook, useMyDiceLook } from './dice-look';
 import type { ShownRoll } from './dice-roller';
 
 /**
- * Espera a mesa grande avisar que os dados desta rolagem pararam (até 8 s: a mesa desiste de
- * esperar os dados em 6 s, então além disso ela perdeu esta rolagem e não adianta segurar a fila).
+ * Espera a mesa grande avisar que os dados desta rolagem pararam (até 16 s: a mesa desiste de
+ * esperar os dados em 12 s, então além disso ela perdeu esta rolagem e não adianta segurar a fila).
  */
 function tableSettled(key: string): Promise<void> {
   return new Promise((resolve) => {
@@ -37,7 +38,7 @@ function tableSettled(key: string): Promise<void> {
     const timer = window.setTimeout(() => {
       document.removeEventListener(TABLE_SETTLED_EVENT, done);
       resolve();
-    }, 8_000);
+    }, 16_000);
     document.addEventListener(TABLE_SETTLED_EVENT, done);
   });
 }
@@ -111,12 +112,16 @@ export function textColorFor(hex: string): string {
  */
 export function DiceTray({
   campaignId,
+  systemId = null,
   pending,
 }: {
   campaignId: string | null;
+  /** Sistema da ficha ou da campanha: diz qual dado dá crítico. */
+  systemId?: string | null;
   pending: TrayRoll | null;
 }) {
   const palette = useCampaignColors();
+  const system = systemId ?? palette?.systemId ?? null;
   const myLook = useMyDiceLook();
   const containerId = `dados-3d-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const boxRef = useRef<DiceBox | null>(null);
@@ -137,8 +142,11 @@ export function DiceTray({
   // Marca a página: o mural e o cartão de resultado esperam os dados desta caixinha pararem.
   useEffect(() => {
     document.documentElement.dataset.diceTray = 'on';
+    const keys = seen.current;
     return () => {
       delete document.documentElement.dataset.diceTray;
+      // Saiu da tela no meio da animação: nada mais vai soltar estas rolagens.
+      for (const key of keys) revealRoll(key);
     };
   }, []);
   const [rolling, setRolling] = useState<TrayRoll | null>(null);
@@ -155,7 +163,11 @@ export function DiceTray({
   // Cria a cena 3D só quando a caixinha está aberta (a biblioteca é carregada sob demanda).
   useEffect(() => {
     if (!mounted || !open || boxRef.current) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.dataset.motion === 'reduce'
+    )
+      return;
     let cancelled = false;
     void import('@3d-dice/dice-box-threejs')
       .then(async ({ default: Box }) => {
@@ -216,12 +228,12 @@ export function DiceTray({
         try {
           await applyDiceLook(box, 'cv', color, textColorFor(color), look);
           // Aura (contas de criador). Com a mesa grande aberta, o efeito do crítico sai de lá.
-          const natural = naturalD20(next.roll);
+          const natural = naturalCheck(next.roll, system, next.critRange);
           const tableShows = !next.secret && document.documentElement.dataset.diceTable === 'on';
           await throwDice(box, text, undefined, {
             aura: look?.aura ?? null,
-            critical: !tableShows && natural !== null && natural >= (next.critRange ?? 20),
-            fumble: !tableShows && natural === 1,
+            critical: !tableShows && natural?.kind === 'critical',
+            fumble: !tableShows && natural?.kind === 'fumble',
             owner: next.userId,
           });
         } catch (error) {
@@ -237,7 +249,7 @@ export function DiceTray({
       revealRoll(next.key);
     }
     running.current = false;
-  }, [palette, myColor, myLook]);
+  }, [palette, myColor, myLook, system]);
 
   const enqueue = useCallback(
     (roll: TrayRoll) => {
@@ -245,7 +257,9 @@ export function DiceTray({
       seen.current.add(roll.key);
       rollingRoll(roll.key);
       // Fila curta: se chegarem muitas rolagens juntas, as mais antigas só aparecem no texto.
-      queue.current = [...queue.current, roll].slice(-6);
+      const waiting = [...queue.current, roll];
+      for (const dropped of waiting.slice(0, -6)) revealRoll(dropped.key);
+      queue.current = waiting.slice(-6);
       void play();
     },
     [play],
@@ -255,7 +269,7 @@ export function DiceTray({
     if (pending) enqueue(pending);
   }, [pending, enqueue]);
 
-  // Rolagens dos outros participantes, em tempo real (as próprias já chegam por `pending`).
+  // Rolagens da mesa, em tempo real.
   useRealtimeRefresh(
     `bandeja-dados:${campaignId ?? 'nenhuma'}`,
     [{ table: 'dice_rolls', filter: `campaign_id=eq.${campaignId ?? ''}` }],
@@ -274,12 +288,16 @@ export function DiceTray({
           // Várias rolagens quase juntas: os avisos chegam colados e cada busca pode já trazer
           // mais de uma nova, então pega todas as que ainda não passaram (da mais antiga à mais nova).
           const fresh = (data ?? [])
-            .filter((row) => row.user_id !== userId && !seen.current.has(row.id))
-            // Rolagem de antes de abrir a página: não rola de novo.
-            .filter((row) => toLocalTime(row.created_at) >= mountedAt - 2000)
+            .filter((row) => !seen.current.has(row.id) && !isTaken(row.id))
+            .filter((row) => {
+              // Rolagem de antes de abrir a página: não rola de novo.
+              if (toLocalTime(row.created_at) >= mountedAt - 2000) return true;
+              revealRoll(row.id);
+              return false;
+            })
             .reverse();
-          for (const row of fresh)
-            enqueue({
+          for (const row of fresh) {
+            const entry: TrayRoll = {
               key: row.id,
               userId: row.user_id,
               characterId: row.character_id,
@@ -293,7 +311,15 @@ export function DiceTray({
                 mode: row.mode as DiceRoll['mode'],
                 modifier: row.modifier,
               },
-            });
+            };
+            if (row.user_id !== userId) enqueue(entry);
+            // A própria costuma chegar por `pending`, com a margem de crítico. Se não chegou (ação
+            // do turno, outro aparelho da pessoa), entra por aqui.
+            else
+              window.setTimeout(() => {
+                if (!isTaken(entry.key)) enqueue(entry);
+              }, 700);
+          }
         });
     },
     Boolean(campaignId),
@@ -315,14 +341,10 @@ export function DiceTray({
   // Sem dado caindo nem resultado novo, fica só a barra: aberta e vazia, ela tampava os botões da
   // página. Abre sozinha quando alguém rola e volta a encolher depois do resultado.
   const showing = open && (rolling !== null || bubbleKey !== null);
-  const naturalRoll = last ? naturalD20(last.roll) : null;
-  // Crítico pela margem da arma (19–20 do Campeão…); falha só no 1 natural.
-  const natural =
-    naturalRoll !== null && naturalRoll >= (last?.critRange ?? 20)
-      ? 20
-      : naturalRoll === 1
-        ? 1
-        : null;
+  // Pelo dado de acerto do sistema, com a margem da arma no d20 (19–20 do Campeão…).
+  const natural = last ? naturalCheck(last.roll, system, last.critRange) : null;
+  const critical = natural?.kind === 'critical';
+  const fumble = natural?.kind === 'fumble';
 
   const toggle = () => {
     setOpen((current) => {
@@ -338,32 +360,9 @@ export function DiceTray({
   if (!mounted) return null;
   return createPortal(
     <>
-      {/* Crítico (20 natural) ou falha (1 natural): explosão na tela, sem bloquear cliques. */}
-      {last && bubbleKey === last.key && (natural === 20 || natural === 1) && !last.aura ? (
-        <div
-          key={last.key}
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-[90] flex items-center justify-center overflow-hidden"
-        >
-          <div
-            className={cx(
-              'absolute inset-0',
-              natural === 20
-                ? 'animate-crit-flash bg-[radial-gradient(circle,rgb(251_191_36/0.45),transparent_60%)]'
-                : 'animate-crit-flash bg-[radial-gradient(circle,rgb(239_68_68/0.4),transparent_60%)]',
-            )}
-          />
-          <p
-            className={cx(
-              'font-display text-6xl tracking-wider uppercase sm:text-8xl',
-              natural === 20
-                ? 'animate-crit-banner text-amber-300 [text-shadow:0_0_24px_rgb(251_191_36/0.9),0_0_60px_rgb(251_191_36/0.6)]'
-                : 'animate-fumble-banner text-ember-400 [text-shadow:0_0_24px_rgb(239_68_68/0.8)]',
-            )}
-          >
-            {natural === 20 ? 'Crítico!' : 'Falha crítica'}
-          </p>
-        </div>
+      {/* Crítico ou falha crítica: explosão na tela, sem bloquear cliques. */}
+      {last && bubbleKey === last.key && natural && !last.aura ? (
+        <CritBanner key={last.key} kind={natural.kind} />
       ) : null}
       <div className="fixed right-3 bottom-20 z-50 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col items-stretch gap-2 lg:bottom-4">
         {/* Resultado da última rolagem, logo acima da caixinha. */}
@@ -372,9 +371,9 @@ export function DiceTray({
             <div
               className={cx(
                 'animate-pop rounded-lg border bg-raised/95 px-3 py-2 shadow-xl backdrop-blur',
-                natural === 20
+                critical
                   ? 'border-verdigris-400/60'
-                  : natural === 1
+                  : fumble
                     ? 'border-ember-400/60'
                     : 'border-line-strong',
               )}
@@ -388,12 +387,10 @@ export function DiceTray({
               </p>
               <p className="truncate text-xs text-fg-muted">
                 {describeRoll(last.roll)}
-                {natural === 20
-                  ? naturalRoll === 20
-                    ? ' · 20 natural!'
-                    : ` · ${naturalRoll} natural: crítico!`
-                  : natural === 1
-                    ? ' · 1 natural'
+                {critical
+                  ? ` · ${natural.face} natural: crítico!`
+                  : fumble
+                    ? ` · ${natural.face} natural: falha crítica`
                     : ''}
               </p>
               {last.secret ? (

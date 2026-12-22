@@ -9,7 +9,7 @@ import {
   signedMediaUrls,
 } from '@codexveil/database';
 import { findSystem, summarizeSheet } from '@codexveil/rpg-systems';
-import { formatInviteCode } from '@codexveil/domain';
+import { formatInviteCode, sessionLabel } from '@codexveil/domain';
 import { CalendarClock, KeyRound, Mail, Play, Plus, ScrollText, Swords } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Image from 'next/image';
@@ -125,8 +125,8 @@ export default async function DashboardPage({ searchParams }: PageProps<'/painel
             {featured && nextSession?.campaignId === featured.id ? (
               <p className="inline-flex w-fit items-center gap-2 rounded-full border border-wine-400/40 bg-wine-950/70 px-3 py-1 text-xs text-wine-200 backdrop-blur">
                 <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-                Próxima sessão: {formatDateTime(nextSession.scheduledAt)} · Sessão{' '}
-                {nextSession.number}
+                Próxima sessão: {formatDateTime(nextSession.scheduledAt)} ·{' '}
+                {sessionLabel(nextSession)}
               </p>
             ) : null}
             <div className="flex flex-wrap gap-3 pt-2">
@@ -264,7 +264,7 @@ export default async function DashboardPage({ searchParams }: PageProps<'/painel
                         {formatDateTime(session.scheduledAt)}
                       </span>
                       <span className="block text-sm font-medium text-fg">
-                        Sessão {session.number}: {session.title}
+                        {sessionLabel(session)}: {session.title}
                       </span>
                       <span className="block text-xs text-fg-secondary">
                         {session.campaignName}

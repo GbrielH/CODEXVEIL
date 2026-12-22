@@ -1,3 +1,4 @@
+import { sessionLabel } from '@codexveil/domain';
 import {
   getBoard,
   getSession,
@@ -13,6 +14,7 @@ import { LayoutDashboard } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { LiveRefresh } from '../sessao/live-refresh';
 import { BoardCanvas } from '@/components/boards/board-canvas';
 import { parseBoardItems } from '@/components/boards/board-items';
 import { BoardManager } from '@/components/boards/board-manager';
@@ -144,6 +146,7 @@ export default async function BoardPage({
           campaignId={campaign.id}
           branches={branches}
           blocks={script}
+          {...(active ? { boardCards: items.filter((item) => item.type !== 'arrow').length } : {})}
           editHref={
             canManage
               ? boardPath(campaign.id, {
@@ -188,6 +191,7 @@ export default async function BoardPage({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-xl">Quadro</h2>
+        {panel === 'roteiro' ? <LiveRefresh campaignId={campaign.id} /> : null}
         <nav className="flex flex-wrap items-center gap-2" aria-label="Sessão do quadro">
           {sessions.map((entry) => (
             <Link
@@ -198,7 +202,7 @@ export default async function BoardPage({
               className="inline-flex max-w-64 items-center gap-1.5 rounded-full border border-line px-3 py-1 text-sm text-fg-secondary hover:bg-hover aria-[current=page]:border-fg-brand aria-[current=page]:text-fg"
             >
               <span className="truncate">
-                Sessão {entry.number}
+                {sessionLabel(entry)}
                 {entry.id === selected.id ? `: ${entry.title}` : ''}
               </span>
               {entry.status === 'in_progress' ? <Badge tone="success">Ao vivo</Badge> : null}

@@ -30,7 +30,7 @@ export default async function MapTabPage({ params }: PageProps<'/campanhas/[camp
   const sessions = isGm ? all : all.filter((session) => session.isPublished);
   const current = sessions.find((session) => session.status === 'in_progress') ?? null;
   // Sessão de referência do editor de mapas do mestre (a iniciada, senão a mais recente).
-  const mapSession = current ?? [...all].sort((a, b) => b.number - a.number)[0] ?? null;
+  const mapSession = current ?? all[0] ?? null;
   const ownCharacter = isGm ? null : (party.find((character) => character.ownerId === user.id) ?? null);
 
   const content = isGm ? (

@@ -640,6 +640,19 @@ export async function saveCharacterAnswers(
   if (error) throw toAppError(error);
 }
 
+/** Campanha da Biblioteca em que a ficha é NPC ou inimigo; `null` para personagem de jogador. */
+export async function getNpcCampaignId(
+  client: CodexveilClient,
+  characterId: string,
+): Promise<string | null> {
+  const { data } = await client
+    .from('characters')
+    .select('npc_campaign_id')
+    .eq('id', characterId)
+    .maybeSingle();
+  return data?.npc_campaign_id ?? null;
+}
+
 export async function deleteCharacter(client: CodexveilClient, characterId: string): Promise<void> {
   const { data, error } = await client
     .from('characters')

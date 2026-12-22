@@ -6,7 +6,7 @@ export interface UpcomingSession {
   id: string;
   campaignId: string;
   campaignName: string;
-  number: number;
+  number: number | null;
   title: string;
   scheduledAt: string;
   status: SessionStatus;

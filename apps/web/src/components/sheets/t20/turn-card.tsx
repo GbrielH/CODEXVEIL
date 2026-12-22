@@ -1,5 +1,6 @@
 'use client';
 
+import { waitRevealed } from '@/components/dice/roll-reveal';
 import {
   endTurn,
   getCampaignCustomActions,
@@ -168,6 +169,7 @@ export function T20TurnCard({
                       rollExpression: action.roll || null,
                       manualTotal: null,
                     });
+                    if (done.rollId) await waitRevealed(done.rollId);
                     toast({
                       tone: 'success',
                       title: action.name,

@@ -27,6 +27,7 @@ export async function createSessionAction(
     title: readText(formData, 'title'),
     scheduledAt: scheduledAt === undefined ? 'data-invalida' : scheduledAt,
     isPublished: formData.get('isPublished') === 'on',
+    isExtra: formData.get('isExtra') === 'on',
     mode: formData.get('mode') === 'online' ? ('online' as const) : ('presencial' as const),
     physicalDice: formData.get('physicalDice') === 'on',
   };

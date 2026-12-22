@@ -4,7 +4,7 @@ import type { BranchButton, SharedVisibility } from '@codexveil/domain';
 import { Dices, Eye, EyeOff, Lock, ScrollText } from 'lucide-react';
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { useDice } from '@/components/dice/dice-roller';
-import { BranchButtons } from '@/components/sessions/branch-buttons';
+import { BranchBack, BranchButtons } from '@/components/sessions/branch-buttons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -35,6 +35,7 @@ export function SessionScript({
   isActive,
   blocks: initial,
   editHref,
+  boardCards,
 }: {
   campaignId: string;
   /** Botões que levam a outro cartão, por bloco (só o mestre recebe). */
@@ -45,8 +46,16 @@ export function SessionScript({
   blocks: ScriptBlock[];
   /** Editor do roteiro (quando o mestre pode editar). */
   editHref: string | null;
+  /** Cartões no quadro aberto ao lado: eles não são o roteiro, e a mensagem de vazio explica. */
+  boardCards?: number;
 }) {
   const [blocks, setBlocks] = useState(initial);
+  // A página se recarregou (bloco novo, vindo do editor, da API ou de outra pessoa).
+  const [source, setSource] = useState(initial);
+  if (source !== initial) {
+    setSource(initial);
+    setBlocks(initial);
+  }
   const dice = useDice();
   const [rolls, setRolls] = useState<Record<string, { total: number; passed: boolean | null }>>({});
   const { toggle, busy, dialog } = useBlockReveal({
@@ -115,6 +124,10 @@ export function SessionScript({
     <Card>
       {dialog}
       {menuElement}
+      {/* Com quadro na página, o "Voltar" fica nele. */}
+      {boardCards === undefined ? (
+        <BranchBack sessionId={sessionId} className="fixed bottom-20 left-4 z-30" />
+      ) : null}
       <CardHeader
         icon={<ScrollText className="h-5 w-5" aria-hidden="true" />}
         title="Roteiro da sessão"
@@ -122,15 +135,17 @@ export function SessionScript({
       />
       {blocks.length === 0 ? (
         <p className="text-sm text-fg-muted">
-          Esta sessão ainda não tem roteiro.{' '}
+          {boardCards
+            ? `O quadro ao lado tem ${boardCards === 1 ? '1 cartão' : `${boardCards} cartões`}: libere direto nele, com o botão direito. Este painel é outra coisa: o texto da sessão, escrito em blocos, que ainda está em branco.`
+            : 'O texto desta sessão ainda está em branco.'}{' '}
           {editHref ? (
             <a href={editHref} className="text-fg-accent underline underline-offset-4">
-              Abra o editor do roteiro
+              Escreva o primeiro bloco
             </a>
           ) : (
             'Peça a quem gerencia a campanha para escrever o roteiro'
           )}{' '}
-          e escreva os blocos; eles aparecem aqui, ocultos, prontos para liberar.
+          e ele aparece aqui, oculto, pronto para liberar.
         </p>
       ) : (
         <ol className="flex flex-col gap-3">
@@ -223,6 +238,7 @@ export function SessionScript({
                   campaignId={campaignId}
                   sessionId={sessionId}
                   buttons={branches[block.id] ?? []}
+                  from={{ kind: 'bloco', blockId: block.id }}
                   className="mt-3"
                 />
               </li>

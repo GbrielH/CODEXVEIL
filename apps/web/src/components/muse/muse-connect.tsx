@@ -16,6 +16,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field';
+import { useToast } from '@/components/ui/toast';
 import { formatDateTime } from '@/lib/format';
 
 /** O que cada permissão deixa o Muse fazer — e o que continua fora do alcance dele. */
@@ -176,6 +177,42 @@ function AddScopes({
   );
 }
 
+/**
+ * Aviso no alto da tela: há uma chave ativa que não envia imagens. Um toque soma a permissão; a
+ * chave é a mesma, então o Muse segue conectado, sem revogar nem colar nada de novo.
+ */
+function ImagesAlert({
+  item,
+  onAdded,
+}: {
+  item: ApiKeySummary;
+  onAdded: (scopes: ApiScope[]) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const add = async () => {
+    setBusy(true);
+    setError(null);
+    const result = await addMuseKeyScopesAction(item.id, ['imagens']);
+    setBusy(false);
+    if (!result.ok) return setError(result.message);
+    onAdded(result.scopes);
+  };
+  return (
+    <Alert tone="warning" title={`A chave “${item.name}” não envia imagens`}>
+      <p>
+        O Muse conectado com ela não consegue mandar capa, retrato, token nem fundo de mapa.
+        Adicione a permissão aqui: a chave continua a mesma, sem revogar e sem reconectar, e vale na
+        próxima chamada.
+      </p>
+      {error ? <p className="mt-2 text-danger">{error}</p> : null}
+      <Button className="mt-3" size="sm" loading={busy} onClick={() => void add()}>
+        Adicionar a permissão de imagens
+      </Button>
+    </Alert>
+  );
+}
+
 export function MuseConnect({
   keys,
   audit,
@@ -186,6 +223,7 @@ export function MuseConnect({
   apiBase: string;
 }) {
   const router = useRouter();
+  const { toast } = useToast();
   const [step, setStep] = useState<number | null>(null);
   const [name, setName] = useState('Muse');
   const [scopes, setScopes] = useState<ApiScope[]>(CREATE_ALL);
@@ -212,6 +250,18 @@ export function MuseConnect({
     firstUsedAt: key.firstUsedAt ?? usedNow[key.id] ?? null,
     lastUsedAt: key.lastUsedAt ?? usedNow[key.id] ?? null,
   }));
+  const withoutImages = shownKeys.filter(
+    (key) => keyStatus(key).label === 'Ativa' && !key.scopes.includes('imagens'),
+  );
+  const changeScopes = (id: string, next: ApiScope[]) => {
+    setScopesNow((all) => ({ ...all, [id]: next }));
+    toast({
+      tone: 'success',
+      title: 'Permissão adicionada.',
+      description: 'A chave é a mesma: não precisa reconectar o Muse.',
+    });
+    router.refresh();
+  };
   const markRevoked = (id: string) =>
     setRevokedNow((current) => ({ ...current, [id]: new Date().toISOString() }));
 
@@ -322,6 +372,9 @@ export function MuseConnect({
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_24rem]">
       <div className="flex flex-col gap-6">
+        {withoutImages.map((key) => (
+          <ImagesAlert key={key.id} item={key} onAdded={(next) => changeScopes(key.id, next)} />
+        ))}
         <Card ornate>
           <CardHeader
             icon={<PlugZap className="h-5 w-5" aria-hidden="true" />}
@@ -587,10 +640,7 @@ export function MuseConnect({
                       key={key.scopes.join()}
                       keyId={key.id}
                       current={key.scopes}
-                      onAdded={(next) => {
-                        setScopesNow((all) => ({ ...all, [key.id]: next }));
-                        router.refresh();
-                      }}
+                      onAdded={(next) => changeScopes(key.id, next)}
                     />
                   ) : null}
                   {status.label === 'Ativa' ? (

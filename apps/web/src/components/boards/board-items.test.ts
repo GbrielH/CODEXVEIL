@@ -147,6 +147,16 @@ describe('quadro livre', () => {
     expect(boardReleaseFields(items[0] as BoxItem, items)).toEqual({ title: 'Dossiê', body: '' });
   });
 
+  it('vídeo aponta para um registro da campanha e fica só com o mestre', () => {
+    const videoId = '66666666-2222-4333-8444-555555555555';
+    const items = parseBoardItems([
+      { id: 'v', type: 'video', x: 0, y: 0, videoId, name: ' Abertura \n' },
+      { id: 'w', type: 'video', x: 0, y: 0, videoId: 'https://exemplo.com/a.mp4', name: 'Fora' },
+    ]);
+    expect(items).toMatchObject([{ id: 'v', videoId, name: 'Abertura' }]);
+    expect(boardItemLabel(items[0] as BoxItem)).toBe('Vídeo: Abertura');
+  });
+
   it('a seta encosta na borda do bloco', () => {
     expect(edgePoint({ id: 'a', x: 0, y: 0, w: 100, h: 50 }, { x: 500, y: 25 })).toEqual({
       x: 100,

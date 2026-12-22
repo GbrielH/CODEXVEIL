@@ -4,9 +4,10 @@ import { systemDiceDefaults } from '@codexveil/rpg-systems';
 import { getSessionState, rollDice, type DiceRoll } from '@codexveil/database';
 import {
   COMMON_DICE,
+  clipRollLabel,
   describeDiceRoll,
   diceRollModeLabels,
-  naturalD20,
+  naturalCheck,
   parseDiceExpression,
   rollDiceLocally,
   type DiceRollMode,
@@ -74,7 +75,7 @@ export function DiceProvider(props: DiceProviderProps) {
   const outer = useCampaignColors();
   if (props.campaignId && !outer) {
     return (
-      <CampaignColorsProvider campaignId={props.campaignId}>
+      <CampaignColorsProvider campaignId={props.campaignId} systemId={props.systemId}>
         <DiceProviderInner {...props} />
       </CampaignColorsProvider>
     );
@@ -84,6 +85,8 @@ export function DiceProvider(props: DiceProviderProps) {
 
 interface DiceProviderProps {
   campaignId: string | null;
+  /** Sistema da ficha; sem ele, vale o da campanha. Diz qual dado dá crítico. */
+  systemId?: string | null;
   /** Caixinha flutuante de dados; desligada nas telas que já têm a mesa grande e o mural. */
   tray?: boolean;
   characterId?: string | null;
@@ -101,6 +104,7 @@ interface DiceProviderProps {
 
 function DiceProviderInner({
   campaignId,
+  systemId = null,
   characterId = null,
   speaker = null,
   enabled = true,
@@ -174,9 +178,9 @@ function DiceProviderInner({
           const row = await rollDice(getSupabaseBrowserClient(), {
             campaignId,
             expression: request.expression,
-            label: speakerName
-              ? `${speakerName}: ${request.label ?? 'rolagem'}`
-              : (request.label ?? ''),
+            label: clipRollLabel(
+              speakerName ? `${speakerName}: ${request.label ?? 'rolagem'}` : (request.label ?? ''),
+            ),
             mode,
             visibility: request.secret || speakerSecret ? 'gm' : 'members',
             characterId,
@@ -210,10 +214,10 @@ function DiceProviderInner({
       });
       // O resultado (balão, cartão e mural) só aparece quando os dados 3D param.
       // Sem a caixinha, só a mesa grande mostra os dados, e ela não mostra as rolagens secretas.
-      if (tray || !shown.secret) await waitRevealed(key);
+      await waitRevealed(key, shown.secret);
       return shown;
     },
-    [campaignId, characterId, speakerName, speakerSecret, sessionGate, toast, needsColor, tray],
+    [campaignId, characterId, speakerName, speakerSecret, sessionGate, toast, needsColor],
   );
 
   const value = useMemo(
@@ -223,7 +227,9 @@ function DiceProviderInner({
   return (
     <DiceContext.Provider value={value}>
       {children}
-      {enabled && tray ? <DiceTray campaignId={campaignId} pending={pending} /> : null}
+      {enabled && tray ? (
+        <DiceTray campaignId={campaignId} systemId={systemId} pending={pending} />
+      ) : null}
     </DiceContext.Provider>
   );
 }
@@ -315,6 +321,7 @@ export function DicePanel({
   attributes?: { label: string; bonus: number }[];
 }) {
   const dice = useDice();
+  const colors = useCampaignColors();
   const id = useId();
   const defaults = systemDiceDefaults(systemId ?? '');
   const [expression, setExpression] = useState(defaults.expression);
@@ -359,7 +366,7 @@ export function DicePanel({
     setBusy(false);
   };
 
-  const natural = last ? naturalD20(last) : null;
+  const natural = last ? naturalCheck(last, systemId ?? colors?.systemId) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -605,9 +612,9 @@ export function DicePanel({
           aria-live="polite"
           className={cx(
             'flex items-center gap-4 rounded-lg border px-4 py-3',
-            natural === 20
+            natural?.kind === 'critical'
               ? 'border-verdigris-400/60 bg-success-bg'
-              : natural === 1
+              : natural?.kind === 'fumble'
                 ? 'border-ember-400/60 bg-danger-bg'
                 : 'border-line-strong bg-raised',
           )}
@@ -616,9 +623,9 @@ export function DicePanel({
             key={`${last.total}-${last.expression}-${describeDiceRoll(last)}`}
             className={cx(
               'tabular animate-pop font-display text-4xl',
-              natural === 20
+              natural?.kind === 'critical'
                 ? 'text-verdigris-300'
-                : natural === 1
+                : natural?.kind === 'fumble'
                   ? 'text-ember-300'
                   : 'text-fg-accent',
             )}
@@ -630,7 +637,7 @@ export function DicePanel({
             <span className="block text-fg-secondary">{describeDiceRoll(last)}</span>
             <span className="block text-xs text-fg-muted">
               {last.mode !== 'normal' ? `${diceRollModeLabels[last.mode]} · ` : ''}
-              {natural === 20 ? '20 natural · ' : natural === 1 ? '1 natural · ' : ''}
+              {natural ? `${natural.face} natural · ` : ''}
               {inCampaign
                 ? last.secret
                   ? 'Rolagem secreta'

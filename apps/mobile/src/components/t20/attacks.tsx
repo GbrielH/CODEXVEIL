@@ -189,6 +189,7 @@ export function T20Attacks({
                     expression={roll.expression}
                     label={roll.label}
                     mode={roll.mode}
+                    critRange={attack.critMargin}
                     style={{ flex: 1 }}
                   >
                     <View

@@ -1,6 +1,6 @@
 'use client';
 
-import { deleteCharacter, removeCharacterMedia } from '@codexveil/database';
+import { deleteCharacter, getNpcCampaignId, removeCharacterMedia } from '@codexveil/database';
 import { Trash2 } from 'lucide-react';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { failureMessage } from '@/lib/client-errors';
-import { routes } from '@/lib/routes';
+import { afterCharacterDelete } from '@/lib/routes';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 /** Exclusão definitiva do personagem (qualquer sistema); pede para digitar o nome. */
@@ -26,6 +26,8 @@ export function DeleteCharacterCard({
   const router = useRouter();
   const remove = async () => {
     const client = getSupabaseBrowserClient();
+    // Lido antes: depois de excluir, não há mais de onde saber.
+    const npcCampaignId = await getNpcCampaignId(client, characterId);
     try {
       await deleteCharacter(client, characterId);
     } catch (cause) {
@@ -33,7 +35,7 @@ export function DeleteCharacterCard({
     }
     // Retrato, token e foto da montaria: toda a pasta do personagem.
     await removeCharacterMedia(client, characterId, [portraitPath]);
-    router.replace(`${routes.characters}?aviso=personagem-excluido` as Route);
+    router.replace(afterCharacterDelete(npcCampaignId) as Route);
     router.refresh();
   };
   return (

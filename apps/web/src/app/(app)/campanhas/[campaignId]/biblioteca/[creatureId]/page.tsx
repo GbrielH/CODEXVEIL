@@ -1,3 +1,4 @@
+import { sessionLabel } from '@codexveil/domain';
 import { parseCyberpunkStatBlock } from '@codexveil/rpg-systems/cyberpunk-red';
 import { CyberpunkEnemyEditor, CyberpunkEnemyView } from '@/components/library/cyberpunk-enemy';
 import { parseOrdem2CampaignRules, parseOrdem2StatBlock } from '@codexveil/rpg-systems/ordem2';
@@ -298,7 +299,7 @@ export default async function CreaturePage({ params }: Props) {
                     className="flex items-center justify-between gap-3 py-2 text-sm hover:text-fg-accent"
                   >
                     <span>
-                      Sessão {session.number}: {session.title}
+                      {sessionLabel(session)}: {session.title}
                     </span>
                     <span className="text-xs text-fg-muted">
                       {sessionStatusLabels[session.status as SessionStatus] ?? session.status}

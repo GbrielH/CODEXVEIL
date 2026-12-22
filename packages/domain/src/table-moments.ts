@@ -14,18 +14,23 @@ export function isHpCritical(current: number, max: number | null): boolean {
 
 export interface ChapterSession {
   id: string;
-  number: number;
+  /** `null` na sessão extra. */
+  number: number | null;
   title: string;
   status: string;
   recap: string;
 }
 
 export interface Chapter {
-  number: number;
+  number: number | null;
   title: string;
   /** Resumo da sessão anterior (a de número imediatamente menor que tenha resumo). */
   previousRecap: string | null;
 }
+
+/** "Capítulo 4" ou "Sessão extra". */
+export const chapterLabel = (chapter: { number: number | null }): string =>
+  chapter.number === null ? 'Sessão extra' : `Capítulo ${chapter.number}`;
 
 /**
  * Sessão que acabou de começar: estava com outro status antes e agora está em andamento. Na
@@ -43,9 +48,16 @@ export function startedChapter(
       before.get(session.id) !== 'in_progress',
   );
   if (!started) return null;
-  const previous = sessions
-    .filter((session) => session.number < started.number && session.recap.trim())
-    .sort((a, b) => b.number - a.number)[0];
+  // A extra não tem antes nem depois na numeração: abre sem o "Anteriormente".
+  const { number } = started;
+  const previous =
+    number === null
+      ? undefined
+      : sessions
+          .filter(
+            (session) => session.number !== null && session.number < number && session.recap.trim(),
+          )
+          .sort((a, b) => (b.number ?? 0) - (a.number ?? 0))[0];
   return {
     number: started.number,
     title: started.title,

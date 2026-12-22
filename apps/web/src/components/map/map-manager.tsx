@@ -59,6 +59,7 @@ import {
   type MapLightKind,
   type TokenSize,
   type WallStyle,
+  sessionLabel,
 } from '@codexveil/domain';
 import { IMAGE_EXTENSIONS } from '@codexveil/validation';
 import {
@@ -121,7 +122,7 @@ export interface MapCreature {
 
 export interface MapSession {
   id: string;
-  number: number;
+  number: number | null;
   title: string;
 }
 
@@ -465,7 +466,8 @@ export function MapManager({
           }
       }
       for (const row of tokenRefs.data ?? []) if (row.image_path) used.add(row.image_path);
-      const unused = candidates.filter((path) => !used.has(path));
+      // Imagem que veio do Quadro continua sendo do Quadro.
+      const unused = candidates.filter((path) => !used.has(path) && !path.includes('/boards/'));
       if (!unused.length) return;
       const { error } = await client.storage.from(CAMPAIGN_MEDIA_BUCKET).remove(unused);
       if (error) throw error;
@@ -1171,7 +1173,7 @@ export function MapManager({
         >
           {sessions.map((entry) => (
             <option key={entry.id} value={entry.id}>
-              Sessão {entry.number} · {entry.title}
+              {sessionLabel(entry)} · {entry.title}
             </option>
           ))}
         </SelectField>

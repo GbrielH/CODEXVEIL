@@ -616,6 +616,26 @@ Migração `20261122140000_dice_aura_retro.sql`: aura `retro`; `preferences.aura
 - `api_file_upload_permit`, `api_file_read_permit` e `api_file_delete_permit`: licença curta, de um arquivo só, para a API.
 - `list_orphan_files` (só `service_role`): PDFs sem uso, para a função `cleanup-orphans`.
 
+## Quadro ao vivo, sessão extra e música (`20261226100000_board_live_extra_music.sql`)
+
+- `sessions.is_extra`: a extra fica com `number` nulo; as comuns seguem a contagem sem buraco.
+- `campaign_boards` e `campaign_music` entram no tempo real (o RLS continua valendo).
+- Imagem de `campaigns/<campanha>/boards/` só é lida pelo jogador quando está num mapa que ele pode ver.
+- `spotify_accounts`: conexão de cada conta. `sealed` já chega cifrado; só o dono lê, e `user_id` não pode ser alterado.
+- `campaign_music`: uma faixa por campanha. Participantes leem; só `play_music` e `control_music` (mestre) mudam.
+  `current_music` devolve a posição pela hora do banco.
+- `20261226110000_extra_session_call_label.sql`: "Sessão extra" na lista de calls encerradas.
+
+Aplicadas no projeto CODEXVEIL em 2026-12-22, depois do dry-run.
+
+## Vídeo no Quadro pela API (`20261227100000_api_board_video.sql`)
+
+- `api_scope_for`: a chave do Muse alcança `current_cutscene` com `ler` e `play_cutscene` e `control_cutscene` com
+  `sessoes`. As funções continuam conferindo se o dono da chave é mestre da campanha.
+- Nenhuma tabela nova: o card de vídeo fica em `campaign_boards.items` e aponta para `campaign_videos` pelo id.
+
+Aplicada no projeto CODEXVEIL em 2026-12-22, depois do dry-run.
+
 ## Atualização automática de livros (`20261216100000_book_updates.sql`)
 
 - `book_entries`: o cliente só insere, e só durante a importação do próprio livro; sem `update` nem

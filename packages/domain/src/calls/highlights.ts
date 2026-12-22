@@ -1,3 +1,5 @@
+import { sessionLabel } from '../session-label';
+
 /** Limite de momentos por geração (controle de uso do plano gratuito da IA). */
 export const MAX_HIGHLIGHTS = 8;
 
@@ -7,7 +9,7 @@ export const HIGHLIGHT_IMAGE_STYLE =
 
 export interface HighlightPromptInput {
   campaign: { name: string; description: string };
-  session: { number: number; title: string };
+  session: { number: number | null; title: string };
   characters: { name: string; description: string }[];
   creatures: { name: string; description: string }[];
   segments: { id: string; speaker: string; text: string }[];
@@ -52,7 +54,7 @@ export function buildHighlightsPrompt(input: HighlightPromptInput): string {
   return `Você analisa a transcrição de uma sessão de RPG de mesa e escolhe os melhores momentos.
 
 Campanha: ${input.campaign.name}
-${input.campaign.description ? `Resumo da campanha: ${input.campaign.description}\n` : ''}Sessão ${input.session.number}: ${input.session.title}
+${input.campaign.description ? `Resumo da campanha: ${input.campaign.description}\n` : ''}${sessionLabel(input.session)}: ${input.session.title}
 
 Personagens dos jogadores:
 ${characters || '- (nenhum cadastrado)'}

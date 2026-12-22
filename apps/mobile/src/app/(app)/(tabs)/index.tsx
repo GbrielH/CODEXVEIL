@@ -6,7 +6,7 @@ import {
   listUpcomingSessions,
   signedMediaUrls,
 } from '@codexveil/database';
-import { formatInviteCode } from '@codexveil/domain';
+import { formatInviteCode, sessionLabel } from '@codexveil/domain';
 import { summarizeSheet } from '@codexveil/rpg-systems';
 import { useRouter, type Href } from 'expo-router';
 import { CalendarClock, Mail, PartyPopper, ScrollText, Swords } from 'lucide-react-native';
@@ -209,7 +209,7 @@ export default function DashboardScreen() {
               {data.sessions.slice(1).map((session) => (
                 <View key={session.id} style={{ gap: 6 }}>
                   <ListRow
-                    title={`Sessão ${session.number}: ${session.title}`}
+                    title={`${sessionLabel(session)}: ${session.title}`}
                     subtitle={session.campaignName}
                     meta={dateFormat.format(new Date(session.scheduledAt))}
                     onPress={() =>

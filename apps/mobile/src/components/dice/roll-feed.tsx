@@ -1,6 +1,6 @@
 import { clearDiceRolls, listDiceRolls, type DiceRoll } from '@codexveil/database';
 import { describeRoll, rollHeadline } from '@/lib/roll-display';
-import { diceRollModeLabels, naturalD20 } from '@codexveil/domain';
+import { diceRollModeLabels, naturalCheck } from '@codexveil/domain';
 import { Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -9,6 +9,7 @@ import { useConfirm } from '@/components/ui/dialog';
 import { AppText, Badge } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
+import { useRollsHeld } from './roll-hold';
 import { useRealtimeRefresh } from '@/lib/hooks';
 import { getSupabase } from '@/lib/supabase';
 import { colors, fonts, radii, spacing } from '@/lib/theme';
@@ -22,19 +23,25 @@ export function RollFeed({
   campaignId,
   canClear = false,
   limit = 40,
+  systemId = null,
 }: {
   campaignId: string;
+  /** Diz qual é o dado de acerto (crítico e falha). */
+  systemId?: string | null;
   canClear?: boolean;
   limit?: number;
 }) {
   const toast = useToast();
   const confirm = useConfirm();
+  const [loaded, setLoaded] = useState<DiceRoll[] | null>(null);
+  // Com dados caindo nesta tela, a lista espera (ver `roll-hold`).
   const [rolls, setRolls] = useState<DiceRoll[] | null>(null);
+  if (!useRollsHeld() && rolls !== loaded) setRolls(loaded);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     try {
-      setRolls(await listDiceRolls(getSupabase(), campaignId, limit));
+      setLoaded(await listDiceRolls(getSupabase(), campaignId, limit));
       setError(null);
     } catch (cause) {
       setError(failureMessage(cause));
@@ -44,8 +51,8 @@ export function RollFeed({
   useEffect(() => {
     let active = true;
     listDiceRolls(getSupabase(), campaignId, limit)
-      .then((loaded) => {
-        if (active) setRolls(loaded);
+      .then((list) => {
+        if (active) setLoaded(list);
       })
       .catch((cause: unknown) => {
         if (active) setError(failureMessage(cause));
@@ -105,7 +112,7 @@ export function RollFeed({
         </AppText>
       ) : (
         rolls.map((roll) => {
-          const natural = naturalD20(roll);
+          const natural = naturalCheck(roll, systemId);
           return (
             <View key={roll.id} style={[styles.row, roll.visibility === 'gm' && styles.secret]}>
               <AppText
@@ -114,9 +121,9 @@ export function RollFeed({
                   width: 52,
                   textAlign: 'center',
                   color:
-                    natural === 20
+                    natural?.kind === 'critical'
                       ? colors.success
-                      : natural === 1
+                      : natural?.kind === 'fumble'
                         ? colors.danger
                         : colors.fgAccent,
                 }}

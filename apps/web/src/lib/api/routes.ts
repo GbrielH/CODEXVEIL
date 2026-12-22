@@ -8,6 +8,8 @@ import {
   createCreature,
   createSession,
   createSessionBlock,
+  controlCampaignMusic,
+  createMapFromImage,
   createSessionMap,
   boardFilePaths,
   deleteBoard,
@@ -25,9 +27,16 @@ import {
   getCharacter,
   getCreature,
   getSession,
+  getCampaignMusic,
   getSessionMap,
+  gridForImage,
+  playCampaignMusic,
   hasSessionTranscriptExpired,
   listBoards,
+  controlCampaignVideo,
+  listBoardVideoIds,
+  listVideosById,
+  playCutscene,
   listCampaignCharacters,
   isCampaignFilePath,
   listCampaignHandouts,
@@ -93,10 +102,19 @@ import {
   personIdOf,
   type BoardItem,
   type PdfItem,
+  type VideoItem,
 } from '@/components/boards/board-items';
 import { loadCampaignPeople, type CampaignPerson } from '@/lib/campaign-people';
 import { createCharacterFromApi } from '@/lib/api/characters';
-import { sweepVideoTrash } from '@/lib/videos';
+import { SpotifyError, findSpotifyTrack } from '@/lib/spotify';
+import {
+  deleteVideo,
+  finishVideoUpload,
+  startVideoUpload,
+  sweepVideoTrash,
+  videoFinishSchema,
+  videoStartSchema,
+} from '@/lib/videos';
 import { linkCharacterToCampaign, unlinkCharacter, type LinkResult } from '@/lib/character-link';
 import { siteUrl } from '@/lib/env';
 import { requireScope, type ApiContext } from './auth';
@@ -120,7 +138,7 @@ import {
 import { ApiError, invalid, notFound, paginate, parseWith } from './http';
 import { imageUrl, uploadImage } from './images';
 import { libraryRoutes } from './library-routes';
-import { videoRoutes } from './video-routes';
+import { guarded, videoRoutes } from './video-routes';
 
 export type ApiMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
@@ -373,6 +391,7 @@ route({
       title: current.title,
       scheduledAt: current.scheduledAt,
       isPublished: current.isPublished,
+      isExtra: current.isExtra,
       mode: current.mode,
       physicalDice: current.physicalDice,
       recap: current.recap,
@@ -602,7 +621,7 @@ function boardItemsFrom(raw: unknown) {
       return typeof itemId !== 'string' || !kept.has(itemId);
     });
     throw invalid(
-      `O item ${index} do quadro não segue o formato da tela (note, text, speech, character, frame, image, pdf, music ou arrow entre itens que existem; "character" pede "creatureId" ou "characterId"; "buttons" só com destino válido). Veja docs/API.md.`,
+      `O item ${index} do quadro não segue o formato da tela (note, text, speech, character, frame, image, pdf, video, music ou arrow entre itens que existem; "character" pede "creatureId" ou "characterId"; "buttons" só com destino válido). Veja docs/API.md.`,
       `itens.${index}`,
     );
   }
@@ -628,6 +647,22 @@ async function checkBoardPeople(call: ApiCall, campaignId: string, items: readon
         `itens.${index}`,
       );
   });
+  const videoIds = items.flatMap((item) => (item.type === 'video' ? [item.videoId] : []));
+  if (videoIds.length) {
+    const found = await listVideosById(call.context.client, campaignId, videoIds);
+    const known = new Set(found.map((video) => video.id));
+    // O que já estava no quadro e foi apagado na Biblioteca continua editável, como na tela.
+    const before = call.params.id
+      ? await listBoardVideoIds(call.context.client, campaignId)
+      : new Set<string>();
+    items.forEach((item, index) => {
+      if (item.type === 'video' && !known.has(item.videoId) && !before.has(item.videoId))
+        throw invalid(
+          `O item ${index} aponta para um vídeo que não é desta campanha. Mande o arquivo por \`POST /quadros/{id}/videos\`.`,
+          `itens.${index}`,
+        );
+    });
+  }
   if (!items.some((item) => personIdOf(item))) return;
   const people = await boardPeople(call, campaignId);
   items.forEach((item, index) => {
@@ -678,6 +713,10 @@ async function boardItemOf(call: ApiCall) {
   const items = parseBoardItems(board.items);
   const item = items.find((entry) => entry.id === call.params.item);
   if (!item) throw notFound('este item no quadro');
+  if (item.type === 'video')
+    throw invalid(
+      'Vídeo não é liberado: toque para a mesa com `POST /quadros/{id}/itens/{item}/video`.',
+    );
   if (item.type === 'arrow' || item.type === 'frame' || item.type === 'music')
     throw invalid('Setas, molduras e músicas não são liberadas aos jogadores.');
   const person =
@@ -770,9 +809,166 @@ async function gmBoardOf(call: ApiCall) {
   const board = await getBoard(call.context.client, id(call));
   if (!board) throw notFound('o quadro');
   if (!isGm(await campaignOf(call, board.campaignId)))
-    throw new ApiError(403, 'sem_permissao', 'Só o mestre mexe nos PDFs do quadro.');
+    throw new ApiError(403, 'sem_permissao', 'Só o mestre mexe nos arquivos do quadro.');
   return board;
 }
+
+// O mesmo do menu "Colocar no grid" da tela: mapa novo com a imagem, já mostrado aos jogadores.
+route({
+  method: 'POST',
+  path: 'quadros/:id/itens/:item/grid',
+  scope: 'mapas',
+  audit: { action: 'quadro.colocar_no_grid', target: 'mapa' },
+  handler: async (call) => {
+    const { client, board, campaign, items, item } = await boardItemOf(call);
+    if (item.type !== 'image')
+      throw invalid('Só uma imagem do quadro vai para o grid. Este item é de outro tipo.', 'item');
+    if (!board.sessionId) throw invalid('Este quadro não está em nenhuma sessão.');
+    const input = parseWith(
+      z
+        .object({
+          nome: z.string().trim().min(1).max(80).optional(),
+          colunas: z.number().int().min(4).max(200).optional(),
+          linhas: z.number().int().min(4).max(200).optional(),
+          mostrar: z.boolean().default(true),
+        })
+        .strict(),
+      call.body ?? {},
+    );
+    const { title } = boardReleaseFields(item, items);
+    const grid = gridForImage(item.w, item.h);
+    // Só um dos lados: o outro acompanha a proporção da imagem.
+    const cols =
+      input.colunas ?? (input.linhas ? clampSide((input.linhas * item.w) / item.h) : grid.cols);
+    const rows = input.linhas ?? (input.colunas ? clampSide((cols * item.h) / item.w) : grid.rows);
+    const mapId = await createMapFromImage(client, {
+      campaignId: campaign.id,
+      sessionId: board.sessionId,
+      name:
+        input.nome ??
+        (title === 'Imagem' ? `Mapa: ${board.title}`.slice(0, 80) : title.slice(0, 80)),
+      path: item.path,
+      cols,
+      rows,
+      activate: input.mostrar,
+    });
+    return ok(await getSessionMap(client, mapId), 201, mapId);
+  },
+});
+const clampSide = (value: number) => Math.min(200, Math.max(4, Math.ceil(value - 0.02)));
+
+/** Abaixo de tudo o que já existe no quadro. */
+function freeSpot(items: readonly BoardItem[]) {
+  const boxes = items.filter((item) => item.type !== 'arrow');
+  return {
+    x: boxes.length ? Math.min(...boxes.map((box) => box.x)) : 0,
+    y: boxes.length ? Math.max(...boxes.map((box) => box.y + box.h)) + 40 : 0,
+  };
+}
+
+/** Apaga do armazenamento os vídeos que nenhum quadro da campanha usa mais. */
+async function removeFreeVideos(call: ApiCall, campaignId: string, ids: Iterable<string>) {
+  const { client } = call.context;
+  const wanted = [...ids];
+  if (!wanted.length) return false;
+  const used = await listBoardVideoIds(client, campaignId);
+  const free = wanted.filter((videoId) => !used.has(videoId));
+  const exists = await listVideosById(client, campaignId, free);
+  for (const video of exists) await guarded(() => deleteVideo(client, video.id));
+  return exists.length > 0;
+}
+
+route({
+  method: 'POST',
+  path: 'quadros/:id/videos',
+  scope: 'sessoes',
+  audit: { action: 'quadro.criar_video', target: 'quadro' },
+  handler: async (call) => {
+    const { client } = call.context;
+    const board = await gmBoardOf(call);
+    const body = bodyObject(call.body);
+    if (body.video_id === undefined) {
+      const { nome, tipo, tamanho } = parseWith(
+        z.object({ nome: z.string(), tipo: z.string(), tamanho: z.number() }).strict(),
+        body,
+      );
+      const input = parseWith(videoStartSchema, {
+        campaignId: board.campaignId,
+        sessionId: board.sessionId,
+        name: nome,
+        contentType: tipo,
+        sizeBytes: tamanho,
+      });
+      const upload = await guarded(() => startVideoUpload(client, input));
+      return ok(
+        {
+          video_id: upload.id,
+          envio: {
+            metodo: 'PUT',
+            url: upload.url,
+            cabecalhos: upload.headers,
+            expira_em_segundos: upload.expiresIn,
+          },
+          como: 'Faça PUT do arquivo em `envio.url` com os cabeçalhos indicados e repita esta chamada com `{ "video_id", "duracao"? }`.',
+        },
+        202,
+        board.id,
+      );
+    }
+    const { video_id: videoId, duracao } = parseWith(
+      z.object({ video_id: uuidSchema, duracao: z.number().optional() }).strict(),
+      body,
+    );
+    let [video] = await listVideosById(client, board.campaignId, [videoId]);
+    if (!video) throw notFound('o vídeo nesta campanha');
+    if (!video.ready) {
+      const details = parseWith(
+        videoFinishSchema,
+        duracao === undefined ? {} : { durationSeconds: duracao },
+      );
+      video = await guarded(() => finishVideoUpload(client, videoId, details));
+    }
+    // Conferir o arquivo demora: o quadro pode ter sido salvo na tela enquanto isso.
+    const current = await gmBoardOf(call);
+    const items = parseBoardItems(current.items);
+    const again = items.find((item) => item.type === 'video' && item.videoId === videoId);
+    if (again) return ok(again, 200, board.id);
+    const item: VideoItem = {
+      id: crypto.randomUUID(),
+      type: 'video',
+      videoId,
+      name: video.name,
+      ...freeSpot(items),
+      w: 320,
+      h: 230,
+    };
+    await saveBoardItems(client, board.id, [...items, item], current.version);
+    return ok(item, 201, board.id);
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'quadros/:id/itens/:item/video',
+  scope: 'sessoes',
+  audit: { action: 'quadro.tocar_video', target: 'quadro' },
+  handler: async (call) => {
+    const { client } = call.context;
+    const board = await gmBoardOf(call);
+    const item = parseBoardItems(board.items).find((entry) => entry.id === call.params.item);
+    if (!item) throw notFound('este item no quadro');
+    if (item.type !== 'video') throw invalid('Este item do quadro não é um vídeo.');
+    const { acao } = parseWith(
+      z.object({ acao: z.enum(['tocar', 'pausar', 'retomar', 'fechar']) }).strict(),
+      call.body,
+    );
+    const [video] = await listVideosById(client, board.campaignId, [item.videoId]);
+    if (!video?.ready) throw notFound('o vídeo deste card');
+    if (acao === 'tocar') await playCutscene(client, video.id);
+    else await controlCampaignVideo(client, video.id, acao === 'fechar' ? 'encerrar' : acao);
+    return ok({ item_id: item.id, video_id: video.id, acao }, 200, board.id);
+  },
+});
 
 route({
   method: 'GET',
@@ -815,15 +1011,13 @@ route({
         board.id,
       );
     // Abaixo de tudo o que já existe, para não nascer em cima de outro bloco.
-    const boxes = items.filter((item) => item.type !== 'arrow');
     const item: PdfItem = {
       id: crypto.randomUUID(),
       type: 'pdf',
       path: received.path,
       name: received.name,
       size: received.size,
-      x: boxes.length ? Math.min(...boxes.map((box) => box.x)) : 0,
-      y: boxes.length ? Math.max(...boxes.map((box) => box.y + box.h)) + 40 : 0,
+      ...freeSpot(items),
       w: 300,
       h: 90,
     };
@@ -850,7 +1044,11 @@ route({
     );
     await saveBoardItems(client, board.id, left, board.version);
     const erased =
-      item.type === 'pdf' ? await discardPdf(client, board.campaignId, item.path) : null;
+      item.type === 'pdf'
+        ? await discardPdf(client, board.campaignId, item.path)
+        : item.type === 'video'
+          ? await removeFreeVideos(call, board.campaignId, [item.videoId])
+          : null;
     return ok(
       { item_id: item.id, ...(erased === null ? {} : { arquivo_apagado: erased }) },
       200,
@@ -933,9 +1131,11 @@ route({
     const board = await getBoard(call.context.client, id(call));
     if (!board) throw notFound('o quadro');
     const files = await boardFilePaths(call.context.client, board.id);
+    const videos = await listBoardVideoIds(call.context.client, board.campaignId, board.id);
     await deleteBoard(call.context.client, board.id);
     // O PDF já liberado segue na Revelação; o resto some junto.
     for (const path of files) await removeFreePdf(call.context.client, path);
+    await removeFreeVideos(call, board.campaignId, videos);
     return ok(null, 204);
   },
 });
@@ -1108,6 +1308,87 @@ route({
       subtitle: '',
     });
     return ok({ npc_id: creatureId, personagem_id: characterId }, 200, characterId);
+  },
+});
+
+// Música da mesa ----------------------------------------------------------------------------------
+
+/** O que toca agora. Nunca diz quem conectou o Spotify, nem traz token de ninguém. */
+async function musicView(client: CodexveilClient, campaignId: string) {
+  const music = await getCampaignMusic(client, campaignId);
+  return {
+    estado: music?.state ?? 'parada',
+    posicao_ms: music ? Math.max(0, Math.round(music.positionMs)) : null,
+    sessao_id: music?.sessionId ?? null,
+    faixa: music
+      ? {
+          id: music.id,
+          titulo: music.title,
+          artista: music.artist,
+          capa: music.coverUrl,
+          duracao_ms: music.durationMs,
+          link: `https://open.spotify.com/track/${music.id}`,
+        }
+      : null,
+  };
+}
+
+route({
+  method: 'GET',
+  path: 'sessoes/:id/musica',
+  scope: 'ler',
+  handler: async (call) => {
+    const session = await sessionOf(call.context.client, id(call));
+    return ok(await musicView(call.context.client, session.campaignId));
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'sessoes/:id/musica',
+  scope: 'sessoes',
+  audit: { action: 'musica.controlar', target: 'sessao' },
+  handler: async (call) => {
+    const { client } = call.context;
+    const session = await sessionOf(client, id(call));
+    const campaign = await campaignOf(call, session.campaignId);
+    if (!isGm(campaign))
+      throw new ApiError(403, 'sem_permissao', 'Só o mestre controla a música da mesa.');
+    const input = parseWith(
+      z
+        .object({
+          acao: z.enum(['tocar', 'pausar', 'retomar', 'parar'], {
+            error: 'Diga a `acao`: tocar, pausar, retomar ou parar.',
+          }),
+          musica: z.string().trim().max(500).optional(),
+        })
+        .strict(),
+      call.body,
+    );
+    if (input.acao === 'tocar') {
+      if (!input.musica)
+        throw invalid('Diga a `musica`: o link da faixa no Spotify ou o nome.', 'musica');
+      try {
+        await playCampaignMusic(client, {
+          campaignId: campaign.id,
+          sessionId: session.id,
+          track: await findSpotifyTrack(input.musica, ''),
+        });
+      } catch (error) {
+        if (!(error instanceof SpotifyError)) throw error;
+        throw new ApiError(
+          error.status,
+          error.status >= 500
+            ? 'indisponivel'
+            : error.status === 404
+              ? 'nao_encontrado'
+              : 'validacao',
+          error.message,
+          'musica',
+        );
+      }
+    } else await controlCampaignMusic(client, campaign.id, input.acao);
+    return ok(await musicView(client, campaign.id), 200, session.id);
   },
 });
 

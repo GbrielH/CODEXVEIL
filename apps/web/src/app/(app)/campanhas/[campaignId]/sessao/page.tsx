@@ -1,3 +1,4 @@
+import { sessionLabel } from '@codexveil/domain';
 import {
   inRevealOrder,
   listBlockBranches,
@@ -77,7 +78,7 @@ export default async function SessionTabPage({
     sessions.find((session) => session.status === 'in_progress') ??
     sessions[0] ??
     null;
-  const nextNumber = (all[0]?.number ?? 0) + 1;
+  const nextNumber = Math.max(0, ...all.map((entry) => entry.number ?? 0)) + 1;
 
   const [blocks, attendance, members, handouts, faces] = await Promise.all([
     selected ? listSessionBlocks(supabase, selected.id) : Promise.resolve([]),
@@ -151,7 +152,7 @@ export default async function SessionTabPage({
                 <CardHeader
                   icon={<NotebookPen className="h-5 w-5" aria-hidden="true" />}
                   title="Nova sessão"
-                  description={`Será a sessão nº ${nextNumber}. Depois de criar, o roteiro abre para você escrever.`}
+                  description={`Será a sessão nº ${nextNumber}, ou uma extra, sem número. Depois de criar, o roteiro abre para você escrever.`}
                 />
                 <NewSessionForm campaignId={campaign.id} suggestedTitle={`Sessão ${nextNumber}`} />
               </Card>
@@ -183,7 +184,11 @@ export default async function SessionTabPage({
                 )}
               >
                 <span className="flex items-center gap-2">
-                  <strong className="tabular text-fg-accent">{session.number}</strong>
+                  {session.number === null ? (
+                    <Badge tone="info">Extra</Badge>
+                  ) : (
+                    <strong className="tabular text-fg-accent">{session.number}</strong>
+                  )}
                   <span className="truncate">{session.title}</span>
                 </span>
                 <span className="flex flex-wrap gap-1">
@@ -214,7 +219,7 @@ export default async function SessionTabPage({
         <article className="flex flex-col gap-5">
           <header className="flex flex-wrap items-center gap-2 border-b border-line pb-4">
             <Badge tone={live ? 'brand' : 'neutral'}>
-              Sessão {selected.number} · {sessionStatusLabels[selected.status].toLowerCase()}
+              {sessionLabel(selected)} · {sessionStatusLabels[selected.status].toLowerCase()}
             </Badge>
             <h3 className="min-w-0 flex-1 text-2xl leading-tight">{selected.title}</h3>
             {selected.scheduledAt ? (

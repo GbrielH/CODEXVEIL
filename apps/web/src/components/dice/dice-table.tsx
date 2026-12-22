@@ -2,16 +2,17 @@
 
 import type { DiceRoll } from '@codexveil/database';
 import type DiceBox from '@3d-dice/dice-box-threejs';
-import { describeDiceRoll, naturalD20 } from '@codexveil/domain';
+import { describeDiceRoll, naturalCheck } from '@codexveil/domain';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { syncServerClock, toLocalTime } from '@/lib/server-clock';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
+import { CritBanner } from './crit-banner';
 import { DICE_COLORS, useCampaignColors } from './campaign-colors';
 import { TABLE_SETTLED_EVENT, throwDice } from './dice-scene';
 import { canPlayEphemeral } from '@/components/effects/ephemeral';
 import { applyDiceLook, loadCharacterLook } from './dice-look';
-import { revealRoll } from './roll-reveal';
+import { revealRoll, rollingRoll } from './roll-reveal';
 import { diceNotation, textColorFor, type TrayRoll } from './dice-tray';
 
 const DEFAULT_COLOR = DICE_COLORS[0]!.hex;
@@ -36,20 +37,31 @@ export function DiceTable({
   const queue = useRef<(TrayRoll & { expiresAt: number })[]>([]);
   const running = useRef(false);
   const seen = useRef(new Set<string>());
+  /** Sem cena 3D neste aparelho: o resultado sai direto. */
+  const flat = useRef(false);
+  const playing = useRef<string | null>(null);
   const [current, setCurrent] = useState<TrayRoll | null>(null);
   const [last, setLast] = useState<TrayRoll | null>(null);
+  /** Rolagem cuja explosão de crítico está na tela. */
+  const [burst, setBurst] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
 
   // Marca a página: a caixinha de dados espera esta mesa antes de mostrar o resultado.
   useEffect(() => {
     document.documentElement.dataset.diceTable = 'on';
+    const keys = seen.current;
     return () => {
       delete document.documentElement.dataset.diceTable;
+      for (const key of keys) revealRoll(key);
     };
   }, []);
 
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.dataset.motion === 'reduce'
+    ) {
+      flat.current = true;
       const off = window.setTimeout(() => setUnavailable(true), 0);
       return () => window.clearTimeout(off);
     }
@@ -71,6 +83,7 @@ export function DiceTable({
       })
       .catch((error: unknown) => {
         console.error('[codexveil] mesa de dados 3D indisponível', error);
+        flat.current = true;
         setUnavailable(true);
       });
     return () => {
@@ -83,8 +96,9 @@ export function DiceTable({
     running.current = true;
     while (queue.current.length) {
       const next = queue.current.shift()!;
+      playing.current = next.key;
       // Ao abrir a aba, a cena 3D ainda está carregando: espera até 3 s por ela.
-      for (let waited = 0; !boxRef.current && waited < 3000; waited += 200)
+      for (let waited = 0; !boxRef.current && !flat.current && waited < 3000; waited += 200)
         await new Promise((resolve) => window.setTimeout(resolve, 200));
       const box = boxRef.current;
       const text = diceNotation(next.roll);
@@ -93,6 +107,7 @@ export function DiceTable({
       // Aba em segundo plano conta como atrasada: sem animação nem crítico, direto ao resultado.
       const late = Date.now() > next.expiresAt || !canPlayEphemeral();
       setCurrent(late ? null : next);
+      let aura = false;
       if (box && text && !late) {
         // Dado vinculado ao personagem primeiro; senão o padrão de quem rolou.
         const look =
@@ -101,15 +116,16 @@ export function DiceTable({
           colors?.lookOfUser(next.userId) ??
           null;
         const color = look?.color ?? colors?.colorOfUser(next.userId) ?? DEFAULT_COLOR;
+        aura = Boolean(look?.aura);
         try {
           await applyDiceLook(box, 'mesa', color, textColorFor(color), look);
           // Fica na mesa até completar os 10 s desde a rolagem (mínimo de 4 s para dar para ver).
           // Aura (contas de criador): partículas saindo do dado e, no crítico, a tela toda.
-          const natural = naturalD20(next.roll);
+          const natural = naturalCheck(next.roll, colors?.systemId, next.critRange);
           await throwDice(box, text, Math.max(4000, next.expiresAt - Date.now()), {
             aura: look?.aura ?? null,
-            critical: natural !== null && natural >= (next.critRange ?? 20),
-            fumble: natural === 1,
+            critical: natural?.kind === 'critical',
+            fumble: natural?.kind === 'fumble',
             owner: next.userId,
           });
         } catch (error) {
@@ -118,10 +134,16 @@ export function DiceTable({
       }
       setCurrent(null);
       setLast(next);
+      // Com a caixinha na página, a explosão do crítico sai dela; com aura, sai do tema da aura.
+      setBurst(
+        !late && !aura && document.documentElement.dataset.diceTray !== 'on' ? next.key : null,
+      );
       // Libera o cartão de resultado e o mural (página sem a caixinha, como a do jogo).
-      revealRoll(next.key);
+      // Com a caixinha também na página, quem solta é ela, depois das duas pararem.
+      if (document.documentElement.dataset.diceTray !== 'on') revealRoll(next.key);
       document.dispatchEvent(new CustomEvent(TABLE_SETTLED_EVENT, { detail: next.key }));
     }
+    playing.current = null;
     running.current = false;
   }, [colors]);
 
@@ -146,8 +168,21 @@ export function DiceTable({
             .filter((row) => now - toLocalTime(row.created_at) < VISIBLE_MS)
             .reverse();
           for (const row of data ?? []) seen.current.add(row.id);
+          const tray = document.documentElement.dataset.diceTray === 'on';
+          // O mural só mostra o número quando os dados pararem. O que não vai rolar aqui (secreta,
+          // antiga) não fica preso.
+          if (!tray) {
+            const mine = new Set(fresh.map((row) => row.id));
+            for (const row of data ?? [])
+              if (mine.has(row.id)) rollingRoll(row.id);
+              else if (
+                !queue.current.some((entry) => entry.key === row.id) &&
+                row.id !== playing.current
+              )
+                revealRoll(row.id);
+          }
           if (fresh.length === 0) return;
-          queue.current = [
+          const waiting = [
             ...queue.current,
             ...fresh.map((row) => ({
               key: row.id,
@@ -165,17 +200,23 @@ export function DiceTable({
                 modifier: row.modifier,
               },
             })),
-          ].slice(-8);
+          ];
+          for (const dropped of waiting.slice(0, -8)) if (!tray) revealRoll(dropped.key);
+          queue.current = waiting.slice(-8);
           void play();
         });
     },
   );
 
   const shown = current ?? last;
+  const natural = last ? naturalCheck(last.roll, colors?.systemId, last.critRange) : null;
   return (
     <div
       className={`relative overflow-hidden rounded-xl border border-parchment-400/25 bg-[radial-gradient(ellipse_at_center,rgb(60_30_90/0.55),rgb(11_11_15/0.95))] shadow-inner ${compact ? 'h-48' : 'h-[28rem]'}`}
     >
+      {natural && !current && burst === last?.key ? (
+        <CritBanner key={burst} kind={natural.kind} />
+      ) : null}
       <div
         id={containerId}
         aria-hidden="true"
@@ -195,10 +236,17 @@ export function DiceTable({
               <p className="font-display text-xl text-fg-muted">Rolando…</p>
             ) : (
               <>
-                <p className={`font-display text-fg-accent ${compact ? 'text-2xl' : 'text-4xl'}`}>
+                <p
+                  className={`font-display ${natural?.kind === 'critical' ? 'text-verdigris-300' : natural ? 'text-ember-300' : 'text-fg-accent'} ${compact ? 'text-2xl' : 'text-4xl'}`}
+                >
                   {shown.roll.total}
                 </p>
-                <p className="text-xs text-fg-muted">{describeDiceRoll(shown.roll)}</p>
+                <p className="text-xs text-fg-muted">
+                  {describeDiceRoll(shown.roll)}
+                  {natural
+                    ? ` · ${natural.face} natural: ${natural.kind === 'critical' ? 'crítico!' : 'falha crítica'}`
+                    : ''}
+                </p>
               </>
             )}
           </>

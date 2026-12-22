@@ -133,30 +133,35 @@ Sistemas (`systemId` / `sistema`): `dnd5e`, `tormenta20`, `assimilacao`, `triang
 
 ### Sessões, roteiro e quadros
 
-| Método | Caminho                            | Permissão | Corpo / observação                                                               |
-| ------ | ---------------------------------- | --------- | -------------------------------------------------------------------------------- |
-| GET    | `/campanhas/:id/sessoes`           | ler       |                                                                                  |
-| POST   | `/campanhas/:id/sessoes`           | sessoes   | `{ title, scheduledAt?, isPublished?, mode?, physicalDice? }`                    |
-| GET    | `/sessoes/:id`                     | ler       |                                                                                  |
-| PATCH  | `/sessoes/:id`                     | sessoes   | `{ versao, title?, scheduledAt?, isPublished?, mode?, physicalDice?, recap? }`   |
-| DELETE | `/sessoes/:id`                     | sessoes   |                                                                                  |
-| GET    | `/sessoes/:id/roteiro`             | ler       | Blocos na ordem. Jogador só recebe os liberados.                                 |
-| POST   | `/sessoes/:id/roteiro`             | sessoes   | `{ content, visibility?: "gm"\|"members", revealable?, position? }` (ver abaixo) |
-| PATCH  | `/roteiro/:id`                     | sessoes   | `{ content?, visibility?, revealable?, position?, confirmar_nao_marcados? }`     |
-| DELETE | `/roteiro/:id`                     | sessoes   |                                                                                  |
-| PUT    | `/sessoes/:id/roteiro/ordem`       | sessoes   | `{ ids: [todos os blocos, na nova ordem] }`                                      |
-| POST   | `/sessoes/:id/liberar`             | sessoes   | `{ blocos: [ids], confirmar_nao_marcados? }` (em lote ou um só)                  |
-| POST   | `/sessoes/:id/ocultar`             | sessoes   | `{ blocos: [ids] }`                                                              |
-| GET    | `/sessoes/:id/quadros`             | ler       |                                                                                  |
-| POST   | `/sessoes/:id/quadros`             | sessoes   | `{ titulo, itens? }`                                                             |
-| GET    | `/quadros/:id`                     | ler       |                                                                                  |
-| PUT    | `/quadros/:id`                     | sessoes   | `{ versao, titulo?, itens? }` (a lista inteira)                                  |
-| DELETE | `/quadros/:id`                     | sessoes   |                                                                                  |
-| GET    | `/quadros/:id/pdf`                 | ler       | PDFs do quadro (só o mestre).                                                    |
-| POST   | `/quadros/:id/pdf`                 | sessoes   | Anexa um PDF (ver abaixo).                                                       |
-| DELETE | `/quadros/:id/itens/:item`         | sessoes   | Tira o item. Se for PDF, apaga também o arquivo e a revelação.                   |
-| POST   | `/quadros/:id/itens/:item/liberar` | sessoes   | `{ confirmar?: true }` (ver abaixo)                                              |
-| POST   | `/quadros/:id/itens/:item/ocultar` | sessoes   | Esconde de novo dos jogadores.                                                   |
+| Método | Caminho                            | Permissão | Corpo / observação                                                                       |
+| ------ | ---------------------------------- | --------- | ---------------------------------------------------------------------------------------- |
+| GET    | `/campanhas/:id/sessoes`           | ler       |                                                                                          |
+| POST   | `/campanhas/:id/sessoes`           | sessoes   | `{ title, scheduledAt?, isPublished?, mode?, physicalDice?, isExtra? }`                  |
+| GET    | `/sessoes/:id`                     | ler       |                                                                                          |
+| PATCH  | `/sessoes/:id`                     | sessoes   | `{ versao, title?, scheduledAt?, isPublished?, mode?, physicalDice?, recap?, isExtra? }` |
+| DELETE | `/sessoes/:id`                     | sessoes   |                                                                                          |
+| GET    | `/sessoes/:id/musica`              | ler       | O que toca na mesa agora (ver "Música da mesa").                                         |
+| POST   | `/sessoes/:id/musica`              | sessoes   | `{ acao: "tocar"\|"pausar"\|"retomar"\|"parar", musica? }`                               |
+| GET    | `/sessoes/:id/roteiro`             | ler       | Blocos na ordem. Jogador só recebe os liberados.                                         |
+| POST   | `/sessoes/:id/roteiro`             | sessoes   | `{ content, visibility?: "gm"\|"members", revealable?, position? }` (ver abaixo)         |
+| PATCH  | `/roteiro/:id`                     | sessoes   | `{ content?, visibility?, revealable?, position?, confirmar_nao_marcados? }`             |
+| DELETE | `/roteiro/:id`                     | sessoes   |                                                                                          |
+| PUT    | `/sessoes/:id/roteiro/ordem`       | sessoes   | `{ ids: [todos os blocos, na nova ordem] }`                                              |
+| POST   | `/sessoes/:id/liberar`             | sessoes   | `{ blocos: [ids], confirmar_nao_marcados? }` (em lote ou um só)                          |
+| POST   | `/sessoes/:id/ocultar`             | sessoes   | `{ blocos: [ids] }`                                                                      |
+| GET    | `/sessoes/:id/quadros`             | ler       |                                                                                          |
+| POST   | `/sessoes/:id/quadros`             | sessoes   | `{ titulo, itens? }`                                                                     |
+| GET    | `/quadros/:id`                     | ler       |                                                                                          |
+| PUT    | `/quadros/:id`                     | sessoes   | `{ versao, titulo?, itens? }` (a lista inteira)                                          |
+| DELETE | `/quadros/:id`                     | sessoes   |                                                                                          |
+| GET    | `/quadros/:id/pdf`                 | ler       | PDFs do quadro (só o mestre).                                                            |
+| POST   | `/quadros/:id/pdf`                 | sessoes   | Anexa um PDF (ver abaixo).                                                               |
+| DELETE | `/quadros/:id/itens/:item`         | sessoes   | Tira o item. PDF e vídeo saem também do armazenamento (ver abaixo).                      |
+| POST   | `/quadros/:id/videos`              | sessoes   | Envia um vídeo e cria o card (ver "Vídeo" abaixo).                                       |
+| POST   | `/quadros/:id/itens/:item/video`   | sessoes   | `{ acao: "tocar"\|"pausar"\|"retomar"\|"fechar" }`, para a mesa inteira.                 |
+| POST   | `/quadros/:id/itens/:item/liberar` | sessoes   | `{ confirmar?: true }` (ver abaixo)                                                      |
+| POST   | `/quadros/:id/itens/:item/ocultar` | sessoes   | Esconde de novo dos jogadores.                                                           |
+| POST   | `/quadros/:id/itens/:item/grid`    | mapas     | Imagem do quadro vira mapa com grade (ver abaixo).                                       |
 
 **Blocos do roteiro** (`content`), os mesmos da tela: `paragraph`, `heading`, `subheading`,
 `callout`, `gm_note`, `image`, `divider`, `list`, `checklist`, `npc_ref`, `monster_ref`,
@@ -222,8 +227,8 @@ sumir. O card põe o personagem no elenco da sessão. Escrever o nome dele num t
 **Quem fala** (`speech`): os mesmos `characterId` ou `creatureId`, opcionais, ligam o balão a um
 personagem. A foto e o vínculo são só do mestre; o jogador recebe `speaker` e `text`.
 
-**Música** (`music`): `name` e/ou `link` (um dos dois é obrigatório). O Codexveil não toca: ao ler, o item traz
-`comando`, pronto para colar no Discord (`m!p <link ou nome>`).
+**Música** (`music`): `name` e/ou `link` (um dos dois é obrigatório). Ao ler, o item traz `comando`, pronto para
+colar no Discord (`m!p <link ou nome>`). Para tocar no Spotify da mesa, use `POST /sessoes/:id/musica` com o mesmo nome ou link.
 
 **PDF** (`pdf`): só `application/pdf`, até 20 MB. Nasce oculto. Dois jeitos de anexar em `POST /quadros/:id/pdf`:
 
@@ -233,6 +238,37 @@ personagem. A foto e o vínculo são só do mestre; o jogador recebe `speaker` e
 
 Liberar e ocultar usam as rotas de item do quadro, com `"confirmar": true` para liberar. O jogador recebe só o nome e
 o arquivo, e só enquanto estiver liberado: `GET /revelacoes/:id/pdf` devolve um endereço temporário.
+
+**Vídeo** (`video`): `{ "type": "video", "videoId": "<id do vídeo>", "name": "Abertura", x, y, w, h }`. O vídeo precisa ser
+da mesma campanha. Para enviar um novo, `POST /quadros/:id/videos` em duas etapas:
+
+1. Mande `{ "nome", "tipo", "tamanho" }`, com `tipo` `video/mp4` ou `video/webm` e `tamanho` em bytes. A resposta 202 traz
+   `video_id` e `envio` (`metodo`, `url`, `cabecalhos`, `expira_em_segundos`). Envie o arquivo com `PUT` para `envio.url`.
+2. Chame a mesma rota com `{ "video_id", "duracao"? }` (duração em segundos). Ela confere o arquivo e devolve o item criado
+   (201). Também aceita um vídeo que já está na Biblioteca. Se o quadro já tem o card desse vídeo, devolve o mesmo (200).
+
+```bash
+V=$(curl -s -X POST "$API/quadros/$QUADRO/videos" -H "$KEY" -H 'content-type: application/json' \
+  -d "{\"nome\":\"Abertura\",\"tipo\":\"video/mp4\",\"tamanho\":$(stat -c %s abertura.mp4)}")
+curl -s -X PUT "$(echo "$V" | jq -r .envio.url)" -H 'content-type: video/mp4' --data-binary @abertura.mp4
+ITEM=$(curl -s -X POST "$API/quadros/$QUADRO/videos" -H "$KEY" -H 'content-type: application/json' \
+  -d "{\"video_id\":\"$(echo "$V" | jq -r .video_id)\",\"duracao\":42}" | jq -r .id)
+curl -s -X POST "$API/quadros/$QUADRO/itens/$ITEM/video" -H "$KEY" \
+  -H 'content-type: application/json' -d '{"acao":"tocar"}'
+```
+
+`tocar` abre o vídeo em tela cheia para todos, no site e no app. `pausar`, `retomar` e `fechar` valem para a mesa
+inteira e respondem 409 se não é esse vídeo que está tocando. O jogador não recebe nada do vídeo antes do `tocar`.
+
+Apagar o card, ou o quadro inteiro, apaga o vídeo do armazenamento e da Biblioteca, a não ser que outro quadro da campanha
+ainda o use. Na rota do item, `arquivo_apagado` diz se o arquivo saiu. Tirar o card pelo `PUT` do quadro não apaga o arquivo.
+
+**Imagem no grid:** `POST /quadros/:id/itens/:item/grid` cria um mapa na sessão do quadro, com a imagem e a grade
+ligada, e já o mostra aos jogadores. Tudo é opcional: `{ nome?, colunas?, linhas?, mostrar? }`. Sem medidas, o lado maior
+tem 30 quadrados e o outro acompanha a imagem. Com `"mostrar": false`, o mapa nasce fora da vista dos jogadores.
+
+**Tempo real:** o que a API muda num quadro aparece sozinho na tela de quem está com ele aberto. Se a pessoa também
+estiver editando, as duas mudanças são juntadas; no mesmo campo do mesmo item, vale a da tela.
 
 **Bloqueio:** `"locked": true` prende o item no lugar na tela (arrastar por cima move o quadro). Omita para soltar.
 
@@ -246,7 +282,7 @@ ficha não existe mais). É só leitura: pode devolver no `PUT` que é ignorado.
 - `note`, `text`, `speech`, `image`, `pdf`: vira uma Revelação para todos. Como nada no quadro é marcado para os
   jogadores, exige `"confirmar": true`. Resposta: `{ item_id, liberado, revelacao_id }`; a primeira vez
   soma 1 à `versao` do quadro.
-- `frame`, `arrow` e `music` não são liberáveis (422).
+- `frame`, `arrow`, `music` e `video` não são liberáveis (422). Vídeo se toca, não se libera.
 
 **Balão de fala** (`speech`), no roteiro e no quadro: `{ "type": "speech", "data": { "speaker": "Rocco",
 "text": "Paga ou corre.", "color": "rose" } }`. No quadro, os mesmos campos vão no próprio item, com `x`,
@@ -264,6 +300,20 @@ ficha não existe mais). É só leitura: pode devolver no `PUT` que é ignorado.
 
 `destino` é `bloco:<id do bloco>` ou `quadro:<id do quadro>:<id do cartão>`. No quadro, os botões vão no
 campo `buttons` do cartão: `[{ "id": "b1", "label": "Se atirarem", "target": "bloco:..." }]`.
+
+### Sessão extra
+
+`"isExtra": true` cria uma sessão com o selo "Extra", sem número (`number: null`), fora da numeração da campanha. A próxima
+sessão comum segue a contagem. O `PATCH` também liga e desliga.
+
+### Música da mesa
+
+`GET /sessoes/:id/musica` devolve `{ estado, posicao_ms, sessao_id, faixa }`, com `estado` `tocando`, `pausada` ou `parada`. A
+faixa traz título, artista, capa, duração e o link no Spotify. A música é uma por campanha.
+
+`POST` com `"acao": "tocar"` exige `musica`: o link da faixa no Spotify ou só o nome. Só o mestre controla. A música toca na
+conta de cada pessoa que está na Call e conectou o próprio Spotify Premium. Nenhuma rota mostra quem conectou, nem o
+token de ninguém. Sem o Spotify configurado no site, `tocar` responde 503 `indisponivel`.
 
 ### Biblioteca (NPCs e monstros)
 
@@ -306,7 +356,7 @@ O cartão público de uma ficha completa não troca sozinho: a API responde 422 
 
 ### Vídeos (cutscenes)
 
-Só o mestre. Dar play é gesto do mestre na tela. MP4 (H.264) ou WebM, até 500 MB; 10 GB no total.
+Só o mestre. Para dar play pela API, ponha o vídeo num quadro (ver "Vídeo" em Itens do quadro). MP4 (H.264) ou WebM, até 500 MB; 10 GB no total.
 
 | Método | Caminho                 | Permissão | Corpo / observação                                                 |
 | ------ | ----------------------- | --------- | ------------------------------------------------------------------ |

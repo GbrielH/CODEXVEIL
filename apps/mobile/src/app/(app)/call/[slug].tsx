@@ -9,6 +9,7 @@ import {
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import { CallMusic } from '@/components/call/call-music';
 import { CallStage } from '@/components/call/call-stage';
 import { CallTranscript } from '@/components/call/call-transcript';
 import { Button } from '@/components/ui/button';
@@ -158,6 +159,7 @@ export default function CallRoomScreen() {
             toast({ tone: 'danger', title: 'Problema na call', description: message })
           }
         />
+        {connectedAt ? <CallMusic roomId={room.data.id} /> : null}
         <CallTranscript roomId={room.data.id} />
       </>
     );

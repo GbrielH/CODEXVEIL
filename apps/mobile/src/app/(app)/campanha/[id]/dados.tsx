@@ -68,7 +68,7 @@ export default function CampaignDiceScreen() {
             </AppText>
           ) : isGm || playing ? (
             <>
-              <DiceProvider campaignId={campaign.id} characterId={ownCharacter?.id ?? null}>
+              <DiceProvider systemId={campaign.systemId} campaignId={campaign.id} characterId={ownCharacter?.id ?? null}>
                 <DicePanel
                   isGm={isGm}
                   characterName={ownCharacter?.name ?? null}
@@ -88,7 +88,7 @@ export default function CampaignDiceScreen() {
       ) : null}
       <Card>
         <AppText variant="heading">Mural de rolagens</AppText>
-        <RollFeed campaignId={campaign.id} canClear={isGm && campaign.status === 'active'} />
+        <RollFeed systemId={campaign.systemId} campaignId={campaign.id} canClear={isGm && campaign.status === 'active'} />
       </Card>
     </Screen>
   );

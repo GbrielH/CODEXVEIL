@@ -1,15 +1,14 @@
 'use client';
 
+import { sessionLabel } from '@codexveil/domain';
 import {
   VIDEO_MAX_BYTES,
-  VIDEO_TOTAL_BYTES,
   VIDEO_TYPES,
   getVideoUsage,
   listCampaignVideos,
   playCutscene,
   updateCampaignVideo,
   type CampaignVideo,
-  type VideoType,
 } from '@codexveil/database';
 import { Clapperboard, Eye, Pencil, Trash2, Upload, X } from 'lucide-react';
 import {
@@ -38,17 +37,11 @@ import {
   StorageBlockedError,
   formatBytes,
   formatDuration,
-  probeVideo,
-  sendVideo,
+  uploadCampaignVideo,
+  videoFileProblem,
   videoRequest,
+  type VideoSending,
 } from '@/lib/video-upload';
-
-interface Sending {
-  name: string;
-  progress: number;
-  /** `null` enquanto prepara; depois, cancela o envio. */
-  cancel: (() => void) | null;
-}
 
 /**
  * Vídeos da campanha (só o mestre): envia, renomeia, liga a uma sessão, confere, toca para a mesa e
@@ -61,7 +54,7 @@ export function VideoLibrary({
   canManage,
 }: {
   campaignId: string;
-  sessions: { id: string; number: number; title: string }[];
+  sessions: { id: string; number: number | null; title: string }[];
   /** Sessão a que os vídeos enviados por aqui ficam ligados. */
   sessionId?: string | null;
   canManage: boolean;
@@ -73,7 +66,7 @@ export function VideoLibrary({
   const [over, setOver] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
-  const [sending, setSending] = useState<Sending | null>(null);
+  const [sending, setSending] = useState<VideoSending | null>(null);
   const [preview, setPreview] = useState<{ name: string; url: string } | null>(null);
   const [renaming, setRenaming] = useState<CampaignVideo | null>(null);
   const [title, setTitle] = useState('');
@@ -114,59 +107,20 @@ export function VideoLibrary({
   const upload = async (file: File) => {
     setProblem(null);
     setBlocked(false);
-    if (!(VIDEO_TYPES as readonly string[]).includes(file.type))
-      return setProblem(
-        `“${file.name}” não é MP4 nem WebM. Converta o vídeo (o HandBrake, grátis, faz isso) e envie de novo.`,
-      );
-    if (file.size > VIDEO_MAX_BYTES)
-      return setProblem(
-        `“${file.name}” tem ${formatBytes(file.size)} e o limite é ${formatBytes(VIDEO_MAX_BYTES)}. Corte o trecho que vai usar ou exporte com qualidade menor (1080p costuma bastar).`,
-      );
-    if (data && data.usage.total + file.size > VIDEO_TOTAL_BYTES)
-      return setProblem(
-        `Não cabe: faltam ${formatBytes(Math.max(0, VIDEO_TOTAL_BYTES - data.usage.total))} no espaço de vídeo e o arquivo tem ${formatBytes(file.size)}. Apague um vídeo que não usa mais.`,
-      );
-    setSending({ name: file.name, progress: 0, cancel: null });
-    const probe = await probeVideo(file);
-    if (!probe.ok) {
-      setSending(null);
-      return setProblem(probe.message);
-    }
-    let created: string | null = null;
+    const refused = videoFileProblem(file, data?.usage.total ?? null);
+    if (refused) return setProblem(refused);
     try {
-      const start = await videoRequest<{
-        id: string;
-        url: string;
-        headers: Record<string, string>;
-      }>('/api/videos', 'POST', {
-        campaignId,
-        sessionId,
-        name: file.name.replace(/\.\w+$/, '').slice(0, 120) || 'Vídeo',
-        contentType: file.type as VideoType,
-        sizeBytes: file.size,
-      });
-      created = start.id;
-      const job = sendVideo(start.url, start.headers, file, (progress) =>
-        setSending((current) => (current ? { ...current, progress } : current)),
+      const sent = await uploadCampaignVideo({ campaignId, sessionId, file }, setSending);
+      toast(
+        sent
+          ? {
+              tone: 'success',
+              title: 'Vídeo pronto',
+              description: 'Só você vê até dar play. Confira na prévia antes da sessão.',
+            }
+          : { tone: 'info', title: 'Envio cancelado', description: 'Nada ficou guardado.' },
       );
-      setSending((current) => (current ? { ...current, cancel: job.cancel } : current));
-      const outcome = await job.done;
-      if (outcome === 'cancelado') {
-        await videoRequest(`/api/videos/${created}`, 'DELETE').catch(() => undefined);
-        toast({ tone: 'info', title: 'Envio cancelado', description: 'Nada ficou guardado.' });
-        return;
-      }
-      await videoRequest(`/api/videos/${created}`, 'POST', {
-        durationSeconds: probe.duration,
-        thumbnail: probe.thumbnail,
-      });
-      toast({
-        tone: 'success',
-        title: 'Vídeo pronto',
-        description: 'Só você vê até dar play. Confira na prévia antes da sessão.',
-      });
     } catch (failure) {
-      if (created) await videoRequest(`/api/videos/${created}`, 'DELETE').catch(() => undefined);
       setBlocked(failure instanceof StorageBlockedError);
       setProblem(
         failure instanceof Error ? failure.message : 'O envio não terminou. Tente de novo.',
@@ -240,7 +194,7 @@ export function VideoLibrary({
   if (!data) return <LoadingState />;
   const sessionName = (value: string | null) => {
     const session = sessions.find((entry) => entry.id === value);
-    return session ? `Sessão ${session.number}: ${session.title}` : 'Campanha toda';
+    return session ? `${sessionLabel(session)}: ${session.title}` : 'Campanha toda';
   };
   const percent = Math.round((sending?.progress ?? 0) * 100);
 
@@ -462,7 +416,7 @@ export function VideoLibrary({
                 <option value="">Campanha toda</option>
                 {sessions.map((session) => (
                   <option key={session.id} value={session.id}>
-                    Sessão {session.number}: {session.title}
+                    {sessionLabel(session)}: {session.title}
                   </option>
                 ))}
               </select>

@@ -142,9 +142,57 @@ export function describeDiceRoll(roll: Pick<DiceRollResult, 'dice' | 'modifier'>
   return parts.join(' ');
 }
 
-/** 20 natural (ou 1 natural) no d20 que conta no total, para destacar acertos e falhas críticos. */
-export function naturalD20(roll: Pick<DiceRollResult, 'dice'>): 20 | 1 | null {
+export interface NaturalCheck {
+  kind: 'critical' | 'fumble';
+  /** O número que saiu no dado. */
+  face: number;
+}
+
+/** Rolagens de 1d10 do Cyberpunk RED em que o 10 e o 1 não são crítico nem falha. */
+const CYBERPUNK_PLAIN_D10 =
+  /teste de morte|iniciativa|crítico, some|falha crítica, subtraia|(^|: )dano\b/i;
+
+const NO_FUMBLE = 'sem falha crítica';
+
+/**
+ * Nome da rolagem de quem ignora a falha crítica (Solo). Vai no nome porque é o que a mesa inteira
+ * recebe: assim o 1 natural não vira falha na tela de ninguém.
+ */
+export const withoutFumble = (label: string) => `${label}: ${NO_FUMBLE}`;
+
+/** O banco guarda 80 caracteres: encurta o começo e mantém o final, que diz que tipo de rolagem é. */
+export function clipRollLabel(label: string, max = 80): string {
+  if (label.length <= max) return label;
+  const at = label.lastIndexOf(': ');
+  const tail = at > 0 && label.length - at <= max / 2 ? label.slice(at) : '';
+  return `${label.slice(0, max - tail.length - 1).trimEnd()}…${tail}`;
+}
+
+/**
+ * Crítico ou falha crítica no dado de acerto do sistema: d20 (20 ou a margem da arma, e 1) no geral,
+ * e d10 (10 e 1) no Cyberpunk RED. Dado de dano nunca conta. No Cyberpunk também ficam de fora o
+ * segundo d10 do crítico (não repete), a Iniciativa e o Teste de Morte, em que o 10 é ruim.
+ */
+export function naturalCheck(
+  roll: Pick<DiceRollResult, 'dice'> & { label?: string | null },
+  systemId?: string | null,
+  critRange = 20,
+): NaturalCheck | null {
+  if (systemId === 'cyberpunk-red') {
+    const [die, ...others] = roll.dice;
+    if (!die || others.length > 0 || die.sides !== 10 || die.count !== 1 || die.sign < 0)
+      return null;
+    if (CYBERPUNK_PLAIN_D10.test(roll.label ?? '')) return null;
+    const face = die.kept[0];
+    return face === 10
+      ? { kind: 'critical', face }
+      : face === 1 && !roll.label?.includes(NO_FUMBLE)
+        ? { kind: 'fumble', face }
+        : null;
+  }
   const d20 = roll.dice.find((group) => group.sides === 20 && group.count === 1 && group.sign > 0);
-  const value = d20?.kept[0];
-  return value === 20 ? 20 : value === 1 ? 1 : null;
+  const face = d20?.kept[0];
+  if (face === undefined) return null;
+  if (face === 1) return { kind: 'fumble', face };
+  return face >= critRange ? { kind: 'critical', face } : null;
 }

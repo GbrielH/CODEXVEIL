@@ -19,6 +19,7 @@ import {
   type SessionBlockContent,
   type SharedVisibility,
   type SpeechColor,
+  sessionLabel,
 } from '@codexveil/domain';
 import { IMAGE_EXTENSIONS, sessionBlockSchema } from '@codexveil/validation';
 import { ArrowDown, ArrowUp, GitBranch, GripVertical, ImageUp, Plus, Trash2, X } from 'lucide-react';
@@ -40,7 +41,7 @@ import { BranchEditor } from './branch-buttons';
 export interface EditorOptions {
   creatures: { id: string; name: string; subtitle: string; kind: 'npc' | 'monster' }[];
   characters: { id: string; name: string }[];
-  sessions: { id: string; number: number; title: string }[];
+  sessions: { id: string; number: number | null; title: string }[];
   notes: { id: string; title: string }[];
 }
 
@@ -721,7 +722,7 @@ function ContentFields(props: ContentFieldsProps) {
         content.data.kind === 'session'
           ? options.sessions.map((session) => ({
               id: session.id,
-              label: `Sessão ${session.number}: ${session.title}`,
+              label: `${sessionLabel(session)}: ${session.title}`,
             }))
           : options.notes.map((note) => ({ id: note.id, label: note.title }));
       return (

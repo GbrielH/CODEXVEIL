@@ -7,7 +7,13 @@ import {
   signedMediaUrls,
   type CampaignHandout,
 } from '@codexveil/database';
-import { isHpCritical, startedChapter, type Chapter, type EffectsLevel } from '@codexveil/domain';
+import {
+  isHpCritical,
+  chapterLabel,
+  startedChapter,
+  type Chapter,
+  type EffectsLevel,
+} from '@codexveil/domain';
 import { Image } from 'expo-image';
 import { router, usePathname } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -384,7 +390,7 @@ function MomentView({
         <ScrollView contentContainerStyle={{ gap: spacing[3] }}>
           {moment.kind === 'chapter' ? (
             <>
-              <AppText variant="eyebrow">Capítulo {moment.chapter.number}</AppText>
+              <AppText variant="eyebrow">{chapterLabel(moment.chapter)}</AppText>
               <AppText variant="display">{moment.chapter.title}</AppText>
               {moment.chapter.previousRecap ? (
                 <>

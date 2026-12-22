@@ -75,6 +75,7 @@ interface Props {
 export function CyberpunkMobileSheet(props: Props) {
   return (
     <DiceProvider
+      systemId="cyberpunk-red"
       campaignId={props.campaignId}
       characterId={props.character.id}
       enabled={props.canEditPlay}

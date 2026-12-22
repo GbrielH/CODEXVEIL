@@ -51,7 +51,8 @@ atualização automática como os outros: leitor versionado, errata e original p
   de Humanidade, bases de cyberware e lifepath. O mestre limita os métodos e os pontos de STAT nas regras da
   campanha.
 - **Testes:** STAT + perícia + 1d10 contra a DV; empate falha. 10 natural soma outro d10 e 1 natural
-  subtrai. Sorte, modificador, ferimento, lesões, armadura, cyberware e Humanidade entram sozinhos.
+  subtrai. O efeito de crítico ou falha na tela segue esse d10. Dados de dano, Iniciativa, Teste de Morte e o
+  segundo d10 do crítico não disparam. Sorte, modificador, ferimento, lesões, armadura, cyberware e Humanidade entram sozinhos.
 - **Combate:** DV por arma e alcance (do livro), mirado, automático, supressivo, corpo a corpo, munição,
   recarga e qualidade da arma.
 - **Dano:** SP por local, armadura que só se desgasta quando o dano passa, cabeça em dobro, metade da SP no

@@ -9,7 +9,7 @@ import {
   type SessionHighlight,
   type TranscriptSegment,
 } from '@codexveil/database';
-import { HIGHLIGHT_IMAGE_STYLE } from '@codexveil/domain';
+import { HIGHLIGHT_IMAGE_STYLE, sessionLabel } from '@codexveil/domain';
 import { Copy, ImagePlus, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -476,7 +476,7 @@ export function CampaignHighlights({
   characters,
 }: {
   campaignId: string;
-  highlights: (HighlightCard & { sessionNumber: number; sessionTitle: string })[];
+  highlights: (HighlightCard & { sessionNumber: number | null; sessionTitle: string })[];
   characters: HighlightCharacter[];
 }) {
   return (
@@ -488,7 +488,7 @@ export function CampaignHighlights({
           characters={characters}
           canManage={false}
           campaignId={campaignId}
-          label={`Sessão ${highlight.sessionNumber}: ${highlight.sessionTitle}`}
+          label={`${sessionLabel({ number: highlight.sessionNumber })}: ${highlight.sessionTitle}`}
         />
       ))}
     </div>

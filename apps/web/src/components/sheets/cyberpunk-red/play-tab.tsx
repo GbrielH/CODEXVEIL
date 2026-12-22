@@ -1,5 +1,6 @@
 'use client';
 
+import { withoutFumble } from '@codexveil/domain';
 import {
   CP_DIFFICULTIES,
   CP_SPEEDWARE_HELP,
@@ -960,12 +961,12 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
 
   const attack = () =>
     api.run(async () => {
-      const check = await rollCheck(api.roll, {
-        label: plan.label,
-        bonus: plan.bonus,
-        target: plan.target,
-        ignoreFumble: soloEffect(sheet, 'fumble') > 0,
-      });
+      const ignoreFumble = soloEffect(sheet, 'fumble') > 0;
+      const check = await rollCheck(
+        (expression, label) =>
+          api.roll(expression, ignoreFumble && label === plan.label ? withoutFumble(label) : label),
+        { label: plan.label, bonus: plan.bonus, target: plan.target, ignoreFumble },
+      );
       if (!check) return;
       setLast({ option, mode: activeMode, check, parts: plan.parts, damage: null });
       api.record({

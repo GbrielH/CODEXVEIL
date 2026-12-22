@@ -2,6 +2,7 @@
 export {
   HP_CRITICAL_RATIO,
   isHpCritical,
+  chapterLabel,
   startedChapter,
   type Chapter,
   type ChapterSession,

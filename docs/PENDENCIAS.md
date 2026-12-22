@@ -1,5 +1,33 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-22 (tarde) — Música na Call, Quadro ao vivo, vídeo no Quadro e crítico por sistema
+
+- [x] **CORS do R2:** liberado pelo Gabriel em 2026-12-22. Vale para todos os pedidos de CORS das seções mais abaixo.
+- [ ] **Conferir envio real na produção:** vídeo curto pelo navegador, na Biblioteca e no Quadro; tocar para todos, pausar,
+      fechar e apagar.
+
+Depende do Gabriel:
+
+- [ ] **Ligar o Spotify:** os 4 passos em [`DEPLOY.md`](DEPLOY.md#3-variáveis-de-ambiente). Antes, ler lá o aviso sobre as regras do
+      Spotify e o limite de 5 pessoas além do dono. Depois, com duas contas Premium na Call, tocar uma caixinha e ouvir se
+      sai junto.
+- [ ] **Muse:** em Perfil → Conectar o Muse, tocar em "Adicionar a permissão de imagens" na chave atual. A chave não muda.
+- [ ] **Decidir:** na transferência de corpo, TECH fica com o jogador? Hoje fica.
+- [ ] **Decidir:** na transferência de corpo, a Humanidade volta cheia no corpo novo? Hoje volta.
+- [ ] **Roteiro de aparelho (uns 10 minutos):**
+  1. Android: instalar o APK novo, conferir o ícone e aceitar "Atualização pronta".
+  2. Android: aba Veículos (foto e "Passar para"), abrir um PDF liberado, criar uma lore do mestre e ver a prévia da
+     transferência de corpo.
+  3. Android: rolar um dado. O número só pode aparecer quando o dado parar. Numa ficha do Cyberpunk, repetir um teste até
+     sair 10 ou 1 no d10: aparece "Crítico!" ou "Falha crítica". No dano, nunca.
+  4. Android: na Call, abrir "Música da mesa" (só aparece com o Spotify ligado).
+  5. Android e Safari: no Quadro, o mestre envia um vídeo curto, clica com o botão direito no card e toca para todos. Se vier muda, tocar em "Tocar para ligar o som".
+  6. Call com um segundo participante e microfone: ligar um efeito de voz e perguntar o que o outro ouve.
+
+Fica aberto no projeto:
+
+- [ ] **Clima no app:** o mapa do app nunca desenhou neve, névoa ou cinzas. A mudança gradual vale só no site.
+
 ## 2026-12-22 — PDF no Quadro, grupos com itens e paridade do app
 
 Só faltam passos do Gabriel:

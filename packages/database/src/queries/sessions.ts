@@ -26,7 +26,9 @@ import type { SessionStatus } from '../types';
 export interface SessionSummary {
   id: string;
   campaignId: string;
-  number: number;
+  /** `null` nas sessões extras, que ficam fora da numeração. */
+  number: number | null;
+  isExtra: boolean;
   title: string;
   scheduledAt: string | null;
   status: SessionStatus;
@@ -53,13 +55,14 @@ export const sessionStatusLabels: Record<SessionStatus, string> = {
 };
 
 const SESSION_COLUMNS =
-  'id, campaign_id, number, title, scheduled_at, status, is_published, physical_dice, mode, recap, version, created_at, updated_at, cover_path' as const;
+  'id, campaign_id, number, is_extra, title, scheduled_at, status, is_published, physical_dice, mode, recap, version, created_at, updated_at, cover_path' as const;
 
 type SessionRow = Pick<
   Tables<'sessions'>,
   | 'id'
   | 'campaign_id'
   | 'number'
+  | 'is_extra'
   | 'title'
   | 'scheduled_at'
   | 'status'
@@ -78,6 +81,7 @@ function toSessionDetail(row: SessionRow): SessionDetail {
     id: row.id,
     campaignId: row.campaign_id,
     number: row.number,
+    isExtra: row.is_extra,
     title: row.title,
     scheduledAt: row.scheduled_at,
     status: row.status,
@@ -101,7 +105,7 @@ export async function listSessions(
     .from('sessions')
     .select(SESSION_COLUMNS)
     .eq('campaign_id', campaignId)
-    .order('number', { ascending: false });
+    .order('created_at', { ascending: false });
   if (error) throw toAppError(error);
   return data.map(toSessionDetail);
 }
@@ -132,7 +136,7 @@ export function pickCurrentSession<T extends SessionSummary>(sessions: readonly 
       if (a.scheduledAt && b.scheduledAt) return a.scheduledAt.localeCompare(b.scheduledAt);
       if (a.scheduledAt) return -1;
       if (b.scheduledAt) return 1;
-      return a.number - b.number;
+      return (a.number ?? 1e9) - (b.number ?? 1e9);
     });
   return planned[0] ?? null;
 }
@@ -149,6 +153,7 @@ export async function createSession(
       title: input.title,
       scheduled_at: input.scheduledAt,
       is_published: input.isPublished,
+      is_extra: input.isExtra,
       mode: input.mode,
       physical_dice: input.mode === 'online' ? false : input.physicalDice,
     })
@@ -171,6 +176,7 @@ export async function updateSession(
       title: input.title,
       scheduled_at: input.scheduledAt,
       is_published: input.isPublished,
+      is_extra: input.isExtra,
       mode: input.mode,
       physical_dice: input.mode === 'online' ? false : input.physicalDice,
       recap: input.recap,
@@ -431,7 +437,7 @@ export async function reorderSessionBlocks(
 export interface BlockReferences {
   creatures: Record<string, { name: string; subtitle: string; kind: 'npc' | 'monster' }>;
   characters: Record<string, { name: string }>;
-  sessions: Record<string, { title: string; number: number }>;
+  sessions: Record<string, { title: string; number: number | null }>;
   notes: Record<string, { title: string }>;
 }
 
@@ -595,7 +601,7 @@ export async function listSessionsReferencingCreature(
   client: CodexveilClient,
   campaignId: string,
   creatureId: string,
-): Promise<{ id: string; number: number; title: string; status: string }[]> {
+): Promise<{ id: string; number: number | null; title: string; status: string }[]> {
   const { data, error } = await client
     .from('session_blocks')
     .select('session_id, sessions!inner(id, number, title, status, campaign_id)')
@@ -603,9 +609,9 @@ export async function listSessionsReferencingCreature(
     .eq('data->>creatureId', creatureId)
     .eq('sessions.campaign_id', campaignId);
   if (error) throw toAppError(error);
-  const seen = new Map<string, { id: string; number: number; title: string; status: string }>();
+  const seen = new Map<string, { id: string; number: number | null; title: string; status: string }>();
   for (const row of data as unknown as {
-    sessions: { id: string; number: number; title: string; status: string };
+    sessions: { id: string; number: number | null; title: string; status: string };
   }[]) {
     seen.set(row.sessions.id, {
       id: row.sessions.id,
@@ -614,7 +620,7 @@ export async function listSessionsReferencingCreature(
       status: row.sessions.status,
     });
   }
-  return [...seen.values()].sort((a, b) => a.number - b.number);
+  return [...seen.values()].sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9));
 }
 
 // ---------------------------------------------------------------------------

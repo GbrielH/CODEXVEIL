@@ -549,7 +549,7 @@ export async function listSessionHighlights(
 export async function listCampaignHighlights(
   client: CodexveilClient,
   campaignId: string,
-): Promise<(SessionHighlight & { sessionNumber: number; sessionTitle: string })[]> {
+): Promise<(SessionHighlight & { sessionNumber: number | null; sessionTitle: string })[]> {
   const { data, error } = await client
     .from('session_highlights')
     .select(`${HIGHLIGHT_COLUMNS}, session:sessions(number, title)`)
@@ -559,11 +559,11 @@ export async function listCampaignHighlights(
   if (error) throw toAppError(error);
   return (
     data as unknown as (Record<string, unknown> & {
-      session: { number: number; title: string } | null;
+      session: { number: number | null; title: string } | null;
     })[]
   ).map((row) => ({
     ...toHighlight(row),
-    sessionNumber: row.session?.number ?? 0,
+    sessionNumber: row.session?.number ?? null,
     sessionTitle: row.session?.title ?? '',
   }));
 }

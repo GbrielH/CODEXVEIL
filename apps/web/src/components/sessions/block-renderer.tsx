@@ -1,3 +1,4 @@
+import { sessionLabel } from '@codexveil/domain';
 import type { BlockReferences, StoredSessionBlock } from '@codexveil/database';
 import type { CalloutTone } from '@codexveil/domain';
 import {
@@ -325,7 +326,7 @@ export function BlockRenderer({
                   href={sessionPath(campaignId, content.data.targetId) as Route}
                   className="font-display text-fg-accent underline-offset-4 hover:underline"
                 >
-                  Sessão {session.number}: {session.title}
+                  {sessionLabel(session)}: {session.title}
                 </Link>
               ) : note ? (
                 <Link

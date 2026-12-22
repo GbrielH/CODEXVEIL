@@ -41,6 +41,12 @@ export function NewSessionForm({ campaignId, suggestedTitle }: { campaignId: str
         label="Publicar para os jogadores"
         description="Jogadores veem apenas sessões publicadas, e só os blocos públicos. Notas privadas nunca são enviadas a eles."
       />
+      <CheckboxField
+        id="isExtra"
+        name="isExtra"
+        label="Sessão extra"
+        description="Leva o selo “Extra”, sem número, e fica fora da numeração da campanha."
+      />
       <GridChoice
         id="mapa"
         name="mapa"

@@ -32,6 +32,21 @@
 - **Efeito do cromo:** `cyberpunk-red/effects.ts` diz o que cada uma das 96 peças faz (sempre ligada, botão,
   arma, espaço ou visual). Peça nova sem entrada ali faz o teste falhar.
 
+## Música da mesa e Quadro ao vivo (2026-12-22)
+
+- **Música:** o banco guarda a faixa e o ponto em que ela está. Cada navegador ou app na Call avisa o servidor, que manda o
+  Spotify da própria pessoa tocar naquele ponto. O som sai do aparelho dela e nunca passa pela Call nem pela
+  transcrição. O player do Spotify no navegador foi descartado porque exigiria entregar o token à página.
+- **Quadro:** cada mudança chega pelo tempo real e é juntada em três vias (última versão salva, a local e a do banco),
+  campo a campo (`board-merge.ts`). No mesmo campo, vale a edição de quem está com a tela aberta.
+- **Voltar das ramificações:** cada pulo guarda de onde o mestre saiu, com posição e zoom, no `sessionStorage` da aba,
+  por sessão da campanha (`branch-history.ts`, até 50 pulos). Vale entre quadros e entre o Quadro e o roteiro. Não vai para o
+  banco: outra aba ou outro aparelho começa sem histórico.
+- **Vídeo no Quadro:** o card aponta para o mesmo registro da Biblioteca e toca pela mesma cutscene. O envio é um só
+  (`uploadCampaignVideo`, em `lib/video-upload.ts`) para as duas telas.
+- **Crítico por sistema:** `naturalCheck` (`packages/domain`) decide, para site e app, se a rolagem tem crítico ou falha. O
+  sistema vem da ficha ou da campanha. Um sistema novo com outro dado de acerto entra só ali.
+
 ## Momentos da mesa no app (2026-12-11)
 
 - Os avisos do jogador no app ("Sua vez!", capítulo, troca de cena, revelação, personagem caído e PV

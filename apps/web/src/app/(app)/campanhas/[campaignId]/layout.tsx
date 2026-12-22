@@ -72,7 +72,7 @@ export default async function CampaignLayout({
   }
 
   return (
-    <CampaignColorsProvider campaignId={campaign.id}>
+    <CampaignColorsProvider campaignId={campaign.id} systemId={campaign.systemId}>
       <CampaignRollEffects campaignId={campaign.id} />
       <CutscenePlayer campaignId={campaign.id} isGm={isGm} />
       {/* Cyberpunk RED: o tema neon vale em todas as telas da campanha (cores, cartões e letras). */}

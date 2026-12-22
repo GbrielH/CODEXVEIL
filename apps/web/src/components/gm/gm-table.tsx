@@ -14,7 +14,7 @@ import {
   type SceneEntity,
   type SessionStatus,
 } from '@codexveil/database';
-import { visibilityLabels } from '@codexveil/domain';
+import { visibilityLabels, sessionLabel } from '@codexveil/domain';
 import { BookOpen, Eye, Lock, ScrollText } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -48,7 +48,7 @@ export interface LibraryOption {
 
 export interface GmSession {
   id: string;
-  number: number;
+  number: number | null;
   title: string;
   status: SessionStatus;
   scheduledAt: string | null;
@@ -252,7 +252,7 @@ export function GmScript({
           <span className="text-xs text-fg-muted">{formatDateTime(session.scheduledAt)}</span>
         ) : null}
         <strong className="min-w-0 truncate">
-          Sessão {session.number}: {session.title}
+          {sessionLabel(session)}: {session.title}
         </strong>
         <span className="ml-auto flex flex-wrap gap-2">
           <ButtonLink

@@ -1,4 +1,4 @@
-import { deleteCharacter, removeCharacterMedia } from '@codexveil/database';
+import { deleteCharacter, getNpcCampaignId, removeCharacterMedia } from '@codexveil/database';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -42,11 +42,17 @@ export function DeleteCharacterCard({
           setBusy(true);
           try {
             const client = getSupabase();
+            const npcCampaignId = await getNpcCampaignId(client, characterId);
             await deleteCharacter(client, characterId);
             // Retrato, token e foto da montaria: toda a pasta do personagem.
             await removeCharacterMedia(client, characterId, [portraitPath]);
             toast({ tone: 'success', title: `${name} foi excluído.` });
-            router.replace('/personagens');
+            if (npcCampaignId)
+              router.replace({
+                pathname: '/campanha/[id]/biblioteca',
+                params: { id: npcCampaignId },
+              });
+            else router.replace('/personagens');
           } catch (error) {
             toast({
               tone: 'danger',

@@ -154,6 +154,7 @@ describe.skipIf(!live)('API do Muse no Supabase real', () => {
       title: 'Sessão 1',
       scheduledAt: null,
       isPublished: false,
+      isExtra: false,
       mode: 'presencial',
       physicalDice: false,
     });

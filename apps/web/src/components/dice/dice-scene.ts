@@ -8,10 +8,24 @@ import { playAuraBurst } from './aura-media';
 export const DICE_LIFETIME_MS = 12_000;
 
 /**
- * Limite para esperar os dados pararem: um dado apoiado na borda ou a aba em segundo plano
- * (animação pausada) deixariam a rolagem presa em "Rolando…" para sempre.
+ * Limite para esperar os dados pararem: um dado apoiado na borda deixaria a rolagem presa em
+ * "Rolando…" para sempre. Folgado, para o resultado não sair com os dados ainda caindo num
+ * aparelho lento. A aba em segundo plano (animação pausada) não espera por ele.
  */
-const SETTLE_TIMEOUT_MS = 6_000;
+const SETTLE_TIMEOUT_MS = 12_000;
+
+/** Resolve quando a aba sai da frente: os dados congelam e ninguém está vendo. */
+function pageHidden(): { promise: Promise<void>; stop: () => void } {
+  let check = () => {};
+  const promise = new Promise<void>((resolve) => {
+    check = () => {
+      if (document.visibilityState === 'hidden') resolve();
+    };
+    document.addEventListener('visibilitychange', check);
+    check();
+  });
+  return { promise, stop: () => document.removeEventListener('visibilitychange', check) };
+}
 
 /** Partes internas da biblioteca usadas para tirar só os dados de uma rolagem. */
 interface DiceBoxInternals {
@@ -68,6 +82,7 @@ export async function throwDice(
         )
       : null;
   let timer = 0;
+  const away = pageHidden();
   const waiting: (() => void)[] = [];
   cleanupsAfterThrow.set(box, waiting);
   await Promise.race([
@@ -75,8 +90,10 @@ export async function throwDice(
     new Promise((resolve) => {
       timer = window.setTimeout(resolve, SETTLE_TIMEOUT_MS);
     }),
+    away.promise,
   ]).finally(() => {
     window.clearTimeout(timer);
+    away.stop();
     cleanupsAfterThrow.delete(box);
   });
   const mine = (internals.diceList ?? []).filter((die) => !before.has(die));

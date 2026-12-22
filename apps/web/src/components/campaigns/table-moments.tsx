@@ -14,7 +14,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SpeechBalloon } from '@/components/ui/speech-balloon';
 import { campaignPath } from '@/lib/routes';
-import { isHpCritical, startedChapter, type Chapter } from '@/lib/table-moments';
+import { isHpCritical, chapterLabel, startedChapter, type Chapter } from '@/lib/table-moments';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
 
@@ -224,14 +224,10 @@ function MomentView({
 
   if (moment.kind === 'chapter')
     return (
-      <div
-        className="moment-chapter"
-        role="dialog"
-        aria-label={`Capítulo ${moment.chapter.number}`}
-      >
+      <div className="moment-chapter" role="dialog" aria-label={chapterLabel(moment.chapter)}>
         <div className="moment-chapter-card">
           <p className="flex items-center gap-2 text-xs tracking-[0.3em] text-fg-muted uppercase">
-            <BookOpen className="h-4 w-4" aria-hidden="true" /> Capítulo {moment.chapter.number}
+            <BookOpen className="h-4 w-4" aria-hidden="true" /> {chapterLabel(moment.chapter)}
           </p>
           <h2 className="font-display text-4xl text-fg-accent">{moment.chapter.title}</h2>
           {moment.chapter.previousRecap ? (
