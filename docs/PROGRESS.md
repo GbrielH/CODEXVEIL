@@ -32,6 +32,11 @@ Prompt "21-12-noite". Os itens 1 e 4 a 13 estão feitos; 2 e 3 dependem do Gabri
 - **CORS do R2:** testado de novo na produção; o navegador ainda é recusado antes de enviar.
 - **Sem verificar:** as telas do app num Android (a aba Veículos passou só no lint e no typecheck).
 
+- **Publicação (commit `f91f1de`):** CI 50930258034 verde, Vercel no ar e OTA com runtime `1c5d1f3e…`, o mesmo do APK
+  versionCode 4. Na produção, clicados: comprar veículo, foto, NPC → jogador, transferir e desfazer o corpo, botão
+  Roteiro e a música salva no Quadro.
+- **Limpeza:** contas, campanha, fichas e fotos de teste apagadas; dados reais com a mesma assinatura.
+
 **Próximo passo exato:** Gabriel cola o CORS do R2, envia um vídeo curto e segue o roteiro de aparelho em
 `PENDENCIAS.md`.
 
