@@ -28,6 +28,11 @@ Prompt "21-12-madrugada". Os itens 4 a 11 estão feitos; 1, 2 e 3 dependem do Ga
 - **CORS do R2:** testado de novo na produção em 2026-12-22; o navegador ainda é recusado.
 - **Sem verificar:** as telas novas do app num Android (passaram só no lint e no typecheck), Safari e microfone.
 
+- **Publicação (commit `c47790b`):** CI 51114140172 verde, Vercel no ar e OTA com runtime `1c5d1f3e…`, o mesmo do APK
+  versionCode 4. Na produção, os cliques da Biblioteca (14 de 14), do PDF (13 de 13) e o glitch passaram de novo.
+- **Limpeza:** contas, campanha, fichas e arquivos de teste apagados. As 7 campanhas e as 44 fichas reais que existiam
+  no começo têm a mesma assinatura; 13 NPCs novos foram criados por uma conta real durante a rodada.
+
 **Próximo passo exato:** Gabriel cola o CORS do R2, segue o roteiro de aparelho e responde às duas decisões da
 transferência de corpo, em `PENDENCIAS.md`.
 
