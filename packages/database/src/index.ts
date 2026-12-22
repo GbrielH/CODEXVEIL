@@ -24,6 +24,7 @@ export * from './queries/campaigns';
 export * from './queries/invites';
 export * from './queries/dashboard';
 export * from './queries/storage';
+export * from './queries/campaign-files';
 export * from './queries/characters';
 export * from './queries/sessions';
 export * from './queries/library';

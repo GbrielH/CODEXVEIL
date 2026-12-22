@@ -5,7 +5,8 @@
   "description": "Tipos do banco, acesso a dados e testes de RLS do Codexveil (Supabase/Postgres).",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./body-swap": "./src/body-swap.ts"
   },
   "scripts": {
     "db:types": "node scripts/generate-types.ts",
@@ -15,6 +16,7 @@
   },
   "dependencies": {
     "@codexveil/domain": "workspace:*",
+    "@codexveil/rpg-systems": "workspace:*",
     "@codexveil/validation": "workspace:*",
     "@opentelemetry/api": "1.10.0",
     "@supabase/supabase-js": "catalog:",

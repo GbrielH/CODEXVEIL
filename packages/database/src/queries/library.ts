@@ -227,6 +227,25 @@ export async function setCreatureVisibility(
   if (data.length === 0) throw new AppError('forbidden');
 }
 
+/**
+ * NPC vira inimigo, ou o contrário, na ficha básica: o registro é o mesmo, com foto, grupo,
+ * segredos e liberação. O cartão público de uma ficha completa segue a ficha, não por aqui.
+ */
+export async function setCreatureKind(
+  client: CodexveilClient,
+  creatureId: string,
+  kind: CreatureKind,
+): Promise<void> {
+  const { data, error } = await client
+    .from('creatures')
+    .update({ kind })
+    .eq('id', creatureId)
+    .is('npc_character_id', null)
+    .select('id');
+  if (error) throw toAppError(error);
+  if (data.length === 0) throw new AppError('forbidden');
+}
+
 /** Marca o registro como morto/arquivado (sai da lista principal), ou desmarca. */
 export async function setCreatureArchived(
   client: CodexveilClient,
@@ -282,7 +301,11 @@ export function creatureImagePath(campaignId: string, fileName: string): string 
 }
 
 /** O mestre escolhe quais partes da ficha da criatura os jogadores veem. */
-export async function setCreatureRevealedStats(client: CodexveilClient, creatureId: string, keys: readonly string[]): Promise<void> {
+export async function setCreatureRevealedStats(
+  client: CodexveilClient,
+  creatureId: string,
+  keys: readonly string[],
+): Promise<void> {
   const { data, error } = await client
     .from('creatures')
     .update({ revealed_stats: [...new Set(keys)].slice(0, 40) })
@@ -293,8 +316,15 @@ export async function setCreatureRevealedStats(client: CodexveilClient, creature
 }
 
 /** Só as partes liberadas da ficha (para jogadores); vazio se nada foi liberado. */
-export async function getCreatureRevealedStats(client: CodexveilClient, creatureId: string): Promise<Record<string, Json>> {
-  const { data, error } = await client.rpc('creature_revealed_stats', { p_creature_id: creatureId });
+export async function getCreatureRevealedStats(
+  client: CodexveilClient,
+  creatureId: string,
+): Promise<Record<string, Json>> {
+  const { data, error } = await client.rpc('creature_revealed_stats', {
+    p_creature_id: creatureId,
+  });
   if (error) throw toAppError(error);
-  return data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, Json>) : {};
+  return data && typeof data === 'object' && !Array.isArray(data)
+    ? (data as Record<string, Json>)
+    : {};
 }

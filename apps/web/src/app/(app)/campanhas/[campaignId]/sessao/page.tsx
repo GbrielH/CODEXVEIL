@@ -11,6 +11,7 @@ import {
   listSessions,
   resolveBlockReferences,
   sessionStatusLabels,
+  signedFileUrls,
   signedMediaUrls,
 } from '@codexveil/database';
 import {
@@ -89,7 +90,7 @@ export default async function SessionTabPage({
   const shown = inRevealOrder(blocks);
   // O mestre recebe todos os blocos (o RLS só entrega os liberados ao jogador).
   const drawn = isGm ? blocks : shown;
-  const [references, imageUrls, handoutImages, branches, people] = await Promise.all([
+  const [references, imageUrls, handoutImages, handoutFiles, branches, people] = await Promise.all([
     resolveBlockReferences(supabase, drawn),
     signedMediaUrls(
       supabase,
@@ -98,6 +99,10 @@ export default async function SessionTabPage({
     signedMediaUrls(
       supabase,
       handouts.map((handout) => handout.imagePath),
+    ),
+    signedFileUrls(
+      supabase,
+      handouts.map((handout) => handout.filePath),
     ),
     isGm
       ? listBlockBranches(
@@ -383,6 +388,7 @@ export default async function SessionTabPage({
           campaignId={campaign.id}
           handouts={handouts}
           images={handoutImages}
+          files={handoutFiles}
           isGm={isGm}
           canWrite={campaign.status === 'active'}
           party={faces.map((face) => ({ id: face.id, name: face.name, ownerName: face.ownerName }))}

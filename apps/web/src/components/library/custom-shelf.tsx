@@ -42,7 +42,7 @@ import { ZoomableImage } from '@/components/ui/zoomable-image';
 import { failureMessage } from '@/lib/client-errors';
 import { prepareImage } from '@/lib/images';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
-import { NameForm, ShelfSection, useFolded } from './npc-shelf';
+import { NameForm, ShelfSection, useOpenSections } from './npc-shelf';
 
 export type ShelfSourceKind = 'npc' | 'ficha' | 'item' | 'mapa';
 /** Algo da campanha que pode ir para uma pasta. */
@@ -88,7 +88,7 @@ export function CustomShelf({
   const router = useRouter();
   const { toast } = useToast();
   const [confirm, dialog] = useConfirm();
-  const { isFolded, toggle } = useFolded(`pastas:${campaignId}`);
+  const { isOpen, toggle } = useOpenSections(`pastas:${campaignId}`);
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState<LibraryFolder | null>(null);
@@ -287,7 +287,7 @@ export function CustomShelf({
                 : folder.name
             }
             count={folder.entries.length}
-            folded={isFolded(folder.id)}
+            folded={!isOpen(folder.id)}
             onToggle={() => toggle(folder.id)}
             {...(canManage ? { onDrop: (entryId: string) => move(entryId, folder) } : {})}
             actions={

@@ -1,11 +1,15 @@
 import {
+  listCampaignHandouts,
+  listCampaignItems,
   listCampaignNpcSheets,
   listCreatures,
   listLibraryFolders,
+  signedFileUrls,
   signedMediaUrls,
 } from '@codexveil/database';
 import { summarizeSheet } from '@codexveil/rpg-systems';
 import type { Metadata } from 'next';
+import { FileText } from 'lucide-react';
 import { LibraryNav } from '@/components/library/library-nav';
 import { NpcLibrary } from '@/components/library/npc-library';
 import type { ShelfCard } from '@/components/library/npc-shelf';
@@ -14,6 +18,7 @@ import { Notice } from '@/components/ui/notice';
 import { loadCampaignOrNotFound } from '@/lib/campaigns';
 import { campaignPath, librarySheetPath } from '@/lib/routes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { itemShelfCard } from '@/lib/library-cards';
 import { libraryTerms } from '@/lib/library-terms';
 import { NewCreatureForm } from './new-creature-form';
 import { QuickMonster } from './quick-monster';
@@ -58,6 +63,19 @@ export default async function LibraryPage({
         (folder) => folder.kind === 'grupo',
       )
     : [];
+  // "Todos" mostra tudo o que há na Biblioteca, inclusive os itens; o RLS filtra para o jogador.
+  const items = kind ? [] : await listCampaignItems(supabase, campaign.id).catch(() => []);
+  // PDFs que o mestre liberou, para o jogador reler sem procurar na Sessão.
+  const documents =
+    isGm || kind
+      ? []
+      : (await listCampaignHandouts(supabase, campaign.id).catch(() => [])).filter(
+          (handout) => handout.isRevealed && handout.filePath,
+        );
+  const documentUrls = await signedFileUrls(
+    supabase,
+    documents.map((handout) => handout.filePath),
+  );
   const cards: ShelfCard[] = [
     ...npcSheets.map((sheet) => ({
       id: sheet.id,
@@ -83,6 +101,7 @@ export default async function LibraryPage({
       visibility: isGm ? creature.visibility : ('members' as const),
       publicCardId: null,
     })),
+    ...items.map((item) => itemShelfCard(campaign.id, item, isGm)),
   ];
 
   return (
@@ -102,8 +121,34 @@ export default async function LibraryPage({
           />
           {!isGm ? (
             <p className="text-sm text-fg-muted">
-              Personagens e criaturas que o mestre já revelou ao grupo.
+              Personagens, criaturas, itens e documentos que o mestre já revelou ao grupo.
             </p>
+          ) : null}
+          {documents.length ? (
+            <section aria-label="Documentos" className="rounded-lg border border-line p-3">
+              <h2 className="mb-2 font-display text-lg">Documentos</h2>
+              <ul className="flex flex-col gap-1">
+                {documents.map((handout) => {
+                  const url = documentUrls[handout.filePath ?? ''];
+                  return (
+                    <li key={handout.id} className="flex items-center gap-2 text-sm">
+                      <FileText className="h-5 w-5 shrink-0 text-fg-brand" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{handout.title}</span>
+                      {url ? (
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-fg-brand underline underline-offset-2"
+                        >
+                          Abrir PDF<span className="sr-only">: {handout.title}</span>
+                        </a>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           ) : null}
           <NpcLibrary
             campaignId={campaign.id}
@@ -112,7 +157,11 @@ export default async function LibraryPage({
             monsterLabel={terms.monster}
             canManage={canManage}
             initialSearch={search}
-            searchLabel={`Buscar NPCs e ${terms.monstersLower}`}
+            searchLabel={
+              kind
+                ? `Buscar NPCs e ${terms.monstersLower}`
+                : `Buscar NPCs, ${terms.monstersLower} e itens`
+            }
             empty={
               isGm
                 ? {
@@ -121,7 +170,8 @@ export default async function LibraryPage({
                   }
                 : {
                     title: 'Nada revelado ainda',
-                    description: 'Quando o mestre revelar NPCs ou criaturas, eles aparecerão aqui.',
+                    description:
+                      'Quando o mestre revelar NPCs, criaturas ou itens, eles aparecerão aqui.',
                   }
             }
           />

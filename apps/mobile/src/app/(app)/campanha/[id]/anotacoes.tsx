@@ -49,7 +49,7 @@ const emptyForm: NoteForm = {
 /** Quem lê a anotação. O jogador nunca recebe as de mestre (nem o título). */
 const noteSeal = (note: CampaignNote) => (note.visibility === 'gm' ? 'Lore do mestre' : 'Só você');
 
-/** Anotações da campanha: pessoais e, para os mestres, a lore e os segredos (criados no site). */
+/** Anotações da campanha: pessoais e, para os mestres, a lore e os segredos. */
 export default function NotesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useCampaignTheme(id);
@@ -87,6 +87,10 @@ export default function NotesScreen() {
   }
   const { campaign, notes } = data;
   const canWrite = campaign.status === 'active';
+  // O jogador não recebe a lore (o banco nem devolve o título) nem vê que a área existe.
+  const isGm = campaign.role === 'gm';
+  const lore = isGm ? notes.filter((note) => note.visibility === 'gm') : [];
+  const personal = notes.filter((note) => note.visibility !== 'gm');
 
   const save = async () => {
     if (!form) return;
@@ -137,6 +141,91 @@ export default function NotesScreen() {
     }
   };
 
+  const renderNote = (note: CampaignNote) => {
+    const mine = note.authorId === userId;
+    const canEdit = canWrite && mine;
+    return (
+      <Card key={note.id}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
+          {note.isPinned ? <Pin size={14} color={colors.fgAccent} /> : null}
+          <AppText variant="heading" style={{ flex: 1 }}>
+            {note.title}
+          </AppText>
+          {/* Selo de privacidade: só quem escreveu lê; a lore é dos mestres da campanha. */}
+          <Lock size={12} color={colors.fgMuted} accessibilityLabel={noteSeal(note)} />
+          <AppText variant="small" style={{ color: colors.fgMuted }}>
+            {noteSeal(note)}
+          </AppText>
+          {mine && canWrite ? (
+            <IconButton
+              icon={
+                note.isPinned ? (
+                  <PinOff size={16} color={colors.fgAccent} />
+                ) : (
+                  <Pin size={16} color={colors.fgSecondary} />
+                )
+              }
+              accessibilityLabel={
+                note.isPinned ? `Desafixar ${note.title}` : `Fixar ${note.title} no topo`
+              }
+              onPress={() =>
+                void setCampaignNotePinned(getSupabase(), note, userId, !note.isPinned)
+                  .then(reload)
+                  .catch((cause: unknown) =>
+                    toast({
+                      tone: 'danger',
+                      title: 'Não foi possível fixar',
+                      description: failureMessage(cause),
+                    }),
+                  )
+              }
+            />
+          ) : null}
+          {canEdit ? (
+            <>
+              <IconButton
+                icon={<Pencil size={16} color={colors.fgSecondary} />}
+                accessibilityLabel={`Editar ${note.title}`}
+                onPress={() =>
+                  setForm({
+                    id: note.id,
+                    version: note.version,
+                    title: note.title,
+                    body: note.body,
+                    visibility: note.visibility,
+                    isPinned: note.isPinned,
+                  })
+                }
+              />
+              <IconButton
+                icon={<Trash2 size={16} color={colors.fgSecondary} />}
+                accessibilityLabel={`Excluir ${note.title}`}
+                onPress={() => void remove(note)}
+              />
+            </>
+          ) : null}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <AppText variant="small">por {mine ? 'você' : note.authorName}</AppText>
+        </View>
+        {note.imagePath && data.images[note.imagePath] ? (
+          <Image
+            source={{ uri: data.images[note.imagePath] }}
+            accessibilityLabel={`Imagem da anotação ${note.title}`}
+            resizeMode="contain"
+            style={{
+              width: '100%',
+              aspectRatio: 4 / 3,
+              borderRadius: 10,
+              backgroundColor: colors.sunken,
+            }}
+          />
+        ) : null}
+        {note.body ? <AppText variant="serif">{note.body}</AppText> : null}
+      </Card>
+    );
+  };
+
   return (
     <Screen
       theme={theme}
@@ -149,7 +238,9 @@ export default function NotesScreen() {
       {canWrite ? (
         form ? (
           <Card>
-            <AppText variant="heading">{form.id ? 'Editar anotação' : 'Nova anotação'}</AppText>
+            <AppText variant="heading">
+              {`${form.id ? 'Editar' : 'Nova'} ${form.visibility === 'gm' ? 'lore do mestre' : 'anotação'}`}
+            </AppText>
             <Field
               label="Título"
               value={form.title}
@@ -186,104 +277,43 @@ export default function NotesScreen() {
             </View>
           </Card>
         ) : (
-          <Button
-            label="Nova anotação"
-            variant="secondary"
-            icon={<Plus size={16} color={colors.fg} />}
-            onPress={() => setForm(emptyForm)}
-          />
+          <View style={{ gap: spacing[2] }}>
+            <Button
+              label="Nova anotação"
+              variant="secondary"
+              icon={<Plus size={16} color={colors.fg} />}
+              onPress={() => setForm(emptyForm)}
+            />
+            {isGm ? (
+              <Button
+                label="Nova lore do mestre"
+                variant="secondary"
+                icon={<Lock size={16} color={colors.fg} />}
+                onPress={() => setForm({ ...emptyForm, visibility: 'gm' })}
+              />
+            ) : null}
+          </View>
         )
       ) : null}
-      {notes.length === 0 ? (
+      {!isGm && notes.length === 0 ? (
         <EmptyState
           title="Nenhuma anotação"
           description="Registre pistas, nomes e decisões da mesa."
         />
       ) : null}
-      {notes.map((note) => {
-        const mine = note.authorId === userId;
-        const canEdit = canWrite && mine;
-        return (
-          <Card key={note.id}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
-              {note.isPinned ? <Pin size={14} color={colors.fgAccent} /> : null}
-              <AppText variant="heading" style={{ flex: 1 }}>
-                {note.title}
-              </AppText>
-              {/* Selo de privacidade: só quem escreveu lê; a lore é dos mestres da campanha. */}
-              <Lock size={12} color={colors.fgMuted} accessibilityLabel={noteSeal(note)} />
-              <AppText variant="small" style={{ color: colors.fgMuted }}>
-                {noteSeal(note)}
-              </AppText>
-              {mine && canWrite ? (
-                <IconButton
-                  icon={
-                    note.isPinned ? (
-                      <PinOff size={16} color={colors.fgAccent} />
-                    ) : (
-                      <Pin size={16} color={colors.fgSecondary} />
-                    )
-                  }
-                  accessibilityLabel={
-                    note.isPinned ? `Desafixar ${note.title}` : `Fixar ${note.title} no topo`
-                  }
-                  onPress={() =>
-                    void setCampaignNotePinned(getSupabase(), note, userId, !note.isPinned)
-                      .then(reload)
-                      .catch((cause: unknown) =>
-                        toast({
-                          tone: 'danger',
-                          title: 'Não foi possível fixar',
-                          description: failureMessage(cause),
-                        }),
-                      )
-                  }
-                />
-              ) : null}
-              {canEdit ? (
-                <>
-                  <IconButton
-                    icon={<Pencil size={16} color={colors.fgSecondary} />}
-                    accessibilityLabel={`Editar ${note.title}`}
-                    onPress={() =>
-                      setForm({
-                        id: note.id,
-                        version: note.version,
-                        title: note.title,
-                        body: note.body,
-                        visibility: note.visibility,
-                        isPinned: note.isPinned,
-                      })
-                    }
-                  />
-                  <IconButton
-                    icon={<Trash2 size={16} color={colors.fgSecondary} />}
-                    accessibilityLabel={`Excluir ${note.title}`}
-                    onPress={() => void remove(note)}
-                  />
-                </>
-              ) : null}
-            </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              <AppText variant="small">por {mine ? 'você' : note.authorName}</AppText>
-            </View>
-            {note.imagePath && data.images[note.imagePath] ? (
-              <Image
-                source={{ uri: data.images[note.imagePath] }}
-                accessibilityLabel={`Imagem da anotação ${note.title}`}
-                resizeMode="contain"
-                style={{
-                  width: '100%',
-                  aspectRatio: 4 / 3,
-                  borderRadius: 10,
-                  backgroundColor: colors.sunken,
-                }}
-              />
-            ) : null}
-            {note.body ? <AppText variant="serif">{note.body}</AppText> : null}
-          </Card>
-        );
-      })}
+      {isGm ? (
+        <>
+          <AppText variant="heading">Lore e segredos do mestre</AppText>
+          <AppText variant="small">Só os mestres desta campanha veem esta parte.</AppText>
+          {lore.length ? (
+            lore.map(renderNote)
+          ) : (
+            <AppText variant="muted">Nenhuma lore escrita ainda.</AppText>
+          )}
+          <AppText variant="heading">Minhas anotações</AppText>
+        </>
+      ) : null}
+      {personal.map(renderNote)}
     </Screen>
   );
 }

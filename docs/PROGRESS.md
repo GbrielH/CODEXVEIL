@@ -1,5 +1,36 @@
 # Progresso do Codexveil
 
+## 2026-12-22 — PDF no Quadro, grupos com itens e paridade do app
+
+Prompt "21-12-madrugada". Os itens 4 a 11 estão feitos; 1, 2 e 3 dependem do Gabriel (ver `PENDENCIAS.md`).
+
+- **App:** o mestre transfere o corpo (antes e depois, histórico e desfazer) e cria lore do mestre.
+- **Biblioteca:** NPCs, Inimigos e Itens usam os mesmos grupos e subgrupos. Cada filtro mostra só o seu tipo e "Todos"
+  mostra tudo. Os grupos começam fechados e o que o mestre abre fica aberto durante a sessão. Site e app.
+- **NPC ↔ inimigo:** pela tela e pela API, em ficha completa e básica, sem recriar e sem perder grupo ou retrato.
+- **PDF no Quadro:** até 20 MB. O botão direito libera ou oculta. O jogador abre em Sessão e na Biblioteca. Apagar
+  o card apaga o arquivo. Também pela API.
+- **Glitch:** o boneco se deforma mais a cada faixa e, na última, não volta ao normal. O painel do topo segue limpo e
+  os títulos das abas falham sem perder a leitura. Efeitos leves param o movimento; desligados, fica só o corpo.
+- **Textos:** excluir não mostra mais NEXT_REDIRECT, "Some a permissão" virou "Adicione a permissão", e
+  `GET /personagens/:id/corpo` responde a quem pode ler a ficha.
+- **Banco:** `20261225100000`, aplicada no projeto CODEXVEIL depois do dry-run. `cleanup-orphans` publicada de novo.
+
+### Verificações
+
+- As 20 tarefas do `pnpm check` passaram, rodadas em partes: 1.164 testes, sendo 522 de regras, 346 do banco, 120 do
+  site, 118 de domínio, 39 de interface e 19 de validação. `pnpm build` passou.
+- **API pela HTTP:** 14 de 14 no teste ao vivo, com um caso novo para PDF, NPC ↔ inimigo, grupos com itens e corpo.
+- **Clicando de verdade** (site compilado aqui, Supabase de produção, contas `[TESTE]`): 14 de 14 na Biblioteca, 13 de 13
+  no PDF (recusa de arquivo grande e falso, jogador sem ver nada enquanto oculto, liberar, ocultar, apagar) e a
+  transferência de corpo com desfazer.
+- **Glitch no site:** conferido por imagem nas faixas 0 a 6, com efeitos completos, leves e desligados.
+- **CORS do R2:** testado de novo na produção em 2026-12-22; o navegador ainda é recusado.
+- **Sem verificar:** as telas novas do app num Android (passaram só no lint e no typecheck), Safari e microfone.
+
+**Próximo passo exato:** Gabriel cola o CORS do R2, segue o roteiro de aparelho e responde às duas decisões da
+transferência de corpo, em `PENDENCIAS.md`.
+
 ## 2026-12-21 (madrugada) — Transferência de corpo, veículos, lore e subgrupos
 
 Prompt "21-12-noite". Os itens 1 e 4 a 13 estão feitos; 2 e 3 dependem do Gabriel (ver `PENDENCIAS.md`).
@@ -16,7 +47,8 @@ Prompt "21-12-noite". Os itens 1 e 4 a 13 estão feitos; 2 e 3 dependem do Gabri
 - **Biblioteca:** subgrupos (um nível), arrastar o card entre grupo e subgrupo, também fechados. A ficha completa abre
   dentro da campanha, com a aba Biblioteca ativa.
 - **Música no Quadro:** caixinha com nome e link; "Copiar" leva `m!p <link ou nome>` para o Discord. Não toca nada.
-- **Glitch:** saiu do boneco e do painel fixo do topo, no site e no app.
+- **Glitch:** saiu do painel fixo do topo, no site e no app. (Corrigido em 2026-12-22: aqui dizia que saiu também do
+  boneco, mas ele continuou.)
 - **Banco:** `20261224100000`, aplicada no projeto CODEXVEIL depois do dry-run.
 
 ### Verificações

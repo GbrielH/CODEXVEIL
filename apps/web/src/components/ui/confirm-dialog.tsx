@@ -4,6 +4,13 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Alert } from './alert';
 import { Button, type ButtonVariant } from './button';
 
+/** `redirect()` de uma Server Action chega aqui como um erro interno do Next. */
+export const isRedirect = (cause: unknown) =>
+  typeof cause === 'object' &&
+  cause !== null &&
+  'digest' in cause &&
+  String(cause.digest).startsWith('NEXT_REDIRECT');
+
 interface ConfirmDialogProps {
   /** Elemento que abre o diálogo (recebe a função `open`). */
   trigger: (open: () => void) => ReactNode;
@@ -68,6 +75,8 @@ export function ConfirmDialog({
       await onConfirm();
       setIsOpen(false);
     } catch (cause) {
+      // A ação deu certo e o Next já está trocando de página: não é uma falha.
+      if (isRedirect(cause)) return setIsOpen(false);
       setError(cause instanceof Error ? cause.message : 'Não foi possível concluir a operação.');
     } finally {
       setPending(false);

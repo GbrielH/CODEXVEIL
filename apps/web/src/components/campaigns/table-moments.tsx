@@ -4,10 +4,11 @@ import {
   getCampaignTurn,
   listCampaignHandouts,
   listCharacterResources,
+  signedFileUrls,
   signedMediaUrls,
   type CampaignHandout,
 } from '@codexveil/database';
-import { BookOpen, HeartCrack, MapPinned, ScrollText, Swords } from 'lucide-react';
+import { BookOpen, FileText, HeartCrack, MapPinned, ScrollText, Swords } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -29,7 +30,7 @@ const DOWN_HINT: Record<string, string> = {
 type Moment =
   | { kind: 'turn'; name: string }
   | { kind: 'down'; name: string }
-  | { kind: 'handout'; handout: CampaignHandout; imageUrl: string | null }
+  | { kind: 'handout'; handout: CampaignHandout; imageUrl: string | null; fileUrl: string | null }
   | { kind: 'chapter'; chapter: Chapter }
   | { kind: 'scene'; name: string };
 
@@ -137,10 +138,12 @@ export function TableMoments({
     for (const handout of handouts) seenHandouts.current.add(handout.id);
     if (!fresh) return;
     const urls = fresh.imagePath ? await signedMediaUrls(client, [fresh.imagePath]) : {};
+    const files = fresh.filePath ? await signedFileUrls(client, [fresh.filePath]) : {};
     setMoment({
       kind: 'handout',
       handout: fresh,
       imageUrl: fresh.imagePath ? (urls[fresh.imagePath] ?? null) : null,
+      fileUrl: fresh.filePath ? (files[fresh.filePath] ?? null) : null,
     });
   }, [campaignId]);
 
@@ -295,6 +298,22 @@ function MomentView({
             alt=""
             className="max-h-[45vh] w-full rounded-md border border-line object-contain"
           />
+        ) : null}
+        {moment.handout.filePath ? (
+          <p className="flex items-center gap-2 text-sm text-fg-secondary">
+            <FileText className="h-6 w-6 shrink-0 text-fg-brand" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">{moment.handout.fileName}</span>
+            {moment.fileUrl ? (
+              <a
+                href={moment.fileUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-fg-brand underline underline-offset-2"
+              >
+                Abrir PDF
+              </a>
+            ) : null}
+          </p>
         ) : null}
         {moment.handout.speechColor ? (
           <SpeechBalloon speaker={moment.handout.title} color={moment.handout.speechColor}>

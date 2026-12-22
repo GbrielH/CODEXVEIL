@@ -37,7 +37,10 @@ export async function signedMediaUrls(
  * apaga arquivos por cascata do banco; arquivos que restarem continuam privados e podem
  * ser limpos por uma rotina administrativa.
  */
-export async function removeCampaignMedia(client: CodexveilClient, campaignId: string): Promise<number> {
+export async function removeCampaignMedia(
+  client: CodexveilClient,
+  campaignId: string,
+): Promise<number> {
   const bucket = client.storage.from(CAMPAIGN_MEDIA_BUCKET);
   const root = `campaigns/${campaignId}`;
   const paths: string[] = [];
@@ -58,10 +61,18 @@ export async function removeCampaignMedia(client: CodexveilClient, campaignId: s
     }
   }
 
+  // PDFs do Quadro: os que ainda estão em uso ficam para a limpeza semanal, depois da exclusão.
+  const files = client.storage.from('campaign-files');
+  const { data: pdfs } = await files.list(`${root}/files`, { limit: 1000 });
+  if (pdfs?.length) await files.remove(pdfs.map((file) => `${root}/files/${file.name}`));
+
   if (paths.length === 0) return 0;
   const { error } = await bucket.remove(paths);
   if (error) {
-    console.warn(`[codexveil] não foi possível remover ${paths.length} arquivo(s) da campanha`, error);
+    console.warn(
+      `[codexveil] não foi possível remover ${paths.length} arquivo(s) da campanha`,
+      error,
+    );
     return 0;
   }
   return paths.length;
@@ -113,7 +124,10 @@ export async function removeCharacterMedia(
   if (paths.length === 0) return 0;
   const { error } = await bucket.remove(paths);
   if (error) {
-    console.warn(`[codexveil] não foi possível remover ${paths.length} imagem(ns) do personagem`, error);
+    console.warn(
+      `[codexveil] não foi possível remover ${paths.length} imagem(ns) do personagem`,
+      error,
+    );
     return 0;
   }
   return paths.length;

@@ -209,6 +209,10 @@ lê. Testado com duas pessoas em `packages/database/test/rls/book-dedupe.test.ts
 | `avatars` (público, desativado)      | Leitura pública e remoção na própria pasta. **Envio e troca bloqueados** desde a migração de 2026-10-16 (o produto não tem foto de perfil) | `{user_id}/{arquivo}`                                                                                             |
 | `campaign-media` (privado, até 2 MB) | URLs assinadas de curta duração                                                                                                            | `campaigns/{id}/cover/…`, `campaigns/{id}/creatures/…`, `campaigns/{id}/sessions/{sessão}/…`, `characters/{id}/…` |
 
+- `campaign-files` (privado, só PDF, até 20 MB), em `campaigns/{id}/files/{uuid}.pdf`: só o mestre envia e apaga. O
+  jogador lê apenas enquanto a revelação do PDF estiver liberada para ele, por URL assinada de curta duração. O nome
+  do arquivo, o quadro e a existência do PDF não chegam ao jogador antes disso. Testes em
+  `group-items-board-pdf.test.ts`.
 - `book-sources` (privado, só JSON, até 30 MB): arquivo original dos livros, lido só pelo dono por
   URL assinada de 1 minuto.
 - Nos buckets de imagem, só PNG, JPEG e WebP são aceitos, verificando o MIME no bucket e a extensão do nome. SVG é

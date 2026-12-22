@@ -74,9 +74,9 @@ describe('quadro livre', () => {
 
   it('aceita imagens só da pasta de quadros', () => {
     const path = 'campaigns/00000000-0000-4000-8000-000000000000/boards/abc.webp';
-    expect(parseBoardItems([{ id: 'i', type: 'image', path, x: 0, y: 0, w: 300, h: 200 }])).toEqual([
-      { id: 'i', type: 'image', path, x: 0, y: 0, w: 300, h: 200 },
-    ]);
+    expect(parseBoardItems([{ id: 'i', type: 'image', path, x: 0, y: 0, w: 300, h: 200 }])).toEqual(
+      [{ id: 'i', type: 'image', path, x: 0, y: 0, w: 300, h: 200 }],
+    );
   });
 
   it('guarda a Revelação do bloco liberado só com id válido', () => {
@@ -95,7 +95,15 @@ describe('quadro livre', () => {
       { id: 'f', type: 'frame', x: 0, y: 0, w: 500, h: 500, title: 'A mansão' },
       { id: 'i', type: 'image', path, x: 100, y: 100, w: 100, h: 100 },
       { id: 'o', type: 'image', path, x: 900, y: 900, w: 100, h: 100 },
-      { id: 'n', type: 'note', x: 0, y: 0, w: 100, h: 100, text: '\nCarta rasgada\nAssinada por V.' },
+      {
+        id: 'n',
+        type: 'note',
+        x: 0,
+        y: 0,
+        w: 100,
+        h: 100,
+        text: '\nCarta rasgada\nAssinada por V.',
+      },
     ]);
     const box = (id: string) => items.find((item) => item.id === id) as BoxItem;
     expect(boardReleaseFields(box('i'), items)).toEqual({ title: 'A mansão', body: '' });
@@ -109,7 +117,16 @@ describe('quadro livre', () => {
   it('música: guarda nome e link e monta o comando do bot em uma linha', () => {
     const items = parseBoardItems([
       { id: 'm', type: 'music', x: 0, y: 0, w: 260, h: 96, name: ' Perseguição\nneon ', link: '' },
-      { id: 'l', type: 'music', x: 0, y: 0, w: 260, h: 96, name: 'Bar', link: 'https://youtu.be/abc' },
+      {
+        id: 'l',
+        type: 'music',
+        x: 0,
+        y: 0,
+        w: 260,
+        h: 96,
+        name: 'Bar',
+        link: 'https://youtu.be/abc',
+      },
     ]);
     const [byName, byLink] = items as Extract<BoxItem, { type: 'music' }>[];
     expect(musicCommand(byName!)).toBe('m!p Perseguição neon');
@@ -118,8 +135,26 @@ describe('quadro livre', () => {
     expect(boardItemLabel(byLink!)).toBe('Música: Bar');
   });
 
+  it('PDF: só entra com caminho de arquivo da campanha; liberado, leva o nome', () => {
+    const path =
+      'campaigns/11111111-2222-4333-8444-555555555555/files/66666666-2222-4333-8444-555555555555.pdf';
+    const items = parseBoardItems([
+      { id: 'p', type: 'pdf', x: 0, y: 0, path, name: 'Dossiê.pdf', size: 1_500_000 },
+      { id: 'q', type: 'pdf', x: 0, y: 0, path: 'https://exemplo.com/a.pdf', name: 'Fora' },
+    ]);
+    expect(items).toMatchObject([{ id: 'p', name: 'Dossiê', size: 1_500_000 }]);
+    expect(boardItemLabel(items[0] as BoxItem)).toBe('PDF: Dossiê');
+    expect(boardReleaseFields(items[0] as BoxItem, items)).toEqual({ title: 'Dossiê', body: '' });
+  });
+
   it('a seta encosta na borda do bloco', () => {
-    expect(edgePoint({ id: 'a', x: 0, y: 0, w: 100, h: 50 }, { x: 500, y: 25 })).toEqual({ x: 100, y: 25 });
-    expect(edgePoint({ id: 'a', x: 0, y: 0, w: 100, h: 100 }, { x: 50, y: -300 })).toEqual({ x: 50, y: 0 });
+    expect(edgePoint({ id: 'a', x: 0, y: 0, w: 100, h: 50 }, { x: 500, y: 25 })).toEqual({
+      x: 100,
+      y: 25,
+    });
+    expect(edgePoint({ id: 'a', x: 0, y: 0, w: 100, h: 100 }, { x: 50, y: -300 })).toEqual({
+      x: 50,
+      y: 0,
+    });
   });
 });

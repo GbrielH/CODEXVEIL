@@ -808,6 +808,8 @@ export type Database = {
           character_ids: string[];
           created_at: string;
           created_by: string | null;
+          file_name: string | null;
+          file_path: string | null;
           id: string;
           image_path: string | null;
           is_revealed: boolean;
@@ -823,6 +825,8 @@ export type Database = {
           character_ids?: string[];
           created_at?: string;
           created_by?: string | null;
+          file_name?: string | null;
+          file_path?: string | null;
           id?: string;
           image_path?: string | null;
           is_revealed?: boolean;
@@ -838,6 +842,8 @@ export type Database = {
           character_ids?: string[];
           created_at?: string;
           created_by?: string | null;
+          file_name?: string | null;
+          file_path?: string | null;
           id?: string;
           image_path?: string | null;
           is_revealed?: boolean;
@@ -4194,6 +4200,24 @@ export type Database = {
         };
         Returns: undefined;
       };
+      api_file_delete_permit: {
+        Args: {
+          p_path: string;
+        };
+        Returns: boolean;
+      };
+      api_file_read_permit: {
+        Args: {
+          p_path: string;
+        };
+        Returns: boolean;
+      };
+      api_file_upload_permit: {
+        Args: {
+          p_path: string;
+        };
+        Returns: undefined;
+      };
       api_idem_get: {
         Args: {
           p_idem: string;
@@ -4531,6 +4555,13 @@ export type Database = {
         Returns: unknown[];
       };
       list_orphan_book_sources: {
+        Args: {
+          p_min_age_hours?: number;
+          p_limit?: number;
+        };
+        Returns: string[];
+      };
+      list_orphan_files: {
         Args: {
           p_min_age_hours?: number;
           p_limit?: number;

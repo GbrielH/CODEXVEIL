@@ -70,8 +70,20 @@ const GHOSTS = [
 ] as const;
 const GHOST_OPACITY = [0, 0.12, 0.2, 0.3, 0.45, 0.6, 0.8] as const;
 
+/** Fatias do corpo nas faixas 5 e 6: topo e altura (%), e quanto cada uma sai do lugar. */
+const SLICES = [
+  [0, 14, -0.7],
+  [14, 11, 1.4],
+  [25, 17, -0.3],
+  [42, 9, -1.7],
+  [51, 16, 0.8],
+  [67, 12, -1.1],
+  [79, 21, 0.5],
+] as const;
+
 /**
  * O corpo do mapa de cromo: a cópia vermelha e a ciano se separam da imagem conforme a mente piora.
+ * Nas faixas 5 e 6 o corpo fica em fatias fora do lugar e não volta mais ao normal.
  * Efeitos "Leves": as cópias ficam paradas, deslocadas. "Desligados": só o corpo.
  */
 export function GlitchDoll({ source, band }: { source: ImageSourcePropType; band: number }) {
@@ -89,9 +101,46 @@ export function GlitchDoll({ source, band }: { source: ImageSourcePropType; band
   if (!config || level === 'off') return body;
   return (
     <>
-      <Animated.View style={moving ? { transform: [{ translateX: shift }] } : undefined}>
-        {body}
-      </Animated.View>
+      {band >= 5 ? (
+        SLICES.map(([top, height, side]) => (
+          <Animated.View
+            key={top}
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              top: `${top}%`,
+              height: `${height}%`,
+              overflow: 'hidden',
+              transform: [
+                {
+                  translateX: Animated.add(
+                    Animated.multiply(shift, side),
+                    config[1] * side * (band === 6 ? 1.2 : 0.6),
+                  ),
+                },
+                { skewX: band === 6 ? `${side * 8}deg` : '0deg' },
+              ],
+            }}
+          >
+            <View
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                top: `${(-100 * top) / height}%`,
+                height: `${10_000 / height}%`,
+              }}
+            >
+              {body}
+            </View>
+          </Animated.View>
+        ))
+      ) : (
+        <Animated.View style={moving ? { transform: [{ translateX: shift }] } : undefined}>
+          {body}
+        </Animated.View>
+      )}
       {GHOSTS.map(({ tint, side }) => (
         <Animated.View
           key={tint}

@@ -25,6 +25,7 @@ import {
   saveCharacterSheet,
   setCharacterNpcState,
   setCreatureArchived,
+  setCreatureKind,
   setSessionCastMember,
   transferVehicle,
   updateLibraryEntry,
@@ -35,6 +36,7 @@ import {
   type LibraryEntry,
   type LibraryFolder,
 } from '@codexveil/database';
+import { applyBodySwap, planBodySwap, undoBodySwap } from '@codexveil/database/body-swap';
 import {
   MAX_BRANCH_BUTTONS,
   MAX_BRANCH_LABEL,
@@ -60,7 +62,6 @@ import {
 import { uuidSchema } from '@codexveil/validation';
 import { z } from 'zod';
 import { parseBoardItems } from '@/components/boards/board-items';
-import { applyBodySwap, planBodySwap, undoBodySwap } from '@/lib/body-swap';
 import { campaignBookPacks, loadCyberpunkBook, ownReadyBookPacks } from '@/lib/books';
 import { ApiError, invalid, notFound, parseWith } from './http';
 import type { ApiCall, ApiReply, ApiRoute } from './routes';
@@ -179,7 +180,7 @@ route({
     const input = parseWith(
       z.object({
         tipo: z.enum(['grupo', 'pasta'], {
-          error: 'Use `grupo` (NPCs e inimigos) ou `pasta` (aba Personalizada).',
+          error: 'Use `grupo` (NPCs, inimigos e itens) ou `pasta` (aba Personalizada).',
         }),
         nome: folderName,
         ordem: order.optional(),
@@ -269,8 +270,10 @@ route({
       throw invalid(
         'Mande `npc_id`, `personagem_id`, `item_id`, `mapa_id`, `imagem` ou, para uma anotação, `titulo`.',
       );
-    if (folder.kind === 'grupo' && !input.npc_id && !input.personagem_id)
-      throw invalid('Grupo só guarda NPC ou inimigo: mande `npc_id` ou `personagem_id`.');
+    if (folder.kind === 'grupo' && !input.npc_id && !input.personagem_id && !input.item_id)
+      throw invalid(
+        'Grupo guarda NPC, inimigo ou item: mande `npc_id`, `personagem_id` ou `item_id`.',
+      );
     // O banco também confere; aqui a resposta diz qual id está errado.
     const found = input.npc_id
       ? (await listCreatures(client, folder.campaignId)).some((item) => item.id === input.npc_id)
@@ -363,13 +366,16 @@ route({
   handler: async (call) => {
     const { client } = call.context;
     const input = readState(call.body);
-    if (input.tipo)
+    const creature = await getCreature(client, id(call), false);
+    if (!creature) throw notFound('o NPC');
+    if (creature.npcCharacterId)
       throw invalid(
-        'Trocar o tipo aqui vale para ficha completa (`PUT /personagens/{id}/npc`). Na ficha básica, NPC e inimigo têm fichas diferentes.',
-        'tipo',
+        `Este é o cartão público de uma ficha completa. Mude a ficha: \`PUT /personagens/${creature.npcCharacterId}/npc\`.`,
       );
-    if (!(await getCreature(client, id(call), false))) throw notFound('o NPC');
-    await setCreatureArchived(client, id(call), input.morto === true);
+    // Só a categoria muda: foto, ficha, segredos, grupo, liberação e "morto" ficam como estão.
+    if (input.tipo && input.tipo !== creature.kind)
+      await setCreatureKind(client, creature.id, input.tipo);
+    if (input.morto !== undefined) await setCreatureArchived(client, creature.id, input.morto);
     return ok(await getCreature(client, id(call), true));
   },
 });
@@ -553,9 +559,13 @@ route({
   path: 'personagens/:id/corpo',
   scope: 'ler',
   handler: async (call) => {
-    const { character, sheet } = await chromeSheetOf(call);
+    // Quem lê a ficha vê em que corpo ela está; o histórico o banco só entrega ao mestre da mesa.
+    const character = await getCharacter(call.context.client, id(call), call.context.userId);
+    if (!character) throw notFound('o personagem');
+    if (character.systemId !== 'cyberpunk-red')
+      throw invalid('A transferência de corpo é do Cyberpunk RED: esta ficha é de outro sistema.');
     return ok({
-      corpo_atual: sheet.vessel,
+      corpo_atual: parseCyberpunkSheet(character.sheet).vessel,
       historico: (await listBodyTransfers(call.context.client, character.id)).map(bodyView),
     });
   },

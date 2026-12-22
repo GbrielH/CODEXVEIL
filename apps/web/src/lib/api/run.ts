@@ -9,6 +9,7 @@ import {
   readJsonBody,
   toApiError,
 } from './http';
+import { readPdfBody } from './board-files';
 import { readImageBody } from './images';
 import { matchRoute, type ApiMethod } from './routes';
 
@@ -48,7 +49,9 @@ export async function runApi(request: Request, path: string): Promise<Response> 
     const body = ['POST', 'PATCH', 'PUT'].includes(method)
       ? route.body === 'imagem'
         ? await readImageBody(request)
-        : await readJsonBody(request)
+        : route.body === 'pdf'
+          ? await readPdfBody(request)
+          : await readJsonBody(request)
       : undefined;
     const query = new URL(request.url).searchParams;
 

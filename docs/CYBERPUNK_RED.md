@@ -406,6 +406,9 @@ em `vessel.ts` (`transferBody` e `revertBody`). Não nasce ficha nova.
 - **Humanidade:** o cromo do corpo não custa nada à mente. O máximo é EMP do jogador × 10, menos a perda permanente,
   mais o "limite extra" que o mestre quiser dar (0 a 100), e a Humanidade volta cheia.
 - **PV:** recalculados com BODY do corpo e WILL do jogador, menos o dano que o corpo já tinha.
+- **Decisões pendentes do Gabriel** (até a resposta, vale o comportamento acima): TECH fica com o jogador? A Humanidade
+  volta cheia no corpo novo?
+- **Onde:** no site e no app, na aba Personagem da ficha, só para o mestre; também na API.
 - **Desfazer:** volta o corpo de antes e fica o que a mente viveu no meio tempo. A Humanidade é a de antes, menos a
   perdida no corpo projetado. A ficha usada como corpo continua na Biblioteca, intacta.
 

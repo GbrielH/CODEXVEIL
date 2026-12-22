@@ -7,15 +7,27 @@ import {
   removeLibraryEntry,
   setCharacterNpcState,
   setCreatureArchived,
+  setCreatureKind,
   updateLibraryFolder,
+  type LibraryEntry,
   type LibraryFolder,
 } from '@codexveil/database';
 import type { SharedVisibility } from '@codexveil/domain';
-import { ChevronDown, EyeOff, FolderPlus, Pencil, Skull, Trash2, UserRound } from 'lucide-react';
+import {
+  ChevronDown,
+  EyeOff,
+  FolderPlus,
+  Package,
+  Pencil,
+  Skull,
+  Trash2,
+  UserRound,
+} from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react';
+import { ItemVisibilityToggle } from '@/components/library/item-editor';
 import { NpcSheetRelease } from '@/components/library/npc-sheet-release';
 import { VisibilityToggle } from '@/components/library/visibility-toggle';
 import { Badge } from '@/components/ui/badge';
@@ -32,7 +44,9 @@ export interface ShelfCard {
   id: string;
   /** Ficha completa (personagem guardado como NPC) ou básica (registro da biblioteca). */
   full: boolean;
-  kind: 'npc' | 'monster';
+  kind: 'npc' | 'monster' | 'item';
+  /** Só nos itens: "Arma", "Do mestre"… no lugar de "NPC". */
+  tags?: string[];
   name: string;
   subtitle: string;
   imageUrl: string | null;
@@ -43,41 +57,43 @@ export interface ShelfCard {
   publicCardId: string | null;
 }
 
-// --- Recolhido ou aberto, guardado no navegador de cada mestre ---------------------------------------
+/** Ficha ou item que a entrada do grupo guarda. */
+const entryRef = (entry: LibraryEntry) => entry.creatureId ?? entry.characterId ?? entry.itemId;
+
+// --- Aberto ou fechado, guardado enquanto dura a visita (aba do navegador) ------------------------
 
 const EVENT = 'codexveil:estante';
-const readFolded = (key: string) => {
+/** Sem armazenamento (navegação restrita): vale enquanto a página está aberta. */
+const memory = new Map<string, string>();
+const readOpen = (key: string) => {
   try {
-    return window.localStorage.getItem(key) ?? '';
+    return window.sessionStorage.getItem(key) ?? memory.get(key) ?? '';
   } catch {
-    return '';
+    return memory.get(key) ?? '';
   }
 };
-/** Seções recolhidas de uma tela (ids separados por vírgula no `localStorage`). */
-export function useFolded(scope: string) {
-  const key = `codexveil:recolhido:${scope}`;
+/** Grupos e pastas nascem fechados; aqui ficam só os que o mestre abriu nesta visita. */
+export function useOpenSections(scope: string) {
+  const key = `codexveil:aberto:${scope}`;
   const raw = useSyncExternalStore(
     (notify) => {
       window.addEventListener(EVENT, notify);
-      window.addEventListener('storage', notify);
-      return () => {
-        window.removeEventListener(EVENT, notify);
-        window.removeEventListener('storage', notify);
-      };
+      return () => window.removeEventListener(EVENT, notify);
     },
-    () => readFolded(key),
+    () => readOpen(key),
     () => '',
   );
-  const folded = new Set(raw.split(',').filter(Boolean));
+  const open = new Set(raw.split(',').filter(Boolean));
   return {
-    isFolded: (id: string) => folded.has(id),
+    isOpen: (id: string) => open.has(id),
     toggle: (id: string) => {
-      if (folded.has(id)) folded.delete(id);
-      else folded.add(id);
+      if (!open.delete(id)) open.add(id);
+      const value = [...open].join(',');
+      memory.set(key, value);
       try {
-        window.localStorage.setItem(key, [...folded].join(','));
+        window.sessionStorage.setItem(key, value);
       } catch {
-        // Sem armazenamento: vale só enquanto a tela está aberta.
+        // Fica só na memória.
       }
       window.dispatchEvent(new Event(EVENT));
     },
@@ -218,7 +234,7 @@ export function NameForm({
 }
 
 /**
- * Estante de NPCs e inimigos do mestre: grupos com nome livre, "sem grupo" e, no fim, os mortos e
+ * Estante de NPCs, inimigos e itens do mestre: os mesmos grupos em todos os filtros, "sem grupo" e, no fim, os mortos e
  * arquivados. Arrasta-se o cartão até o grupo (aberto ou recolhido), ou marcam-se vários e escolhe-se o destino
  * (o caminho de quem usa celular ou teclado).
  */
@@ -241,7 +257,7 @@ export function NpcShelf({
   const router = useRouter();
   const { toast } = useToast();
   const [confirm, dialog] = useConfirm();
-  const { isFolded, toggle } = useFolded(`estante:${campaignId}`);
+  const { isOpen, toggle } = useOpenSections(`estante:${campaignId}`);
   /** Criando um grupo: `''` = principal; id = subgrupo dele. */
   const [creating, setCreating] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -271,9 +287,7 @@ export function NpcShelf({
     setMoved({});
   }
   const savedGroupOf = (cardId: string) =>
-    groups.find((group) =>
-      group.entries.some((entry) => entry.creatureId === cardId || entry.characterId === cardId),
-    ) ?? null;
+    groups.find((group) => group.entries.some((entry) => entryRef(entry) === cardId)) ?? null;
   const groupOf = (cardId: string) =>
     cardId in moved
       ? (groups.find((group) => group.id === moved[cardId]) ?? null)
@@ -284,12 +298,16 @@ export function NpcShelf({
         await addLibraryEntry(
           client(),
           target,
-          card.full ? { characterId: card.id } : { creatureId: card.id },
+          card.kind === 'item'
+            ? { itemId: card.id }
+            : card.full
+              ? { characterId: card.id }
+              : { creatureId: card.id },
         );
       else {
         const entry = groups
           .flatMap((group) => group.entries)
-          .find((item) => item.creatureId === card.id || item.characterId === card.id);
+          .find((item) => entryRef(item) === card.id);
         if (entry) await removeLibraryEntry(client(), entry.id);
       }
     }
@@ -316,7 +334,7 @@ export function NpcShelf({
         setSelecting(false);
       },
       target
-        ? `${chosen.length === 1 ? chosen[0]!.name : `${chosen.length} fichas`} em “${target.name}”.`
+        ? `${chosen.length === 1 ? chosen[0]!.name : `${chosen.length} registros`} em “${target.name}”.`
         : 'Fora dos grupos.',
     );
   };
@@ -333,12 +351,15 @@ export function NpcShelf({
     );
   const setKind = (card: ShelfCard, kind: 'npc' | 'monster') =>
     run(
-      () => setCharacterNpcState(client(), card.id, { kind }),
+      () =>
+        card.full
+          ? setCharacterNpcState(client(), card.id, { kind })
+          : setCreatureKind(client(), card.id, kind),
       `${card.name} agora é ${kind === 'npc' ? 'NPC' : monsterLabel}. A ficha é a mesma.`,
     );
 
   const menuOf = (card: ShelfCard): MenuItem[] => [
-    ...(card.full
+    ...(card.kind !== 'item'
       ? [
           {
             label: card.kind === 'npc' ? `Virar ${monsterLabel}` : 'Virar NPC',
@@ -350,13 +371,13 @@ export function NpcShelf({
               ),
             onSelect: () => void setKind(card, card.kind === 'npc' ? 'monster' : 'npc'),
           },
+          {
+            label: card.archived ? 'Desmarcar morto/arquivado' : 'Marcar como morto (arquivar)',
+            icon: <Skull className="h-4 w-4" aria-hidden="true" />,
+            onSelect: () => void setArchived(card, !card.archived),
+          },
         ]
       : []),
-    {
-      label: card.archived ? 'Desmarcar morto/arquivado' : 'Marcar como morto (arquivar)',
-      icon: <Skull className="h-4 w-4" aria-hidden="true" />,
-      onSelect: () => void setArchived(card, !card.archived),
-    },
     ...(groupOf(card.id)
       ? [{ label: 'Tirar do grupo', onSelect: () => move([card.id], null) }]
       : []),
@@ -409,6 +430,8 @@ export function NpcShelf({
                 alt={card.name}
                 className={cx('h-full w-full object-cover', card.archived && 'grayscale')}
               />
+            ) : card.kind === 'item' ? (
+              <Package className="h-6 w-6" aria-hidden="true" />
             ) : card.kind === 'npc' ? (
               <UserRound className="h-6 w-6" aria-hidden="true" />
             ) : (
@@ -423,7 +446,11 @@ export function NpcShelf({
               <span className="block truncate text-sm text-fg-secondary">{card.subtitle}</span>
             ) : null}
             <span className="mt-1 flex flex-wrap gap-1.5">
-              <Badge tone="neutral">{card.kind === 'npc' ? 'NPC' : monsterLabel}</Badge>
+              {(card.tags ?? [card.kind === 'npc' ? 'NPC' : monsterLabel]).map((tag) => (
+                <Badge key={tag} tone="neutral">
+                  {tag}
+                </Badge>
+              ))}
               {card.full ? <Badge tone="neutral">Ficha completa</Badge> : null}
               {card.archived ? <Badge tone="danger">Morto/arquivado</Badge> : null}
               {card.visibility === 'gm' ? (
@@ -438,8 +465,16 @@ export function NpcShelf({
         </Link>
         {canManage ? (
           <div className="flex shrink-0 flex-col items-end gap-1 p-2">
-            <MenuButton label={`Opções de ${card.name}`} items={menuOf(card)} />
-            {card.full ? (
+            {menuOf(card).length ? (
+              <MenuButton label={`Opções de ${card.name}`} items={menuOf(card)} />
+            ) : null}
+            {card.kind === 'item' ? (
+              <ItemVisibilityToggle
+                itemId={card.id}
+                name={card.name}
+                visibility={card.visibility}
+              />
+            ) : card.full ? (
               <NpcSheetRelease
                 campaignId={campaignId}
                 characterId={card.id}
@@ -492,7 +527,7 @@ export function NpcShelf({
               name,
               parentId: parent?.id ?? null,
             }),
-          `${parent ? 'Subgrupo' : 'Grupo'} “${name}” criado. Arraste as fichas para dentro dele.`,
+          `${parent ? 'Subgrupo' : 'Grupo'} “${name}” criado. Arraste as fichas e os itens para dentro dele.`,
         ).then(() => setCreating(null))
       }
     />
@@ -515,7 +550,7 @@ export function NpcShelf({
               label: 'Novo subgrupo',
               icon: <FolderPlus className="h-4 w-4" aria-hidden="true" />,
               onSelect: () => {
-                if (isFolded(group.id)) toggle(group.id);
+                if (!isOpen(group.id)) toggle(group.id);
                 setCreating(group.id);
               },
             },
@@ -541,13 +576,13 @@ export function NpcShelf({
         onSelect: () =>
           void confirm({
             title: `Apagar o grupo “${group.name}”?`,
-            description: `Só o grupo some. As fichas voltam para “Sem grupo”${children.length ? ', e os subgrupos viram grupos principais' : ''}.`,
+            description: `Só o grupo some. O que está dentro volta para “Sem grupo”${children.length ? ', e os subgrupos viram grupos principais' : ''}.`,
             confirmLabel: 'Apagar o grupo',
           }).then((ok) => {
             if (ok)
               void run(
                 () => deleteLibraryFolder(client(), group.id),
-                'Grupo apagado. As fichas continuam aqui.',
+                'Grupo apagado. O que estava nele continua aqui.',
               );
           }),
       },
@@ -557,6 +592,11 @@ export function NpcShelf({
     const inside = insideOf(group);
     const children = childrenOf(group.id);
     const total = children.reduce((sum, child) => sum + insideOf(child).length, inside.length);
+    // O grupo é o mesmo em todos os filtros: avisa quando o que há nele é de outro tipo.
+    const elsewhere = group.entries.filter((entry) => {
+      const id = entryRef(entry);
+      return id !== null && !(id in moved) && !cards.some((card) => card.id === id);
+    }).length;
     // Na busca, só aparece o grupo que tem resultado.
     if (searching && !total) return null;
     if (renaming === group.id)
@@ -580,7 +620,7 @@ export function NpcShelf({
         key={group.id}
         title={group.name}
         count={total}
-        folded={!searching && isFolded(group.id)}
+        folded={!searching && !isOpen(group.id)}
         onToggle={() => toggle(group.id)}
         {...(canManage ? { onDrop: (ids: string) => move(ids.split(','), group.id) } : {})}
         actions={
@@ -591,7 +631,12 @@ export function NpcShelf({
       >
         <div className="flex flex-col gap-3">
           {inside.length || !children.length
-            ? grid(inside, 'Vazio. Arraste fichas para cá.')
+            ? grid(
+                inside,
+                elsewhere
+                  ? `Nada deste tipo aqui. Em “Todos” ${elsewhere === 1 ? 'aparece o outro registro' : `aparecem os outros ${elsewhere} registros`} do grupo.`
+                  : 'Vazio. Arraste fichas ou itens para cá.',
+              )
             : null}
           {children.map(renderGroup)}
           {creating === group.id ? newGroupForm(group) : null}
@@ -667,24 +712,24 @@ export function NpcShelf({
           <ShelfSection
             title="Sem grupo"
             count={loose.length}
-            folded={!searching && isFolded('sem-grupo')}
-            onToggle={() => toggle('sem-grupo')}
+            // O que ainda não foi guardado fica à vista: aqui o registro é de quem FECHOU.
+            folded={!searching && isOpen('sem-grupo-fechado')}
+            onToggle={() => toggle('sem-grupo-fechado')}
             {...(canManage ? { onDrop: (ids: string) => move(ids.split(','), null) } : {})}
           >
-            {grid(loose, 'Todas as fichas estão em algum grupo.')}
+            {grid(loose, 'Tudo está em algum grupo.')}
           </ShelfSection>
         )
       ) : (
-        grid(loose, 'Nenhuma ficha ativa nesta lista.')
+        grid(loose, 'Nada ativo nesta lista.')
       )}
 
       {archived.length ? (
         <ShelfSection
           title="Mortos e arquivados"
           count={archived.length}
-          // Área própria: começa fechada (o registro guarda quem ABRIU).
-          folded={!searching && !isFolded('arquivados-aberto')}
-          onToggle={() => toggle('arquivados-aberto')}
+          folded={!searching && !isOpen('arquivados')}
+          onToggle={() => toggle('arquivados')}
           hint="Fora da lista principal, do combate e do mapa. A ficha continua inteira: abra os três pontinhos para trazer de volta."
         >
           {grid(archived, '')}

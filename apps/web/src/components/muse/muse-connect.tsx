@@ -133,8 +133,8 @@ function AddScopes({
     <div className="my-1 flex flex-col gap-2">
       {noImages ? (
         <p className="text-xs text-fg-secondary">
-          Esta chave <strong>não envia imagens</strong>. Some a permissão aqui: a chave continua a
-          mesma, sem reconectar o Muse.
+          Esta chave <strong>não envia imagens</strong>. Adicione a permissão aqui: a chave continua
+          a mesma, sem reconectar o Muse.
         </p>
       ) : null}
       {open ? (
@@ -445,10 +445,10 @@ export function MuseConnect({
               {step === 2 && created ? (
                 <div className="flex flex-col gap-4 text-sm">
                   <p>
-                    No Muse, abra as integrações (ou ferramentas) e cole o texto abaixo. Depois troque{' '}
-                    <strong>COLE AQUI A CHAVE</strong> pela chave que você copiou no passo anterior
-                    (ela começa com <code>{created.prefix}</code>). Por segurança, a chave não
-                    aparece de novo aqui.
+                    No Muse, abra as integrações (ou ferramentas) e cole o texto abaixo. Depois
+                    troque <strong>COLE AQUI A CHAVE</strong> pela chave que você copiou no passo
+                    anterior (ela começa com <code>{created.prefix}</code>). Por segurança, a chave
+                    não aparece de novo aqui.
                   </p>
                   <pre className="whitespace-pre-wrap break-all rounded-lg border border-border bg-card p-3 text-xs">
                     {museText}

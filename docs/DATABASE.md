@@ -608,6 +608,14 @@ Migração `20261122140000_dice_aura_retro.sql`: aura `retro`; `preferences.aura
 - Gatilho `characters_00_fields`: app antigo que grava sem `vehicles` não apaga a lista, e só o mestre muda `vessel`.
 - `cp_humanity_max` soma o limite extra do corpo projetado.
 
+## Grupos com itens e PDF no Quadro (`20261225100000_group_items_board_pdf.sql`)
+
+- `library_entries`: um `grupo` também aceita `item_id`. O mestre pode trocar `creatures.kind`.
+- `campaign_handouts.file_path` e `file_name`: PDF da revelação, sempre da própria campanha.
+- Bucket privado `campaign-files` (só PDF, até 20 MB). Acesso em `SECURITY.md`.
+- `api_file_upload_permit`, `api_file_read_permit` e `api_file_delete_permit`: licença curta, de um arquivo só, para a API.
+- `list_orphan_files` (só `service_role`): PDFs sem uso, para a função `cleanup-orphans`.
+
 ## Atualização automática de livros (`20261216100000_book_updates.sql`)
 
 - `book_entries`: o cliente só insere, e só durante a importação do próprio livro; sem `update` nem

@@ -1,12 +1,19 @@
 'use client';
 
 import {
+  CAMPAIGN_FILES_BUCKET,
   CAMPAIGN_MEDIA_BUCKET,
+  campaignFileName,
+  campaignFilePath,
+  campaignFileProblem,
+  deleteCampaignFile,
+  isCampaignFilePath,
   releaseBoardItem,
   releaseNpcSheet,
   saveBoardItems,
   setCampaignHandoutRevealed,
   setCreatureVisibility,
+  signedFileUrls,
   signedMediaUrls,
 } from '@codexveil/database';
 import { IMAGE_EXTENSIONS, validateImageFile } from '@codexveil/validation';
@@ -16,6 +23,8 @@ import {
   Eye,
   ExternalLink,
   EyeOff,
+  FileText,
+  FileUp,
   Frame,
   GitBranch,
   ImagePlus,
@@ -68,6 +77,7 @@ import {
   type BoardItem,
   type BoxItem,
   type MusicItem,
+  type PdfItem,
   type PersonRef,
 } from './board-items';
 
@@ -169,6 +179,40 @@ function MusicBox({
   );
 }
 
+/** Cartão do PDF: nome, tamanho e o botão que abre o arquivo noutra aba. */
+function PdfCard({ item, ring, onOpen }: { item: PdfItem; ring: string; onOpen: () => void }) {
+  return (
+    <div
+      className={`flex h-full w-full items-center gap-3 overflow-hidden rounded-lg border border-line-strong bg-raised p-3 shadow-lg ${ring}`}
+    >
+      <FileText className="h-9 w-9 shrink-0 text-fg-brand" aria-hidden="true" />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <strong className="line-clamp-2 text-sm break-words text-fg select-none">
+          {item.name}
+        </strong>
+        <span className="text-xs text-fg-muted select-none">
+          PDF{item.size ? ` · ${formatFileSize(item.size)}` : ''}
+        </span>
+      </span>
+      <button
+        type="button"
+        aria-label={`Abrir o PDF ${item.name}`}
+        onPointerDown={(event) => event.stopPropagation()}
+        onDoubleClick={(event) => event.stopPropagation()}
+        onClick={onOpen}
+        className="inline-flex h-9 shrink-0 items-center gap-1 rounded-md border border-line px-2 text-xs text-fg hover:bg-hover"
+      >
+        <ExternalLink className="h-4 w-4" aria-hidden="true" /> Abrir
+      </button>
+    </div>
+  );
+}
+
+const formatFileSize = (bytes: number) =>
+  bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+
 /** Largura e altura naturais da imagem (para o bloco nascer com a proporção certa). */
 function imageSize(file: File): Promise<{ w: number; h: number }> {
   return new Promise((resolve) => {
@@ -258,6 +302,8 @@ export function BoardCanvas({
   const [imageUrls, setImageUrls] = useState(initialImageUrls);
   const [uploading, setUploading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const pdfInput = useRef<HTMLInputElement>(null);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
   // Desfazer/refazer: fotos da lista antes de cada mudança (até 100).
   const past = useRef<BoardItem[][]>([]);
   const future = useRef<BoardItem[][]>([]);
@@ -384,15 +430,56 @@ export function BoardCanvas({
         description: 'Para apagar, desbloqueie antes com o botão direito.',
       });
     if (ids.size === 0) return;
-    change((current) =>
-      current.filter(
+    const kept = (list: BoardItem[]) =>
+      list.filter(
         (item) =>
           !ids.has(item.id) && !(item.type === 'arrow' && (ids.has(item.from) || ids.has(item.to))),
-      ),
+      );
+    const drop = () => {
+      change(kept);
+      setSelected(null);
+      setMulti([]);
+    };
+    // PDF: apagar o último cartão dele apaga também o arquivo, então pergunta antes.
+    const left = new Set(kept(itemsRef.current).flatMap((i) => (i.type === 'pdf' ? [i.path] : [])));
+    const pdfs = itemsRef.current.filter(
+      (item): item is PdfItem => item.type === 'pdf' && ids.has(item.id) && !left.has(item.path),
     );
-    setSelected(null);
-    setMulti([]);
-  }, [selected, multi, change, toast]);
+    if (!pdfs.length) return drop();
+    void (async () => {
+      if (
+        !(await confirm({
+          title: pdfs.length === 1 ? `Apagar “${pdfs[0]!.name}”?` : `Apagar ${pdfs.length} PDFs?`,
+          description:
+            'O arquivo sai do quadro e some para os jogadores que já o receberam. Não dá para desfazer. Se outro quadro usa o mesmo PDF, ele continua lá.',
+          confirmLabel: 'Apagar o PDF',
+        }))
+      )
+        return;
+      const paths = new Set(pdfs.map((item) => item.path));
+      drop();
+      // Fora do desfazer: o arquivo não volta mais.
+      const without = (list: BoardItem[]) =>
+        list.filter((item) => !(item.type === 'pdf' && paths.has(item.path)));
+      past.current = past.current.map(without);
+      future.current = future.current.map(without);
+      // O banco só solta o arquivo depois que o quadro salvo não o usa mais.
+      persist(kept(itemsRef.current));
+      await saving.current;
+      if (blocked.current) return;
+      try {
+        for (const path of paths)
+          await deleteCampaignFile(getSupabaseBrowserClient(), campaignId, path);
+        toast({ tone: 'success', title: pdfs.length === 1 ? 'PDF apagado.' : 'PDFs apagados.' });
+      } catch (cause) {
+        toast({
+          tone: 'danger',
+          title: 'O PDF saiu do quadro, mas não foi possível apagar o arquivo',
+          description: failureMessage(cause, 'Confira em Sessão, nas Revelações.'),
+        });
+      }
+    })();
+  }, [selected, multi, change, toast, confirm, persist, campaignId]);
 
   /** Copia os blocos selecionados (e as setas entre eles) para colar neste ou em outro quadro. */
   const copySelection = useCallback(() => {
@@ -421,6 +508,10 @@ export function BoardCanvas({
     } catch {
       // Usa a cópia da memória.
     }
+    // PDF copiado de outra campanha: o arquivo é só dela.
+    copied = copied.filter(
+      (item) => item.type !== 'pdf' || isCampaignFilePath(item.path, campaignId),
+    );
     if (!copied.length) return;
     const ids = new Map(copied.map((item) => [item.id, newId()]));
     const pasted = copied.map((item) =>
@@ -433,7 +524,7 @@ export function BoardCanvas({
     const boxes = pasted.filter((item) => item.type !== 'arrow').map((item) => item.id);
     setSelected(boxes[0] ?? null);
     setMulti(boxes.slice(1));
-  }, [change]);
+  }, [change, campaignId]);
 
   useEffect(() => {
     if (readOnly) return;
@@ -853,6 +944,68 @@ export function BoardCanvas({
     }
   };
 
+  // ---- PDFs ----
+  const addPdf = async (file: File) => {
+    if (readOnly) return;
+    setError(null);
+    const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+    const problem = campaignFileProblem(file.size, head);
+    if (problem) return setError(problem);
+    setUploadingPdf(true);
+    try {
+      const path = campaignFilePath(campaignId, crypto.randomUUID());
+      const { error: uploadError } = await getSupabaseBrowserClient()
+        .storage.from(CAMPAIGN_FILES_BUCKET)
+        .upload(path, file, { contentType: 'application/pdf', upsert: false });
+      if (uploadError) throw uploadError;
+      const rect = surface.current?.getBoundingClientRect();
+      const center = toWorld(
+        (rect?.left ?? 0) + (rect?.width ?? 800) / 2,
+        (rect?.top ?? 0) + (rect?.height ?? 600) / 2,
+      );
+      const id = newId();
+      change((list) => [
+        ...list,
+        {
+          id,
+          type: 'pdf',
+          path,
+          name: campaignFileName(file.name),
+          size: file.size,
+          x: center.x - 150,
+          y: center.y - 45,
+          w: 300,
+          h: 90,
+        },
+      ]);
+      setSelected(id);
+      setMulti([]);
+    } catch (cause) {
+      setError(failureMessage(cause, 'Não foi possível enviar o PDF. Tente de novo.'));
+    } finally {
+      setUploadingPdf(false);
+    }
+  };
+
+  const openPdf = async (item: PdfItem) => {
+    // A aba abre já no clique: depois da espera, o navegador a bloquearia.
+    const tab = window.open('', '_blank');
+    const url = (await signedFileUrls(getSupabaseBrowserClient(), [item.path]))[item.path];
+    if (url && tab) {
+      tab.opener = null;
+      tab.location.href = url;
+      return;
+    }
+    tab?.close();
+    toast({
+      tone: 'danger',
+      title: 'Não foi possível abrir o PDF',
+      description: url
+        ? 'O navegador bloqueou a nova aba. Libere pop-ups para o Codexveil.'
+        : 'O arquivo não foi encontrado.',
+    });
+  };
+
   // Colar imagem (Ctrl+V) em qualquer lugar da página, fora de campos de texto.
   const pasteHandler = useRef<(event: ClipboardEvent) => void>(() => undefined);
   useEffect(() => {
@@ -889,6 +1042,7 @@ export function BoardCanvas({
       item.type === 'speech' ||
       item.type === 'character' ||
       item.type === 'music' ||
+      item.type === 'pdf' ||
       item.type === 'image',
   );
   const arrows = items.filter((item) => item.type === 'arrow');
@@ -917,6 +1071,7 @@ export function BoardCanvas({
     !!item &&
     ((item.type === 'character' && personOf(item) !== null) ||
       item.type === 'image' ||
+      item.type === 'pdf' ||
       item.type === 'note' ||
       item.type === 'text' ||
       item.type === 'speech');
@@ -981,7 +1136,9 @@ export function BoardCanvas({
           'O quadro é só seu: nada nele está marcado para os jogadores. O bloco vira uma Revelação e aparece na hora para eles, na aba Sessão (Revelações e anexos).' +
           (item.type === 'speech' && item.speaker.trim()
             ? ` Eles leem a fala com o nome “${item.speaker.trim()}”, sem a foto.`
-            : ''),
+            : item.type === 'pdf'
+              ? ' Eles abrem o arquivo inteiro: confira se não há segredo nele.'
+              : ''),
         confirmLabel: 'Liberar',
         tone: 'primary',
       }))
@@ -994,6 +1151,7 @@ export function BoardCanvas({
         handoutId: item.handoutId,
         ...fields,
         imagePath: item.type === 'image' ? item.path : null,
+        file: item.type === 'pdf' ? { path: item.path, name: item.name } : null,
       });
       setReleased((current) => ({ ...current, [handoutId]: true }));
       if (handoutId !== item.handoutId) patch(item.id, { handoutId });
@@ -1064,6 +1222,15 @@ export function BoardCanvas({
                 label: 'Copiar para o Discord',
                 icon: <Copy className="h-4 w-4" aria-hidden="true" />,
                 onSelect: () => void copyMusic(item),
+              },
+            ]
+          : []),
+        ...(item.type === 'pdf'
+          ? [
+              {
+                label: 'Abrir o PDF',
+                icon: <ExternalLink className="h-4 w-4" aria-hidden="true" />,
+                onSelect: () => void openPdf(item),
               },
             ]
           : []),
@@ -1138,7 +1305,8 @@ export function BoardCanvas({
           event.stopPropagation();
           if (item.type === 'character') {
             if (person) window.open(person.href, '_blank', 'noopener');
-          } else if (!readOnly && item.type !== 'image') startEditing(item.id);
+          } else if (item.type === 'pdf') void openPdf(item);
+          else if (!readOnly && item.type !== 'image') startEditing(item.id);
         }}
       >
         {item.type === 'frame' ? (
@@ -1183,6 +1351,8 @@ export function BoardCanvas({
             onDone={() => setEditing(null)}
             onCopy={() => void copyMusic(item)}
           />
+        ) : item.type === 'pdf' ? (
+          <PdfCard item={item} ring={ring} onOpen={() => void openPdf(item)} />
         ) : item.type === 'character' ? (
           <div
             className={`flex h-full w-full items-center gap-3 overflow-hidden rounded-lg border border-line-strong bg-raised p-2 shadow-lg ${ring}`}
@@ -1418,6 +1588,27 @@ export function BoardCanvas({
             hidden
             onChange={(event) => {
               if (event.target.files) void addImages(event.target.files);
+              event.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            className={toolButton}
+            disabled={uploadingPdf}
+            title="Um PDF de até 20 MB. Só você vê até liberar."
+            onClick={() => pdfInput.current?.click()}
+          >
+            <FileUp className="h-4 w-4" aria-hidden="true" /> {uploadingPdf ? 'Enviando…' : 'PDF'}
+          </button>
+          <input
+            ref={pdfInput}
+            type="file"
+            accept="application/pdf,.pdf"
+            aria-label="Escolher um PDF"
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void addPdf(file);
               event.target.value = '';
             }}
           />
@@ -1686,7 +1877,7 @@ export function BoardCanvas({
           <p className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-fg-muted">
             {readOnly
               ? 'O quadro está vazio.'
-              : 'Quadro vazio. Use Nota, Texto, Fala, Personagem, Moldura ou Imagem acima (ou cole uma imagem); arraste o fundo para mover a visão.'}
+              : 'Quadro vazio. Use Nota, Texto, Fala, Personagem, Moldura, Imagem ou PDF acima (ou cole uma imagem); arraste o fundo para mover a visão.'}
           </p>
         ) : null}
       </div>

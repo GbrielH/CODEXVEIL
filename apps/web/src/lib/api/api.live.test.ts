@@ -704,4 +704,132 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
     );
     expect(deleted.status).toBe(204);
   }, 120_000);
+
+  it('grupos com itens, NPC <-> inimigo e PDF do quadro do envio à exclusão', async () => {
+    const created = await call(key.gm, 'POST', 'campanhas', {
+      name: `[TESTE] Dossiê ${runId}`,
+      systemId: 'cyberpunk-red',
+    });
+    const home = String(created.body.id);
+    createdCampaigns.push(home);
+    const invite = await call(key.gm, 'POST', `campanhas/${home}/convites`, { maxUses: 1 });
+    await acceptCampaignInvite(player.client, String(invite.body.codigo));
+
+    // O mesmo grupo guarda NPC e item.
+    const folder = await call(key.gm, 'POST', `campanhas/${home}/pastas`, {
+      tipo: 'grupo',
+      nome: 'Maleta',
+    });
+    const { data: npc } = await gm.client
+      .from('creatures')
+      .insert({ campaign_id: home, kind: 'npc', name: '[TESTE] Cobaia' })
+      .select('id')
+      .single();
+    const { data: item } = await gm.client
+      .from('campaign_items')
+      .insert({ campaign_id: home, name: '[TESTE] Chave' })
+      .select('id')
+      .single();
+    const content = `pastas/${String(folder.body.id)}/conteudo`;
+    expect((await call(key.gm, 'POST', content, { npc_id: npc!.id })).status).toBe(201);
+    const both = await call(key.gm, 'POST', content, { item_id: item!.id });
+    expect([both.status, (both.body.conteudo as Json[]).length]).toEqual([201, 2]);
+    const loose = await call(key.gm, 'POST', content, { titulo: 'Nota' });
+    expect(loose.status).toBe(422);
+
+    // NPC básico vira inimigo e volta, morto e agrupado.
+    const state = `npcs/${npc!.id}/estado`;
+    expect((await call(key.gm, 'PUT', state, { morto: true })).status).toBe(200);
+    const enemy = await call(key.gm, 'PUT', state, { tipo: 'monster' });
+    expect(enemy.body).toMatchObject({ id: npc!.id, kind: 'monster', name: '[TESTE] Cobaia' });
+    expect(enemy.body.archivedAt).toBeTruthy();
+    const kept = await call(key.gm, 'GET', `campanhas/${home}/pastas`);
+    expect(JSON.stringify(kept.body)).toContain(npc!.id);
+    expect((await call(key.gm, 'PUT', state, { tipo: 'npc' })).body.kind).toBe('npc');
+    expect([403, 404]).toContain(
+      (await call(key.player, 'PUT', state, { tipo: 'monster' })).status,
+    );
+
+    // PDF de uma vez: só PDF de verdade.
+    const session = await call(key.gm, 'POST', `campanhas/${home}/sessoes`, { title: 'Dossiê' });
+    const board = await call(key.gm, 'POST', `sessoes/${String(session.body.id)}/quadros`, {
+      titulo: 'Quadro',
+    });
+    const pdfs = `quadros/${String(board.body.id)}/pdf`;
+    const send = async (owner: string, body: string, name = 'Dossiê da maleta.pdf') => {
+      const reply = await fetch(`${api}/api/v1/${pdfs}?nome=${encodeURIComponent(name)}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${owner}`, 'content-type': 'application/pdf' },
+        body,
+      });
+      return { status: reply.status, body: (await reply.json()) as Json };
+    };
+    const PDF = '%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF';
+    expect((await send(key.gm, 'não sou um pdf')).status).toBe(422);
+    expect([403, 404]).toContain((await send(key.player, PDF)).status);
+    const sent = await send(key.gm, PDF);
+    expect(sent.status).toBe(201);
+    expect(sent.body).toMatchObject({ nome: 'Dossiê da maleta', liberado: false });
+    expect(await (await fetch(String(sent.body.url))).text()).toBe(PDF);
+
+    // Em duas etapas (para os maiores que 4 MB).
+    const step = await call(key.gm, 'POST', pdfs, { nome: 'Grande', tamanho: 9_000_000 });
+    expect(step.status).toBe(202);
+    const early = await call(key.gm, 'POST', pdfs, { nome: 'Grande', arquivo: step.body.arquivo });
+    expect(early.status).toBe(404);
+    const put = await fetch(String(step.body.enviar_para), {
+      method: 'PUT',
+      headers: { 'content-type': 'application/pdf' },
+      body: PDF,
+    });
+    expect(put.status).toBe(200);
+    const big = await call(key.gm, 'POST', pdfs, { nome: 'Grande', arquivo: step.body.arquivo });
+    expect([big.status, big.body.tamanho]).toEqual([201, PDF.length]);
+    const huge = await call(key.gm, 'POST', pdfs, { nome: 'Enorme', tamanho: 30_000_000 });
+    expect(huge.body.erro?.mensagem).toContain('20 MB');
+    expect((await call(key.gm, 'GET', pdfs)).body).toHaveLength(2);
+
+    // Oculto, o jogador não sabe que existe; liberado, lê; oculto de novo, não lê.
+    const handouts = async () =>
+      JSON.stringify((await call(key.player, 'GET', `campanhas/${home}/revelacoes`)).body);
+    expect(await handouts()).not.toContain('Dossiê');
+    expect([403, 404]).toContain((await call(key.player, 'GET', pdfs)).status);
+    const one = `quadros/${String(board.body.id)}/itens/${String(sent.body.item_id)}`;
+    expect((await call(key.gm, 'POST', `${one}/liberar`, {})).status).toBe(422);
+    const shown = await call(key.gm, 'POST', `${one}/liberar`, { confirmar: true });
+    const reading = `revelacoes/${String(shown.body.revelacao_id)}/pdf`;
+    expect(await handouts()).toContain('Dossiê da maleta');
+    const read = await call(key.player, 'GET', reading);
+    expect(await (await fetch(String(read.body.url))).text()).toBe(PDF);
+    await call(key.gm, 'POST', `${one}/ocultar`, {});
+    expect((await call(key.player, 'GET', reading)).status).toBe(404);
+    expect(await handouts()).not.toContain('Dossiê');
+
+    // Apagar leva o arquivo e a Revelação.
+    const erased = await call(key.gm, 'DELETE', one);
+    expect(erased.body).toMatchObject({ arquivo_apagado: true });
+    expect((await call(key.gm, 'GET', `campanhas/${home}/revelacoes`)).body.itens).toEqual([]);
+    await call(key.gm, 'DELETE', `quadros/${String(board.body.id)}`);
+    const { data: left } = await admin.storage
+      .from('campaign-files')
+      .list(`campaigns/${home}/files`);
+    expect(left).toEqual([]);
+
+    // Ficha do jogador fora da campanha do mestre: quem a lê vê o corpo; transferir explica.
+    const { data: alone } = await player.client.rpc('create_character', {
+      p_system_id: 'cyberpunk-red',
+      p_name: '[TESTE] Avulso',
+      p_sheet: cyberpunkSheetSchema.parse({}) as never,
+      p_resources: [] as never,
+    } as never);
+    const body = `personagens/${String(alone)}/corpo`;
+    expect((await call(key.player, 'GET', body)).body).toEqual({
+      corpo_atual: null,
+      historico: [],
+    });
+    const denied = await call(key.player, 'POST', body, { corpo_id: String(alone) });
+    expect(denied.status).toBe(403);
+    expect(denied.body.erro?.mensagem).toContain('transfere o corpo');
+    await admin.from('characters').delete().eq('id', String(alone));
+  }, 180_000);
 });

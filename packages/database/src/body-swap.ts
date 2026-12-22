@@ -7,7 +7,7 @@ import {
   type CharacterDetail,
   type CodexveilClient,
   type HpValue,
-} from '@codexveil/database';
+} from './index';
 import { AppError } from '@codexveil/domain';
 import {
   CYBERPUNK_RESOURCE_KEYS,
@@ -17,7 +17,7 @@ import {
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 
-/** Transferência de corpo (Receptáculo), usada pela ficha e pela API do Muse. Só o mestre. */
+/** Transferência de corpo (Receptáculo), usada pela ficha (site e app) e pela API do Muse. Só o mestre. */
 
 interface Loaded {
   character: CharacterDetail;

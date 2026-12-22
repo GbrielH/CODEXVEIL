@@ -16,6 +16,9 @@ export interface CampaignHandout {
   title: string;
   body: string;
   imagePath: string | null;
+  /** PDF no bucket `campaign-files` (o mesmo arquivo do Quadro) e o nome mostrado. */
+  filePath: string | null;
+  fileName: string | null;
   audience: HandoutAudience;
   characterIds: string[];
   /** Fala de NPC: desenhada como balão (o título é quem fala). `null` nas demais. */
@@ -34,13 +37,29 @@ export interface HandoutFields {
   isRevealed: boolean;
   /** Só na criação a partir de uma fala do quadro. */
   speechColor?: SpeechColor | null;
+  /** Só na criação a partir de um PDF do quadro. */
+  file?: { path: string; name: string } | null;
 }
 
-const COLUMNS = 'id, campaign_id, title, body, image_path, audience, character_ids, speech_color, is_revealed, revealed_at, created_at, updated_at' as const;
+const COLUMNS =
+  'id, campaign_id, title, body, image_path, file_path, file_name, audience, character_ids, speech_color, is_revealed, revealed_at, created_at, updated_at' as const;
 
 type Row = Pick<
   Tables<'campaign_handouts'>,
-  'id' | 'campaign_id' | 'title' | 'body' | 'image_path' | 'audience' | 'character_ids' | 'speech_color' | 'is_revealed' | 'revealed_at' | 'created_at' | 'updated_at'
+  | 'id'
+  | 'campaign_id'
+  | 'title'
+  | 'body'
+  | 'image_path'
+  | 'file_path'
+  | 'file_name'
+  | 'audience'
+  | 'character_ids'
+  | 'speech_color'
+  | 'is_revealed'
+  | 'revealed_at'
+  | 'created_at'
+  | 'updated_at'
 >;
 
 function toHandout(row: Row): CampaignHandout {
@@ -50,6 +69,8 @@ function toHandout(row: Row): CampaignHandout {
     title: row.title,
     body: row.body,
     imagePath: row.image_path,
+    filePath: row.file_path,
+    fileName: row.file_name,
     audience: row.audience === 'characters' ? 'characters' : 'all',
     characterIds: row.character_ids,
     speechColor: SPEECH_COLORS.find((color) => color === row.speech_color) ?? null,
@@ -61,7 +82,10 @@ function toHandout(row: Row): CampaignHandout {
 }
 
 /** Revelações visíveis ao usuário: as mais recentes primeiro (as preparadas no fim, para o mestre). */
-export async function listCampaignHandouts(client: CodexveilClient, campaignId: string): Promise<CampaignHandout[]> {
+export async function listCampaignHandouts(
+  client: CodexveilClient,
+  campaignId: string,
+): Promise<CampaignHandout[]> {
   const { data, error } = await client
     .from('campaign_handouts')
     .select(COLUMNS)
@@ -80,10 +104,15 @@ function payload(fields: HandoutFields) {
     character_ids: fields.audience === 'characters' ? fields.characterIds : [],
     is_revealed: fields.isRevealed,
     ...(fields.speechColor === undefined ? {} : { speech_color: fields.speechColor }),
+    ...(fields.file ? { file_path: fields.file.path, file_name: fields.file.name } : {}),
   };
 }
 
-export async function createCampaignHandout(client: CodexveilClient, campaignId: string, fields: HandoutFields): Promise<CampaignHandout> {
+export async function createCampaignHandout(
+  client: CodexveilClient,
+  campaignId: string,
+  fields: HandoutFields,
+): Promise<CampaignHandout> {
   const { data, error } = await client
     .from('campaign_handouts')
     .insert({ campaign_id: campaignId, ...payload(fields) })
@@ -93,8 +122,16 @@ export async function createCampaignHandout(client: CodexveilClient, campaignId:
   return toHandout(data);
 }
 
-export async function updateCampaignHandout(client: CodexveilClient, handoutId: string, fields: HandoutFields): Promise<CampaignHandout> {
-  const { data, error } = await client.from('campaign_handouts').update(payload(fields)).eq('id', handoutId).select(COLUMNS);
+export async function updateCampaignHandout(
+  client: CodexveilClient,
+  handoutId: string,
+  fields: HandoutFields,
+): Promise<CampaignHandout> {
+  const { data, error } = await client
+    .from('campaign_handouts')
+    .update(payload(fields))
+    .eq('id', handoutId)
+    .select(COLUMNS);
   if (error) throw toAppError(error);
   const row = data[0];
   if (!row) throw new AppError('forbidden');
@@ -102,16 +139,31 @@ export async function updateCampaignHandout(client: CodexveilClient, handoutId: 
 }
 
 /** Revela agora (ou volta a esconder) sem mexer no resto. */
-export async function setCampaignHandoutRevealed(client: CodexveilClient, handoutId: string, revealed: boolean): Promise<CampaignHandout> {
-  const { data, error } = await client.from('campaign_handouts').update({ is_revealed: revealed }).eq('id', handoutId).select(COLUMNS);
+export async function setCampaignHandoutRevealed(
+  client: CodexveilClient,
+  handoutId: string,
+  revealed: boolean,
+): Promise<CampaignHandout> {
+  const { data, error } = await client
+    .from('campaign_handouts')
+    .update({ is_revealed: revealed })
+    .eq('id', handoutId)
+    .select(COLUMNS);
   if (error) throw toAppError(error);
   const row = data[0];
   if (!row) throw new AppError('forbidden');
   return toHandout(row);
 }
 
-export async function deleteCampaignHandout(client: CodexveilClient, handoutId: string): Promise<void> {
-  const { data, error } = await client.from('campaign_handouts').delete().eq('id', handoutId).select('id');
+export async function deleteCampaignHandout(
+  client: CodexveilClient,
+  handoutId: string,
+): Promise<void> {
+  const { data, error } = await client
+    .from('campaign_handouts')
+    .delete()
+    .eq('id', handoutId)
+    .select('id');
   if (error) throw toAppError(error);
   if (data.length === 0) throw new AppError('forbidden');
 }
@@ -121,8 +173,16 @@ export function handoutImagePath(campaignId: string, handoutId: string, fileName
   return `campaigns/${campaignId}/handouts/${handoutId}/${fileName}`;
 }
 
-export async function setCampaignHandoutImage(client: CodexveilClient, handoutId: string, imagePath: string | null): Promise<void> {
-  const { data, error } = await client.from('campaign_handouts').update({ image_path: imagePath }).eq('id', handoutId).select('id');
+export async function setCampaignHandoutImage(
+  client: CodexveilClient,
+  handoutId: string,
+  imagePath: string | null,
+): Promise<void> {
+  const { data, error } = await client
+    .from('campaign_handouts')
+    .update({ image_path: imagePath })
+    .eq('id', handoutId)
+    .select('id');
   if (error) throw toAppError(error);
   if (data.length === 0) throw new AppError('forbidden');
 }
@@ -142,6 +202,8 @@ export async function releaseBoardItem(
     body: string;
     speechColor?: SpeechColor | null | undefined;
     imagePath?: string | null | undefined;
+    /** PDF: a Revelação aponta para o mesmo arquivo, sem cópia. */
+    file?: { path: string; name: string } | null | undefined;
   },
 ): Promise<string> {
   if (item.handoutId) {
@@ -159,12 +221,15 @@ export async function releaseBoardItem(
     characterIds: [],
     isRevealed: false,
     speechColor: item.speechColor ?? null,
+    file: item.file ?? null,
   });
   try {
     if (item.imagePath) {
       const fileName = item.imagePath.split('/').pop() ?? 'imagem.webp';
       const target = handoutImagePath(campaignId, handout.id, fileName);
-      const { error } = await client.storage.from(CAMPAIGN_MEDIA_BUCKET).copy(item.imagePath, target);
+      const { error } = await client.storage
+        .from(CAMPAIGN_MEDIA_BUCKET)
+        .copy(item.imagePath, target);
       if (error) throw toAppError(error);
       await setCampaignHandoutImage(client, handout.id, target);
     }

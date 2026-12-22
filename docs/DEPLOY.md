@@ -44,7 +44,8 @@ gasta cota e muda o fingerprint das atualizações OTA.
    ```
 
 3. Confira no painel: **Database → Tables** deve listar as tabelas de `public`, todas com RLS,
-   e **Storage** deve ter os buckets `avatars` (público) e `campaign-media` (privado).
+   e **Storage** deve ter os buckets `avatars` (público), `campaign-media` e
+   `campaign-files` (privados).
 4. Confira se **Realtime** está habilitado no projeto. A migração `…_realtime.sql` adiciona as
    tabelas à publicação `supabase_realtime`.
 
@@ -461,5 +462,6 @@ endereço são unidas pelo Supabase quando o e-mail é confirmado.
 1. [x] `pnpm exec supabase db push --dry-run` (listou só essa migração) e `db push`, em 2026-12-16.
 2. [x] Publicar o site e a OTA do app com o push em `main`, em 2026-12-16. Não há mudança nativa.
 3. [x] Publicar de novo a `cleanup-orphans` (seção 8), que também limpa o bucket `book-sources`, em 2026-12-16 (versão 4).
+       De novo em 2026-12-22, para limpar o `campaign-files`.
 
 Para corrigir um livro depois, veja `scripts/books/README.md`. `patch.mjs publish` altera produção.

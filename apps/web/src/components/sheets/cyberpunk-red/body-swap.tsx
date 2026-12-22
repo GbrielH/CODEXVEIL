@@ -19,7 +19,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { SelectField, TextField } from '@/components/ui/field';
 import { useToast } from '@/components/ui/toast';
 import { useConfirm } from '@/components/ui/use-confirm';
-import { applyBodySwap, planBodySwap, undoBodySwap } from '@/lib/body-swap';
+import { applyBodySwap, planBodySwap, undoBodySwap } from '@codexveil/database/body-swap';
 import { failureMessage } from '@/lib/client-errors';
 import { formatDateTime } from '@/lib/format';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';

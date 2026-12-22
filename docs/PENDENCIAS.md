@@ -1,5 +1,16 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-22 — PDF no Quadro, grupos com itens e paridade do app
+
+Só faltam passos do Gabriel:
+
+- [ ] **CORS do R2:** passo a passo em [`DEPLOY.md`](DEPLOY.md) e na tela de Vídeos. Depois, enviar um vídeo curto, tocar
+      para todos e apagar.
+- [ ] **APK novo e roteiro de aparelho:** os 5 passos da seção abaixo. Some ao passo 2: abrir um PDF liberado, criar uma
+      lore do mestre e, como mestre, ver a prévia da transferência de corpo. Android, Safari e microfone seguem sem prova.
+- [ ] **Decidir:** na transferência de corpo, TECH fica com o jogador?
+- [ ] **Decidir:** na transferência de corpo, a Humanidade volta cheia no corpo novo?
+
 ## 2026-12-21 (madrugada) — Transferência de corpo, veículos, lore e subgrupos
 
 - [ ] **CORS do R2 (só o dono da conta Cloudflare):** passo a passo em [`DEPLOY.md`](DEPLOY.md) e na tela de Vídeos.
@@ -10,9 +21,9 @@
   3. Android: mestre toca uma cutscene no site; o vídeo abre no app no mesmo ponto.
   4. Safari (iPhone ou Mac): mesma cutscene. Se vier muda, tocar em "Tocar para ligar o som".
   5. Call com um segundo participante e microfone: ligar um efeito de voz e perguntar o que o outro ouve.
-- [ ] **Transferência de corpo no app:** só no site e na API. O jogador vê o resultado normalmente no app.
-- [ ] **Lore do mestre no app:** dá para ler e editar; criar, só no site.
-- [ ] **Confirmar com o Gabriel:** TECH fica com o jogador (o prompt não citava) e a Humanidade volta cheia no corpo
+- [x] **Transferência de corpo no app:** feita em 2026-12-22 (sem teste em aparelho).
+- [x] **Lore do mestre no app:** criar também pelo app desde 2026-12-22 (sem teste em aparelho).
+- [ ] **Decisão do Gabriel (repetida acima):** TECH fica com o jogador (o prompt não citava) e a Humanidade volta cheia no corpo
       novo. As duas escolhas estão em `CYBERPUNK_RED.md`.
 
 ## 2026-12-21 (noite) — Quadro para narrar, Biblioteca, permissão na chave e ícone do app

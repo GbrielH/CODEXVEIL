@@ -44,6 +44,7 @@ import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
 import { colors, fonts, spacing } from '@/lib/theme';
 import { NetTab, SkillsTab } from './ability-tabs';
+import { BodySwapCard } from './body-swap';
 import { CharacterTab, EvolutionTab } from './character-tab';
 import { CromoTab } from './cromo-tab';
 import { GearTab } from './gear-tab';
@@ -85,6 +86,7 @@ export function CyberpunkMobileSheet(props: Props) {
 
 function Body({
   character,
+  campaignId,
   sheet: initial,
   resources: tracks,
   book,
@@ -451,6 +453,7 @@ function Body({
             ) : current.value === 'personagem' ? (
               <>
                 <CharacterTab api={api} />
+                {isGm && campaignId ? <BodySwapCard api={api} campaignId={campaignId} /> : null}
                 {canEditSheet ? (
                   <NeonCard
                     title="Foto do personagem"

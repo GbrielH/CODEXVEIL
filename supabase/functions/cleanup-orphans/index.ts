@@ -1,6 +1,6 @@
 // Edge Function `cleanup-orphans` (Supabase, Deno).
 //
-// Apaga dos buckets `campaign-media` e `book-sources` os arquivos que nenhuma linha do banco usa
+// Apaga dos buckets `campaign-media`, `book-sources` e `campaign-files` os arquivos que nenhuma linha do banco usa
 // mais (`public.list_orphan_media` e `public.list_orphan_book_sources`, com 24 h de folga). O mesmo endpoint
 // chama de hora em hora `purge_expired_call_transcripts`; nesse modo não percorre o Storage.
 //
@@ -16,6 +16,8 @@ const BUCKETS = [
   { bucket: 'campaign-media', list: 'list_orphan_media' },
   // Arquivos originais de livros removidos e de contas excluídas.
   { bucket: 'book-sources', list: 'list_orphan_book_sources' },
+  // PDFs do Quadro sem item e sem Revelação.
+  { bucket: 'campaign-files', list: 'list_orphan_files' },
 ] as const;
 /** Limite por bucket e execução (a próxima semana continua de onde parou). */
 const MAX_PER_RUN = 5000;

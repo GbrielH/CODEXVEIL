@@ -1,3 +1,4 @@
+import { campaignFileName, isCampaignFilePath } from '@codexveil/database';
 import { parseBranchButtons, type BranchButton, type SpeechColor } from '@codexveil/domain';
 
 /** Blocos do quadro livre. O banco guarda a lista como JSON; aqui ela é conferida ao abrir. */
@@ -8,12 +9,36 @@ export type BoardColor = (typeof BOARD_COLORS)[number];
 
 /** Fundo e borda de cada cor (notas e molduras). */
 export const COLOR_STYLES: Record<BoardColor, { note: string; frame: string; swatch: string }> = {
-  amber: { note: 'bg-amber-300 text-ink-900', frame: 'border-amber-400/70 bg-amber-400/5', swatch: 'bg-amber-300' },
-  violet: { note: 'bg-arcane-300 text-ink-900', frame: 'border-arcane-400/70 bg-arcane-400/5', swatch: 'bg-arcane-300' },
-  sky: { note: 'bg-silver-100 text-ink-900', frame: 'border-silver-400/70 bg-silver-400/5', swatch: 'bg-silver-200' },
-  emerald: { note: 'bg-verdigris-300 text-ink-900', frame: 'border-verdigris-400/70 bg-verdigris-400/5', swatch: 'bg-verdigris-300' },
-  rose: { note: 'bg-wine-200 text-ink-900', frame: 'border-wine-400/70 bg-wine-400/5', swatch: 'bg-wine-300' },
-  slate: { note: 'bg-parchment-200 text-ink-900', frame: 'border-silver-500/70 bg-silver-500/5', swatch: 'bg-silver-400' },
+  amber: {
+    note: 'bg-amber-300 text-ink-900',
+    frame: 'border-amber-400/70 bg-amber-400/5',
+    swatch: 'bg-amber-300',
+  },
+  violet: {
+    note: 'bg-arcane-300 text-ink-900',
+    frame: 'border-arcane-400/70 bg-arcane-400/5',
+    swatch: 'bg-arcane-300',
+  },
+  sky: {
+    note: 'bg-silver-100 text-ink-900',
+    frame: 'border-silver-400/70 bg-silver-400/5',
+    swatch: 'bg-silver-200',
+  },
+  emerald: {
+    note: 'bg-verdigris-300 text-ink-900',
+    frame: 'border-verdigris-400/70 bg-verdigris-400/5',
+    swatch: 'bg-verdigris-300',
+  },
+  rose: {
+    note: 'bg-wine-200 text-ink-900',
+    frame: 'border-wine-400/70 bg-wine-400/5',
+    swatch: 'bg-wine-300',
+  },
+  slate: {
+    note: 'bg-parchment-200 text-ink-900',
+    frame: 'border-silver-500/70 bg-silver-500/5',
+    swatch: 'bg-silver-400',
+  },
 };
 
 interface BoxBase {
@@ -77,6 +102,15 @@ export interface MusicItem extends BoxBase {
   name: string;
   link: string;
 }
+/** PDF do mestre (dossiê, contrato). Liberado, vira uma Revelação que os jogadores abrem. */
+export interface PdfItem extends BoxBase {
+  type: 'pdf';
+  /** Caminho no bucket `campaign-files` (`campaigns/<campanha>/files/<uuid>.pdf`). */
+  path: string;
+  name: string;
+  /** Tamanho em bytes, só para mostrar. */
+  size: number;
+}
 export interface ArrowItem {
   id: string;
   type: 'arrow';
@@ -84,7 +118,7 @@ export interface ArrowItem {
   to: string;
 }
 export type BoxItem =
-  NoteItem | TextItem | SpeechItem | CharacterItem | FrameItem | ImageItem | MusicItem;
+  NoteItem | TextItem | SpeechItem | CharacterItem | FrameItem | ImageItem | MusicItem | PdfItem;
 export type BoardItem = BoxItem | ArrowItem;
 
 export const MIN_SIZE = 60;
@@ -92,11 +126,17 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_TEXT = 5000;
 
 const num = (value: unknown, fallback: number) =>
-  typeof value === 'number' && Number.isFinite(value) ? Math.max(-100_000, Math.min(100_000, value)) : fallback;
-const str = (value: unknown, max = MAX_TEXT) => (typeof value === 'string' ? value.slice(0, max) : '');
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(-100_000, Math.min(100_000, value))
+    : fallback;
+const str = (value: unknown, max = MAX_TEXT) =>
+  typeof value === 'string' ? value.slice(0, max) : '';
+const byteCount = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
 /** Uma linha só: o comando copiado não pode levar quebra de linha para o Discord. */
 const oneLine = (value: unknown, max: number) => str(value, max).replace(/\s+/g, ' ').trim();
-const color = (value: unknown): BoardColor => (BOARD_COLORS as readonly unknown[]).includes(value) ? (value as BoardColor) : 'amber';
+const color = (value: unknown): BoardColor =>
+  (BOARD_COLORS as readonly unknown[]).includes(value) ? (value as BoardColor) : 'amber';
 
 /** O que o botão copia, pronto para colar no Discord. Vazio enquanto não há nome nem link. */
 export function musicCommand(item: Pick<MusicItem, 'name' | 'link'>): string {
@@ -135,33 +175,72 @@ export function parseBoardItems(raw: unknown): BoardItem[] {
       y: num(value.y, 0),
       w: Math.max(MIN_SIZE, num(value.w, 200)),
       h: Math.max(MIN_SIZE, num(value.h, 140)),
-      ...(typeof value.handoutId === 'string' && UUID.test(value.handoutId) ? { handoutId: value.handoutId } : {}),
+      ...(typeof value.handoutId === 'string' && UUID.test(value.handoutId)
+        ? { handoutId: value.handoutId }
+        : {}),
       ...(buttons.length ? { buttons } : {}),
       ...(value.locked === true ? { locked: true as const } : {}),
     };
-    if (value.type === 'note') items.push({ ...box, type: 'note', color: color(value.color), text: str(value.text) });
+    if (value.type === 'note')
+      items.push({ ...box, type: 'note', color: color(value.color), text: str(value.text) });
     else if (value.type === 'speech')
-      items.push({ ...box, type: 'speech', color: color(value.color), speaker: str(value.speaker, 120), text: str(value.text), ...personRef(value) });
+      items.push({
+        ...box,
+        type: 'speech',
+        color: color(value.color),
+        speaker: str(value.speaker, 120),
+        text: str(value.text),
+        ...personRef(value),
+      });
     else if (value.type === 'character') {
       const ref = personRef(value);
-      if (ref.creatureId || ref.characterId) items.push({ ...box, type: 'character', name: str(value.name, 120), ...ref });
-    }
-    else if (value.type === 'text')
-      items.push({ ...box, type: 'text', text: str(value.text), size: value.size === 'sm' || value.size === 'lg' ? value.size : 'md' });
-    else if (value.type === 'frame') items.push({ ...box, type: 'frame', color: color(value.color), title: str(value.title, 120) });
-    else if (value.type === 'image' && typeof value.path === 'string' && /^campaigns\/[0-9a-f-]{36}\/boards\/[\w.-]+$/.test(value.path))
+      if (ref.creatureId || ref.characterId)
+        items.push({ ...box, type: 'character', name: str(value.name, 120), ...ref });
+    } else if (value.type === 'text')
+      items.push({
+        ...box,
+        type: 'text',
+        text: str(value.text),
+        size: value.size === 'sm' || value.size === 'lg' ? value.size : 'md',
+      });
+    else if (value.type === 'frame')
+      items.push({
+        ...box,
+        type: 'frame',
+        color: color(value.color),
+        title: str(value.title, 120),
+      });
+    else if (
+      value.type === 'image' &&
+      typeof value.path === 'string' &&
+      /^campaigns\/[0-9a-f-]{36}\/boards\/[\w.-]+$/.test(value.path)
+    )
       items.push({ ...box, type: 'image', path: value.path });
+    else if (value.type === 'pdf' && isCampaignFilePath(value.path))
+      items.push({
+        ...box,
+        type: 'pdf',
+        path: value.path,
+        name: campaignFileName(str(value.name, 200)),
+        size: byteCount(value.size),
+      });
     else if (value.type === 'music') {
       const music = { name: oneLine(value.name, 200), link: oneLine(value.link, 500) };
       // Vazia só na tela, recém-criada; pela API, `boardItemsFrom` pede nome ou link.
       items.push({ ...box, type: 'music', ...music });
-    }
-    else if (value.type === 'arrow' && typeof value.from === 'string' && typeof value.to === 'string')
+    } else if (
+      value.type === 'arrow' &&
+      typeof value.from === 'string' &&
+      typeof value.to === 'string'
+    )
       items.push({ id, type: 'arrow', from: value.from, to: value.to });
   }
   // Setas só entre blocos que existem.
   const ids = new Set(items.filter((item) => item.type !== 'arrow').map((item) => item.id));
-  return items.filter((item) => item.type !== 'arrow' || (ids.has(item.from) && ids.has(item.to) && item.from !== item.to));
+  return items.filter(
+    (item) =>
+      item.type !== 'arrow' || (ids.has(item.from) && ids.has(item.to) && item.from !== item.to),
+  );
 }
 
 /** Ponto onde a reta do centro de `box` até `toward` cruza a borda de `box`. */
@@ -179,6 +258,7 @@ export function edgePoint(box: BoxBase, toward: { x: number; y: number }) {
 export function boardItemLabel(item: BoxItem): string {
   if (item.type === 'frame') return `Moldura: ${item.title || 'sem título'}`;
   if (item.type === 'image') return 'Imagem';
+  if (item.type === 'pdf') return `PDF: ${item.name}`;
   if (item.type === 'character') return `Personagem: ${item.name || 'sem nome'}`;
   if (item.type === 'speech')
     return `Fala de ${item.speaker || 'NPC'}: ${item.text || 'sem texto'}`;
@@ -187,15 +267,25 @@ export function boardItemLabel(item: BoxItem): string {
   return line ?? (item.type === 'note' ? 'Nota vazia' : 'Texto vazio');
 }
 
-export const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+export const newId = () =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random()}`;
 
 /**
  * Título e texto da Revelação criada ao liberar um bloco do quadro: nota e texto viram o próprio
  * texto (a primeira linha é o título); imagem leva o título da moldura em que está, se houver.
  */
-export function boardReleaseFields(item: BoxItem, items: readonly BoardItem[]): { title: string; body: string; speechColor?: SpeechColor } {
+export function boardReleaseFields(
+  item: BoxItem,
+  items: readonly BoardItem[],
+): { title: string; body: string; speechColor?: SpeechColor } {
   const clip = (value: string) => {
-    const line = value.split('\n').find((entry) => entry.trim())?.trim() ?? '';
+    const line =
+      value
+        .split('\n')
+        .find((entry) => entry.trim())
+        ?.trim() ?? '';
     return line.length > 120 ? `${line.slice(0, 117)}…` : line;
   };
   if (item.type === 'note' || item.type === 'text') {
@@ -211,11 +301,16 @@ export function boardReleaseFields(item: BoxItem, items: readonly BoardItem[]): 
   if (item.type === 'frame') return { title: clip(item.title) || 'Moldura', body: '' };
   if (item.type === 'character') return { title: item.name || 'Personagem', body: '' };
   if (item.type === 'music') return { title: item.name || 'Música', body: '' };
+  if (item.type === 'pdf') return { title: clip(item.name) || 'Documento', body: '' };
   const cx = item.x + item.w / 2;
   const cy = item.y + item.h / 2;
   const frame = items.find(
     (entry) =>
-      entry.type === 'frame' && cx >= entry.x && cx <= entry.x + entry.w && cy >= entry.y && cy <= entry.y + entry.h,
+      entry.type === 'frame' &&
+      cx >= entry.x &&
+      cx <= entry.x + entry.w &&
+      cy >= entry.y &&
+      cy <= entry.y + entry.h,
   );
   return { title: (frame?.type === 'frame' && clip(frame.title)) || 'Imagem', body: '' };
 }

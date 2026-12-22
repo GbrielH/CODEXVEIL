@@ -1,5 +1,12 @@
 # Próximos passos
 
+## 2026-12-22 — PDF no Quadro, grupos com itens e paridade do app
+
+1. [x] Itens 4 a 11 do prompt "21-12-madrugada". Resumo e testes em `PROGRESS.md`.
+2. [ ] Gabriel: colar o CORS no bucket `codexveil-videos` e enviar um vídeo curto.
+3. [ ] Gabriel: instalar o APK novo e seguir o roteiro de aparelho em `PENDENCIAS.md`.
+4. [ ] Gabriel: decidir TECH e Humanidade na transferência de corpo. Nada muda antes da resposta.
+
 ## 2026-12-21 (madrugada) — Transferência de corpo, veículos, lore e subgrupos
 
 1. [x] Itens 1 e 4 a 13 do prompt "21-12-noite". Resumo e testes em `PROGRESS.md`.

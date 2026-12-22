@@ -5,6 +5,7 @@ import {
   createCampaignHandout,
   deleteCampaignHandout,
   handoutImagePath,
+  removeFreeCampaignFiles,
   setCampaignHandoutImage,
   setCampaignHandoutRevealed,
   updateCampaignHandout,
@@ -12,7 +13,7 @@ import {
   type HandoutAudience,
 } from '@codexveil/database';
 import { IMAGE_EXTENSIONS } from '@codexveil/validation';
-import { Eye, EyeOff, Pencil, Plus, ScrollText, Trash2, Users } from 'lucide-react';
+import { Eye, EyeOff, FileText, Pencil, Plus, ScrollText, Trash2, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -41,6 +42,8 @@ interface HandoutsBoardProps {
   campaignId: string;
   handouts: CampaignHandout[];
   images: Record<string, string>;
+  /** Endereços assinados dos PDFs, por caminho. */
+  files: Record<string, string>;
   isGm: boolean;
   canWrite: boolean;
   party: PartyMember[];
@@ -51,13 +54,23 @@ interface HandoutsBoardProps {
  * colocar no roteiro. Pode preparar antes (só ele vê) e revelar na hora, para todos ou para
  * alguns personagens. A lista atualiza sozinha para os jogadores.
  */
-export function HandoutsBoard({ campaignId, handouts, images, isGm, canWrite, party }: HandoutsBoardProps) {
+export function HandoutsBoard({
+  campaignId,
+  handouts,
+  images,
+  files,
+  isGm,
+  canWrite,
+  party,
+}: HandoutsBoardProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [editing, setEditing] = useState<CampaignHandout | 'new' | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const live = useRealtimeRefresh(`revelacoes:${campaignId}`, [{ table: 'campaign_handouts', filter: `campaign_id=eq.${campaignId}` }], () =>
-    router.refresh(),
+  const live = useRealtimeRefresh(
+    `revelacoes:${campaignId}`,
+    [{ table: 'campaign_handouts', filter: `campaign_id=eq.${campaignId}` }],
+    () => router.refresh(),
   );
   const names = new Map(party.map((member) => [member.id, member.name]));
 
@@ -65,10 +78,19 @@ export function HandoutsBoard({ campaignId, handouts, images, isGm, canWrite, pa
     setBusyId(handout.id);
     try {
       await setCampaignHandoutRevealed(getSupabaseBrowserClient(), handout.id, !handout.isRevealed);
-      toast({ tone: 'success', title: handout.isRevealed ? 'Revelação escondida de novo.' : `“${handout.title}” revelada aos jogadores.` });
+      toast({
+        tone: 'success',
+        title: handout.isRevealed
+          ? 'Revelação escondida de novo.'
+          : `“${handout.title}” revelada aos jogadores.`,
+      });
       router.refresh();
     } catch (error) {
-      toast({ tone: 'danger', title: 'Não foi possível alterar', description: failureMessage(error, 'Tente novamente.') });
+      toast({
+        tone: 'danger',
+        title: 'Não foi possível alterar',
+        description: failureMessage(error, 'Tente novamente.'),
+      });
     } finally {
       setBusyId(null);
     }
@@ -77,7 +99,11 @@ export function HandoutsBoard({ campaignId, handouts, images, isGm, canWrite, pa
   const remove = async (handout: CampaignHandout) => {
     const client = getSupabaseBrowserClient();
     await deleteCampaignHandout(client, handout.id);
-    if (handout.imagePath) await client.storage.from(CAMPAIGN_MEDIA_BUCKET).remove([handout.imagePath]);
+    if (handout.imagePath)
+      await client.storage.from(CAMPAIGN_MEDIA_BUCKET).remove([handout.imagePath]);
+    // O PDF fica enquanto o quadro ainda o tiver (a policy recusa apagar o que está em uso).
+    if (handout.filePath)
+      await removeFreeCampaignFiles(client, [handout.filePath]).catch(() => undefined);
     router.refresh();
   };
 
@@ -92,7 +118,10 @@ export function HandoutsBoard({ campaignId, handouts, images, isGm, canWrite, pa
         <div className="flex items-center gap-2">
           <LiveBadge status={live} />
           {isGm && canWrite ? (
-            <Button icon={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={() => setEditing('new')}>
+            <Button
+              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => setEditing('new')}
+            >
               Nova revelação
             </Button>
           ) : null}
@@ -103,7 +132,11 @@ export function HandoutsBoard({ campaignId, handouts, images, isGm, canWrite, pa
         <EmptyState
           icon={<ScrollText className="h-6 w-6" aria-hidden="true" />}
           title={isGm ? 'Nenhuma revelação ainda' : 'Nada revelado ainda'}
-          description={isGm ? 'Crie a primeira e revele quando os jogadores descobrirem.' : 'Quando o mestre revelar algo, aparece aqui na hora.'}
+          description={
+            isGm
+              ? 'Crie a primeira e revele quando os jogadores descobrirem.'
+              : 'Quando o mestre revelar algo, aparece aqui na hora.'
+          }
         />
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
@@ -111,13 +144,20 @@ export function HandoutsBoard({ campaignId, handouts, images, isGm, canWrite, pa
             const imageUrl = handout.imagePath ? images[handout.imagePath] : undefined;
             return (
               <li key={handout.id}>
-                <Card ornate className={handout.isRevealed ? 'animate-fade-up' : 'border-dashed opacity-80'}>
+                <Card
+                  ornate
+                  className={handout.isRevealed ? 'animate-fade-up' : 'border-dashed opacity-80'}
+                >
                   <div className="flex flex-col gap-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h2 className="text-xl">{handout.speechColor ? `Fala de ${handout.title}` : handout.title}</h2>
+                        <h2 className="text-xl">
+                          {handout.speechColor ? `Fala de ${handout.title}` : handout.title}
+                        </h2>
                         <p className="text-xs text-fg-muted">
-                          {handout.isRevealed && handout.revealedAt ? `Revelada ${formatRelative(handout.revealedAt)}` : 'Preparada: só o mestre vê'}
+                          {handout.isRevealed && handout.revealedAt
+                            ? `Revelada ${formatRelative(handout.revealedAt)}`
+                            : 'Preparada: só o mestre vê'}
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -125,8 +165,13 @@ export function HandoutsBoard({ campaignId, handouts, images, isGm, canWrite, pa
                           handout.audience === 'all' ? (
                             <Badge tone="neutral">Todos</Badge>
                           ) : (
-                            <Badge tone="brand" icon={<Users className="h-3 w-3" aria-hidden="true" />}>
-                              {handout.characterIds.map((id) => names.get(id) ?? 'Personagem').join(', ')}
+                            <Badge
+                              tone="brand"
+                              icon={<Users className="h-3 w-3" aria-hidden="true" />}
+                            >
+                              {handout.characterIds
+                                .map((id) => names.get(id) ?? 'Personagem')
+                                .join(', ')}
                             </Badge>
                           )
                         ) : handout.audience === 'characters' ? (
@@ -135,38 +180,93 @@ export function HandoutsBoard({ campaignId, handouts, images, isGm, canWrite, pa
                       </div>
                     </div>
                     {imageUrl ? (
-                      <a href={imageUrl} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-md border border-line">
+                      <a
+                        href={imageUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block overflow-hidden rounded-md border border-line"
+                      >
                         {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada e temporária do Storage. */}
-                        <img src={imageUrl} alt={handout.title} className="max-h-[28rem] w-full object-contain bg-sunken" />
+                        <img
+                          src={imageUrl}
+                          alt={handout.title}
+                          className="max-h-[28rem] w-full object-contain bg-sunken"
+                        />
                       </a>
+                    ) : null}
+                    {handout.filePath ? (
+                      files[handout.filePath] ? (
+                        <a
+                          href={files[handout.filePath]}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-3 rounded-md border border-line-strong bg-raised p-3 hover:bg-hover"
+                        >
+                          <FileText className="h-7 w-7 shrink-0 text-fg-brand" aria-hidden="true" />
+                          <span className="min-w-0 flex-1 truncate">{handout.fileName}</span>
+                          <span className="text-sm text-fg-brand underline underline-offset-2">
+                            Abrir PDF
+                          </span>
+                        </a>
+                      ) : (
+                        <p className="text-sm text-fg-muted">
+                          O PDF não está disponível agora. Recarregue a página.
+                        </p>
+                      )
                     ) : null}
                     {handout.speechColor ? (
                       <SpeechBalloon speaker={handout.title} color={handout.speechColor}>
-                        <p className="font-serif text-lg leading-relaxed whitespace-pre-wrap">{handout.body}</p>
+                        <p className="font-serif text-lg leading-relaxed whitespace-pre-wrap">
+                          {handout.body}
+                        </p>
                       </SpeechBalloon>
-                    ) : handout.body ? <p className="whitespace-pre-wrap font-serif text-base leading-relaxed text-fg">{handout.body}</p> : null}
+                    ) : handout.body ? (
+                      <p className="whitespace-pre-wrap font-serif text-base leading-relaxed text-fg">
+                        {handout.body}
+                      </p>
+                    ) : null}
                     {isGm && canWrite ? (
                       <div className="flex flex-wrap gap-2 border-t border-line pt-3">
                         <Button
                           size="sm"
                           variant={handout.isRevealed ? 'secondary' : 'primary'}
                           loading={busyId === handout.id}
-                          icon={handout.isRevealed ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                          icon={
+                            handout.isRevealed ? (
+                              <EyeOff className="h-4 w-4" aria-hidden="true" />
+                            ) : (
+                              <Eye className="h-4 w-4" aria-hidden="true" />
+                            )
+                          }
                           onClick={() => void toggleReveal(handout)}
                         >
                           {handout.isRevealed ? 'Esconder' : 'Revelar agora'}
                         </Button>
-                        <Button size="sm" variant="ghost" icon={<Pencil className="h-4 w-4" aria-hidden="true" />} onClick={() => setEditing(handout)}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                          onClick={() => setEditing(handout)}
+                        >
                           Editar
                         </Button>
                         <ConfirmDialog
                           trigger={(open) => (
-                            <Button size="sm" variant="ghost" icon={<Trash2 className="h-4 w-4" aria-hidden="true" />} onClick={open}>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                              onClick={open}
+                            >
                               Excluir
                             </Button>
                           )}
                           title={`Excluir “${handout.title}”?`}
-                          description="A revelação some para todos, junto com a imagem."
+                          description={
+                            handout.filePath
+                              ? 'A revelação some para todos. Se o PDF ainda está no Quadro, ele continua lá, só para você.'
+                              : 'A revelação some para todos, junto com a imagem.'
+                          }
                           confirmLabel="Excluir"
                           onConfirm={() => remove(handout)}
                         />
@@ -181,7 +281,12 @@ export function HandoutsBoard({ campaignId, handouts, images, isGm, canWrite, pa
       )}
 
       {editing ? (
-        <HandoutForm campaignId={campaignId} handout={editing === 'new' ? null : editing} party={party} onClose={() => setEditing(null)} />
+        <HandoutForm
+          campaignId={campaignId}
+          handout={editing === 'new' ? null : editing}
+          party={party}
+          onClose={() => setEditing(null)}
+        />
       ) : null}
     </div>
   );
@@ -213,18 +318,25 @@ function HandoutForm({
 
   const submit = async () => {
     if (!title.trim()) return setError('Dê um título à revelação.');
-    if (audience === 'characters' && characterIds.length === 0) return setError('Escolha pelo menos um personagem.');
+    if (audience === 'characters' && characterIds.length === 0)
+      return setError('Escolha pelo menos um personagem.');
     setBusy(true);
     setError(null);
     const client = getSupabaseBrowserClient();
     try {
       const fields = { title, body, audience, characterIds, isRevealed: revealNow };
-      const saved = handout ? await updateCampaignHandout(client, handout.id, fields) : await createCampaignHandout(client, campaignId, fields);
+      const saved = handout
+        ? await updateCampaignHandout(client, handout.id, fields)
+        : await createCampaignHandout(client, campaignId, fields);
       const previous = handout?.imagePath ?? null;
       if (image) {
         const prepared = await prepareImage(image, 'creature');
         if (!prepared.ok) throw new Error(prepared.message);
-        const path = handoutImagePath(campaignId, saved.id, `${crypto.randomUUID()}.${IMAGE_EXTENSIONS[prepared.mimeType]}`);
+        const path = handoutImagePath(
+          campaignId,
+          saved.id,
+          `${crypto.randomUUID()}.${IMAGE_EXTENSIONS[prepared.mimeType]}`,
+        );
         const { error: uploadError } = await client.storage
           .from(CAMPAIGN_MEDIA_BUCKET)
           .upload(path, prepared.file, { contentType: prepared.mimeType, upsert: false });
@@ -235,7 +347,12 @@ function HandoutForm({
         await setCampaignHandoutImage(client, saved.id, null);
         await client.storage.from(CAMPAIGN_MEDIA_BUCKET).remove([previous]);
       }
-      toast({ tone: 'success', title: revealNow ? 'Revelação publicada para os jogadores.' : 'Revelação preparada (só você vê).' });
+      toast({
+        tone: 'success',
+        title: revealNow
+          ? 'Revelação publicada para os jogadores.'
+          : 'Revelação preparada (só você vê).',
+      });
       onClose();
       router.refresh();
     } catch (cause) {
@@ -246,9 +363,22 @@ function HandoutForm({
   };
 
   return (
-    <Modal open onClose={onClose} busy={busy} size="lg" title={handout ? 'Editar revelação' : 'Nova revelação'}>
+    <Modal
+      open
+      onClose={onClose}
+      busy={busy}
+      size="lg"
+      title={handout ? 'Editar revelação' : 'Nova revelação'}
+    >
       <div className="flex flex-col gap-4">
-        <TextField id={`${id}-title`} label="Título" maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Ex.: Carta lacrada do barão" />
+        <TextField
+          id={`${id}-title`}
+          label="Título"
+          maxLength={120}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          placeholder="Ex.: Carta lacrada do barão"
+        />
         <TextareaField
           id={`${id}-body`}
           label="Texto (opcional)"
@@ -273,15 +403,29 @@ function HandoutForm({
             className="text-sm text-fg-secondary file:mr-3 file:rounded-md file:border file:border-line file:bg-raised file:px-3 file:py-1.5 file:text-fg"
           />
           {handout?.imagePath && !image ? (
-            <CheckboxField id={`${id}-remove`} label="Tirar a imagem atual" checked={removeImage} onChange={(event) => setRemoveImage(event.target.checked)} />
+            <CheckboxField
+              id={`${id}-remove`}
+              label="Tirar a imagem atual"
+              checked={removeImage}
+              onChange={(event) => setRemoveImage(event.target.checked)}
+            />
           ) : null}
         </div>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">Para quem</legend>
           <div className="flex flex-wrap gap-2">
             {(['all', 'characters'] as const).map((option) => (
-              <label key={option} className="flex cursor-pointer items-center gap-2 rounded-md border border-line px-3 py-1.5 text-sm has-[:checked]:border-parchment-300/70">
-                <input type="radio" name={`${id}-audience`} checked={audience === option} onChange={() => setAudience(option)} className="accent-wine-500" />
+              <label
+                key={option}
+                className="flex cursor-pointer items-center gap-2 rounded-md border border-line px-3 py-1.5 text-sm has-[:checked]:border-parchment-300/70"
+              >
+                <input
+                  type="radio"
+                  name={`${id}-audience`}
+                  checked={audience === option}
+                  onChange={() => setAudience(option)}
+                  className="accent-wine-500"
+                />
                 {option === 'all' ? 'Todos os jogadores' : 'Só alguns personagens'}
               </label>
             ))}
@@ -299,7 +443,11 @@ function HandoutForm({
                     description={member.ownerName}
                     checked={characterIds.includes(member.id)}
                     onChange={(event) =>
-                      setCharacterIds((current) => (event.target.checked ? [...current, member.id] : current.filter((entry) => entry !== member.id)))
+                      setCharacterIds((current) =>
+                        event.target.checked
+                          ? [...current, member.id]
+                          : current.filter((entry) => entry !== member.id),
+                      )
                     }
                   />
                 ))}

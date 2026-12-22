@@ -2,6 +2,7 @@ import {
   getCampaign,
   getCampaignTurn,
   listCampaignHandouts,
+  signedFileUrls,
   listCharacterResources,
   signedMediaUrls,
   type CampaignHandout,
@@ -13,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SpeechBalloon } from '@/components/campaign/speech-balloon';
 import { Button } from '@/components/ui/button';
+import { FileLink } from '@/components/ui/file-link';
 import { AppText } from '@/components/ui/primitives';
 import { useEffectsLevel } from '@/lib/effects';
 import { useRealtimeRefresh } from '@/lib/hooks';
@@ -32,7 +34,7 @@ const DOWN_HINT: Record<string, string> = {
 type Moment =
   | { kind: 'turn'; name: string }
   | { kind: 'down'; name: string }
-  | { kind: 'handout'; handout: CampaignHandout; imageUrl: string | null }
+  | { kind: 'handout'; handout: CampaignHandout; imageUrl: string | null; fileUrl: string | null }
   | { kind: 'chapter'; chapter: Chapter }
   | { kind: 'scene'; name: string };
 
@@ -222,12 +224,16 @@ function TableMoments({
     const urls = fresh.imagePath
       ? await signedMediaUrls(client, [fresh.imagePath]).catch(() => ({}))
       : {};
+    const files: Record<string, string> = fresh.filePath
+      ? await signedFileUrls(client, [fresh.filePath]).catch(() => ({}))
+      : {};
     setMoment({
       kind: 'handout',
       handout: fresh,
       imageUrl: fresh.imagePath
         ? ((urls as Record<string, string>)[fresh.imagePath] ?? null)
         : null,
+      fileUrl: fresh.filePath ? (files[fresh.filePath] ?? null) : null,
     });
   }, [campaignId]);
 
@@ -419,6 +425,12 @@ function MomentView({
                   contentFit="contain"
                   style={styles.image}
                   accessibilityIgnoresInvertColors
+                />
+              ) : null}
+              {moment.handout.filePath ? (
+                <FileLink
+                  name={moment.handout.fileName ?? moment.handout.title}
+                  url={moment.fileUrl ?? undefined}
                 />
               ) : null}
               {moment.handout.speechColor ? (

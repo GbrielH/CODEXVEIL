@@ -152,6 +152,9 @@ Sistemas (`systemId` / `sistema`): `dnd5e`, `tormenta20`, `assimilacao`, `triang
 | GET    | `/quadros/:id`                     | ler       |                                                                                  |
 | PUT    | `/quadros/:id`                     | sessoes   | `{ versao, titulo?, itens? }` (a lista inteira)                                  |
 | DELETE | `/quadros/:id`                     | sessoes   |                                                                                  |
+| GET    | `/quadros/:id/pdf`                 | ler       | PDFs do quadro (só o mestre).                                                    |
+| POST   | `/quadros/:id/pdf`                 | sessoes   | Anexa um PDF (ver abaixo).                                                       |
+| DELETE | `/quadros/:id/itens/:item`         | sessoes   | Tira o item. Se for PDF, apaga também o arquivo e a revelação.                   |
 | POST   | `/quadros/:id/itens/:item/liberar` | sessoes   | `{ confirmar?: true }` (ver abaixo)                                              |
 | POST   | `/quadros/:id/itens/:item/ocultar` | sessoes   | Esconde de novo dos jogadores.                                                   |
 
@@ -222,6 +225,15 @@ personagem. A foto e o vínculo são só do mestre; o jogador recebe `speaker` e
 **Música** (`music`): `name` e/ou `link` (um dos dois é obrigatório). O Codexveil não toca: ao ler, o item traz
 `comando`, pronto para colar no Discord (`m!p <link ou nome>`).
 
+**PDF** (`pdf`): só `application/pdf`, até 20 MB. Nasce oculto. Dois jeitos de anexar em `POST /quadros/:id/pdf`:
+
+- Até 4 MB: mande o arquivo cru, com `content-type: application/pdf` e `?nome=Dossiê`.
+- Até 20 MB: mande `{ "nome", "tamanho" }`. A resposta 202 traz `arquivo` e `enviar_para`; envie o arquivo com `PUT`
+  para esse endereço e chame a rota de novo com `{ "nome", "arquivo" }`.
+
+Liberar e ocultar usam as rotas de item do quadro, com `"confirmar": true` para liberar. O jogador recebe só o nome e
+o arquivo, e só enquanto estiver liberado: `GET /revelacoes/:id/pdf` devolve um endereço temporário.
+
 **Bloqueio:** `"locked": true` prende o item no lugar na tela (arrastar por cima move o quadro). Omita para soltar.
 
 Ao ler um quadro, cards e falas ligadas trazem `personagem: { id, nome, tipo, liberado }` (ou `null` se a
@@ -231,7 +243,7 @@ ficha não existe mais). É só leitura: pode devolver no `PUT` que é ignorado.
 
 - `character`: o personagem aparece na Biblioteca dos jogadores (a chave precisa também de `biblioteca`).
   Resposta: `{ item_id, liberado, npc_id }`.
-- `note`, `text`, `speech`, `image`: vira uma Revelação para todos. Como nada no quadro é marcado para os
+- `note`, `text`, `speech`, `image`, `pdf`: vira uma Revelação para todos. Como nada no quadro é marcado para os
   jogadores, exige `"confirmar": true`. Resposta: `{ item_id, liberado, revelacao_id }`; a primeira vez
   soma 1 à `versao` do quadro.
 - `frame`, `arrow` e `music` não são liberáveis (422).
@@ -274,7 +286,7 @@ faz pela Biblioteca) e depois libere com a rota acima.
 
 ### Organização da Biblioteca
 
-Só o mestre. `grupo` junta NPCs e inimigos na lista; `pasta` é da aba Personalizada e guarda qualquer coisa.
+Só o mestre. `grupo` junta NPCs, inimigos e itens na lista; `pasta` é da aba Personalizada e guarda qualquer coisa.
 `dentro_de` é o id do grupo (ou pasta) principal em que este fica, um nível só; `null` tira de dentro.
 
 | Método | Caminho                                   | Permissão  | Corpo / observação                                                                                |
@@ -286,8 +298,11 @@ Só o mestre. `grupo` junta NPCs e inimigos na lista; `pasta` é da aba Personal
 | POST   | `/pastas/:id/conteudo`                    | biblioteca | Um de `npc_id`, `personagem_id`, `item_id`, `mapa_id`, `imagem`, ou anotação: `titulo`, `texto?`. |
 | PATCH  | `/pastas-conteudo/:id`                    | biblioteca | `{ pasta_id?, titulo?, texto?, ordem? }` (`pasta_id` move)                                        |
 | DELETE | `/pastas-conteudo/:id`                    | biblioteca | Tira da pasta.                                                                                    |
-| PUT    | `/npcs/:id/estado`                        | biblioteca | Ficha básica: `{ morto: true\|false }`                                                            |
+| PUT    | `/npcs/:id/estado`                        | biblioteca | Ficha básica: `{ tipo?: "npc"\|"monster", morto? }`                                               |
 | PUT    | `/personagens/:id/npc`                    | biblioteca | Ficha completa: `{ tipo?: "npc"\|"monster", morto? }` (`monster` é inimigo)                       |
+
+**NPC ↔ inimigo:** trocar `tipo` não recria a ficha. Grupo, retrato, morto, arquivado e liberação continuam como estavam.
+O cartão público de uma ficha completa não troca sozinho: a API responde 422 e aponta `/personagens/:id/npc`.
 
 ### Vídeos (cutscenes)
 
@@ -369,7 +384,7 @@ As duas devolvem `cromo`, `humanidade`, `stats` e `pv_maximo` já recalculados. 
 
 - `POST /personagens/:id/corpo` com `{ "corpo_id": "<ficha completa da Biblioteca>", "limite_extra"?: 0, "previa"?: false }`.
   Com `"previa": true`, só mostra como ficaria. `limite_extra` soma ao máximo de Humanidade.
-- `GET /personagens/:id/corpo`: corpo atual e histórico. `DELETE` no mesmo caminho desfaz a última.
+- `GET /personagens/:id/corpo`: corpo atual, para quem lê a ficha; o histórico só vem para o mestre. `DELETE` no mesmo caminho desfaz a última.
 
 **Veículos (Cyberpunk RED, dono ou mestre):**
 
@@ -421,6 +436,7 @@ tentar criar e nunca vê o título).
 | POST   | `/campanhas/:id/revelacoes`                           | sessoes   | `{ title, body?, audience?: "all"\|"characters", characterIds?, isRevealed? }` |
 | PATCH  | `/revelacoes/:id`                                     | sessoes   | Os mesmos campos.                                                              |
 | POST   | `/revelacoes/:id/revelar` e `/revelacoes/:id/ocultar` | sessoes   | Revelar e ocultar de novo, como na tela.                                       |
+| GET    | `/revelacoes/:id/pdf`                                 | ler       | Endereço temporário do PDF, para quem pode ler a revelação.                    |
 | DELETE | `/revelacoes/:id`                                     | sessoes   |                                                                                |
 
 As anotações do Codexveil são **individuais**: só quem escreveu lê (`selo: "Só você"`). O banco

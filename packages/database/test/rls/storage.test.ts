@@ -63,6 +63,12 @@ describe('buckets', () => {
         allowed_mime_types: ['application/json'],
       },
       {
+        id: 'campaign-files',
+        public: false,
+        file_size_limit: '20971520',
+        allowed_mime_types: ['application/pdf'],
+      },
+      {
         id: 'campaign-media',
         public: false,
         file_size_limit: '2097152',

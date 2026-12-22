@@ -103,6 +103,6 @@ export function requireScope(context: ApiContext, scope: ApiScope) {
     throw new ApiError(
       403,
       'sem_permissao',
-      `Esta chave não tem a permissão "${SCOPE_LABELS[scope]}". Some a permissão em Perfil → Conectar o Muse → Suas chaves → Adicionar permissão (a chave continua a mesma).`,
+      `Esta chave não tem a permissão "${SCOPE_LABELS[scope]}". Adicione a permissão em Perfil → Conectar o Muse → Suas chaves → Adicionar permissão (a chave continua a mesma).`,
     );
 }

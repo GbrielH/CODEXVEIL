@@ -9,6 +9,7 @@ import {
   createSession,
   createSessionBlock,
   createSessionMap,
+  boardFilePaths,
   deleteBoard,
   deleteCampaign,
   deleteCampaignHandout,
@@ -28,6 +29,7 @@ import {
   hasSessionTranscriptExpired,
   listBoards,
   listCampaignCharacters,
+  isCampaignFilePath,
   listCampaignHandouts,
   listCampaignInvites,
   listCampaignMaps,
@@ -90,6 +92,7 @@ import {
   parseBoardItems,
   personIdOf,
   type BoardItem,
+  type PdfItem,
 } from '@/components/boards/board-items';
 import { loadCampaignPeople, type CampaignPerson } from '@/lib/campaign-people';
 import { createCharacterFromApi } from '@/lib/api/characters';
@@ -97,6 +100,7 @@ import { sweepVideoTrash } from '@/lib/videos';
 import { linkCharacterToCampaign, unlinkCharacter, type LinkResult } from '@/lib/character-link';
 import { siteUrl } from '@/lib/env';
 import { requireScope, type ApiContext } from './auth';
+import { PDF_URL_SECONDS, discardPdf, pdfUrl, receivePdf, removeFreePdf } from './board-files';
 import {
   hideFromPlayers,
   keepHiddenNumbers,
@@ -142,8 +146,8 @@ export interface ApiRoute {
   handler: (call: ApiCall) => Promise<ApiReply>;
   /** Registro de auditoria: ação e tipo do alvo (o id vem do parâmetro `:id` ou da resposta). */
   audit?: { action: string; target: string };
-  /** `imagem`: o corpo é um arquivo (puro ou em base64), com limite próprio. */
-  body?: 'imagem';
+  /** `imagem`: o corpo é um arquivo (puro ou em base64), com limite próprio; `pdf`: idem. */
+  body?: 'imagem' | 'pdf';
 }
 
 // --- Ajudantes ----------------------------------------------------------------------------------
@@ -598,7 +602,7 @@ function boardItemsFrom(raw: unknown) {
       return typeof itemId !== 'string' || !kept.has(itemId);
     });
     throw invalid(
-      `O item ${index} do quadro não segue o formato da tela (note, text, speech, character, frame, image, music ou arrow entre itens que existem; "character" pede "creatureId" ou "characterId"; "buttons" só com destino válido). Veja docs/API.md.`,
+      `O item ${index} do quadro não segue o formato da tela (note, text, speech, character, frame, image, pdf, music ou arrow entre itens que existem; "character" pede "creatureId" ou "characterId"; "buttons" só com destino válido). Veja docs/API.md.`,
       `itens.${index}`,
     );
   }
@@ -615,12 +619,15 @@ async function boardPeople(call: ApiCall, campaignId: string) {
   return new Map(people.map((person) => [person.id, person]));
 }
 
-/** Personagem de card ou de fala precisa ser da campanha do quadro. */
-async function checkBoardPeople(
-  call: ApiCall,
-  campaignId: string,
-  items: readonly BoardItem[],
-) {
+/** Personagem de card ou de fala e PDF precisam ser da campanha do quadro. */
+async function checkBoardPeople(call: ApiCall, campaignId: string, items: readonly BoardItem[]) {
+  items.forEach((item, index) => {
+    if (item.type === 'pdf' && !isCampaignFilePath(item.path, campaignId))
+      throw invalid(
+        `O item ${index} é um PDF de outra campanha. Mande o arquivo por \`POST /quadros/{id}/pdf\`.`,
+        `itens.${index}`,
+      );
+  });
   if (!items.some((item) => personIdOf(item))) return;
   const people = await boardPeople(call, campaignId);
   items.forEach((item, index) => {
@@ -712,6 +719,7 @@ route({
       handoutId: item.handoutId,
       ...boardReleaseFields(item, items),
       imagePath: item.type === 'image' ? item.path : null,
+      file: item.type === 'pdf' ? { path: item.path, name: item.name } : null,
     });
     if (handoutId !== item.handoutId)
       await saveBoardItems(
@@ -735,6 +743,119 @@ route({
       if (person.publicCardId) await setCreatureVisibility(client, person.publicCardId, 'gm');
     } else if (item.handoutId) await setCampaignHandoutRevealed(client, item.handoutId, false);
     return ok({ item_id: item.id, liberado: false }, 200, board.id);
+  },
+});
+
+/** O PDF como a API devolve: nome, se está liberado e um endereço temporário para ler. */
+async function pdfView(call: ApiCall, item: PdfItem, revealed: ReadonlySet<string>) {
+  const url = await pdfUrl(call.context.client, item.path);
+  return {
+    item_id: item.id,
+    nome: item.name,
+    tamanho: item.size,
+    arquivo: item.path,
+    liberado: Boolean(item.handoutId && revealed.has(item.handoutId)),
+    revelacao_id: item.handoutId ?? null,
+    url,
+    url_vale_segundos: url ? PDF_URL_SECONDS : null,
+  };
+}
+const revealedIds = async (call: ApiCall, campaignId: string) =>
+  new Set(
+    (await listCampaignHandouts(call.context.client, campaignId)).flatMap((handout) =>
+      handout.isRevealed ? [handout.id] : [],
+    ),
+  );
+async function gmBoardOf(call: ApiCall) {
+  const board = await getBoard(call.context.client, id(call));
+  if (!board) throw notFound('o quadro');
+  if (!isGm(await campaignOf(call, board.campaignId)))
+    throw new ApiError(403, 'sem_permissao', 'Só o mestre mexe nos PDFs do quadro.');
+  return board;
+}
+
+route({
+  method: 'GET',
+  path: 'quadros/:id/pdf',
+  scope: 'ler',
+  handler: async (call) => {
+    const board = await gmBoardOf(call);
+    const revealed = await revealedIds(call, board.campaignId);
+    const pdfs = parseBoardItems(board.items).filter((item) => item.type === 'pdf');
+    return ok(await Promise.all(pdfs.map((item) => pdfView(call, item, revealed))));
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'quadros/:id/pdf',
+  scope: 'sessoes',
+  body: 'pdf',
+  audit: { action: 'quadro.anexar_pdf', target: 'quadro' },
+  handler: async (call) => {
+    const { client } = call.context;
+    const board = await gmBoardOf(call);
+    const received = await receivePdf(call.context, board.campaignId, call.body);
+    if (received.step === 'enviar')
+      return ok(
+        {
+          arquivo: received.path,
+          enviar_para: received.url,
+          como: 'Faça PUT do PDF em `enviar_para` com `content-type: application/pdf` e depois repita esta chamada com `{ "nome", "arquivo" }`.',
+        },
+        202,
+        board.id,
+      );
+    const items = parseBoardItems(board.items);
+    const again = items.find((item) => item.type === 'pdf' && item.path === received.path);
+    if (again?.type === 'pdf')
+      return ok(
+        await pdfView(call, again, await revealedIds(call, board.campaignId)),
+        200,
+        board.id,
+      );
+    // Abaixo de tudo o que já existe, para não nascer em cima de outro bloco.
+    const boxes = items.filter((item) => item.type !== 'arrow');
+    const item: PdfItem = {
+      id: crypto.randomUUID(),
+      type: 'pdf',
+      path: received.path,
+      name: received.name,
+      size: received.size,
+      x: boxes.length ? Math.min(...boxes.map((box) => box.x)) : 0,
+      y: boxes.length ? Math.max(...boxes.map((box) => box.y + box.h)) + 40 : 0,
+      w: 300,
+      h: 90,
+    };
+    await saveBoardItems(client, board.id, [...items, item], board.version);
+    return ok(await pdfView(call, item, new Set()), 201, board.id);
+  },
+});
+
+route({
+  method: 'DELETE',
+  path: 'quadros/:id/itens/:item',
+  scope: 'sessoes',
+  audit: { action: 'quadro.apagar_item', target: 'quadro' },
+  handler: async (call) => {
+    const { client } = call.context;
+    const board = await gmBoardOf(call);
+    const items = parseBoardItems(board.items);
+    const item = items.find((entry) => entry.id === call.params.item);
+    if (!item) throw notFound('este item no quadro');
+    const left = items.filter(
+      (entry) =>
+        entry.id !== item.id &&
+        !(entry.type === 'arrow' && (entry.from === item.id || entry.to === item.id)),
+    );
+    await saveBoardItems(client, board.id, left, board.version);
+    const erased =
+      item.type === 'pdf' ? await discardPdf(client, board.campaignId, item.path) : null;
+    return ok(
+      { item_id: item.id, ...(erased === null ? {} : { arquivo_apagado: erased }) },
+      200,
+      board.id,
+    );
   },
 });
 
@@ -811,7 +932,10 @@ route({
   handler: async (call) => {
     const board = await getBoard(call.context.client, id(call));
     if (!board) throw notFound('o quadro');
+    const files = await boardFilePaths(call.context.client, board.id);
     await deleteBoard(call.context.client, board.id);
+    // O PDF já liberado segue na Revelação; o resto some junto.
+    for (const path of files) await removeFreePdf(call.context.client, path);
     return ok(null, 204);
   },
 });
@@ -1311,7 +1435,12 @@ route({
 
 // Vincular personagem já criado a uma campanha (o mesmo caminho do botão "Vincular" do Grupo) ----
 
-const linkStatus = { nao_encontrado: 404, sem_permissao: 403, conflito: 409, validacao: 422 } as const;
+const linkStatus = {
+  nao_encontrado: 404,
+  sem_permissao: 403,
+  conflito: 409,
+  validacao: 422,
+} as const;
 
 const linkReply = (result: LinkResult): ApiReply => {
   if (!result.ok) {
@@ -1535,7 +1664,21 @@ route({
   handler: async (call) => {
     const current = await handoutOf(call);
     await deleteCampaignHandout(call.context.client, current.id);
+    // Se o PDF ainda está num quadro, fica lá; senão, vai embora junto.
+    if (current.filePath) await removeFreePdf(call.context.client, current.filePath);
     return ok(null, 204);
+  },
+});
+
+route({
+  method: 'GET',
+  path: 'revelacoes/:id/pdf',
+  scope: 'ler',
+  handler: async (call) => {
+    const current = await handoutOf(call);
+    const url = current.filePath ? await pdfUrl(call.context.client, current.filePath) : null;
+    if (!url) throw notFound('um PDF nesta revelação');
+    return ok({ nome: current.fileName, url, url_vale_segundos: PDF_URL_SECONDS });
   },
 });
 

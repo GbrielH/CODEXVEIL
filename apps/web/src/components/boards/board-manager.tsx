@@ -1,6 +1,12 @@
 'use client';
 
-import { createBoard, deleteBoard, updateBoard } from '@codexveil/database';
+import {
+  boardFilePaths,
+  createBoard,
+  deleteBoard,
+  removeFreeCampaignFiles,
+  updateBoard,
+} from '@codexveil/database';
 import { Plus, Trash2 } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -110,11 +116,15 @@ export function BoardManager({
               </Button>
             )}
             title="Apagar o quadro?"
-            description="Todos os blocos dele somem. Não dá para desfazer."
+            description="Todos os blocos dele somem, com os PDFs que não foram liberados. Não dá para desfazer."
             confirmLabel="Apagar"
             onConfirm={() =>
               run(async () => {
-                await deleteBoard(getSupabaseBrowserClient(), active.id);
+                const client = getSupabaseBrowserClient();
+                const files = await boardFilePaths(client, active.id);
+                await deleteBoard(client, active.id);
+                // Só os PDFs que ninguém mais usa; os já liberados seguem nas Revelações.
+                await removeFreeCampaignFiles(client, files).catch(() => undefined);
                 router.push(basePath as Route);
               })
             }

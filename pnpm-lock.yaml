@@ -516,6 +516,9 @@ importers:
       '@codexveil/domain':
         specifier: workspace:*
         version: link:../domain
+      '@codexveil/rpg-systems':
+        specifier: workspace:*
+        version: link:../rpg-systems
       '@codexveil/validation':
         specifier: workspace:*
         version: link:../validation
