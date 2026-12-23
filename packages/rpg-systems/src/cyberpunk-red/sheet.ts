@@ -18,6 +18,7 @@ import {
   CP_TECH_OPTIONS,
   type CpStat,
 } from './data';
+import { CP_PLATE, CP_VEHICLE_EMBLEMS, plateOf } from './vehicle-plate';
 
 export const CYBERPUNK_SHEET_VERSION = 1;
 
@@ -99,11 +100,31 @@ const cyberware = z.object({
 });
 export type CpCyberware = z.output<typeof cyberware>;
 
-const vehicle = z.object({
+/** Aparência que o dono escolheu. Só visual: nunca muda números, combate nem movimento. */
+const vehicleLook = z.object({
+  /** Cor da lataria em `#rrggbb`; vazio é a cor de fábrica. */
+  color: z
+    .string()
+    .regex(/^(#[0-9a-f]{6})?$/i)
+    .catch('')
+    .default(''),
+  emblem: z
+    .enum(['', ...CP_VEHICLE_EMBLEMS])
+    .catch('')
+    .default(''),
+  /** Descaracterizado: sem marca nem emblema, para não chamar atenção. */
+  plain: z.boolean().catch(false).default(false),
+});
+export type CpVehicleLook = z.output<typeof vehicleLook>;
+
+const vehicleShape = z.object({
   /** Identifica o veículo na ficha: é por ele que se transfere e se troca a foto. */
   id: z.string().trim().min(1).max(60),
   key: text(80),
+  /** Nome do modelo: fixo depois de criado. */
   name: z.string().trim().min(1).max(160),
+  /** Como o dono chama o veículo; não substitui o nome do modelo. */
+  nickname: text(60),
   cost: count(10_000_000),
   notes: text(2000),
   /** Foto no bucket `campaign-media`; o caminho segue o mesmo quando o veículo muda de dono. */
@@ -112,7 +133,20 @@ const vehicle = z.object({
     .regex(/^(characters\/[0-9a-f-]{36}\/veiculo-[\w.-]{1,120})?$/)
     .catch('')
     .default(''),
+  /** Placa do veículo. Só muda pelo serviço de troca (`changePlate`). */
+  plate: z.string().regex(CP_PLATE).or(z.literal('')).catch('').default(''),
+  /** Placas que ele já teve, da mais antiga à mais nova. */
+  plates: z
+    .array(z.object({ plate: z.string().max(20), at: z.string().max(40), cost: count(10_000_000) }))
+    .max(50)
+    .catch([])
+    .default([]),
+  look: vehicleLook.prefault({}).catch({ color: '', emblem: '', plain: false }),
 });
+/** Veículo de antes das placas: a leitura dá sempre a mesma, e a próxima gravação a guarda. */
+const vehicle = vehicleShape.transform((item) =>
+  item.plate ? item : { ...item, plate: plateOf(item) },
+);
 export type CpVehicle = z.output<typeof vehicle>;
 export const CP_MAX_VEHICLES = 40;
 
@@ -297,7 +331,7 @@ function liftVehicles(sheet: z.output<typeof sheetShape>): z.output<typeof sheet
       const id = `${base}-${number}`;
       taken.add(id);
       const { key, name, cost, notes } = item;
-      vehicles.push({ id, key, name, cost, notes, image: '' });
+      vehicles.push(vehicle.parse({ id, key, name, cost, notes }));
     }
     return left > 0 ? [{ ...item, quantity: left }] : [];
   });

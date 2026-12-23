@@ -46,12 +46,15 @@ import {
 } from '@codexveil/domain';
 import {
   CP_MAX_VEHICLES,
+  CP_PLATE_COST,
+  CP_VEHICLE_EMBLEMS,
   CYBERPUNK_RESOURCE_KEYS,
   buyItem,
+  changePlate,
   chromePurchaseCheck,
   computeCyberpunkDerived,
   isCpBookReady,
-  newVehicleId,
+  newVehicle,
   parseCyberpunkSheet,
   removeCyberware,
   removeVehicle,
@@ -640,13 +643,24 @@ async function garageOf(call: ApiCall) {
     throw notFound('este veículo na ficha (use o `id` que vem em `veiculos`)');
   return { character, sheet, vehicle };
 }
+const plateHistory = (vehicle: CpVehicle) =>
+  vehicle.plates.map((old) => ({ placa: old.plate, trocada_em: old.at, custo: old.cost }));
 const vehicleView = (vehicle: CpVehicle) => ({
   id: vehicle.id,
   chave: vehicle.key,
   nome: vehicle.name,
+  apelido: vehicle.nickname,
   custo: vehicle.cost,
   notas: vehicle.notes,
   imagem: vehicle.image,
+  placa: vehicle.plate,
+  /** Placas que ele já teve, da mais antiga à mais nova. */
+  placas: plateHistory(vehicle),
+  visual: {
+    cor: vehicle.look.color,
+    emblema: vehicle.look.emblem,
+    descaracterizado: vehicle.look.plain,
+  },
 });
 const garageView = (version: number, sheet: CyberpunkSheet) => ({
   versao: version,
@@ -659,6 +673,25 @@ const saveGarage = async (call: ApiCall, character: CharacterDetail, sheet: Cybe
       .version,
     sheet,
   );
+
+/** Só aparência: nada aqui muda número, combate nem movimento. O que não vier fica como está. */
+const lookSchema = z
+  .object({
+    cor: z
+      .string()
+      .trim()
+      .regex(/^(#[0-9a-f]{6})?$/i, 'Mande a cor como "#rrggbb", ou "" para a cor de fábrica.'),
+    emblema: z.enum(['', ...CP_VEHICLE_EMBLEMS], {
+      error: `Use um destes emblemas, ou "" para nenhum: ${CP_VEHICLE_EMBLEMS.join(', ')}.`,
+    }),
+    descaracterizado: z.boolean(),
+  })
+  .partial()
+  .strict();
+const FIXED_NAME =
+  'O nome do veículo é o do modelo e não muda. Para dar um nome próprio a ele, use `apelido`.';
+
+const DRAWN_PLATE = `A placa é sorteada e não se escolhe. Para trocar por ${CP_PLATE_COST}eb, use POST em \`…/placa\` com o corpo vazio.`;
 
 route({
   method: 'GET',
@@ -679,8 +712,9 @@ route({
     const input = parseWith(
       z
         .object({
-          /** Chave no livro: compra pelo preço do mercado. Sem ela, mande `nome`. */
+          /** Chave no livro: compra pelo preço do mercado, com o nome do modelo. */
           chave: z.string().trim().min(1).max(120).optional(),
+          /** Só sem `chave`: o nome do veículo da história, dito uma vez. */
           nome: z.string().trim().min(1).max(160).optional(),
           notas: z.string().trim().max(2000).optional(),
           cobrar: z.boolean().default(true),
@@ -688,19 +722,13 @@ route({
         .strict(),
       call.body,
     );
+    if (input.chave && input.nome) throw invalid(FIXED_NAME, 'nome');
     const { character, sheet } = await garageOf(call);
     if (sheet.vehicles.length >= CP_MAX_VEHICLES)
       throw invalid(`A ficha já tem ${CP_MAX_VEHICLES} veículos.`);
     if (!input.chave) {
       if (!input.nome) throw invalid('Mande `chave` (do livro) ou `nome`.', 'nome');
-      const added = {
-        id: newVehicleId(),
-        key: '',
-        name: input.nome,
-        cost: 0,
-        notes: input.notas ?? '',
-        image: '',
-      };
+      const added = newVehicle({ name: input.nome, notes: input.notas ?? '' });
       return ok(
         await saveGarage(call, character, { ...sheet, vehicles: [...sheet.vehicles, added] }),
         201,
@@ -729,10 +757,9 @@ route({
       await saveGarage(
         call,
         character,
-        updateVehicle(bought.sheet, newest.id, {
-          ...(input.nome ? { name: input.nome } : {}),
-          ...(input.notas === undefined ? {} : { notes: input.notas }),
-        }),
+        input.notas === undefined
+          ? bought.sheet
+          : updateVehicle(bought.sheet, newest.id, { notes: input.notas }),
       ),
       201,
       character.id,
@@ -748,19 +775,31 @@ route({
   handler: async (call) => {
     const input = parseWith(
       z
-        .object({ nome: z.string().trim().min(1).max(160), notas: z.string().trim().max(2000) })
+        .object({
+          nome: z.undefined({ error: FIXED_NAME }),
+          placa: z.undefined({ error: DRAWN_PLATE }),
+          notas: z.string().trim().max(2000),
+          apelido: z.string().trim().max(60),
+          visual: lookSchema,
+        })
         .partial()
         .strict(),
       call.body,
     );
     const { character, sheet, vehicle } = await garageOf(call);
+    const { cor, emblema, descaracterizado } = input.visual ?? {};
     return ok(
       await saveGarage(
         call,
         character,
         updateVehicle(sheet, vehicle!.id, {
-          ...(input.nome === undefined ? {} : { name: input.nome }),
           ...(input.notas === undefined ? {} : { notes: input.notas }),
+          ...(input.apelido === undefined ? {} : { nickname: input.apelido }),
+          look: {
+            color: cor ?? vehicle!.look.color,
+            emblem: emblema ?? vehicle!.look.emblem,
+            plain: descaracterizado ?? vehicle!.look.plain,
+          },
         }),
       ),
     );
@@ -775,6 +814,52 @@ route({
   handler: async (call) => {
     const { character, sheet, vehicle } = await garageOf(call);
     return ok(await saveGarage(call, character, removeVehicle(sheet, vehicle!.id)));
+  },
+});
+
+const plateView = (version: number, sheet: CyberpunkSheet, vehicle: CpVehicle) => ({
+  versao: version,
+  dinheiro: sheet.money,
+  veiculo_id: vehicle.id,
+  nome: vehicle.name,
+  placa: vehicle.plate,
+  placas: plateHistory(vehicle),
+  custo_da_troca: CP_PLATE_COST,
+});
+
+route({
+  method: 'GET',
+  path: 'personagens/:id/veiculos/:veiculo/placa',
+  scope: 'ler',
+  handler: async (call) => {
+    const { character, sheet, vehicle } = await garageOf(call);
+    return ok(plateView(character.version, sheet, vehicle!));
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'personagens/:id/veiculos/:veiculo/placa',
+  scope: 'personagens',
+  audit: { action: 'veiculo.trocar_placa', target: 'personagem' },
+  handler: async (call) => {
+    parseWith(
+      z.object({ placa: z.undefined({ error: DRAWN_PLATE }).optional() }).strict(),
+      call.body ?? {},
+    );
+    const { character, sheet, vehicle } = await garageOf(call);
+    const change = changePlate(sheet, vehicle!.id, new Date().toISOString());
+    if (!change.ok)
+      throw invalid(
+        `A troca de placa custa ${CP_PLATE_COST}eb e a ficha tem ${sheet.money}eb. Nada foi trocado.`,
+      );
+    const { versao } = await saveGarage(call, character, change.sheet);
+    const changed = change.sheet.vehicles.find((item) => item.id === vehicle!.id)!;
+    return ok(
+      { placa_anterior: change.before, ...plateView(versao, change.sheet, changed) },
+      200,
+      character.id,
+    );
   },
 });
 

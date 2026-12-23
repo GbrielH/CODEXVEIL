@@ -1,4 +1,8 @@
-import { computeCyberpunkDerived, cyberpunkSheetSchema, humanitySign } from '@codexveil/rpg-systems/cyberpunk-red';
+import {
+  computeCyberpunkDerived,
+  cyberpunkSheetSchema,
+  humanitySign,
+} from '@codexveil/rpg-systems/cyberpunk-red';
 
 /**
  * O que a chave de um JOGADOR vê da ficha, inclusive da própria: os números que a tela esconde
@@ -70,4 +74,27 @@ export function keepHiddenNumbers(systemId: string, stored: unknown, incoming: u
 export function withFullHumanity(systemId: string, sheet: unknown): unknown {
   if (systemId !== 'cyberpunk-red' || !isRow(sheet) || !isRow(sheet.humanity)) return sheet;
   return { ...sheet, humanity: { ...sheet.humanity, full: true } };
+}
+
+/**
+ * Regravar a ficha inteira não apaga o que o veículo já tinha: campo que não veio (de quem guardou a
+ * ficha antes de placa, apelido e visual existirem) fica como está; para limpar, mande-o vazio. O nome é
+ * o do modelo e a placa só muda pela troca paga: nos dois vale sempre o guardado. A comparação é com a
+ * ficha lida, porque a placa de um veículo antigo ainda pode estar só nas notas.
+ */
+export function keepVehicleFields(systemId: string, stored: unknown, incoming: unknown): unknown {
+  if (systemId !== 'cyberpunk-red' || !isRow(incoming)) return incoming;
+  const { vehicles } = incoming;
+  const read = cyberpunkSheetSchema.safeParse(stored);
+  if (!Array.isArray(vehicles) || !read.success) return incoming;
+  const saved = new Map(read.data.vehicles.map((vehicle) => [vehicle.id, vehicle]));
+  return {
+    ...incoming,
+    vehicles: vehicles.map((vehicle: unknown) => {
+      const known = isRow(vehicle) ? saved.get(String(vehicle.id)) : undefined;
+      if (!known || !isRow(vehicle)) return vehicle;
+      const { name, plate, plates } = known;
+      return { ...known, ...vehicle, name, plate, plates };
+    }),
+  };
 }

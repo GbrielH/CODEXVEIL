@@ -415,8 +415,33 @@ em `vessel.ts` (`transferBody` e `revertBody`). Não nasce ficha nova.
 
 ### Veículos
 
-Lista `vehicles` da ficha (até 40), com nome, notas, custo e foto. Veículo comprado entra nela, e os que estavam no
-inventário mudam sozinhos na leitura. Passar adiante não mexe em dinheiro. Chamar o carro autônomo é narrativo.
+Lista `vehicles` da ficha (até 40). Veículo comprado entra nela, e os que estavam no inventário mudam sozinhos na leitura.
+Passar adiante não mexe em dinheiro. Chamar o carro autônomo é narrativo.
+
+- **Nome:** é o do modelo e não muda na ficha. O apelido é outro campo, opcional. Um veículo da história recebe o nome uma
+  vez, ao ser criado.
+- **Placa:** três letras, hífen e quatro números, sorteada na compra ou na criação e gravada no veículo. Recarregar,
+  personalizar ou passar adiante não a muda. Quem já tinha "Placa NOA-0942" escrito nas notas fica com ela.
+- **Trocar a placa:** serviço pago, com o custo à vista. Desconta do dinheiro, sorteia outra e guarda a antiga no histórico.
+  Sem dinheiro, nada muda.
+- **Visual do dono:** cor, emblema da corporação ou gangue, e descaracterizado (sem marca; a cor escolhida continua, e sem ela fica cinza). Os números são sempre os do
+  modelo.
+- **Imagem:** a foto que o dono envia vale mais que o desenho do modelo. Trocar a foto também é só visual.
+
+**Decisão pendente do Gabriel: que imagem representa cada modelo.** Hoje é arte própria do Codexveil, no site e no app, no
+mesmo padrão dos cromos, com as cores da corporação e um emblema próprio no lugar do logo.
+
+- **Arte própria (o que está feito):** serve para os 14 veículos do catálogo, no site e no app.
+- **Capturas oficiais, só no site:** a pesquisa achou imagem da CD PROJEKT RED para 8 dos 14, e 3 delas são só parecidas
+  (High Performance Groundcar, AV-4 e Aerozep). Jetski, Lancha, Lancha com Cabine, Iate, Gyrocóptero e AV-9 não têm. Esses
+  6, e o app inteiro, ficariam com a arte própria.
+
+O que as páginas dizem, lido em 2026-12-22 (não é parecer jurídico):
+
+- [CD PROJEKT RED](https://www.cdprojektred.com/en/fan-content): permite capturas em site de fãs gratuito, com o aviso "This is an
+  unofficial fan work and is not approved/endorsed by CD PROJEKT RED" à vista. Pede para não fazer aplicativo de celular
+  baseado nos jogos dela, e o Codexveil tem app Android.
+- [R. Talsorian](https://rtalsoriangames.com/homebrew-content-policy/): logos e arte dos livros só com permissão por escrito.
 
 ## Regras da casa e leituras da regra
 
@@ -432,6 +457,8 @@ O livro é omisso ou a ficha simplifica nestes pontos. Cada escolha está aqui p
 - Armas exóticas usam os números do tipo em que se baseiam.
 - Cyberware em par custa duas vezes e tira 2 do máximo por peça. A perda de Humanidade atual é **uma
   rolagem só** para o par, e o resultado vale para cada peça (mesma regra de "Peças em par e contagem").
+- Trocar a placa de um veículo custa 100eb (`CP_PLATE_COST`). O livro não traz esse serviço: o valor é da casa e o Gabriel
+  ainda precisa confirmar.
 - Os PV não passam de 0 na trilha: 0 é o estado mortalmente ferido.
 - Sorte volta com o botão "Nova sessão", não sozinha.
 - Programas atacam com Interface + ATK + 1d10.

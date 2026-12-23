@@ -635,6 +635,11 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
     });
     expect(photo.status).toBe(201);
     createdImages.push(String(photo.body.caminho));
+    const styled = await call(key.gm, 'PATCH', `personagens/${shell}/veiculos/${carId}`, {
+      apelido: 'Fantasma',
+      visual: { cor: '#101014', emblema: 'arasaka' },
+    });
+    const [{ placa, visual }] = styled.body.veiculos as [{ placa: string; visual: object }];
     const given = await call(key.gm, 'POST', `personagens/${shell}/veiculos/${carId}/transferir`, {
       para: vega,
     });
@@ -642,7 +647,16 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
     const garage = await call(key.player, 'GET', `personagens/${vega}/veiculos`);
     expect(garage.body).toMatchObject({
       dinheiro: 500,
-      veiculos: [{ nome: 'Carro', imagem: photo.body.caminho }],
+      veiculos: [
+        {
+          nome: 'Carro',
+          apelido: 'Fantasma',
+          imagem: photo.body.caminho,
+          placa,
+          placas: [],
+          visual,
+        },
+      ],
     });
     expect((await call(key.gm, 'GET', `personagens/${shell}/veiculos`)).body.veiculos).toEqual([]);
 
@@ -686,6 +700,115 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
     for (const characterId of [vega, shell])
       await admin.from('characters').delete().eq('id', characterId);
   }, 180_000);
+
+  it('veículo: nome fixo, apelido, visual e troca de placa com custo', async () => {
+    const make = async (client: CodexveilClient, name: string, money: number) => {
+      const { data, error } = await client.rpc('create_character', {
+        p_system_id: 'cyberpunk-red',
+        p_name: name,
+        p_sheet: cyberpunkSheetSchema.parse({ money }) as never,
+        p_resources: [] as never,
+      } as never);
+      expect(error).toBeNull();
+      return String(data);
+    };
+    const rider = await make(player.client, `[TESTE] Piloto ${runId}`, 150);
+    const garage = `personagens/${rider}/veiculos`;
+    const added = await call(key.player, 'POST', garage, { nome: 'Carro da família' });
+    expect(added.status).toBe(201);
+    const [car] = added.body.veiculos as { id: string; placa: string }[];
+    expect(car).toMatchObject({
+      nome: 'Carro da família',
+      apelido: '',
+      placas: [],
+      visual: { cor: '', emblema: '', descaracterizado: false },
+    });
+    expect(car!.placa).toMatch(/^[A-Z]{3}-\d{4}$/);
+    const one = `${garage}/${car!.id}`;
+
+    // O nome é o do modelo: nem na compra pelo livro, nem depois.
+    for (const refused of [
+      await call(key.player, 'PATCH', one, { nome: 'Outro' }),
+      await call(key.player, 'POST', garage, { chave: 'qualquer', nome: 'Outro' }),
+    ]) {
+      expect([refused.status, refused.body.erro?.campo]).toEqual([422, 'nome']);
+      expect(refused.body.erro?.mensagem).toContain('apelido');
+    }
+    const badColor = await call(key.player, 'PATCH', one, { visual: { cor: 'preto' } });
+    expect([badColor.status, badColor.body.erro?.campo]).toEqual([422, 'visual.cor']);
+
+    // Apelido e visual mudam sem tocar na placa; o que não vai no `visual` fica como estava.
+    await call(key.player, 'PATCH', one, {
+      apelido: 'Fantasma',
+      visual: { cor: '#101014', emblema: 'arasaka' },
+    });
+    const styled = await call(key.player, 'PATCH', one, { visual: { descaracterizado: true } });
+    expect(styled.body.veiculos).toMatchObject([
+      {
+        nome: 'Carro da família',
+        apelido: 'Fantasma',
+        placa: car!.placa,
+        visual: { cor: '#101014', emblema: 'arasaka', descaracterizado: true },
+      },
+    ]);
+
+    // Placa: preço à vista, troca cobra uma vez (mesmo repetida com a mesma chave) e guarda a antiga.
+    const before = await call(key.player, 'GET', `${one}/placa`);
+    expect(before.body).toMatchObject({
+      placa: car!.placa,
+      placas: [],
+      custo_da_troca: 100,
+      dinheiro: 150,
+    });
+    for (const chosen of [
+      await call(key.player, 'POST', `${one}/placa`, { placa: 'AAA-0001' }),
+      await call(key.player, 'PATCH', one, { placa: 'AAA-0001' }),
+    ])
+      expect([chosen.status, chosen.body.erro?.campo]).toEqual([422, 'placa']);
+    const idem = { 'idempotency-key': `placa-${runId}` };
+    const swapped = await call(key.player, 'POST', `${one}/placa`, {}, idem);
+    expect(swapped.status).toBe(200);
+    expect(swapped.body).toMatchObject({
+      placa_anterior: car!.placa,
+      placas: [{ placa: car!.placa, custo: 100 }],
+      dinheiro: 50,
+    });
+    expect(swapped.body.placa).not.toBe(car!.placa);
+    const repeated = await call(key.player, 'POST', `${one}/placa`, {}, idem);
+    expect(repeated.body).toMatchObject({ placa: swapped.body.placa, dinheiro: 50 });
+
+    // Sem dinheiro: recusa clara e nada muda.
+    const poor = await call(key.player, 'POST', `${one}/placa`, {});
+    expect([poor.status, poor.body.erro?.mensagem]).toEqual([
+      422,
+      expect.stringContaining('custa 100eb e a ficha tem 50eb'),
+    ]);
+    const after = await call(key.player, 'GET', `${one}/placa`);
+    expect(after.body).toMatchObject({ placa: swapped.body.placa, dinheiro: 50 });
+
+    // Regravar a ficha inteira com o veículo sem os campos novos (como um texto antigo) não os perde.
+    const read = await call(key.player, 'GET', `personagens/${rider}`);
+    const sheet = read.body.sheet as { vehicles: Record<string, unknown>[] };
+    const bare = sheet.vehicles.map(({ id, name, cost }) => ({ id, name, cost }));
+    const resaved = await call(key.player, 'PATCH', `personagens/${rider}`, {
+      versao: read.body.version,
+      ficha: { ...sheet, vehicles: bare },
+    });
+    expect(resaved.status).toBe(200);
+    const kept = await call(key.player, 'GET', `${one}/placa`);
+    expect(kept.body).toMatchObject({
+      placa: swapped.body.placa,
+      placas: [{ placa: car!.placa, custo: 100 }],
+    });
+    expect((await call(key.player, 'GET', garage)).body.veiculos).toMatchObject([
+      { apelido: 'Fantasma', visual: { cor: '#101014', emblema: 'arasaka' } },
+    ]);
+
+    // Quem não alcança a ficha não lê nem troca.
+    expect((await call(key.gm, 'GET', `${one}/placa`)).status).toBe(404);
+    expect((await call(key.gm, 'POST', `${one}/placa`, {})).status).toBe(404);
+    expect((await call(key.player, 'DELETE', `personagens/${rider}`)).status).toBe(204);
+  }, 90_000);
 
   it('auditoria, revogação na hora e apagar com confirmação', async () => {
     const audit = await listApiAudit(gm.client);

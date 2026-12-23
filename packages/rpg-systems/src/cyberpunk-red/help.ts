@@ -622,6 +622,34 @@ export const CP_ITEM_TERMS = [
   'Exótica: arma de tecnologia estranha, com regra própria no texto.',
 ] as const;
 
+/** Termos do card de um veículo na loja. */
+export const CP_VEHICLE_TERMS = [
+  'SDP: a vida do veículo. Cada ponto de dano tira 1. Em 0, ele para de andar.',
+  'SP: a blindagem, que segura parte de cada tiro. Se o veículo não mostra SP, não tem blindagem: o dano vai todo para o SDP.',
+  'Lugares: quantas pessoas cabem, contando quem dirige.',
+  'MOVE em combate: quanto ele anda por turno numa luta. Cada ponto vale 2 metros: 20 MOVE são 40 metros.',
+  'Velocidade na história: o máximo fora de combate, em viagem ou perseguição contada pelo mestre.',
+  'CHOOH²: o combustível à base de álcool que quase tudo usa em Night City. O "exótico" é uma mistura especial, para motores muito rápidos.',
+  'Por quarto: em barco com cabine, iate e Aerozep, o preço e os lugares são de cada quarto, e a compra aqui paga 1. Combine com o mestre quantos quartos ele tem.',
+  'Super Luxuoso: a faixa de preço mais alta. "eb" é eurodólar, o dinheiro do jogo.',
+] as const;
+
+/** Números do veículo por extenso, tirados do livro da mesa: "SDP 35 (aguenta 35 de dano)"… */
+export function vehicleShopFacts(data: { sdp?: number | undefined; text: string }): string[] {
+  const seats = /assentos:\s*(\d+)(\s+por\s+[a-zà-ú]+)?/i.exec(data.text);
+  const move = Number(/(\d+)\s*MOVE/i.exec(data.text)?.[1] ?? 0);
+  const speed = /([\d.,]+)\s*KPH/i.exec(data.text)?.[1];
+  return [
+    data.sdp ? `SDP ${data.sdp} (aguenta ${data.sdp} de dano)` : '',
+    seats
+      ? `${seats[1]} ${seats[1] === '1' ? 'lugar' : 'lugares'}${seats[2]?.toLowerCase() ?? ''}`
+      : '',
+    move ? `${move} MOVE em combate (até ${move * 2} m por turno)` : '',
+    speed ? `até ${speed} km/h na história` : '',
+    /custo:[^.]*por quarto/i.test(data.text) ? 'preço de 1 quarto' : '',
+  ].filter(Boolean);
+}
+
 // --- Humanidade: sinais narrativos (o jogador sente, não mede) -----------------------------------
 
 /**

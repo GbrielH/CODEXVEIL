@@ -43,7 +43,7 @@ import {
   splitCulture,
 } from './help';
 import { CP_MAX_VEHICLES, createDefaultCyberpunkSheet, type CyberpunkSheet } from './sheet';
-import { newVehicleId } from './vehicles';
+import { newVehicle } from './vehicles';
 
 /** Pontos de STAT por categoria de personagem (p. 78). */
 export const CP_STAT_POINT_OPTIONS = [
@@ -412,14 +412,9 @@ export function acquireItem(
       ...sheet,
       vehicles: [
         ...sheet.vehicles,
-        ...Array.from({ length: Math.max(0, room) }, () => ({
-          id: newVehicleId(),
-          key: item.key,
-          name: item.name.slice(0, 160),
-          cost,
-          notes: item.data.text.slice(0, 2000),
-          image: '',
-        })),
+        ...Array.from({ length: Math.max(0, room) }, () =>
+          newVehicle({ key: item.key, name: item.name, cost, notes: item.data.text }),
+        ),
       ],
     };
   }

@@ -3,6 +3,7 @@ import {
   CP_ITEM_TERMS,
   CP_MEDICAL_HELP,
   CP_MEDICAL_SEAL,
+  CP_VEHICLE_TERMS,
   buildCpCatalog,
   canBeMedical,
   catalogKindLabel,
@@ -13,6 +14,7 @@ import {
   purchaseDetail,
   searchCatalog,
   suggestedDetail,
+  vehicleShopFacts,
   type CpBook,
   type CpCartLine,
   type CpCatalogItem,
@@ -28,6 +30,7 @@ import { AppText, Badge } from '@/components/ui/primitives';
 import { spacing } from '@/lib/theme';
 import { CatalogChromeImage } from './chrome-image';
 import { Box, eb, neon } from './ui';
+import { VehiclePicture } from './vehicle-picture';
 
 const PAGE = 12;
 
@@ -107,6 +110,9 @@ export function CyberpunkCatalog({
     : host
       ? catalog
       : catalog.filter((item) => item.group === group);
+  const onlyVehicles = found.length > 0 && found.every((item) => item.group === 'vehicle');
+  // Na loja de veículos os termos já vêm abertos; o botão fecha.
+  const showTerms = !hideTerms && (onlyVehicles ? !terms : terms);
   return (
     <View style={{ gap: spacing[3] }}>
       {sections ? (
@@ -140,12 +146,23 @@ export function CyberpunkCatalog({
         <Button
           compact
           variant="ghost"
-          label={terms ? 'Fechar os termos' : 'Termos dos itens (SMG, CH, slots…)'}
+          label={
+            showTerms
+              ? 'Fechar os termos'
+              : onlyVehicles
+                ? 'Como ler cada veículo'
+                : 'Termos dos itens (SMG, CH, slots…)'
+          }
           onPress={() => setTerms(!terms)}
         />
       )}
-      {terms ? (
-        <AppText variant="small">{CP_ITEM_TERMS.map((term) => `• ${term}`).join('\n')}</AppText>
+      {showTerms ? (
+        <AppText variant="small">
+          {(onlyVehicles ? CP_VEHICLE_TERMS : CP_ITEM_TERMS).map((term) => `• ${term}`).join('\n')}
+          {onlyVehicles
+            ? '\n\nA imagem é o modelo de fábrica: toque nela para ampliar. Depois de comprar, você troca a cor e a marca na ficha, sem mudar os números.'
+            : ''}
+        </AppText>
       ) : null}
       <Field
         label="Buscar em tudo"
@@ -186,11 +203,23 @@ export function CyberpunkCatalog({
         const tooExpensive =
           !asMedical &&
           item.cost * (item.kind === 'cp_cyberware' && detail === 'par' ? 2 : 1) > money;
-        const facts = [item.facts, item.skill && `usa ${item.skill}`].filter(Boolean).join(' · ');
+        const isVehicle = item.group === 'vehicle';
+        const vehicle = isVehicle && book.gear.find((entry) => entry.key === item.key);
+        const facts = [
+          item.facts,
+          item.skill && `usa ${item.skill}`,
+          ...(vehicle ? vehicleShopFacts(vehicle.data) : []),
+        ]
+          .filter(Boolean)
+          .join(' · ');
         return (
           <Box key={itemId}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
-              {item.kind === 'cp_cyberware' ? (
+              {isVehicle ? (
+                <View style={{ width: 128 }}>
+                  <VehiclePicture vehicle={{ key: item.key, name: item.name }} />
+                </View>
+              ) : item.kind === 'cp_cyberware' ? (
                 <CatalogChromeImage itemKey={item.key} group={item.group} />
               ) : chromeImagePath(item.key.replace(/^gear-/, '')) ? (
                 // Item avulso com o mesmo nome de um cromo (ex.: Chip de Memória): a mesma imagem.
@@ -204,7 +233,7 @@ export function CyberpunkCatalog({
               variant="small"
               style={{ color: item.kind === 'cp_cyberware' ? neon.cyan : undefined }}
             >
-              {catalogKindLabel(item)}
+              {isVehicle ? 'Veículo' : catalogKindLabel(item)}
               {check?.installed
                 ? ` · Já instalado${check.installed > 1 ? ` (${check.installed})` : ''}`
                 : ''}

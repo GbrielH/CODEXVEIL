@@ -1,9 +1,18 @@
 # Próximos passos
 
+## 2026-12-23 (veículos) — Imagem, placa e visual do dono
+
+1. [x] Itens 1 a 5 e 8 do prompt "Veículos com imagem, placa e ficha", com arte própria no lugar das imagens oficiais.
+       Resumo e testes em `PROGRESS.md`.
+2. [ ] Gabriel: decidir as imagens dos veículos (arte própria ou capturas oficiais só no site).
+3. [ ] Gabriel: confirmar o preço da troca de placa, hoje 100eb.
+4. [ ] Gabriel: decidir TECH e Humanidade na transferência de corpo. Nada muda antes da resposta.
+5. [ ] Gabriel: instalar o APK novo e seguir o roteiro de aparelho em `PENDENCIAS.md`.
+
 ## 2026-12-22 (tarde) — Música na Call, Quadro ao vivo, vídeo no Quadro e crítico por sistema
 
 1. [x] Itens 4 a 16 do prompt "22-12-v3", com CORS do R2 já liberado pelo Gabriel. Resumo e testes em `PROGRESS.md`.
-2. [ ] Conferir envio real de vídeo na produção, na Biblioteca e no Quadro, e apagar o de teste.
+2. [x] Envio real de vídeo conferido na produção em 2026-12-22, na Biblioteca e no Quadro; o de teste foi apagado.
 3. [ ] Gabriel: decidir se liga o Spotify, lendo antes o aviso em `DEPLOY.md`, e testar com duas contas Premium.
 4. [ ] Gabriel: adicionar a permissão de imagens à chave do Muse.
 5. [ ] Gabriel: seguir o roteiro de aparelho e responder às duas decisões, em `PENDENCIAS.md`.
@@ -12,21 +21,21 @@
 ## 2026-12-22 — PDF no Quadro, grupos com itens e paridade do app
 
 1. [x] Itens 4 a 11 do prompt "21-12-madrugada". Resumo e testes em `PROGRESS.md`.
-2. [ ] Gabriel: colar o CORS no bucket `codexveil-videos` e enviar um vídeo curto.
+2. [x] (Resolvido em 2026-12-22.) Gabriel: colar o CORS no bucket `codexveil-videos` e enviar um vídeo curto.
 3. [ ] Gabriel: instalar o APK novo e seguir o roteiro de aparelho em `PENDENCIAS.md`.
 4. [ ] Gabriel: decidir TECH e Humanidade na transferência de corpo. Nada muda antes da resposta.
 
 ## 2026-12-21 (madrugada) — Transferência de corpo, veículos, lore e subgrupos
 
 1. [x] Itens 1 e 4 a 13 do prompt "21-12-noite". Resumo e testes em `PROGRESS.md`.
-2. [ ] Gabriel: colar o CORS no bucket `codexveil-videos` e enviar um vídeo curto.
+2. [x] (Resolvido em 2026-12-22.) Gabriel: colar o CORS no bucket `codexveil-videos` e enviar um vídeo curto.
 3. [ ] Gabriel: seguir o roteiro de aparelho (Android, Safari, microfone) em `PENDENCIAS.md`.
 4. [ ] Gabriel: dizer se TECH fica mesmo com o jogador na transferência de corpo.
 
 ## 2026-12-21 (noite) — Quadro para narrar, Biblioteca, permissão na chave e ícone do app
 
 1. [x] As 16 entregas do prompt. Resumo e testes em `PROGRESS.md`.
-2. [ ] Gabriel: colar o CORS no bucket `codexveil-videos` (a tela de Vídeos mostra o passo a passo e copia o
+2. [x] (Resolvido em 2026-12-22.) Gabriel: colar o CORS no bucket `codexveil-videos` (a tela de Vídeos mostra o passo a passo e copia o
        texto) e enviar um vídeo curto.
 3. [ ] Gabriel e jogadores: instalar o APK novo e conferir ícone, cutscene, balão, Guia rápido e dado do mestre.
 4. [ ] Gabriel: ouvir os efeitos de voz na Call com um segundo participante.
@@ -36,7 +45,7 @@
 ## 2026-12-21 (tarde) — Cutscene, Biblioteca, NPC completo, cromo e ferimento
 
 1. [x] As 43 entregas do prompt. Resumo em `PROGRESS.md`.
-2. [ ] Gabriel: colar o CORS no bucket `codexveil-videos` (JSON em [`DEPLOY.md`](DEPLOY.md)). Sem isso o envio
+2. [x] (Resolvido em 2026-12-22.) Gabriel: colar o CORS no bucket `codexveil-videos` (JSON em [`DEPLOY.md`](DEPLOY.md)). Sem isso o envio
        de vídeo pelo site é recusado.
 3. [ ] Gabriel: antes da próxima mesa, subir a cutscene em Biblioteca → Vídeos e usar "Prévia (só você)".
 4. [ ] Gabriel: pedir aos jogadores para abrir o app e aceitar "Atualização pronta".

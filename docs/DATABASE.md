@@ -636,6 +636,33 @@ Aplicadas no projeto CODEXVEIL em 2026-12-22, depois do dry-run.
 
 Aplicada no projeto CODEXVEIL em 2026-12-22, depois do dry-run.
 
+## Placa, apelido e visual dos veículos (`20261228100000_vehicle_plates.sql`)
+
+Cada item de `characters.sheet.vehicles` (Cyberpunk RED) ganhou quatro campos. Não há tabela nem coluna nova.
+
+- `plate`: placa atual, como `NOA-0942`.
+- `plates`: as placas anteriores, `{ plate, at, cost }`, até 50, da mais antiga à mais nova.
+- `nickname`: apelido opcional; não substitui `name`, que é o do modelo.
+- `look`: `{ color, emblem, plain }`, só aparência.
+
+A migração não altera nenhuma ficha. A leitura do aplicativo dá placa a quem não tem: a que está escrita nas notas
+("Placa NOA-0942") ou uma tirada do `id`, sempre a mesma. A próxima gravação da ficha a guarda.
+
+Gatilho `characters_01_vehicle_fields`, antes de atualizar a ficha e depois de `characters_00_fields`. Só olha o veículo que
+já tinha placa gravada na mesma ficha, com o mesmo `id`:
+
+- **Veículo volta sem `plate`:** é o aplicativo de antes, que não conhece os campos. Os quatro são recolocados.
+- **Placa diferente:** só vale se a antiga estiver em `plates`, como faz a troca paga. Senão, `plate` e `plates` ficam como
+  estavam. Isso cobre quem regrava a ficha inteira sem a placa, já que a leitura preencheria outra.
+- **Todo o resto passa como veio:** ordem, notas, foto, dinheiro, veículo tirado e veículo novo. `transfer_vehicle` dá outro
+  `id` ao veículo e copia todos os campos.
+- **Outros sistemas** não são tocados.
+
+**Limite conhecido:** veículo que ainda estivesse no inventário de antes de 21/12/2026 tira a placa de um `id` previsível, e duas
+fichas com o mesmo modelo ficariam com a mesma placa. Em 2026-12-23 não havia nenhum assim em produção.
+
+Aplicada no projeto CODEXVEIL em 2026-12-23.
+
 ## Atualização automática de livros (`20261216100000_book_updates.sql`)
 
 - `book_entries`: o cliente só insere, e só durante a importação do próprio livro; sem `update` nem

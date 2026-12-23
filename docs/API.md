@@ -438,12 +438,54 @@ As duas devolvem `cromo`, `humanidade`, `stats` e `pv_maximo` já recalculados. 
 
 **Veículos (Cyberpunk RED, dono ou mestre):**
 
-- `GET /personagens/:id/veiculos` → `{ versao, dinheiro, veiculos }`.
-- `POST /personagens/:id/veiculos` com `{ "chave": "<do livro>", "cobrar"?: true }` (desconta o preço) ou `{ "nome", "notas"? }`.
-- `PATCH` e `DELETE /personagens/:id/veiculos/:veiculo` (`{ nome?, notas? }`).
+- `GET /personagens/:id/veiculos` → `{ versao, dinheiro, veiculos }`. Cada veículo traz `id`, `chave`, `nome`, `apelido`,
+  `custo`, `notas`, `imagem`, `placa`, `placas` (as que ele já teve) e `visual` (`cor`, `emblema`, `descaracterizado`).
+- `POST /personagens/:id/veiculos` com `{ "chave": "<do livro>", "notas"?, "cobrar"?: true }` compra pelo preço do livro, com
+  o nome do modelo. Sem `chave`, `{ "nome", "notas"? }` cria um veículo da história. Os dois já saem com placa sorteada.
+- `PATCH /personagens/:id/veiculos/:veiculo` com `{ "notas"?, "apelido"?, "visual"? }`. O que não vier fica como está, também
+  dentro de `visual`. `DELETE` no mesmo caminho tira o veículo da ficha.
 - `POST /personagens/:id/veiculos/:veiculo/transferir` com `{ "para": "<ficha>" }`, sem mexer em dinheiro. O jogador passa
-  só o dele, para alguém do grupo; NPC, só o mestre. O veículo ganha outro `id`.
+  só o dele, para alguém do grupo; NPC, só o mestre. O veículo ganha outro `id` e leva foto, placa, histórico, apelido e
+  visual.
 - Foto: `POST /imagens` com `uso: "veiculo"`, `id` da ficha e `veiculo`.
+
+**Nome fixo:** o nome é o do modelo. Mandar `nome` no `PATCH`, ou junto com `chave` no `POST`, responde `422` no campo `nome`.
+Para dar um nome próprio ao veículo, use `apelido` (até 60 letras).
+
+**Visual:** só aparência, nunca muda número, combate nem movimento. `cor` é `"#rrggbb"`, ou `""` para a de fábrica.
+`emblema` é `""` ou um destes: `arasaka`, `militech`, `kang-tao`, `biotechnica`, `petrochem`, `zetatech`, `trauma-team`, `ncpd`,
+`maelstrom`, `tyger-claws`, `valentinos`, `nomades`. `descaracterizado: true` esconde a marca, por exemplo antes de um leilão: a `cor` escolhida continua, e sem ela o veículo fica cinza.
+
+```json
+{ "apelido": "Fantasma", "visual": { "cor": "#101014", "emblema": "arasaka" } }
+```
+
+**Placa:** três letras, hífen e quatro números. Não muda ao recarregar, personalizar ou passar adiante. Só a troca muda:
+
+- `GET /personagens/:id/veiculos/:veiculo/placa` (permissão `ler`) → placa atual, histórico, dinheiro da ficha e
+  `custo_da_troca`.
+- `POST` no mesmo caminho, com o corpo vazio (permissão `personagens`), cobra o custo, sorteia outra e guarda a antiga:
+
+```json
+{
+  "placa_anterior": "NOA-0942",
+  "versao": 5,
+  "dinheiro": 50,
+  "veiculo_id": "…",
+  "nome": "Superbike",
+  "placa": "KRK-8640",
+  "placas": [{ "placa": "NOA-0942", "trocada_em": "2026-12-23T07:19:35.377Z", "custo": 100 }],
+  "custo_da_troca": 100
+}
+```
+
+- Sem dinheiro: `422` e nada muda. Ficha alterada por outra pessoa no meio: `409`, sem cobrar; leia de novo e repita.
+- A placa não se escolhe: `placa` no corpo da troca ou do `PATCH` responde `422`.
+- Mande `Idempotency-Key` na troca: repetir a chamada com a mesma chave devolve a mesma resposta, sem cobrar de novo. Se a primeira terminou em erro ou sem resposta, leia `placa` e `dinheiro` antes de repetir.
+
+**Ao regravar a ficha inteira** (`PATCH /personagens/:id`), o campo de um veículo que não vier (`nickname`, `look`, `notes`,
+`image`…) fica como estava, e mandá-lo vazio o limpa. Em veículo que já está na ficha, `name`, `plate` e `plates` são ignorados:
+o nome é o do modelo e a placa só muda pela troca. Tirar o veículo da lista o remove.
 
 **Resposta de salvar:** `PATCH /personagens/:id` devolve `{ id, resultado: { version, updatedAt } }`. Para
 ler a ficha como ficou, use `GET`.

@@ -1,10 +1,32 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-23 (veículos) — Imagem, placa e visual do dono
+
+Perguntas ao Gabriel. Nada muda até a resposta:
+
+- [ ] **Imagens dos veículos:** ficar com a arte própria, no site e no app (como está, e é o recomendado), ou usar capturas
+      oficiais só no site, com aviso, nos 8 de 14 modelos que têm uma? As regras de uso estão em
+      [`CYBERPUNK_RED.md`](CYBERPUNK_RED.md#veículos).
+- [ ] **Preço da troca de placa:** 100eb é um valor da casa, porque o livro não traz o serviço. Fica assim?
+- [ ] **Veículo com quartos:** o livro pede um mínimo (Iate 4; Lancha com Cabine e Aerozep 2), e a compra cobra 1 quarto. A
+      loja avisa. Cobrar o mínimo?
+- [ ] **TECH na transferência de corpo:** fica com o jogador? Hoje fica.
+- [ ] **Humanidade na transferência de corpo:** volta cheia no corpo novo? Hoje volta.
+
+Depende de um aparelho:
+
+- [ ] **Roteiro de aparelho (uns 10 minutos):** os 6 passos da seção abaixo. Nada dele foi feito ainda. No passo 2, a aba
+      Veículos mudou. Conferir: tocar na imagem para ampliar, na loja e na ficha; trocar a placa vendo o custo antes; mudar
+      a cor e o emblema; e "Passar para". Ficam sem prova até lá:
+  - o APK novo e, no Android, Veículos, PDF, lore, transferência de corpo, vídeo do Quadro e crítico;
+  - o vídeo que começa sozinho no Safari;
+  - as máscaras de voz, com microfone de verdade e um segundo participante.
+
 ## 2026-12-22 (tarde) — Música na Call, Quadro ao vivo, vídeo no Quadro e crítico por sistema
 
 - [x] **CORS do R2:** liberado pelo Gabriel em 2026-12-22. Vale para todos os pedidos de CORS das seções mais abaixo.
-- [ ] **Conferir envio real na produção:** vídeo curto pelo navegador, na Biblioteca e no Quadro; tocar para todos, pausar,
-      fechar e apagar.
+- [x] **Conferir envio real na produção:** feito em 2026-12-22 com um vídeo curto, na Biblioteca (6 de 6) e no Quadro
+      (14 de 14): enviar, tocar para todos, pausar, fechar e apagar. Vale também para as seções mais abaixo.
 
 Depende do Gabriel:
 
@@ -12,8 +34,7 @@ Depende do Gabriel:
       Spotify e o limite de 5 pessoas além do dono. Depois, com duas contas Premium na Call, tocar uma caixinha e ouvir se
       sai junto.
 - [ ] **Muse:** em Perfil → Conectar o Muse, tocar em "Adicionar a permissão de imagens" na chave atual. A chave não muda.
-- [ ] **Decidir:** na transferência de corpo, TECH fica com o jogador? Hoje fica.
-- [ ] **Decidir:** na transferência de corpo, a Humanidade volta cheia no corpo novo? Hoje volta.
+- [ ] **Decidir TECH e Humanidade** na transferência de corpo: repetido na seção acima.
 - [ ] **Roteiro de aparelho (uns 10 minutos):**
   1. Android: instalar o APK novo, conferir o ícone e aceitar "Atualização pronta".
   2. Android: aba Veículos (foto e "Passar para"), abrir um PDF liberado, criar uma lore do mestre e ver a prévia da
@@ -32,7 +53,7 @@ Fica aberto no projeto:
 
 Só faltam passos do Gabriel:
 
-- [ ] **CORS do R2:** passo a passo em [`DEPLOY.md`](DEPLOY.md) e na tela de Vídeos. Depois, enviar um vídeo curto, tocar
+- [x] **CORS do R2:** resolvido em 2026-12-22. Era: passo a passo em [`DEPLOY.md`](DEPLOY.md) e na tela de Vídeos. Depois, enviar um vídeo curto, tocar
       para todos e apagar.
 - [ ] **APK novo e roteiro de aparelho:** os 5 passos da seção abaixo. Some ao passo 2: abrir um PDF liberado, criar uma
       lore do mestre e, como mestre, ver a prévia da transferência de corpo. Android, Safari e microfone seguem sem prova.
@@ -41,7 +62,7 @@ Só faltam passos do Gabriel:
 
 ## 2026-12-21 (madrugada) — Transferência de corpo, veículos, lore e subgrupos
 
-- [ ] **CORS do R2 (só o dono da conta Cloudflare):** passo a passo em [`DEPLOY.md`](DEPLOY.md) e na tela de Vídeos.
+- [x] **CORS do R2 (só o dono da conta Cloudflare):** resolvido em 2026-12-22. Era: passo a passo em [`DEPLOY.md`](DEPLOY.md) e na tela de Vídeos.
       Falta depois: enviar um vídeo curto pelo site, tocar para todos e apagar.
 - [ ] **Roteiro de aparelho (uns 10 minutos, Gabriel):**
   1. Android: abrir o app antigo, aceitar o aviso, instalar o APK novo e conferir o ícone.
@@ -58,7 +79,7 @@ Só faltam passos do Gabriel:
 
 As 16 entregas do prompt estão em `PROGRESS.md`. Em aberto:
 
-- [ ] **CORS do R2 (só o dono da conta Cloudflare):** o passo a passo está em [`DEPLOY.md`](DEPLOY.md) e na própria
+- [x] **CORS do R2 (só o dono da conta Cloudflare):** resolvido em 2026-12-22. Era: o passo a passo está em [`DEPLOY.md`](DEPLOY.md) e na própria
       tela de Vídeos, com o texto pronto para copiar. Depois, enviar um vídeo curto pelo site.
 - [ ] **Instalar o APK novo:** o ícone e as correções nativas do Expo não chegam pelo ar. Quem ficar no APK antigo
       continua usando o app, mas deixa de receber atualizações.
@@ -71,7 +92,7 @@ As 16 entregas do prompt estão em `PROGRESS.md`. Em aberto:
 
 As 43 entregas do prompt estão em `PROGRESS.md`. Em aberto:
 
-- [ ] **Gabriel, antes de usar a cutscene: liberar o CORS do bucket.** O R2 recusa o envio pelo site ("CORS not
+- [x] **Gabriel, antes de usar a cutscene: liberar o CORS do bucket.** Resolvido em 2026-12-22. Era: O R2 recusa o envio pelo site ("CORS not
       configured for this bucket"). Colar o JSON de [`DEPLOY.md`](DEPLOY.md) em R2 → `codexveil-videos` →
       Settings → CORS Policy. O token só lê e grava arquivos, então o Codexveil não faz isso sozinho. O resto
       (assinar, gravar, tocar, sincronizar e apagar) foi testado na produção. Depois, enviar um vídeo curto.

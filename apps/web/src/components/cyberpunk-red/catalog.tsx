@@ -5,6 +5,7 @@ import {
   CP_ITEM_TERMS,
   CP_MEDICAL_HELP,
   CP_MEDICAL_SEAL,
+  CP_VEHICLE_TERMS,
   buildCpCatalog,
   canBeMedical,
   catalogKindLabel,
@@ -15,6 +16,7 @@ import {
   purchaseDetail,
   searchCatalog,
   suggestedDetail,
+  vehicleShopFacts,
   type CpBook,
   type CpCartLine,
   type CpCatalogItem,
@@ -27,6 +29,7 @@ import { Button } from '@/components/ui/button';
 import { SelectField, TextField } from '@/components/ui/field';
 import { Badge } from '@/components/ui/badge';
 import { chromeItemSrc } from '@/components/sheets/cyberpunk-red/body-map';
+import { VehiclePicture } from './vehicle-picture';
 
 const PAGE = 24;
 
@@ -101,9 +104,10 @@ export function CyberpunkCatalog({
       ? catalog
       : catalog.filter((item) => item.group === group);
   const groupHelp = search || host ? '' : catalogGroupHelp(group);
+  const onlyVehicles = found.length > 0 && found.every((item) => item.group === 'vehicle');
   return (
     <div className="flex flex-col gap-3">
-      <details className="text-xs text-fg-muted" hidden={hideTerms}>
+      <details className="text-xs text-fg-muted" hidden={hideTerms || onlyVehicles}>
         <summary className="cursor-pointer">Termos dos itens (SMG, CH, slots…)</summary>
         <ul className="mt-1 list-disc pl-4">
           {CP_ITEM_TERMS.map((term) => (
@@ -163,6 +167,22 @@ export function CyberpunkCatalog({
         />
       </div>
       {groupHelp ? <p className="text-sm text-fg-secondary">{groupHelp}</p> : null}
+      {onlyVehicles && !hideTerms ? (
+        <details open className="rounded-md border border-line p-3 text-xs text-fg-secondary">
+          <summary className="cursor-pointer text-sm font-medium text-fg">
+            Como ler cada veículo
+          </summary>
+          <ul className="mt-2 flex list-disc flex-col gap-1 pl-4">
+            {CP_VEHICLE_TERMS.map((term) => (
+              <li key={term}>{term}</li>
+            ))}
+          </ul>
+          <p className="mt-2">
+            A imagem é o modelo de fábrica: clique nela para ampliar. Depois de comprar, você troca
+            a cor e a marca na ficha, sem mudar os números.
+          </p>
+        </details>
+      ) : null}
       {found.length === 0 ? <p className="text-sm text-fg-muted">Nada encontrado.</p> : null}
       <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
         {found.slice(0, shown).map((item) => {
@@ -193,10 +213,23 @@ export function CyberpunkCatalog({
           const costsMind =
             item.kind === 'cp_cyberware' &&
             Boolean(book.cyberware.find((entry) => entry.key === item.key)?.data.humanity);
-          const facts = [item.facts, item.skill && `usa ${item.skill}`].filter(Boolean).join(' · ');
+          const isVehicle = item.group === 'vehicle';
+          const vehicle = isVehicle && book.gear.find((entry) => entry.key === item.key);
+          const facts = [
+            item.facts,
+            item.skill && `usa ${item.skill}`,
+            ...(vehicle ? vehicleShopFacts(vehicle.data) : []),
+          ]
+            .filter(Boolean)
+            .join(' · ');
           return (
             <li key={itemId} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3">
-              {item.kind === 'cp_cyberware' || chromeImagePath(item.key.replace(/^gear-/, '')) ? (
+              {isVehicle ? (
+                <div className="aspect-video w-28 shrink-0 overflow-hidden rounded-md border border-line sm:w-44">
+                  <VehiclePicture vehicle={{ key: item.key, name: item.name }} />
+                </div>
+              ) : item.kind === 'cp_cyberware' ||
+                chromeImagePath(item.key.replace(/^gear-/, '')) ? (
                 // eslint-disable-next-line @next/next/no-img-element -- imagem estática
                 <img
                   src={
@@ -212,7 +245,7 @@ export function CyberpunkCatalog({
                   className="h-12 w-12 shrink-0 rounded-md bg-black object-cover mix-blend-screen"
                 />
               ) : null}
-              <div className="min-w-0 flex-1 basis-56">
+              <div className={`min-w-0 flex-1 ${isVehicle ? 'basis-32' : 'basis-56'}`}>
                 <p className="text-sm font-medium text-fg">
                   {item.name}{' '}
                   <span className="tabular font-normal text-fg-accent">
@@ -223,7 +256,7 @@ export function CyberpunkCatalog({
                 </p>
                 <div className="mt-0.5 flex flex-wrap gap-1">
                   <Badge tone={item.kind === 'cp_cyberware' ? 'info' : 'neutral'}>
-                    {catalogKindLabel(item)}
+                    {isVehicle ? 'Veículo' : catalogKindLabel(item)}
                   </Badge>
                   {item.kind === 'cp_cyberware' ? (
                     <Badge tone={asMedical ? 'success' : costsMind ? 'danger' : 'neutral'}>

@@ -122,6 +122,7 @@ import { PDF_URL_SECONDS, discardPdf, pdfUrl, receivePdf, removeFreePdf } from '
 import {
   hideFromPlayers,
   keepHiddenNumbers,
+  keepVehicleFields,
   playerFeeling,
   withFullHumanity,
 } from './character-view';
@@ -1678,9 +1679,13 @@ route({
       if (!system) throw invalid('Sistema desconhecido.');
       try {
         patch.sheet = system.parseSheet(
-          seesAll(character)
-            ? body.ficha
-            : keepHiddenNumbers(character.systemId, character.sheet, body.ficha),
+          keepVehicleFields(
+            character.systemId,
+            character.sheet,
+            seesAll(character)
+              ? body.ficha
+              : keepHiddenNumbers(character.systemId, character.sheet, body.ficha),
+          ),
         );
       } catch {
         throw invalid(

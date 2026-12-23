@@ -45,6 +45,8 @@ export * from './rules';
 export * from './quick-guide';
 export * from './sheet';
 export * from './system';
+export * from './vehicle-art';
+export * from './vehicle-plate';
 export * from './vehicles';
 export * from './vessel';
 

@@ -1,44 +1,37 @@
-import {
-  VEHICLE_IMAGE_PREFIX,
-  listVehicleRecipients,
-  signedMediaUrls,
-  transferVehicle,
-  type VehicleRecipient,
-} from '@codexveil/database';
+import { listVehicleRecipients, signedMediaUrls, type VehicleRecipient } from '@codexveil/database';
 import {
   CP_MAX_VEHICLES,
-  newVehicleId,
-  removeVehicle,
-  updateVehicle,
+  newVehicle,
   type CpCatalogItem,
-  type CpVehicle,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useEffect, useState } from 'react';
-import { Image } from 'react-native';
 import { Button } from '@/components/ui/button';
-import { useConfirm } from '@/components/ui/dialog';
-import { ImageUploadButtons } from '@/components/ui/image-upload';
-import { PickerField } from '@/components/ui/picker';
 import { AppText } from '@/components/ui/primitives';
-import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
 import { CyberpunkCatalog } from './catalog';
 import { usePurchase } from './purchase';
-import { Box, NeonCard, SavedField, eb, type CpMobileApi } from './ui';
+import { NeonCard, eb, type CpMobileApi } from './ui';
+import { VehicleCard } from './vehicle-card';
+import { VehicleForm } from './vehicle-form';
 
 const onlyVehicles = (item: CpCatalogItem) => item.group === 'vehicle';
 
-/** Veículos do personagem (igual ao site): comprar, pôr foto e passar para outra ficha da mesa. */
+/** Veículos do personagem (igual ao site): comprar, placa, visual e passar para outra ficha. */
 export function VehiclesTab({ api }: { api: CpMobileApi }) {
   const { sheet, canPlay, busy, characterId } = api;
   const { vehicles } = sheet;
-  const locked = !canPlay || busy;
+  /** Quem só vê a ficha não compra: o mercado fica de fora. */
+  const hasShop = canPlay && api.book.gear.length > 0;
   const full = vehicles.length >= CP_MAX_VEHICLES;
   const purchase = usePurchase(api);
-  const confirm = useConfirm();
   const [shopOpen, setShopOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [recipients, setRecipients] = useState<VehicleRecipient[]>([]);
-  const [urls, setUrls] = useState<Record<string, string>>({});
+  /** Endereços assinados das fotos e para qual lista eles foram pedidos. */
+  const [signed, setSigned] = useState<{ images: string; urls: Record<string, string> }>({
+    images: '',
+    urls: {},
+  });
 
   useEffect(() => {
     if (!canPlay) return;
@@ -52,136 +45,81 @@ export function VehiclesTab({ api }: { api: CpMobileApi }) {
     .join('|');
   useEffect(() => {
     if (!images) return;
-    void signedMediaUrls(getSupabase(), images.split('|')).then(setUrls);
+    let current = true;
+    void signedMediaUrls(getSupabase(), images.split('|'))
+      .catch(() => ({}))
+      .then((urls) => {
+        if (current) setSigned({ images, urls });
+      });
+    return () => {
+      current = false;
+    };
   }, [images]);
 
-  const change = (vehicle: CpVehicle, values: Partial<CpVehicle>) =>
-    api.update((current) => updateVehicle(current, vehicle.id, values));
-  const give = (vehicle: CpVehicle, to: VehicleRecipient) =>
+  const create = (model: string) =>
     api.run(async () => {
-      const ok = await confirm({
-        title: `Passar ${vehicle.name} para ${to.name}?`,
-        message:
-          'O veículo sai desta ficha e entra na outra, com a foto e as notas. Não mexe em dinheiro.',
-        confirmLabel: 'Passar o veículo',
-      });
-      if (!ok) return;
-      try {
-        // Veículo do inventário antigo: grava primeiro a ficha já com a lista nova.
-        if (!(await api.update((current) => ({ ...current })))) return;
-        await transferVehicle(getSupabase(), characterId, vehicle.id, to.id);
-        await api.refresh();
-        api.notify('success', `${vehicle.name} agora é de ${to.name}.`);
-      } catch (error) {
-        api.notify('warning', 'O veículo não mudou de dono', failureMessage(error));
-      }
+      const made = newVehicle({ name: model });
+      const saved = await api.update((current) =>
+        current.vehicles.length < CP_MAX_VEHICLES
+          ? { ...current, vehicles: [...current.vehicles, made] }
+          : current,
+      );
+      if (!saved) return;
+      setAdding(false);
+      api.notify('success', `${made.name} está na ficha.`, `Placa ${made.plate}.`);
     });
-  const remove = async (vehicle: CpVehicle) => {
-    const ok = await confirm({
-      title: `Remover ${vehicle.name}?`,
-      message: 'O veículo some da ficha. O dinheiro não volta.',
-      confirmLabel: 'Remover',
-      tone: 'danger',
-    });
-    if (ok) void api.update((current) => removeVehicle(current, vehicle.id));
-  };
 
   return (
     <>
       <NeonCard title="Veículos">
-        <Button
-          compact
-          variant="secondary"
-          label="Veículo à mão"
-          disabled={locked || full}
-          onPress={() =>
-            void api.update((current) => ({
-              ...current,
-              vehicles: [
-                ...current.vehicles,
-                {
-                  id: newVehicleId(),
-                  key: '',
-                  name: 'Novo veículo',
-                  cost: 0,
-                  notes: '',
-                  image: '',
-                },
-              ],
-            }))
-          }
-        />
+        {canPlay && !adding ? (
+          <Button
+            compact
+            variant="secondary"
+            label="Veículo à mão"
+            disabled={busy || full}
+            onPress={() => setAdding(true)}
+          />
+        ) : null}
+        {adding ? (
+          <VehicleForm
+            busy={busy}
+            onCreate={(model) => void create(model)}
+            onClose={() => setAdding(false)}
+          />
+        ) : null}
         {vehicles.length ? null : (
           <AppText variant="muted">
-            Nenhum veículo. Compre no mercado abaixo ou acrescente um que veio da história.
+            {canPlay
+              ? `Nenhum veículo. ${hasShop ? 'Compre no mercado abaixo ou acrescente' : 'Acrescente'} um que veio da história.`
+              : 'Nenhum veículo.'}
           </AppText>
         )}
+        {full && canPlay ? (
+          <AppText variant="small">
+            A ficha já tem {CP_MAX_VEHICLES} veículos, o máximo. Passe ou remova um para abrir vaga.
+          </AppText>
+        ) : null}
         {vehicles.map((vehicle) => (
-          <Box key={vehicle.id}>
-            {vehicle.image && urls[vehicle.image] ? (
-              <Image
-                source={{ uri: urls[vehicle.image] }}
-                accessibilityLabel={`Foto de ${vehicle.name}`}
-                style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 6 }}
-              />
-            ) : null}
-            <SavedField
-              label="Nome"
-              value={vehicle.name}
-              max={160}
-              disabled={locked}
-              onSave={(name) => {
-                if (name.trim()) void change(vehicle, { name: name.trim() });
-              }}
-            />
-            <SavedField
-              label="Notas"
-              value={vehicle.notes}
-              max={2000}
-              disabled={locked}
-              onSave={(notes) => void change(vehicle, { notes })}
-            />
-            {canPlay ? (
-              <>
-                <ImageUploadButtons
-                  preset="creature"
-                  label="Pôr foto"
-                  currentPath={vehicle.image || null}
-                  pathFor={(file) => `characters/${characterId}/${VEHICLE_IMAGE_PREFIX}-${file}`}
-                  apply={async (image) => {
-                    if (!(await change(vehicle, { image: image ?? '' })))
-                      throw new Error('A ficha não foi salva.');
-                  }}
-                  onDone={() => api.notify('success', 'Foto do veículo atualizada.')}
-                />
-                {recipients.length ? (
-                  <PickerField
-                    label="Passar para"
-                    value=""
-                    options={recipients.map((item) => ({
-                      value: item.id,
-                      label: item.isNpc ? `${item.name} (NPC)` : item.name,
-                    }))}
-                    onChange={(value) => {
-                      const to = recipients.find((item) => item.id === value);
-                      if (to && !locked) void give(vehicle, to);
-                    }}
-                  />
-                ) : null}
-                <Button
-                  compact
-                  variant="ghost"
-                  label="Remover"
-                  accessibilityLabel={`Remover ${vehicle.name}`}
-                  disabled={locked}
-                  onPress={() => void remove(vehicle)}
-                />
-              </>
-            ) : null}
-          </Box>
+          <VehicleCard
+            key={vehicle.id}
+            vehicle={vehicle}
+            api={api}
+            photo={signed.urls[vehicle.image]}
+            photoLoading={
+              Boolean(vehicle.image) && !signed.urls[vehicle.image] && signed.images !== images
+            }
+            recipients={recipients}
+          />
         ))}
+        {vehicles.length && canPlay && !recipients.length ? (
+          <AppText variant="small">
+            Para passar um veículo a alguém, o personagem precisa estar numa campanha com outras
+            fichas.
+          </AppText>
+        ) : null}
       </NeonCard>
-      {api.book.gear.length ? (
+      {hasShop ? (
         <NeonCard
           title="Comprar veículo"
           description={`Desconta do dinheiro (${eb(sheet.money)}) e já entra nesta aba.`}
@@ -196,7 +134,7 @@ export function VehiclesTab({ api }: { api: CpMobileApi }) {
             <CyberpunkCatalog
               book={api.book}
               addLabel="Comprar"
-              disabled={locked || full}
+              disabled={busy || full}
               limit={sheet.money}
               filter={onlyVehicles}
               onAdd={(line, item) => void purchase.buy(line, item, null)}

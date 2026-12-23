@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { callerIp, readApiKey, requireScope, type ApiContext } from './auth';
 import { ApiError, paginate, parseWith, toApiError } from './http';
-import { hideFromPlayers, keepHiddenNumbers, playerFeeling } from './character-view';
+import {
+  hideFromPlayers,
+  keepHiddenNumbers,
+  keepVehicleFields,
+  playerFeeling,
+} from './character-view';
 import { sniffImage } from './images';
 import { API_ROUTES, matchRoute } from './routes';
 import { runApi } from './run';
@@ -182,6 +187,45 @@ describe('API do Muse: Humanidade escondida do jogador (também da própria fich
         { id: 'a', key: 'cyberolho', name: 'Ciberolho', humanityLost: 7 },
         { id: 'b', key: 'novo', name: 'Peça nova' },
       ],
+    });
+  });
+
+  it('regravar a ficha inteira mantém o que o veículo já tinha e não veio', () => {
+    // Como os veículos de antes desta versão: a placa só está escrita nas notas.
+    const image = 'characters/00000000-0000-4000-8000-000000000001/veiculo-a-b.webp';
+    const car = { id: 'v1', name: 'Van', image, notes: 'Preta. Placa NOA-0942.' };
+    const keep = (vehicles: unknown[], saved: object = car) =>
+      keepVehicleFields('cyberpunk-red', { vehicles: [saved] }, { money: 5, vehicles });
+    expect(
+      keep([
+        { id: 'v1', name: 'Van', notes: 'Azul.' },
+        { id: 'v2', name: 'Moto' },
+      ]),
+    ).toEqual({
+      money: 5,
+      vehicles: [
+        expect.objectContaining({ ...car, notes: 'Azul.', plate: 'NOA-0942', plates: [] }),
+        { id: 'v2', name: 'Moto' },
+      ],
+    });
+    // Nome e placa não mudam por aqui; o resto muda, e vazio limpa.
+    const styled = { ...car, nickname: 'Fantasma', look: { color: '#101014' } };
+    const forged = { id: 'v1', name: 'Outro', plate: 'AAA-0001', plates: [], nickname: '' };
+    expect(keep([forged], styled)).toMatchObject({
+      vehicles: [
+        {
+          name: 'Van',
+          plate: 'NOA-0942',
+          nickname: '',
+          look: { color: '#101014' },
+          image,
+        },
+      ],
+    });
+    // Veículo tirado da lista não volta, e outro sistema passa como veio.
+    expect(keep([])).toEqual({ money: 5, vehicles: [] });
+    expect(keepVehicleFields('dnd5e', { vehicles: [car] }, { vehicles: [] })).toEqual({
+      vehicles: [],
     });
   });
 });

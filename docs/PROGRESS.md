@@ -1,5 +1,44 @@
 # Progresso do Codexveil
 
+## 2026-12-23 (veículos) — Imagem, placa e visual do dono
+
+Prompt "Veículos com imagem, placa e ficha". Os itens 1 a 5 e 8 estão feitos, com uma ressalva no 1: as imagens são arte
+própria, e não oficiais, até o Gabriel decidir. Os itens 6 e 7 seguem em `PENDENCIAS.md`.
+
+- **Imagem de cada modelo:** a loja mostra o desenho do veículo à esquerda, e tocar amplia. O mesmo desenho aparece na ficha
+  quando o dono não enviou foto. Site e app.
+- **Nome fixo:** o nome é o do modelo. O apelido é um campo separado e opcional. "Veículo à mão" pede o nome uma vez, ao
+  criar.
+- **Placa:** sorteada na compra ou na criação e gravada no veículo. "Trocar a placa" mostra o custo antes, desconta do
+  dinheiro, sorteia outra e guarda a antiga no histórico. Sem dinheiro, recusa e nada muda.
+- **Visual do dono:** cor, emblema da corporação ou gangue, ou descaracterizado. Os números não mudam.
+- **Passar para:** o bloco do rodapé saiu; um botão abre a lista de fichas. As regras são as mesmas, sem custo.
+- **API:** lê e troca a placa, muda apelido e visual, e recusa mudar o nome, dizendo para usar o apelido.
+- **Banco:** `20261228100000`. O gatilho devolve os campos novos que o app antigo apagaria e impede que a placa mude sem a
+  troca paga. Nenhuma ficha é alterada pela migração.
+
+### Verificações
+
+- `pnpm check`, em partes: lint e typecheck sem erro e 1.241 testes, sendo 536 de regras, 364 do banco, 156 do site, 127 de
+  domínio, 39 de interface e 19 de validação. Build do site passou. O fingerprint nativo não mudou: não precisa de APK novo.
+- **API pela HTTP:** 16 de 16 no teste ao vivo, com a migração aplicada.
+- **Revisão final:** achou que regravar a ficha inteira pela API, com as notas reescritas, trocaria a placa de um veículo antigo.
+  Corrigido antes de publicar, com teste.
+
+- **Clicando de verdade** (site compilado aqui, Supabase de produção, contas `[TESTE]`), 66 verificações: loja 20, placa 12, nome
+  e visual 12, transferência 14 (mestre para jogador e jogador para jogador), só leitura e tela de 360 px 8. Algumas falharam
+  antes por erro do próprio teste (seletor e estado que sobrou de uma execução interrompida); corrigido o teste, passaram.
+- **Dados reais:** os 15 veículos que já existiam ficaram idênticos depois da migração, e as 15 placas das notas são reconhecidas.
+
+- **Sem verificar:** o app num Android de verdade, Safari e microfone.
+
+### Publicação
+
+Migração `20261228100000` aplicada em 2026-12-23. O resultado do CI, do site e do app entra aqui depois do push.
+
+**Próximo passo exato:** Gabriel decide as imagens dos veículos e o preço da placa, segue o roteiro de aparelho e responde às
+duas decisões da transferência de corpo, em `PENDENCIAS.md`.
+
 ## 2026-12-22 (tarde) — Música na Call, Quadro ao vivo, vídeo no Quadro e crítico por sistema
 
 Prompt "22-12-v3", de 17 itens. Os itens 4 a 16 estão feitos; o que depende do Gabriel está em `PENDENCIAS.md`.
@@ -28,8 +67,8 @@ Prompt "22-12-v3", de 17 itens. Os itens 4 a 16 estão feitos; o que depende do 
 
 - As 20 tarefas do `pnpm check` passaram no código final, rodadas em partes: 1.214 testes, sendo 522 de regras, 356 do
   banco, 151 do site, 127 de domínio, 39 de interface e 19 de validação. `pnpm build` passou.
-- **API pela HTTP:** 15 de 15 no teste ao vivo. Aqui não há R2, então o trecho do vídeo só confere a recusa clara; o envio
-  de verdade fica para a produção.
+- **API pela HTTP:** 15 de 15 no teste ao vivo. Sem R2 neste PC, o trecho do vídeo só confere a recusa clara; o envio
+  de verdade foi conferido na produção.
 
 - **Clicando de verdade** (site compilado aqui, Supabase de produção, contas `[TESTE]`), durante a rodada: Quadro ao vivo,
   zoom e grid 14 de 14; clima 6 de 6; Voltar 12 de 12; crítico por sistema 9 de 9. O vídeo no Quadro passou 15 de 15 com um
@@ -44,7 +83,15 @@ Prompt "22-12-v3", de 17 itens. Os itens 4 a 16 estão feitos; o que depende do 
 - **Sem verificar:** o app num Android (telas novas só no lint e no typecheck), Safari, microfone e o Spotify com contas
   reais.
 
-- **Falta conferir na produção:** o envio de um vídeo de verdade, na Biblioteca e no Quadro (o CORS já está liberado).
+### Publicação
+
+- Commit `8a9843a`: CI 51181451620 verde, site no ar e atualização do app (OTA) publicada.
+- **Vídeo de verdade na produção**, pelo R2: Biblioteca 6 de 6 e Quadro 14 de 14. O caso de vídeo da API ao vivo também
+  passou.
+- **Refeito na produção:** Voltar 12 de 12, crítico do Cyberpunk 8 de 8, dados 3 de 3 e a corrida do salvamento automático
+  2 de 2. Um passo do Voltar falhou na primeira vez porque o teste esperou pouco; com mais espera, passou.
+- Contas e arquivos de teste apagados. As fichas e os quadros reais que mudaram no período foram editados pelo Muse e por
+  uso na tela, não pelos testes.
 
 **Próximo passo exato:** Gabriel adiciona a permissão de imagens à chave do Muse, decide se liga o Spotify, segue o roteiro de
 aparelho e responde às duas decisões da transferência de corpo, em `PENDENCIAS.md`.
