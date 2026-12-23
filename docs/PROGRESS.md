@@ -34,7 +34,9 @@ própria, e não oficiais, até o Gabriel decidir. Os itens 6 e 7 seguem em `PEN
 
 ### Publicação
 
-Migração `20261228100000` aplicada em 2026-12-23. O resultado do CI, do site e do app entra aqui depois do push.
+- Migração `20261228100000` aplicada em 2026-12-23. Commit `3f4bab6`: CI 51281532270 verde, site no ar e atualização do app (OTA)
+  publicada, compatível com o APK atual.
+- **Refeito na produção:** os cinco roteiros de clique, 66 de 66. Contas de teste apagadas.
 
 **Próximo passo exato:** Gabriel decide as imagens dos veículos e o preço da placa, segue o roteiro de aparelho e responde às
 duas decisões da transferência de corpo, em `PENDENCIAS.md`.
