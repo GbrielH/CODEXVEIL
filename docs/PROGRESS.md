@@ -1,5 +1,49 @@
 # Progresso do Codexveil
 
+## 2026-12-26 (auditoria) — Site inteiro revisto, app no nível do site e app no navegador
+
+Prompt "Auditoria completa do site + mobile/localhost + Habblaud". O que depende do Gabriel está em `PENDENCIAS.md`.
+
+- **Global:** a tela aparece na hora, sem "Abrindo o grimório" por cima do que já carregou. O banner da campanha é baixo nas
+  abas internas, os termos são explicados na própria tela e formulários longos têm o botão de salvar sempre à vista.
+- **Conta e telas gerais:** página inicial com os sete sistemas, Perfil com "Conectar Spotify", Muse sem código técnico, busca de
+  auras, amigos com busca e confirmação ao remover, Call com prévia de microfone e câmera, guia do Modo Festa e motivo do
+  erro de entrada. Comunidade saiu do menu até ficar pronta.
+- **Campanhas:** busca, filtro e ordem na lista, guia para escolher o sistema, configurações agrupadas e turno sem relógio parado.
+- **Jogo, Sessão, Quadro e Mapa:** "Só o mapa", mesma sessão nas telas, "Mais ações" visível no Quadro, confirmação que mostra o que
+  será liberado e Guia rápido também para o jogador.
+- **Biblioteca e livros:** formulário de criar só depois do toque, contagem por grupo, livros em páginas e termos em português.
+- **Fichas:** no Tormenta20, engenhocas, protótipo, dinheiro no inventário e a origem de cada bônus. No Cyberpunk, a compra e a
+  terapia mostram o preço e o saldo antes. Lista de personagens com busca. Triangle e Ordem com passos numerados.
+- **Gambiarra (Tormenta20):** a tela, a API e o Tomo já liam a mesma ficha, e os números do auditor não existem no banco. Eram reais e
+  foram corrigidos: a ficha aberta não se atualizava e o Tomo perdia os atributos quando a história era longa.
+- **App:** jogo do mestre, Quadro nativo, Biblioteca editável, mapa do mestre com névoa e clima, Momentos, Convites, Configurações,
+  Meus livros, Spotify, chave do Muse, aviso de sem conexão e crítico para a mesa toda. Abre no navegador:
+  [`APP_NO_NAVEGADOR.md`](APP_NO_NAVEGADOR.md). Só na web: ficha completa de criatura, mover e apagar cards do Quadro, regras da
+  campanha e importar livro; cada tela explica.
+- **Privacidade:** o jogador não recebe mais token coberto pela névoa, contagem de conteúdo oculto dos livros nem o custo de
+  Humanidade por implante na tela. Ele também não descobre nem aumenta a própria Humanidade salvando números. Mostrar um mapa
+  não revela mais NPC oculto. Na Call, a transcrição só escuta com o microfone ligado, e uma queda não religa o microfone.
+- **Perda de dado corrigida:** salvar "Dados do mestre" apagava a ficha do inimigo fora do D&D; o dado personalizado sumia ao desfazer;
+  ficha antiga podia sobrescrever a nova.
+- **Site no celular (390 e 360 px):** Início, Painel, Amigos e Mapa passavam da largura da tela e "Meus dados" ficava fora da barra de baixo.
+  As grades agora têm limite de largura, e a barra tem quatro destinos e o botão "Mais".
+- **Banco:** `20261229030000`, `20261229050000`, `20261229051000`, `20261229060000` e `20261229061000`. A última só entra depois do
+  site novo no ar.
+
+### Verificações
+
+- `pnpm check`, em partes: lint e typecheck sem erro e 1.332 testes, sendo 544 de regras, 375 do banco, 205 do site, 133 de domínio,
+  39 de interface, 19 de validação e 17 do app (os primeiros dele, agora dentro do `pnpm check`). Build do site e pacote Android
+  (Hermes) passaram. O fingerprint nativo não mudou: não precisa de APK novo, e o `versao.json` fica como está.
+- **API pela HTTP:** 16 de 16 no teste ao vivo.
+- **Cliques no site compilado, com contas descartáveis:** mestre e jogador em Jogo, Sessão, Quadro, Mapa e Dados; liberar, confirmar,
+  cancelar e copiar um bloco; token coberto pela névoa e token oculto ausentes da resposta do jogador; engenhoca do Tormenta20
+  em duas abas; "Dados do mestre" sem apagar o inimigo. Em 390 px, 32 telas por conta, sem conteúdo cortado.
+- **Revisão final:** barrou a publicação porque liberar a cópia de um card trocava o texto da Revelação original. Corrigido no site,
+  na API e no app, com teste.
+- **Não verificado:** Android de verdade, Safari, microfone físico e Spotify com duas contas Premium.
+
 ## 2026-12-23 (veículos) — Imagem, placa e visual do dono
 
 Prompt "Veículos com imagem, placa e ficha". Os itens 1 a 5 e 8 estão feitos, com uma ressalva no 1: as imagens são arte

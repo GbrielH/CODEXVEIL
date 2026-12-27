@@ -28,7 +28,7 @@ export function NavLink({ href, icon, label, variant }: NavLinkProps) {
         href={href}
         aria-current={active ? 'page' : undefined}
         className={cx(
-          'flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors',
+          'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors',
           active ? 'text-fg-accent' : 'text-fg-muted hover:text-fg',
         )}
       >

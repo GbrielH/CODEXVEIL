@@ -18,7 +18,7 @@ interface PartyListProps {
 /** Personagens da campanha com vida e condições (o RLS já filtrou o que o usuário pode ver). */
 export function PartyList({ characters, portraits, currentUserId }: PartyListProps) {
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {characters.map((character) => {
         const hp = character.resources.find((resource) => resource.display === 'health');
         const summary = summarizeSheet(character.systemId, character.sheet);
@@ -76,7 +76,7 @@ export function PartyFaces({
   portraits: Record<string, string>;
 }) {
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {faces.map((face) => (
         <li
           key={face.id}

@@ -1,6 +1,8 @@
 'use client';
 
-import { ChevronDown, ChevronUp, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, PanelsTopLeft, X } from 'lucide-react';
+import type { Route } from 'next';
+import Link from 'next/link';
 import {
   createContext,
   useContext,
@@ -44,9 +46,23 @@ export interface StagePanel {
   id: string;
   title: string;
   content: ReactNode;
+  /** O painel é um atalho: a mesma coisa, inteira, mora nesta outra tela. */
+  shortcut?: { href: Route; label: string };
 }
 
-type Saved = { closed: string[]; chip: string | null };
+type Saved = { closed: string[]; chip: string | null; mapOnly: boolean };
+
+function ShortcutNote({ shortcut }: { shortcut: StagePanel['shortcut'] }) {
+  if (!shortcut) return null;
+  return (
+    <p className="mb-2 text-xs text-fg-muted">
+      Atalho.{' '}
+      <Link href={shortcut.href} className="text-fg-accent underline underline-offset-4">
+        {shortcut.label}
+      </Link>
+    </p>
+  );
+}
 
 /**
  * Aba Jogo na organização C: o mapa ocupa a tela e os painéis flutuam por cima (para o jogador,
@@ -78,13 +94,17 @@ export function TableStage({
 }) {
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const wide = useWide();
-  const [saved, setSaved] = useState<Saved>({ closed: [], chip: null });
+  const [saved, setSaved] = useState<Saved>({ closed: [], chip: null, mapOnly: false });
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       try {
         const stored = JSON.parse(localStorage.getItem(storageKey) ?? '{}') as Partial<Saved>;
-        setSaved({ closed: stored.closed ?? [], chip: stored.chip ?? null });
+        setSaved({
+          closed: stored.closed ?? [],
+          chip: stored.chip ?? null,
+          mapOnly: stored.mapOnly === true,
+        });
       } catch {
         // Armazenamento bloqueado: começa tudo aberto.
       }
@@ -121,7 +141,7 @@ export function TableStage({
           type="button"
           onClick={() => toggle(panel.id)}
           className={cx(
-            'pointer-events-auto flex shrink-0 items-center gap-1 rounded-full border border-line bg-card/95 px-3 py-1.5 text-xs font-semibold tracking-wide text-fg-accent uppercase shadow-lg backdrop-blur',
+            'pointer-events-auto flex shrink-0 items-center gap-1 rounded-full border border-line bg-card/95 min-h-9 pointer-coarse:min-h-11 px-3 py-1.5 text-xs font-semibold tracking-wide text-fg-accent uppercase shadow-lg backdrop-blur',
           )}
         >
           {panel.title}
@@ -144,13 +164,16 @@ export function TableStage({
           <button
             type="button"
             onClick={() => toggle(panel.id)}
-            className="flex items-center gap-1 text-xs text-fg-muted hover:text-fg"
+            className="-my-2 flex min-h-9 items-center gap-1 text-xs text-fg-muted hover:text-fg pointer-coarse:min-h-11"
           >
             <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
             recolher
           </button>
         </header>
-        <div className="min-h-0 overflow-auto p-3">{panel.content}</div>
+        <div className="min-h-0 overflow-auto p-3">
+          <ShortcutNote shortcut={panel.shortcut} />
+          {panel.content}
+        </div>
       </section>
     );
   };
@@ -170,7 +193,7 @@ export function TableStage({
             update((current) => ({ ...current, chip: current.chip === chip.id ? null : chip.id }))
           }
           className={cx(
-            'rounded-md border px-3 py-1.5 text-sm shadow-lg backdrop-blur transition-colors',
+            'min-h-9 rounded-md border px-3 py-1.5 text-sm shadow-lg backdrop-blur transition-colors pointer-coarse:min-h-11',
             saved.chip === chip.id
               ? 'border-wine-400 bg-wine-700 text-white'
               : 'border-line bg-card/95 text-fg-secondary hover:text-fg',
@@ -182,7 +205,24 @@ export function TableStage({
     </div>
   );
 
-  const overlay = (
+  const mapOnlyButton = (
+    <button
+      type="button"
+      aria-pressed={saved.mapOnly}
+      onClick={() => update((current) => ({ ...current, mapOnly: !current.mapOnly }))}
+      className="pointer-events-auto flex min-h-9 items-center gap-1.5 rounded-md border border-line bg-card/95 px-3 py-1.5 text-sm text-fg-secondary shadow-lg backdrop-blur hover:text-fg pointer-coarse:min-h-11"
+    >
+      <PanelsTopLeft className="h-4 w-4" aria-hidden="true" />
+      {saved.mapOnly ? 'Mostrar painéis' : 'Só o mapa'}
+    </button>
+  );
+
+  const overlay = saved.mapOnly ? (
+    <div className="pointer-events-none absolute right-2 bottom-2 left-2 flex flex-col items-center gap-2">
+      {strip ? <div className="pointer-events-auto max-w-full">{strip}</div> : null}
+      {mapOnlyButton}
+    </div>
+  ) : (
     <>
       {left ? (
         <div className="pointer-events-none absolute top-2 bottom-24 left-2 flex w-[22rem] flex-col items-start">
@@ -202,7 +242,7 @@ export function TableStage({
         {openChip ? (
           <section
             aria-label={openChip.title}
-            className="pointer-events-auto flex max-h-[min(34rem,calc(100%-12rem))] w-[min(56rem,100%)] flex-col rounded-lg border border-line bg-card/95 shadow-2xl backdrop-blur"
+            className="pointer-events-auto flex max-h-[min(26rem,50%)] w-[min(40rem,100%)] flex-col rounded-lg border border-line bg-card/95 shadow-2xl backdrop-blur"
           >
             <header className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
               <h3 className="text-xs font-semibold tracking-[0.18em] text-fg-accent uppercase">
@@ -212,16 +252,20 @@ export function TableStage({
                 type="button"
                 aria-label={`Fechar ${openChip.title}`}
                 onClick={() => update((current) => ({ ...current, chip: null }))}
-                className="text-fg-muted hover:text-fg"
+                className="-my-2 flex min-h-9 min-w-9 items-center justify-center text-fg-muted hover:text-fg pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </header>
-            <div className="min-h-0 overflow-auto p-3">{openChip.content}</div>
+            <div className="min-h-0 overflow-auto p-3">
+              <ShortcutNote shortcut={openChip.shortcut} />
+              {openChip.content}
+            </div>
           </section>
         ) : null}
         {strip ? <div className="pointer-events-auto max-w-full">{strip}</div> : null}
         {chipRow}
+        {mapOnlyButton}
         {note ? (
           <div className="pointer-events-auto self-start rounded-md border border-line bg-card/90 px-3 py-1 text-xs text-fg-secondary">
             {note}
@@ -253,10 +297,13 @@ export function TableStage({
               }}
               className="rounded-lg border border-line bg-card p-3"
             >
-              <summary className="cursor-pointer text-xs font-semibold tracking-[0.18em] text-fg-accent uppercase">
+              <summary className="min-h-6 cursor-pointer text-xs font-semibold tracking-[0.18em] text-fg-accent uppercase pointer-coarse:py-3">
                 {panel.title}
               </summary>
-              <div className="mt-3 min-w-0">{panel.content}</div>
+              <div className="mt-3 min-w-0">
+                <ShortcutNote shortcut={panel.shortcut} />
+                {panel.content}
+              </div>
             </details>
           );
         })}

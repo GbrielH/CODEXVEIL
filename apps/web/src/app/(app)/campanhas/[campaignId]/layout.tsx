@@ -11,6 +11,7 @@ import { TableMoments } from '@/components/campaigns/table-moments';
 import { CampaignColorsProvider } from '@/components/dice/campaign-colors';
 import { CampaignRollEffects } from '@/components/dice/campaign-roll-effects';
 import { CutscenePlayer } from '@/components/videos/cutscene-player';
+import { CampaignBanner } from '@/components/layout/campaign-banner';
 import { SectionTabs, type SectionTab } from '@/components/layout/section-tabs';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -50,8 +51,7 @@ export default async function CampaignLayout({
     { href: `${base}/dados` as Route, label: 'Dados' },
     { href: `${base}/biblioteca` as Route, label: 'Biblioteca' },
   ];
-  if (campaign.systemId === 'cyberpunk-red')
-    tabs.push({ href: `${base}/guia` as Route, label: 'Guia rápido' });
+  tabs.push({ href: `${base}/guia` as Route, label: 'Guia rápido' });
   if (!isGm) tabs.push({ href: `${base}/personagem` as Route, label: 'Meu personagem' });
   // WORLD: construção de mundo do Assimilador (Conflitos e Refúgios), só no Assimilação.
   if (isGm && campaign.systemId === 'assimilacao')
@@ -82,15 +82,16 @@ export default async function CampaignLayout({
       >
         {/* Banner da campanha: capa (ou a paisagem arcana dela) com o título por cima. */}
         {/* Com capa enviada, a altura segue a proporção da imagem (até 28rem); capa e texto
-            dividem a mesma célula da grade, então vale o maior dos dois. */}
-        <header className="relative isolate grid overflow-hidden rounded-xl border border-line shadow-[0_24px_60px_-34px_rgb(107_59_198/0.9)]">
+            dividem a mesma célula da grade, então vale o maior dos dois. Na faixa das abas
+            internas a capa só preenche o fundo. */}
+        <CampaignBanner>
           {coverUrl ? (
             <CampaignCover
               url={coverUrl}
               name={campaign.name}
               systemId={campaign.systemId}
               natural
-              className="-z-10 max-h-[28rem] w-full [grid-area:1/1]"
+              className="-z-10 max-h-[28rem] w-full [grid-area:1/1] group-data-[compact=true]/banner:absolute group-data-[compact=true]/banner:inset-0 group-data-[compact=true]/banner:h-full"
             />
           ) : (
             <CampaignCover
@@ -101,33 +102,27 @@ export default async function CampaignLayout({
             />
           )}
           <span
-            className="absolute inset-0 -z-10 bg-gradient-to-t from-charcoal-950 via-charcoal-950/70 to-charcoal-950/10"
+            className="absolute inset-0 -z-10 bg-gradient-to-t from-charcoal-950 via-charcoal-950/70 to-charcoal-950/10 group-data-[compact=true]/banner:bg-charcoal-950/55"
             aria-hidden="true"
           />
           <span className="absolute inset-0 -z-10">
             <CampaignAura aura={campaign.aura} />
           </span>
-          <div className="flex min-h-48 flex-col justify-between gap-6 p-5 [grid-area:1/1] sm:min-h-56 sm:p-7">
+          <div className="flex min-h-48 flex-col justify-between gap-6 p-5 [grid-area:1/1] group-data-[compact=true]/banner:min-h-0 group-data-[compact=true]/banner:flex-row group-data-[compact=true]/banner:items-center group-data-[compact=true]/banner:justify-start group-data-[compact=true]/banner:gap-3 group-data-[compact=true]/banner:px-3 group-data-[compact=true]/banner:py-2 sm:min-h-56 sm:p-7">
             <Link
               href={routes.campaigns}
-              className="inline-flex w-fit items-center gap-1 rounded-full border border-line bg-charcoal-950/60 px-3 py-1 text-xs text-fg-secondary backdrop-blur hover:text-fg"
+              className="relative inline-flex w-fit shrink-0 items-center gap-1 rounded-full border border-line bg-charcoal-950/60 px-3 py-1 text-xs text-fg-secondary backdrop-blur before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:text-fg"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Campanhas
             </Link>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-0 group-data-[compact=true]/banner:flex group-data-[compact=true]/banner:flex-1 group-data-[compact=true]/banner:flex-row-reverse group-data-[compact=true]/banner:items-center group-data-[compact=true]/banner:justify-between group-data-[compact=true]/banner:gap-3">
+              <div className="flex flex-wrap items-center gap-2 group-data-[compact=true]/banner:shrink-0 group-data-[compact=true]/banner:flex-nowrap group-data-[compact=true]/banner:max-sm:hidden">
                 <Badge
                   tone={isGm ? 'brand' : 'neutral'}
                   icon={isGm ? <Crown className="h-3 w-3" aria-hidden="true" /> : undefined}
                 >
-                  {campaign.isOwner
-                    ? sds
-                      ? 'Juíza responsável'
-                      : 'Mestre responsável'
-                    : sds && campaign.role === 'gm'
-                      ? 'Juíza'
-                      : campaignRoleLabels[campaign.role]}
+                  {sds && isGm ? 'Juíza' : campaignRoleLabels[campaign.role]}
                 </Badge>
                 <Badge tone="parchment">{system?.shortName ?? campaign.systemId}</Badge>
                 {campaign.status === 'archived' ? (
@@ -136,10 +131,13 @@ export default async function CampaignLayout({
                   </Badge>
                 ) : null}
               </div>
-              <h1 className="mt-2 text-3xl leading-tight [text-shadow:0_2px_18px_rgb(0_0_0/0.8)] sm:text-4xl">
+              <h1
+                title={campaign.name}
+                className="mt-2 text-3xl leading-tight [text-shadow:0_2px_18px_rgb(0_0_0/0.8)] group-data-[compact=true]/banner:mt-0 group-data-[compact=true]/banner:truncate group-data-[compact=true]/banner:text-lg sm:text-4xl"
+              >
                 {campaign.name}
               </h1>
-              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-fg-secondary">
+              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-fg-secondary group-data-[compact=true]/banner:hidden">
                 <span>{system?.name ?? campaign.systemId}</span>
                 <span className="inline-flex items-center gap-1">
                   <Users className="h-4 w-4" aria-hidden="true" />
@@ -151,7 +149,7 @@ export default async function CampaignLayout({
               </p>
             </div>
           </div>
-        </header>
+        </CampaignBanner>
 
         {campaign.status === 'archived' ? (
           <Alert tone="warning" title="Campanha arquivada">

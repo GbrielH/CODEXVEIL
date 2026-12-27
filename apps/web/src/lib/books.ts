@@ -7,7 +7,6 @@ import {
   type CodexveilClient,
 } from '@codexveil/database';
 import {
-  BOOK_ENTRY_KINDS,
   CHARACTER_BOOK_KINDS,
   buildDnd5eBookContent,
   campaignSourcebooks,
@@ -171,6 +170,46 @@ export interface BookReaderContext {
   canCopy: boolean;
 }
 
+/** Todos os tipos de conteúdo de cada sistema, na ordem do leitor. */
+const ALL_KINDS: Record<string, readonly string[]> = {
+  tormenta20: T20_BOOK_ENTRY_KINDS,
+  assimilacao: ASSIMILACAO_BOOK_ENTRY_KINDS,
+  'triangle-agency': TRIANGLE_BOOK_ENTRY_KINDS,
+  ordem2: ORDEM2_BOOK_ENTRY_KINDS,
+  'cyberpunk-red': CYBERPUNK_BOOK_ENTRY_KINDS,
+};
+
+/** Os do jogador, fora o texto (`section`): ameaças, eventos, missões e o capítulo do mestre não entram. */
+const PLAYER_KINDS: Record<string, readonly string[]> = {
+  tormenta20: T20_CHARACTER_BOOK_KINDS,
+  assimilacao: ASSIMILACAO_PLAYER_BOOK_KINDS,
+  'triangle-agency': TRIANGLE_PLAYER_BOOK_KINDS,
+  ordem2: ORDEM2_PLAYER_BOOK_KINDS,
+  'cyberpunk-red': CYBERPUNK_PLAYER_BOOK_KINDS,
+};
+
+/** Tipos de conteúdo do livro que a pessoa lê: o dono e os mestres (`readAll`), todos. */
+export function readableBookKinds(
+  pack: { systemId: string; category: string },
+  readAll: boolean,
+): string[] {
+  const player = PLAYER_KINDS[pack.systemId];
+  if (!player) return [...visibleBookKinds(pack.category, readAll)];
+  if (readAll) return [...ALL_KINDS[pack.systemId]!];
+  // Texto de aventura e de livro do mestre fica com os mestres (o banco também não entrega).
+  const hasText = ['core', 'player', 'setting'].includes(pack.category);
+  if (pack.systemId === 'tormenta20') return [...player, ...(hasText ? ['section'] : [])];
+  return [...(hasText ? ['section'] : []), ...player];
+}
+
+/** Só as contagens dos tipos pedidos. */
+export function countsOfKinds(
+  counts: Record<string, number>,
+  kinds: readonly string[],
+): Record<string, number> {
+  return Object.fromEntries(Object.entries(counts).filter(([kind]) => kinds.includes(kind)));
+}
+
 /**
  * Livro para o leitor. Em "Meus livros", só o dono abre; na campanha, só livros liberados pelo
  * dono da campanha. `null` quando o livro não existe ou o usuário não pode abri-lo.
@@ -195,22 +234,7 @@ export async function loadBookReader(
   const { campaign } = viewer;
   if (!campaign) {
     return pack.ownerId === viewer.userId
-      ? {
-          pack,
-          kinds:
-            pack.systemId === 'tormenta20'
-              ? [...T20_BOOK_ENTRY_KINDS]
-              : pack.systemId === 'assimilacao'
-                ? [...ASSIMILACAO_BOOK_ENTRY_KINDS]
-                : pack.systemId === 'triangle-agency'
-                  ? [...TRIANGLE_BOOK_ENTRY_KINDS]
-                  : pack.systemId === 'ordem2'
-                    ? [...ORDEM2_BOOK_ENTRY_KINDS]
-                    : pack.systemId === 'cyberpunk-red'
-                      ? [...CYBERPUNK_BOOK_ENTRY_KINDS]
-                      : [...BOOK_ENTRY_KINDS],
-          canCopy: false,
-        }
+      ? { pack, kinds: readableBookKinds(pack, true), canCopy: false }
       : null;
   }
   const released =
@@ -219,45 +243,9 @@ export async function loadBookReader(
     campaignSourcebooks(campaign.characterRules).includes(pack.bookKey);
   if (!released) return null;
   const isGm = campaign.role === 'gm';
-  const readAll = isGm || pack.ownerId === viewer.userId;
-  // Tormenta20: jogadores leem o conteúdo de personagem (raças, classes, origens, poderes, magias,
-  // deuses e equipamento) e o texto dos livros de jogador; ameaças e itens mágicos ficam com o mestre.
-  const t20Kinds = readAll
-    ? [...T20_BOOK_ENTRY_KINDS]
-    : [
-        ...T20_CHARACTER_BOOK_KINDS,
-        ...(['core', 'player', 'setting'].includes(pack.category) ? ['section'] : []),
-      ];
-  // Assimilação: jogadores leem Características, cartas de Assimilação, Artefatos e o texto; os
-  // Eventos ficam com o mestre.
-  const assimKinds = readAll
-    ? [...ASSIMILACAO_BOOK_ENTRY_KINDS]
-    : ['section', ...ASSIMILACAO_PLAYER_BOOK_KINDS];
-  const triangleKinds = readAll
-    ? [...TRIANGLE_BOOK_ENTRY_KINDS]
-    : ['section', ...TRIANGLE_PLAYER_BOOK_KINDS];
-  // Ordem Paranormal 2: jogadores leem as regras e as ferramentas; as missões são do mestre.
-  const ordemKinds = readAll
-    ? [...ORDEM2_BOOK_ENTRY_KINDS]
-    : ['section', ...ORDEM2_PLAYER_BOOK_KINDS];
-  // Cyberpunk RED: o capítulo de condução do jogo (`cp_gm`) é do mestre.
-  const cyberpunkKinds = readAll
-    ? [...CYBERPUNK_BOOK_ENTRY_KINDS]
-    : ['section', ...CYBERPUNK_PLAYER_BOOK_KINDS];
   return {
     pack,
-    kinds:
-      pack.systemId === 'tormenta20'
-        ? t20Kinds
-        : pack.systemId === 'assimilacao'
-          ? assimKinds
-          : pack.systemId === 'triangle-agency'
-            ? triangleKinds
-            : pack.systemId === 'ordem2'
-              ? ordemKinds
-              : pack.systemId === 'cyberpunk-red'
-                ? cyberpunkKinds
-                : visibleBookKinds(pack.category, readAll),
+    kinds: readableBookKinds(pack, isGm || pack.ownerId === viewer.userId),
     campaignId: campaign.id,
     canCopy: isGm && campaign.status === 'active',
   };

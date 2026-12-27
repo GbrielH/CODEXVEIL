@@ -1,5 +1,5 @@
-import { DragonLoader } from '@/components/brand/dragon-loader';
+import { PageSkeleton } from '@/components/ui/page-skeleton';
 
 export default function AppLoading() {
-  return <DragonLoader label="Abrindo o grimório…" size="lg" className="min-h-[calc(100dvh-8rem)]" />;
+  return <PageSkeleton label="Carregando a página…" />;
 }

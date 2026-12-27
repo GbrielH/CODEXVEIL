@@ -385,7 +385,7 @@ function Ordem2SheetBody({
           title="Vida, determinação e armadura"
           description={`Gastar 1 ponto de armadura (ação livre) reduz um dano em ${ORDEM2_ARMOR_REDUCTION}.`}
         />
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {resourceCard(hp, 'PV', <Skull className="h-4 w-4" aria-hidden="true" />)}
           {resourceCard(pd, 'PD', <Dices className="h-4 w-4" aria-hidden="true" />)}
           {resourceCard(armor, 'Armadura', <Shield className="h-4 w-4" aria-hidden="true" />)}
@@ -473,7 +473,7 @@ function Ordem2SheetBody({
           title="Testes"
           description="Dado do atributo + dado da perícia (até 4 dados, somam os 3 maiores). Dois dados iguais de 6 ou mais = crítico; todos em 1 = falha crítica."
         />
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           <TextField
             id="ordem2-dc"
             label="DT"
@@ -533,7 +533,7 @@ function Ordem2SheetBody({
             Os dados já estão no limite: {preview.wastedSteps} passo(s) não contam.
           </Alert>
         ) : null}
-        <div className="mt-4 grid gap-1 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-1 sm:grid-cols-2">
           {skills.map((skill) => {
             const penalty = ordem2SkillPenalty(sheet, skill.key);
             return (

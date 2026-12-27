@@ -317,7 +317,7 @@ function Facts({ items }: { items: [string, string][] }) {
   const shown = items.filter(([, value]) => value);
   if (shown.length === 0) return null;
   return (
-    <dl className="grid gap-x-4 gap-y-1.5 rounded-md border border-line bg-card/60 p-4 text-sm sm:grid-cols-[auto_1fr]">
+    <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 rounded-md border border-line bg-card/60 p-4 text-sm sm:grid-cols-[auto_1fr]">
       {shown.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-fg-muted">{label}</dt>

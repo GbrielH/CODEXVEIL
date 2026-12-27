@@ -38,14 +38,14 @@ export function BookDownloadButton({ pack }: { pack: BookPackSummary }) {
   };
   return (
     <Button
-      size="sm"
       variant="ghost"
       loading={step !== null}
       disabled={!pack.isReady}
+      title="Baixa o arquivo do livro (.json), para guardar ou importar em outra conta sua"
       icon={<Download className="h-4 w-4" aria-hidden="true" />}
       onClick={() => void download()}
     >
-      {step ?? 'Baixar JSON'}
+      {step ?? 'Baixar cópia'}
     </Button>
   );
 }

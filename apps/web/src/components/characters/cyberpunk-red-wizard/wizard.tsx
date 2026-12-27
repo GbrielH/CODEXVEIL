@@ -318,7 +318,7 @@ function WizardSteps({
         open={!creation.role}
         terms={['edgerunner', 'nightCity', 'papel', 'stat', 'dice', 'cyberware', 'eurodollar']}
       />
-      <fieldset className="grid gap-3 sm:grid-cols-3">
+      <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <legend className="eyebrow mb-2">Método de criação: quanto você monta à mão</legend>
         {CP_METHODS.filter((method) => rules.methods.includes(method)).map((method: CpMethod) => (
           <button
@@ -346,7 +346,7 @@ function WizardSteps({
           </button>
         ))}
       </fieldset>
-      <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <legend className="eyebrow mb-2">Papel: a profissão do personagem na equipe</legend>
         {book.roles.map((item) => {
           const key = item.key as keyof typeof cpRoleLabels;
@@ -427,7 +427,7 @@ function WizardSteps({
   const outcomes = ready10 ? (
     <section className="rounded-md border border-line p-4">
       <h3 className="text-base">O que esses STATs geram</h3>
-      <dl className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <dl className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {statOutcomes(stats).map((item) => (
           <div key={item.label} className="rounded-md bg-sunken p-2">
             <dt className="text-xs text-fg-muted">{item.label}</dt>
@@ -582,7 +582,7 @@ function WizardSteps({
   const skillsStep = (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-fg-secondary">{CP_SKILL_HELP_INTRO}</p>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-2">
           <SelectField
             id={`${id}-origin`}
@@ -645,7 +645,7 @@ function WizardSteps({
           )}
         </div>
       )}
-      <ul className="grid gap-2 lg:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2">
         {creation.skills.map((item, index) => {
           const definition = findCpSkill(item.skill);
           if (!definition) return null;
@@ -899,7 +899,7 @@ function WizardSteps({
         </p>
       )}
       {cpRoleHelp[creation.role].notes.length ? (
-        <section className="grid gap-3 sm:grid-cols-2">
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <h3 className="text-base sm:col-span-2">Anote para a mesa (opcional)</h3>
           {cpRoleHelp[creation.role].notes.map((field) => (
             <TextField
@@ -1026,7 +1026,7 @@ function WizardSteps({
                       ? 'Equipamento do pacote'
                       : 'Implantes do pacote'}
                 </h3>
-                <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {role.data[field].map((options, index) => {
                     const text = (item: (typeof options)[number]) =>
                       `${item.quantity > 1 ? `${item.quantity} × ` : ''}${item.name}${
@@ -1228,7 +1228,7 @@ function WizardSteps({
               </h3>
               {group.hint ? <p className="text-xs text-fg-muted">{group.hint}</p> : null}
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {group.tables.map((table) => {
                 const chosen = table.data.options[creation.lifepath[table.key] ?? -1]?.text;
                 const optional = isOptionalLifepathTable(table.key);
@@ -1320,7 +1320,7 @@ function WizardSteps({
     sheet && derived && creation.role ? (
       <section className="flex flex-col gap-4 rounded-md border border-line p-4">
         <h3 className="text-base">Resumo das escolhas</h3>
-        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-xs text-fg-muted">Papel e método</dt>
             <dd className="text-fg">
@@ -1399,7 +1399,7 @@ function WizardSteps({
           ) : null}
         </dl>
         <h3 className="text-base">Números do personagem e de onde vêm</h3>
-        <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {[
             ...statOutcomes(derived.stats),
             {
@@ -1439,7 +1439,7 @@ function WizardSteps({
   const reviewStep = (
     <div className="flex flex-col gap-5">
       {summary}
-      <section className="grid gap-4 sm:grid-cols-2">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <h3 className="text-base sm:col-span-2">Quem é o personagem</h3>
         <TextField
           id={`${id}-name`}

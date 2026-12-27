@@ -1,5 +1,5 @@
-import { DragonLoader } from '@/components/brand/dragon-loader';
+import { PageSkeleton } from '@/components/ui/page-skeleton';
 
-export default function CharacterSheetLoading() {
-  return <DragonLoader label="Abrindo a ficha…" size="lg" className="min-h-[calc(100dvh-8rem)]" />;
+export default function CharacterLoading() {
+  return <PageSkeleton label="Carregando a ficha…" layout="detail" />;
 }

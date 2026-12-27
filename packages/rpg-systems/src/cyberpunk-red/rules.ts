@@ -477,10 +477,9 @@ export function installCyberware(
     piece,
     options.book,
   );
-  return relinkOrphanCyberware({
-    ...next,
-    humanity: { ...sheet.humanity, current: sheet.humanity.current - piece.humanityLost },
-  });
+  // O implante também baixa a máxima: a atual nunca fica acima dela.
+  const current = Math.min(sheet.humanity.current - piece.humanityLost, humanityMax(next));
+  return relinkOrphanCyberware({ ...next, humanity: { ...sheet.humanity, current } });
 }
 
 /** Remove a peça (e as instaladas nela). A Humanidade perdida só volta com terapia (p. 230). */

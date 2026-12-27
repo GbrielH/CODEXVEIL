@@ -42,7 +42,7 @@ export function Ordem2IdentityEditor({
 }) {
   const id = useId();
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <SelectField
         id={`${id}-setting`}
         label="Cenário"
@@ -160,7 +160,7 @@ export function Ordem2StatsEditor({
   const fields = ORDEM2_APTITUDE_FIELDS[sheet.setting];
   return (
     <div className="flex flex-col gap-6">
-      <section className="grid gap-3 sm:grid-cols-3">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {ORDEM2_ATTRIBUTES.map((attribute) => (
           <label
             key={attribute}
@@ -191,7 +191,7 @@ export function Ordem2StatsEditor({
           d4 destreinado · d6 treinado · d8 especialista · d10 mestre · d12 grão-mestre. O
           modificador fixo é para sequelas e efeitos permanentes.
         </p>
-        <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
           {ordem2SkillsFor(sheet.setting).map((skill) => {
             const value = sheet.skills[skill.key] ?? { die: 4 as const, modifier: 0 };
             return (
@@ -301,7 +301,7 @@ export function Ordem2GearEditor({
         </p>
         {sheet.abilities.map((ability, index) => (
           <div key={index} className="flex flex-col gap-2 rounded-md border border-line p-3">
-            <div className="grid gap-2 sm:grid-cols-[1fr_12rem_auto]">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_12rem_auto]">
               <TextField
                 id={`${id}-ab-${index}`}
                 label="Nome"
@@ -388,7 +388,7 @@ export function Ordem2GearEditor({
         {sheet.equipment.map((item, index) => (
           <div
             key={index}
-            className="grid gap-2 rounded-md border border-line p-3 sm:grid-cols-[1fr_12rem_8rem_6rem_auto]"
+            className="grid grid-cols-1 gap-2 rounded-md border border-line p-3 sm:grid-cols-[1fr_12rem_8rem_6rem_auto]"
           >
             <TextField
               id={`${id}-eq-${index}`}
@@ -524,7 +524,7 @@ export function Ordem2RelationsEditor({
       {sheet.relations.map((relation, index) => (
         <div
           key={index}
-          className="grid gap-2 rounded-md border border-line p-3 sm:grid-cols-[1fr_10rem_auto]"
+          className="grid grid-cols-1 gap-2 rounded-md border border-line p-3 sm:grid-cols-[1fr_10rem_auto]"
         >
           <TextField
             id={`${id}-rel-${index}`}

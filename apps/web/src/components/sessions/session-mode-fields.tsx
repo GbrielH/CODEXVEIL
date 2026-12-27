@@ -59,7 +59,7 @@ export function SessionModeFields({
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-1 text-sm font-medium">Tipo de sessão</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Choice
           name="session-mode"
           selected={mode === 'presencial'}
@@ -76,7 +76,7 @@ export function SessionModeFields({
         />
       </div>
       {mode === 'presencial' ? (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Choice
             name="session-dice"
             selected={!physicalDice}

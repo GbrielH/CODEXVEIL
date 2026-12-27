@@ -8,6 +8,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { withoutUndefined } from '@/lib/text-style';
 import { colors, fonts, radii, spacing } from '@/lib/theme';
 import { cyberpunkCard, cyberpunkText, useSystemTheme } from './system-theme';
 
@@ -54,7 +55,12 @@ interface AppTextProps extends TextProps {
 export function AppText({ variant = 'body', style, ...props }: AppTextProps) {
   const theme = useSystemTheme();
   const themed = theme === 'cyberpunk' ? cyberpunkText[variant] : undefined;
-  return <Text {...props} style={[variants[variant], themed, style]} />;
+  return (
+    <Text
+      {...props}
+      style={[variants[variant], themed, withoutUndefined(StyleSheet.flatten(style))]}
+    />
+  );
 }
 
 export function Card({

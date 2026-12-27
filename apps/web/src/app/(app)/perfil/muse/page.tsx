@@ -1,5 +1,7 @@
 import { listApiAudit, listApiKeys } from '@codexveil/database';
+import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { MuseConnect } from '@/components/muse/muse-connect';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/states';
@@ -26,11 +28,18 @@ export default async function MusePage() {
     );
   }
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
+      <Link
+        href={routes.profile}
+        className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-fg-secondary hover:text-fg"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Voltar ao Perfil
+      </Link>
       <PageHeader
         eyebrow="Conta"
         title="Conectar o Muse"
-        description="O Muse é o seu assistente de IA. Com uma chave, ele monta campanhas, sessões, NPCs, mapas e personagens na sua conta, sem você clicar. Ele só faz o que você faria clicando."
+        description="O Muse é um assistente de IA de fora do Codexveil. Com uma chave, ele monta campanhas, sessões, mapas e personagens na sua conta, sem você clicar."
       />
       <MuseConnect keys={keys} audit={audit} apiBase={`${siteUrl()}/api/v1`} />
     </div>

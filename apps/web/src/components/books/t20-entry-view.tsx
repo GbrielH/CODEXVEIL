@@ -76,7 +76,7 @@ export function T20BookEntryView({ kind, data }: { kind: string; data: unknown }
       return (
         <div className="flex flex-col gap-5">
           <BookText body={race.summary} />
-          <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
             <Field
               label="Atributos"
               value={[choice, ...fixed, ...variants].filter(Boolean).join('; ')}
@@ -94,7 +94,7 @@ export function T20BookEntryView({ kind, data }: { kind: string; data: unknown }
       return (
         <div className="flex flex-col gap-5">
           <BookText body={klass.summary} />
-          <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
             <Field
               label="Pontos de vida"
               value={`${klass.pvInitial} + Constituição no 1º nível; ${klass.pvPerLevel} + Constituição por nível`}
@@ -127,7 +127,7 @@ export function T20BookEntryView({ kind, data }: { kind: string; data: unknown }
           {Object.keys(klass.table).length > 0 ? (
             <section className="flex flex-col gap-2">
               <h3 className="eyebrow">Progressão</h3>
-              <ol className="grid gap-1 text-sm sm:grid-cols-2">
+              <ol className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
                 {Object.entries(klass.table)
                   .sort(([a], [b]) => Number(a) - Number(b))
                   .map(([level, text]) => (
@@ -165,7 +165,7 @@ export function T20BookEntryView({ kind, data }: { kind: string; data: unknown }
       return (
         <div className="flex flex-col gap-5">
           <BookText body={origin.summary} />
-          <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
             <Field label="Itens" value={origin.items} />
             <Field label="Benefícios" value={origin.benefitsText} />
           </dl>
@@ -201,7 +201,7 @@ export function T20BookEntryView({ kind, data }: { kind: string; data: unknown }
           <p className="text-sm text-fg-accent">
             {spell.type[0]!.toUpperCase() + spell.type.slice(1)} {spell.circle} ({spell.school})
           </p>
-          <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
             <Field label="Execução" value={spell.execution} />
             <Field label="Alcance" value={spell.range} />
             <Field label="Alvo" value={spell.target} />
@@ -227,7 +227,7 @@ export function T20BookEntryView({ kind, data }: { kind: string; data: unknown }
       return (
         <div className="flex flex-col gap-4">
           <BookText body={deity.summary} />
-          <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
             <Field label="Energia" value={deity.energy} />
             <Field label="Poderes concedidos" value={deity.grantedPowers.join(', ')} />
             {Object.entries(deity.details).map(([label, value]) => (
@@ -242,7 +242,7 @@ export function T20BookEntryView({ kind, data }: { kind: string; data: unknown }
       if (!item) break;
       return (
         <div className="flex flex-col gap-4">
-          <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
             <Field label="Categoria" value={item.category} />
             <Field label="Preço" value={item.price} />
             <Field label="Espaços" value={item.spaces} />
@@ -269,7 +269,7 @@ export function T20BookEntryView({ kind, data }: { kind: string; data: unknown }
       if (!item) break;
       return (
         <div className="flex flex-col gap-4">
-          <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
             <Field label="Tipo" value={item.kind.replace(/-/g, ' ')} />
             <Field label="Preço" value={item.price} />
             <Field label="Efeito" value={item.effect} />
@@ -287,7 +287,7 @@ export function T20BookEntryView({ kind, data }: { kind: string; data: unknown }
             {threat.type} · ND {threat.challenge}
           </p>
           <BookText body={threat.description} />
-          <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
             <Field label="Iniciativa" value={threat.senses} />
             <Field label="Defesa" value={threat.defenseNotes || threat.defense} />
             <Field label="Pontos de vida" value={threat.hitPoints} />

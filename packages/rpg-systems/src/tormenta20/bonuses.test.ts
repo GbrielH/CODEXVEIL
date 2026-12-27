@@ -111,5 +111,12 @@ describe('bônus automáticos (T20)', () => {
     expect(golem('minusculo', 0).skills.furtividade.total - medio.skills.furtividade.total).toBe(5);
     expect(golem('enorme', 0).skills.furtividade.total - medio.skills.furtividade.total).toBe(-5);
   });
+
+  it('deslocamento pela metade conta depois do bônus dos poderes', () => {
+    const sheet = parseT20Sheet({ identity: { speed: 9 }, powers: [power('Atlético')] });
+    const full = computeT20Derived(sheet).speed;
+    expect(full).toBe(12);
+    expect(computeT20Derived(sheet, ['lento']).speed).toBe(6);
+  });
 });
 

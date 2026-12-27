@@ -15,7 +15,7 @@ import { IconButton } from '@/components/ui/button';
 import { AppText } from '@/components/ui/primitives';
 import { useUserId } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
-import { colors, fonts, radii, spacing } from '@/lib/theme';
+import { colors, fonts, minTouchTarget, radii, spacing } from '@/lib/theme';
 
 interface Props {
   value: Dnd5eCampaignRules;
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(206, 191, 157, 0.7)',
     backgroundColor: 'rgba(245, 237, 231, 0.08)',
   },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: minTouchTarget },
   books: {
     gap: spacing[2],
     marginTop: spacing[2],

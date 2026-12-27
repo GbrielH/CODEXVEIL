@@ -178,7 +178,7 @@ export function ConflictObjectivesCard({
         })}
       </ul>
       {canManage ? (
-        <div className="mt-4 grid gap-2 border-t border-line pt-4 sm:grid-cols-[1fr_12rem_7rem_auto] sm:items-end">
+        <div className="mt-4 grid grid-cols-1 gap-2 border-t border-line pt-4 sm:grid-cols-[1fr_12rem_7rem_auto] sm:items-end">
           <TextField
             id="conflict-name"
             label="Novo Objetivo"

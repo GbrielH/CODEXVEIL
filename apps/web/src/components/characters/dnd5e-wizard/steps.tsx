@@ -144,7 +144,7 @@ export function ClassPicker({
       <div
         role="radiogroup"
         aria-label="Classe"
-        className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3"
+        className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3"
       >
         {classes.map((entry) => (
           <PickerCard
@@ -213,7 +213,7 @@ export function ClassDetails({
       ) : (
         <OfficialArtLink kind="class" id={classDef.id} name={classDef.name} />
       )}
-      <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
         <dt className="text-fg-muted">Atributo principal</dt>
         <dd>{classDef.primaryAbilityLabel}</dd>
         <dt className="text-fg-muted">Pontos de vida</dt>
@@ -250,7 +250,7 @@ export function ClassDetails({
         <div>
           <h3 className="eyebrow mb-1">
             Subclasse: {subclass.name}
-            {subclass.book ? ` (${subclass.book})` : ' (SRD)'}
+            {subclass.book ? ` (${subclass.book})` : ' (regras gratuitas)'}
           </h3>
           <p className="mb-2 text-sm whitespace-pre-line text-fg-muted">{subclass.description}</p>
           <FeatureList items={subclassFeatures} />
@@ -284,7 +284,7 @@ export function BackgroundPicker({
   onSelect: (id: string) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label="Antecedente" className="grid gap-2 sm:grid-cols-2">
+    <div role="radiogroup" aria-label="Antecedente" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {listBackgrounds().map((background) => (
         <PickerCard
           key={background.id}
@@ -329,7 +329,7 @@ export function SpeciesPicker({
       <div
         role="radiogroup"
         aria-label="Espécie"
-        className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3"
+        className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3"
       >
         {list.map((species) => (
           <PickerCard
@@ -383,7 +383,7 @@ export function ProficiencySummary({ draft }: { draft: Dnd5eDraft }) {
   const tools = toolGrants(draft);
   const languages = languageGrants(draft);
   return (
-    <div className="grid gap-4 rounded-md border border-line bg-card/60 p-4 text-sm md:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 rounded-md border border-line bg-card/60 p-4 text-sm md:grid-cols-3">
       <div>
         <h3 className="eyebrow mb-2">Perícias</h3>
         <ul className="flex flex-col gap-1">
@@ -436,7 +436,7 @@ export function EquipmentPreview({ draft }: { draft: Dnd5eDraft }) {
       {equipment.items.length === 0 ? (
         <p className="text-fg-muted">Nenhum item escolhido ainda.</p>
       ) : (
-        <ul className="grid gap-1 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
           {equipment.items.map((item) => (
             <li key={`${item.catalogId}-${item.name}`}>
               {item.quantity > 1 ? `${item.quantity} × ` : ''}
@@ -536,7 +536,7 @@ export function DetailsFields({
 }) {
   const id = useId();
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       <TextField
         id={`${id}-height`}
         label="Altura"

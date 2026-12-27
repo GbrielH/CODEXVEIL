@@ -1,10 +1,18 @@
 # Próximos passos
 
+## 2026-12-26 (auditoria) — Site inteiro revisto, app no nível do site e app no navegador
+
+1. [x] Itens 1 a 7 do prompt da auditoria, com as exceções listadas em `PENDENCIAS.md`. Resumo e testes em `PROGRESS.md`.
+2. [ ] Gabriel: seguir o roteiro de aparelho em `PENDENCIAS.md`, agora com o Jogo do mestre, o Quadro e a Biblioteca no app.
+3. [ ] Gabriel: responder às quatro decisões em `PENDENCIAS.md`. Nada muda antes da resposta.
+4. [ ] Gabriel: ler o aviso do Spotify em `DEPLOY.md` e testar com duas contas Premium.
+5. [ ] Próximas: status online em Amigos; custo de Humanidade dos implantes fora dos dados que chegam ao navegador do jogador.
+
 ## 2026-12-23 (veículos) — Imagem, placa e visual do dono
 
 1. [x] Itens 1 a 5 e 8 do prompt "Veículos com imagem, placa e ficha", com arte própria no lugar das imagens oficiais.
        Resumo e testes em `PROGRESS.md`.
-2. [ ] Gabriel: decidir as imagens dos veículos (arte própria ou capturas oficiais só no site).
+2. [x] Imagens dos veículos: arte própria, decidido em 2026-12-22.
 3. [ ] Gabriel: confirmar o preço da troca de placa, hoje 100eb.
 4. [ ] Gabriel: decidir TECH e Humanidade na transferência de corpo. Nada muda antes da resposta.
 5. [ ] Gabriel: instalar o APK novo e seguir o roteiro de aparelho em `PENDENCIAS.md`.
@@ -14,9 +22,9 @@
 1. [x] Itens 4 a 16 do prompt "22-12-v3", com CORS do R2 já liberado pelo Gabriel. Resumo e testes em `PROGRESS.md`.
 2. [x] Envio real de vídeo conferido na produção em 2026-12-22, na Biblioteca e no Quadro; o de teste foi apagado.
 3. [ ] Gabriel: decidir se liga o Spotify, lendo antes o aviso em `DEPLOY.md`, e testar com duas contas Premium.
-4. [ ] Gabriel: adicionar a permissão de imagens à chave do Muse.
+4. [x] Permissão de imagens na chave do Muse (confirmada em 2026-12-26).
 5. [ ] Gabriel: seguir o roteiro de aparelho e responder às duas decisões, em `PENDENCIAS.md`.
-6. [ ] Próxima: desenhar o clima do mapa no app.
+6. [x] Clima do mapa no app: feito em 2026-12-26.
 
 ## 2026-12-22 — PDF no Quadro, grupos com itens e paridade do app
 

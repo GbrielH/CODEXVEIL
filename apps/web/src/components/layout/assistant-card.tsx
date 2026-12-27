@@ -389,7 +389,8 @@ function AssistantPanel({
             <p className="relative font-display text-xl text-fg-accent">Saudações, aventureiro!</p>
             <p className="relative text-sm text-fg-muted">
               Eu sou {MASCOT_NAME}. Pergunte sobre regras, a ficha ou a campanha aberta, ou peça
-              para eu criar algo: você confirma antes de gravar. Posso errar; a regra do livro vale.
+              para eu criar algo: você confirma antes de gravar. Posso errar: na dúvida, quem decide
+              é o mestre.
             </p>
             {/* Para quem não sabe por onde começar: tocar põe a pergunta na caixa. */}
             <div className="relative flex flex-wrap justify-center gap-1.5">

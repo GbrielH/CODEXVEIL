@@ -19,7 +19,7 @@ export const ORDEM2_GUIDE = [
   'Copie o perfil, a vocação e o nível.',
   'Copie o dado de cada atributo (Físico, Mente, Emoção) e de cada perícia treinada; as outras ficam em d4.',
   'Copie os PV e os PD máximos da ficha pronta.',
-  'Anote habilidades e equipamento (arma com o dano no formato do livro, como "RA+3").',
+  'Anote habilidades e equipamento (arma com o dano escrito assim: "RA+3").',
   'Escreva as relações e o histórico com as suas palavras.',
 ] as const;
 

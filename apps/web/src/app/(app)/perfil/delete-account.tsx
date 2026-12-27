@@ -53,7 +53,8 @@ export function DeleteAccount() {
       </p>
       <div>
         <Button
-          variant="danger"
+          variant="ghost"
+          className="border border-line-strong"
           icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
           onClick={() => setOpen(true)}
         >

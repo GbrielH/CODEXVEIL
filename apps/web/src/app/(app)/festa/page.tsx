@@ -1,5 +1,6 @@
 import { listMyPartyRooms } from '@codexveil/database';
 import type { Metadata } from 'next';
+import { PartyGuide } from '@/components/party/party-guide';
 import { PageHeader } from '@/components/ui/page-header';
 import { requireSessionUser } from '@/lib/auth';
 import { routes } from '@/lib/routes';
@@ -19,10 +20,11 @@ export default async function PartyPage() {
       <PageHeader
         eyebrow="Mesa"
         title="Modo Festa"
-        description="RPG rápido para jogar junto: o mestre narra na tela grande, cada um escreve a ação no celular, todo mundo vota na melhor e o d20 decide."
+        description="RPG rápido para jogar junto: o mestre narra na tela grande, cada um escreve a ação no próprio celular, todo mundo vota na melhor e um dado de 20 lados decide como ela termina."
       />
       <PartyStart />
       <PartyRooms rooms={rooms} />
+      <PartyGuide />
     </div>
   );
 }

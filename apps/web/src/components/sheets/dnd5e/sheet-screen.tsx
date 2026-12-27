@@ -365,6 +365,7 @@ export function Dnd5eSheetScreen(props: Dnd5eSheetScreenProps) {
     reloadConditions,
     run,
     adoptVersion: autosave.adoptVersion,
+    version: saveState.version,
     activeEffects,
     setActiveEffects,
     resolveAttack: (name, data) =>

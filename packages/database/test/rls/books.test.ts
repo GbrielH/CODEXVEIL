@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { listCampaignBookPacks } from '../../src/index';
+import { testClient } from '../support/client';
 import { addMember, createCampaign } from '../support/fixtures';
 import { TestDatabase, admin, expectSqlError, type TestUser } from '../support/pglite';
 
@@ -113,6 +115,44 @@ describe('livros importados', () => {
     ]);
   });
 
+  it('o jogador não descobre quantos monstros o livro tem; o dono e os mestres veem tudo', async () => {
+    const gm = await db.createUser('mestre-contagem@example.com');
+    const coGm = await db.createUser('comestre-contagem@example.com');
+    const player = await db.createUser('jogador-contagem@example.com');
+    const outsider = await db.createUser('curioso-contagem@example.com');
+    const campaign = await createCampaign(db, gm);
+    await addMember(db, campaign.id, coGm, 'gm');
+    await addMember(db, campaign.id, player);
+    const packId = await importBook(gm, 'guia-contagem', false);
+    await db.as(gm, (s) =>
+      s.query(`select public.finish_book_import($1, '{"species":1,"monster":84}'::jsonb)`, [
+        packId,
+      ]),
+    );
+    await releaseBooks(gm, campaign.id, ['guia-contagem']);
+
+    const counts = async (user: TestUser) =>
+      (await listCampaignBookPacks(testClient(db, user), gm.id, ['guia-contagem']))[0]?.entryCounts;
+    expect(await counts(gm)).toEqual({ species: 1, monster: 84 });
+    expect(await counts(coGm)).toEqual({ species: 1, monster: 84 });
+    expect(await counts(player)).toEqual({ species: 1 });
+    expect(await counts(outsider)).toBeUndefined();
+
+    // Nem pela coluna que o app antigo lê, nem pelo total do livro menos o que está à vista.
+    expect(
+      await db.as(player, (s) => s.query(`select entry_counts from public.book_packs`)),
+    ).toEqual([{ entry_counts: {} }]);
+    for (const column of ['entry_total', 'content_bytes', 'content_hash'])
+      await expectSqlError(
+        db.as(player, (s) => s.query(`select ${column} from public.book_packs`)),
+        '42501',
+      );
+    await expectSqlError(
+      db.as(gm, (s) => s.query(`update public.book_entry_counts set total = 1`)),
+      '42501',
+    );
+  });
+
   it('a busca do Tomo respeita o acesso ao livro e ignora acento', async () => {
     const gm = await db.createUser('mestre-busca@example.com');
     const player = await db.createUser('jogador-busca@example.com');
@@ -216,7 +256,7 @@ describe('livros importados', () => {
       '23514',
     );
     // Os contadores de espaço acompanham o conteúdo e não são alterados pelo cliente.
-    const counters = await db.as(owner, (s) =>
+    const counters = await db.as(admin, (s) =>
       s.one<{ entry_total: number; content_bytes: string }>(
         `select entry_total, content_bytes from public.book_packs where id = $1`,
         [packId],
@@ -233,7 +273,7 @@ describe('livros importados', () => {
     await db.as(admin, (s) =>
       s.query(`delete from public.book_entries where pack_id = $1 and kind = 'monster'`, [packId]),
     );
-    const after = await db.as(owner, (s) =>
+    const after = await db.as(admin, (s) =>
       s.one<{ entry_total: number }>(`select entry_total from public.book_packs where id = $1`, [
         packId,
       ]),

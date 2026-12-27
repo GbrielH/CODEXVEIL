@@ -158,11 +158,15 @@ export function subscribeToChanges(
 
   options.onStatus?.('connecting');
   void (async () => {
+    // A sessão pode demorar sem falhar (outra aba parada segura a trava do login): a tela avisa que
+    // está sem conexão em vez de ficar em "conectando" para sempre, e entra quando o token chegar.
+    const authTimer = setTimeout(markOffline, readyTimeoutMs);
     try {
       await client.realtime.setAuth();
     } catch {
       // Sem um token novo, entra com o que o cliente tiver; uma recusa aparece como `offline`.
     }
+    clearTimeout(authTimer);
     if (disposed) return;
     channel.subscribe((status) => {
       if (disposed) return;

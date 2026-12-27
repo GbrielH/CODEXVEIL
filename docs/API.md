@@ -399,10 +399,10 @@ uma `[x, y, largura, altura]` em quadrados, dentro do mapa. Tamanhos de token: `
 
 | Método | Caminho                      | Permissão   | Corpo / observação                                                   |
 | ------ | ---------------------------- | ----------- | -------------------------------------------------------------------- |
-| GET    | `/personagens`               | ler         | Os seus.                                                             |
+| GET    | `/personagens`               | ler         | Os seus. Não traz a Humanidade nem a perda por implante.             |
 | GET    | `/campanhas/:id/personagens` | ler         | Os que a tela mostra na campanha.                                    |
 | POST   | `/personagens`               | personagens | `{ sistema, ...o corpo do assistente daquele sistema }` (ver abaixo) |
-| GET    | `/personagens/:id`           | ler         | Ficha completa e recursos (PV etc.).                                 |
+| GET    | `/personagens/:id`           | ler         | Ficha completa, recursos, itens, poderes e magias (detalhe abaixo).  |
 | PATCH  | `/personagens/:id`           | personagens | `{ versao, nome?, ficha? }` (a ficha inteira, validada pelo sistema) |
 | DELETE | `/personagens/:id`           | personagens | Só o dono.                                                           |
 | POST   | `/personagens/:id/vincular`  | personagens | `{ campanha_id, respostas? }`: põe a ficha já criada na campanha     |
@@ -422,6 +422,15 @@ inimigo. Sem `npcCampaignId`, valem os limites de personagem inicial.
 
 **Cromo de ficha pronta (Cyberpunk RED, só o mestre):**
 
+- `GET /personagens/:id` devolve, além da ficha e dos recursos:
+  - `items`: `name`, `category`, `quantity`, `weight` (espaços no Tormenta20), `description`, `notes` e `isEquipped`;
+  - `abilities` (habilidades e poderes) e `spells` (magias): `kind`, `name`, `source`, `description` e `data`. Engenhoca é uma
+    habilidade com `data.gadget = { spell, cost, uses, limit }`;
+  - `conditions`: condições ativas;
+  - `calculated`, só no Tormenta20: `level`, `attributes`, `defense`, `defenseParts`, `initiative`, `speed`, `spellDc`,
+    `manaLimit`, `carryCapacity` (já com a mochila vestida) e `skills[]`, cada perícia com `total` e `parts[]` (de onde vem cada bônus). Bônus de situação,
+    que a pessoa liga no próprio aparelho, não entram.
+  - `PATCH` continua recebendo só `nome` e `ficha`.
 - `POST /personagens/:id/cromo` com `{ "peca": "sandevistan", "detalhe"?, "dentro_de"?, "medica"?,
 "cobrar"?, "confirmar"? }`. `peca` é a chave do livro; `detalhe`, o lado (`direito`, `esquerdo`, `par`);
   `dentro_de`, o `id` da peça que recebe a opção. Por padrão não cobra dinheiro. Peça repetida ou que levaria

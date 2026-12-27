@@ -174,7 +174,7 @@ export function BodySwapCard({
             : 'Nenhuma ficha completa na Biblioteca. Crie o Receptáculo como NPC de ficha completa.'}
         </p>
       ) : (
-        <div className="grid items-end gap-3 sm:grid-cols-[1fr_12rem_auto]">
+        <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_12rem_auto]">
           <SelectField
             id={`${id}-quem`}
             label={isBody ? 'Quem vai para este corpo' : 'Corpo (ficha da Biblioteca)'}

@@ -128,11 +128,16 @@ interface T20WizardProps {
 /** Estado salvo num rascunho da conta: rascunho do T20 e passo. */
 function readRemote(
   remoteDraft: T20WizardProps['remoteDraft'],
-): { draft: T20Draft; step: string } | null {
-  const payload = remoteDraft?.payload as { draft?: unknown; step?: string } | undefined;
+): { draft: T20Draft; step: string; answerValues: Record<number, string> } | null {
+  const payload = remoteDraft?.payload as
+    { draft?: unknown; step?: string; answerValues?: Record<number, string> } | undefined;
   if (!payload?.draft) return null;
   try {
-    return { draft: parseT20Draft(payload.draft), step: payload.step ?? 'inicio' };
+    return {
+      draft: parseT20Draft(payload.draft),
+      step: payload.step ?? 'inicio',
+      answerValues: payload.answerValues ?? {},
+    };
   } catch {
     return null;
   }
@@ -151,7 +156,9 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
   const query = useSearchParams();
   const npcCampaignId = query.get('npc');
   const questions = campaign?.questions ?? [];
-  const [answerValues, setAnswerValues] = useState<Record<number, string>>({});
+  const [answerValues, setAnswerValues] = useState<Record<number, string>>(
+    () => readRemote(remoteDraft)?.answerValues ?? {},
+  );
   const answersOk = answersComplete(questions, answerValues);
   const rules = campaign?.rules;
   const allowedMethods = useMemo(
@@ -304,7 +311,7 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
         </ol>
       </nav>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_17rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_17rem]">
         <section aria-labelledby="passo-t20" className="flex min-w-0 flex-col gap-5">
           <h2 id="passo-t20" className="text-xl">
             {t20StepLabels[step]}
@@ -1128,7 +1135,7 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
               name={draft.name}
               draftId={draftId}
               onSaved={setDraftId}
-              getPayload={() => ({ draft, step })}
+              getPayload={() => ({ draft, step, answerValues })}
             />
             {step === 'revisao' ? (
               <Button
@@ -1212,7 +1219,7 @@ function PickerGrid({
   onSelect: (id: string) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+    <div role="radiogroup" aria-label={label} className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
       {items.map((item) => (
         <button
           key={item.id}
@@ -1306,7 +1313,7 @@ function MultiPick({
         />
       ) : null}
       <div
-        className={cx('grid gap-1.5 sm:grid-cols-2', searchable && 'max-h-96 overflow-y-auto pr-1')}
+        className={cx('grid grid-cols-1 gap-1.5 sm:grid-cols-2', searchable && 'max-h-96 overflow-y-auto pr-1')}
       >
         {shown.map((option) => (
           <CheckboxField
@@ -1377,7 +1384,7 @@ function AttributesStep({
             </strong>{' '}
             de {T20_POINT_BUY_BUDGET}. Valores de –1 (devolve 1 ponto) a 4. <PointCostHelp />
           </p>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {T20_ATTRIBUTES.map((key) => (
               <div
                 key={key}
@@ -1463,7 +1470,7 @@ function AttributesStep({
             ) : null}
           </div>
           {draft.rolls.length ? (
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {T20_ATTRIBUTES.map((key) => (
                 <SelectField
                   key={key}

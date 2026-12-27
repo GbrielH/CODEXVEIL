@@ -21,7 +21,7 @@ export interface BookPackSummary {
   category: string;
   edition: string;
   origin: string;
-  /** Quantidade de entradas por tipo (`spell`, `monster`…). */
+  /** Quantidade de entradas por tipo (`spell`, `monster`…): só os tipos que a pessoa pode ler. */
   entryCounts: Record<string, number>;
   isReady: boolean;
   updatedAt: string;
@@ -46,7 +46,7 @@ export interface BookEntryRow {
 }
 
 const PACK_COLUMNS =
-  'id, owner_id, system_id, book_key, name, category, edition, origin, entry_counts, is_ready, updated_at, parser_version, data_version, held_parser_version, held_patch_version' as const;
+  'id, owner_id, system_id, book_key, name, category, edition, origin, is_ready, updated_at, parser_version, data_version, held_parser_version, held_patch_version, book_entry_counts(kind, total)' as const;
 
 type PackRow = Pick<
   Tables<'book_packs'>,
@@ -58,25 +58,15 @@ type PackRow = Pick<
   | 'category'
   | 'edition'
   | 'origin'
-  | 'entry_counts'
   | 'is_ready'
   | 'updated_at'
   | 'parser_version'
   | 'data_version'
   | 'held_parser_version'
   | 'held_patch_version'
->;
+> & { book_entry_counts: Pick<Tables<'book_entry_counts'>, 'kind' | 'total'>[] };
 
 function toPack(row: PackRow): BookPackSummary {
-  const counts: Record<string, number> = {};
-  if (
-    row.entry_counts &&
-    typeof row.entry_counts === 'object' &&
-    !Array.isArray(row.entry_counts)
-  ) {
-    for (const [kind, value] of Object.entries(row.entry_counts))
-      if (typeof value === 'number') counts[kind] = value;
-  }
   return {
     id: row.id,
     ownerId: row.owner_id,
@@ -86,7 +76,7 @@ function toPack(row: PackRow): BookPackSummary {
     category: row.category,
     edition: row.edition,
     origin: row.origin,
-    entryCounts: counts,
+    entryCounts: Object.fromEntries(row.book_entry_counts.map(({ kind, total }) => [kind, total])),
     isReady: row.is_ready,
     updatedAt: row.updated_at,
     parserVersion: row.parser_version,
@@ -256,6 +246,10 @@ const META_FIELDS: Record<string, string> = {
   deity: 'energy:data->>energy',
   equipment: 'group:data->>group, category:data->>category, price:data->>price',
   species: 'size:data->>size',
+  // Cyberpunk RED: `gearKind` é o código do tipo ou do grupo (a tela traduz).
+  cp_gear: 'gearKind:data->>type, cost:data->>cost',
+  cp_cyberware: 'gearKind:data->>group, cost:data->>cost',
+  cp_program: 'cost:data->>cost',
 };
 
 /** Lista leve (sem o conteúdo) de um tipo de entrada, para índices e buscas. */

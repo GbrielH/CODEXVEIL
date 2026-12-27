@@ -238,7 +238,7 @@ export function AssimilacaoDecks({
             : 'Libere o livro do Assimilação nas regras da campanha para ver o texto das cartas.'
         }
       />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {deck('assimilation', 'Cartas de Assimilação')}
         {deck('event', 'Cartas de Eventos')}
       </div>

@@ -14,7 +14,7 @@ import { Field } from '@/components/ui/field';
 import { ImageUploadButtons } from '@/components/ui/image-upload';
 import { PickerField } from '@/components/ui/picker';
 import { AppText } from '@/components/ui/primitives';
-import { colors as theme, fonts } from '@/lib/theme';
+import { colors as theme, fonts, minTouchTarget } from '@/lib/theme';
 import { Box, Row } from './ui';
 import { VehiclePicture } from './vehicle-picture';
 
@@ -126,13 +126,12 @@ export function VehicleLookPanel({
               selected: color === item.value,
               disabled: disabled,
             }}
-            hitSlop={4}
             style={{
-              width: 36,
-              height: 36,
+              width: minTouchTarget,
+              height: minTouchTarget,
               alignItems: 'center',
               justifyContent: 'center',
-              borderRadius: 18,
+              borderRadius: minTouchTarget / 2,
               borderWidth: 2,
               borderColor: color === item.value ? theme.fg : theme.lineStrong,
               backgroundColor: item.value,

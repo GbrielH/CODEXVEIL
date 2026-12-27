@@ -23,6 +23,7 @@ export * from './text/ordinals';
 export * from './combat/dungeon-import';
 export * from './combat/dungeon-generator';
 export * from './combat/map-conditions';
+export * from './combat/map-words';
 export * from './combat/map-lighting';
 export * from './npc-generator';
 export * from './session-label';

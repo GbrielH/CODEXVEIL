@@ -33,12 +33,12 @@ export function PartyStart() {
   };
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       <Card ornate>
         <CardHeader
           icon={<Plus className="h-5 w-5" aria-hidden="true" />}
           title="Criar sala"
-          description="Você vira o mestre. Abra esta tela na TV ou no PC da mesa."
+          description="Você vira o mestre: conta a história e conduz as rodadas. Abra esta tela na TV ou no computador da mesa."
         />
         <div className="flex flex-col gap-3">
           <TextField
@@ -50,7 +50,11 @@ export function PartyStart() {
           />
           <TextField
             id="party-timer"
-            label="Timer padrão das fases (segundos)"
+            label="Tempo para escrever e para votar (segundos)"
+            hint={`Vale para cada uma das duas fases, e dá para mudar durante a partida. De ${PARTY_LIMITS.timerMin} a ${PARTY_LIMITS.timerMax}; 0 é sem relógio.`}
+            onBlur={() =>
+              setSeconds((value) => (value > 0 ? Math.max(PARTY_LIMITS.timerMin, value) : 0))
+            }
             type="number"
             min={0}
             max={PARTY_LIMITS.timerMax}
@@ -81,12 +85,13 @@ export function PartyStart() {
         <CardHeader
           icon={<DoorOpen className="h-5 w-5" aria-hidden="true" />}
           title="Entrar com código"
-          description="Jogadores entram pelo app; aqui fica a reserva pelo navegador."
+          description="Para quem vai jogar. Entre por aqui, neste navegador, ou pelo app do Codexveil no celular: é a mesma partida."
         />
         <div className="flex flex-col gap-3">
           <TextField
             id="party-code"
-            label="Código"
+            label="Código da sala"
+            hint={`São ${PARTY_CODE_LENGTH} letras e números, grandes na tela do mestre.`}
             autoComplete="off"
             maxLength={PARTY_CODE_LENGTH + 2}
             value={code}

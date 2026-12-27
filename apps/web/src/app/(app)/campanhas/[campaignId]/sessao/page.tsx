@@ -10,6 +10,7 @@ import {
   listShownCards,
   listSessionBlocks,
   listSessions,
+  pickCurrentSession,
   resolveBlockReferences,
   sessionStatusLabels,
   signedFileUrls,
@@ -47,6 +48,7 @@ import { cx } from '@/lib/cx';
 import { formatDateTime } from '@/lib/format';
 import { revealMeta } from '@/lib/reveal-blocks';
 import { boardPath, campaignPath, sessionPath } from '@/lib/routes';
+import { inOrder } from '@/lib/sessions-order';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { NewSessionForm } from '../sessoes/new-session-form';
 import { LiveRefresh } from './live-refresh';
@@ -75,7 +77,7 @@ export default async function SessionTabPage({
   const wanted = typeof query.s === 'string' ? query.s : null;
   const selected =
     sessions.find((session) => session.id === wanted) ??
-    sessions.find((session) => session.status === 'in_progress') ??
+    pickCurrentSession(sessions) ??
     sessions[0] ??
     null;
   const nextNumber = Math.max(0, ...all.map((entry) => entry.number ?? 0)) + 1;
@@ -171,7 +173,7 @@ export default async function SessionTabPage({
           />
         ) : (
           <nav aria-label="Escolher sessão" className="flex gap-2 overflow-x-auto pb-1">
-            {sessions.map((session) => (
+            {inOrder(sessions).map((session) => (
               <Link
                 key={session.id}
                 href={`${campaignPath(campaign.id, '/sessao')}?s=${session.id}` as Route}
@@ -189,7 +191,9 @@ export default async function SessionTabPage({
                   ) : (
                     <strong className="tabular text-fg-accent">{session.number}</strong>
                   )}
-                  <span className="truncate">{session.title}</span>
+                  <span className="truncate" title={session.title}>
+                    {session.title}
+                  </span>
                 </span>
                 <span className="flex flex-wrap gap-1">
                   <Badge
@@ -242,7 +246,7 @@ export default async function SessionTabPage({
                 size="sm"
                 icon={<LayoutDashboard className="h-4 w-4" aria-hidden="true" />}
               >
-                Roteiro
+                Abrir no Quadro
               </ButtonLink>
             ) : null}
             {canManage ? (
@@ -255,6 +259,26 @@ export default async function SessionTabPage({
               </ButtonLink>
             ) : null}
           </header>
+
+          <nav aria-label="Nesta tela" className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-fg-muted">Ir para:</span>
+            {[
+              ...(isGm ? [{ href: '#roteiro', label: 'Roteiro' }] : []),
+              {
+                href: '#liberado',
+                label: `${isGm ? 'O que os jogadores veem' : 'Liberado na sessão'} (${shown.length})`,
+              },
+              { href: '#revelacoes', label: `Revelações e anexos (${handouts.length})` },
+            ].map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-fg-secondary hover:bg-hover hover:text-fg"
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
 
           {selected.status === 'planned' && selected.scheduledAt ? (
             <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-raised px-3 py-2 text-xs">
@@ -312,16 +336,18 @@ export default async function SessionTabPage({
               characterId={null}
               enabled={campaign.status === 'active'}
             >
-              <SessionScript
-                key={selected.id}
-                sessionId={selected.id}
-                isPublished={selected.isPublished}
-                isActive={campaign.status === 'active'}
-                campaignId={campaign.id}
-                branches={branches}
-                blocks={script}
-                editHref={canManage ? sessionPath(campaign.id, selected.id, '/editar') : null}
-              />
+              <div id="roteiro" className="scroll-mt-20">
+                <SessionScript
+                  key={selected.id}
+                  sessionId={selected.id}
+                  isPublished={selected.isPublished}
+                  isActive={campaign.status === 'active'}
+                  campaignId={campaign.id}
+                  branches={branches}
+                  blocks={script}
+                  editHref={canManage ? sessionPath(campaign.id, selected.id, '/editar') : null}
+                />
+              </div>
             </DiceProvider>
           ) : null}
 
@@ -343,17 +369,19 @@ export default async function SessionTabPage({
             </details>
           ) : null}
 
-          <Divider
-            label={
-              isGm ? 'O que os jogadores estão vendo (na ordem liberada)' : 'Liberado na sessão'
-            }
-          />
+          <div id="liberado" className="scroll-mt-20">
+            <Divider
+              label={
+                isGm ? 'O que os jogadores estão vendo (na ordem liberada)' : 'Liberado na sessão'
+              }
+            />
+          </div>
           {shown.length === 0 ? (
             <EmptyState
               title="Nada liberado nesta sessão"
               description={
                 isGm
-                  ? 'Libere trechos no roteiro acima (botão ou botão direito): eles entram aqui, na ordem em que você liberar, e aparecem na hora para os jogadores.'
+                  ? 'Libere trechos no roteiro acima, pelo botão “Liberar”: eles entram aqui, na ordem em que você liberar, e aparecem na hora para os jogadores.'
                   : 'O mestre ainda não liberou nada desta sessão. Cada coisa que ele liberar entra aqui, no fim da lista, na hora.'
               }
             />
@@ -387,7 +415,11 @@ export default async function SessionTabPage({
       ) : null}
 
       {/* Revelações (antiga aba): imagens e informações entregues fora do roteiro, liberadas aqui. */}
-      <section id="revelacoes" className="flex flex-col gap-3" aria-label="Revelações e anexos">
+      <section
+        id="revelacoes"
+        className="flex scroll-mt-20 flex-col gap-3"
+        aria-label="Revelações e anexos"
+      >
         <Divider label="Revelações e anexos" />
         <HandoutsBoard
           campaignId={campaign.id}

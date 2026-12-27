@@ -108,53 +108,58 @@ export function BoardManager({
       </nav>
 
       {canManage && active ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            key={`${active.id}:${active.title}`}
-            aria-label="Nome do quadro"
-            defaultValue={active.title}
-            maxLength={80}
-            onBlur={(event) => {
-              const title = event.target.value.trim();
-              if (title && title !== active.title)
-                void run(() => updateBoard(getSupabaseBrowserClient(), active.id, { title }));
-            }}
-            className="h-9 min-w-48 rounded-md border border-line bg-surface px-3 text-sm text-fg"
-          />
-          <ConfirmDialog
-            trigger={(open) => (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={busy}
-                onClick={open}
-                icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-              >
-                Apagar quadro
-              </Button>
-            )}
-            title="Apagar o quadro?"
-            description="Todos os blocos dele somem, com os PDFs que não foram liberados e os vídeos que nenhum outro quadro usa. Não dá para desfazer."
-            confirmLabel="Apagar"
-            onConfirm={() =>
-              run(async () => {
-                const client = getSupabaseBrowserClient();
-                const files = await boardFilePaths(client, active.id);
-                const videos = await listBoardVideoIds(client, campaignId, active.id);
-                await deleteBoard(client, active.id);
-                // Só os PDFs que ninguém mais usa; os já liberados seguem nas Revelações.
-                await removeFreeCampaignFiles(client, files).catch(() => undefined);
-                if (videos.size) {
-                  const used = await listBoardVideoIds(client, campaignId);
-                  for (const id of videos)
-                    if (!used.has(id))
-                      await videoRequest(`/api/videos/${id}`, 'DELETE').catch(() => undefined);
-                }
-                router.push(basePath as Route);
-              })
-            }
-          />
-        </div>
+        <details className="text-sm">
+          <summary className="inline-flex min-h-9 cursor-pointer items-center text-fg-muted hover:text-fg">
+            Renomear ou apagar “{active.title}”
+          </summary>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <input
+              key={`${active.id}:${active.title}`}
+              aria-label="Nome do quadro"
+              defaultValue={active.title}
+              maxLength={80}
+              onBlur={(event) => {
+                const title = event.target.value.trim();
+                if (title && title !== active.title)
+                  void run(() => updateBoard(getSupabaseBrowserClient(), active.id, { title }));
+              }}
+              className="h-9 min-w-48 rounded-md border border-line bg-surface px-3 text-sm text-fg"
+            />
+            <ConfirmDialog
+              trigger={(open) => (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={open}
+                  icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                >
+                  Apagar quadro
+                </Button>
+              )}
+              title="Apagar o quadro?"
+              description="Todos os blocos dele somem, com os PDFs que não foram liberados e os vídeos que nenhum outro quadro usa. Não dá para desfazer."
+              confirmLabel="Apagar"
+              onConfirm={() =>
+                run(async () => {
+                  const client = getSupabaseBrowserClient();
+                  const files = await boardFilePaths(client, active.id);
+                  const videos = await listBoardVideoIds(client, campaignId, active.id);
+                  await deleteBoard(client, active.id);
+                  // Só os PDFs que ninguém mais usa; os já liberados seguem nas Revelações.
+                  await removeFreeCampaignFiles(client, files).catch(() => undefined);
+                  if (videos.size) {
+                    const used = await listBoardVideoIds(client, campaignId);
+                    for (const id of videos)
+                      if (!used.has(id))
+                        await videoRequest(`/api/videos/${id}`, 'DELETE').catch(() => undefined);
+                  }
+                  router.push(basePath as Route);
+                })
+              }
+            />
+          </div>
+        </details>
       ) : null}
     </div>
   );

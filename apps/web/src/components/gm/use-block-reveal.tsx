@@ -15,11 +15,15 @@ export interface RevealTarget {
   marked?: boolean;
   /** NPC ou criatura da Biblioteca citada no trecho: liberar o trecho libera o registro também. */
   creatureId?: string;
+  /** O que o trecho é e o começo dele: a confirmação mostra exatamente o que vai aparecer. */
+  label?: string;
+  preview?: string;
+  imageUrl?: string | null;
 }
 
 /**
- * Liberar e ocultar trechos do roteiro (aba Jogo e aba Sessão): o trecho não marcado pede
- * confirmação, o primeiro liberado publica a sessão e o NPC citado entra na Biblioteca dos
+ * Liberar e ocultar trechos do roteiro (aba Jogo e aba Sessão): o trecho não marcado e o que ainda
+ * vai publicar a sessão pedem confirmação, o primeiro liberado publica a sessão e o NPC citado entra na Biblioteca dos
  * jogadores. `onChange` recebe a visibilidade nova depois que o banco aceitou.
  */
 export function useBlockReveal({
@@ -44,12 +48,39 @@ export function useBlockReveal({
     const next: SharedVisibility = block.visibility === 'gm' ? 'members' : 'gm';
     if (
       next === 'members' &&
-      block.marked === false &&
+      (block.marked === false || !published) &&
       !(await confirm({
-        title: 'Liberar um trecho não marcado?',
-        description:
-          'Este trecho não está marcado "Para liberar na mesa": era roteiro só seu. Os jogadores vão vê-lo na aba Sessão assim que você liberar.',
-        confirmLabel: 'Liberar mesmo assim',
+        title:
+          block.marked === false
+            ? 'Liberar um trecho não marcado?'
+            : 'Liberar e publicar a sessão?',
+        description: (
+          <div className="flex flex-col gap-3">
+            <div>
+              <p>Os jogadores vão ver agora, na aba Sessão:</p>
+              <blockquote className="mt-1 max-h-48 overflow-y-auto rounded-md border border-line bg-sunken/50 p-3 text-fg">
+                {block.label ? (
+                  <strong className="block text-xs text-fg-muted">{block.label}</strong>
+                ) : null}
+                {block.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária.
+                  <img src={block.imageUrl} alt="" className="mb-1 max-h-32 rounded" />
+                ) : null}
+                <span className="break-words whitespace-pre-wrap">
+                  {block.preview || (block.imageUrl ? '' : 'Trecho sem texto')}
+                </span>
+              </blockquote>
+            </div>
+            {block.creatureId ? <p>A pessoa citada também entra na Biblioteca deles.</p> : null}
+            {block.marked === false ? (
+              <p>Você não marcou este trecho com “Para liberar na mesa”: ele era só seu.</p>
+            ) : null}
+            {published ? null : (
+              <p>É o primeiro trecho: o nome desta sessão também passa a aparecer para eles.</p>
+            )}
+          </div>
+        ),
+        confirmLabel: 'Liberar para os jogadores',
         tone: 'primary',
       }))
     )

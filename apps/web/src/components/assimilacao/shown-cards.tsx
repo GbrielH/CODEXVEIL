@@ -36,7 +36,7 @@ export function ShownCards({
   return (
     <Card ornate>
       <CardHeader title="Cartas na mesa" description="Mostradas pelo Assimilador." />
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {cards.map((card) => {
           const [rank, suit] = card.card.split(':');
           return (

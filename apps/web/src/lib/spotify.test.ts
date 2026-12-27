@@ -1,6 +1,15 @@
 import type { CodexveilClient } from '@codexveil/database';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { findSpotifyTrack, openTokens, readMusicQuery, sealTokens, syncSpotify } from './spotify';
+import {
+  appStateMatches,
+  findSpotifyTrack,
+  isAppState,
+  openTokens,
+  readMusicQuery,
+  sealAppState,
+  sealTokens,
+  syncSpotify,
+} from './spotify';
 
 const config = { clientId: 'app-de-teste', clientSecret: 'segredo-de-teste' };
 const ana = '11111111-1111-4111-8111-111111111111';
@@ -216,5 +225,29 @@ describe('tocar na própria conta', () => {
       durationMs: 1000,
     });
     expect(calls.at(-1)!.auth).toBe('Bearer do-site');
+  });
+});
+
+describe('conectar pelo app', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('só a conta que pediu conclui, e por dez minutos', () => {
+    vi.useFakeTimers();
+    const state = sealAppState(config, ana);
+    expect(isAppState(state)).toBe(true);
+    expect(isAppState('estado-do-site')).toBe(false);
+    expect(appStateMatches(config, ana, state)).toBe(true);
+    expect(appStateMatches(config, bia, state)).toBe(false);
+    expect(appStateMatches(config, ana, `${state}x`.replace('app.', 'app.A'))).toBe(false);
+    expect(appStateMatches({ ...config, clientSecret: 'outro' }, ana, state)).toBe(false);
+    // A conexão guardada não serve como pedido, nem o contrário.
+    expect(appStateMatches(config, ana, `app.${sealTokens(config, ana, tokens).slice(3)}`)).toBe(
+      false,
+    );
+    expect(openTokens(config, ana, state.slice(4))).toBeNull();
+    vi.advanceTimersByTime(10 * 60_000 + 1);
+    expect(appStateMatches(config, ana, state)).toBe(false);
   });
 });

@@ -44,7 +44,7 @@ export function AttributesTab({
   return (
     <div className="flex flex-col gap-5">
       <AbilityScores />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div className="flex flex-col gap-5">
           <SavingThrows />
           <CombatBasics />
@@ -423,7 +423,7 @@ function CombatBasics() {
         title="Combate"
         description="Calculado automaticamente pela espécie, classe, atributos e pelo que está equipado."
       />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {stats.map((stat) => (
           <div
             key={stat.label}
@@ -585,7 +585,7 @@ export function Proficiencies() {
         title="Proficiências e idiomas"
         description="Proficiências automáticas pela classe, antecedente e evoluções."
       />
-      <dl className="grid gap-3 sm:grid-cols-3">
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {fixed.map((field) => (
           <div key={field.key} className="rounded-md border border-line bg-raised p-3">
             <dt className="text-xs text-fg-muted">{field.label}</dt>

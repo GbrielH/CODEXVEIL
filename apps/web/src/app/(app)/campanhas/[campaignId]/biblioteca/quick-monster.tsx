@@ -21,10 +21,11 @@ export function QuickMonster({ campaignId }: { campaignId: string }) {
 
   return (
     <div className="flex flex-col gap-3 text-sm">
-      <div className="flex items-end gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <TextField
           id="monster-seed"
-          label="Semente"
+          label="Código do sorteio"
+          hint="Anote o código para achar este mesmo resultado depois."
           maxLength={40}
           value={seed}
           onChange={(event) => setSeed(event.target.value)}
@@ -34,7 +35,7 @@ export function QuickMonster({ campaignId }: { campaignId: string }) {
           icon={<Dices className="h-4 w-4" aria-hidden="true" />}
           onClick={() => setSeed(randomSeed())}
         >
-          Outro
+          Sortear outro
         </Button>
       </div>
       <div className="flex flex-col gap-1 rounded-md border border-line p-3">
@@ -60,7 +61,8 @@ export function QuickMonster({ campaignId }: { campaignId: string }) {
         onClick={() =>
           startTransition(async () => {
             const result = await saveQuickMonsterAction(campaignId, seed);
-            if (result.ok) toast({ tone: 'success', title: `${monster.name} salvo na biblioteca.` });
+            if (result.ok)
+              toast({ tone: 'success', title: `${monster.name} salvo na biblioteca.` });
             else toast({ tone: 'danger', title: result.message });
           })
         }

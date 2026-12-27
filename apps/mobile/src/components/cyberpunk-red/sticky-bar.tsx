@@ -1,7 +1,7 @@
 import { CP_STATS, cpStatLabels, type CpStat } from '@codexveil/rpg-systems/cyberpunk-red';
 import { Pressable, ScrollView, View } from 'react-native';
 import { AppText } from '@/components/ui/primitives';
-import { fonts, spacing } from '@/lib/theme';
+import { fonts, minTouchTarget, spacing } from '@/lib/theme';
 import type { CpCheckEntry } from './play-tab';
 import { neon, type CpMobileApi } from './ui';
 
@@ -99,7 +99,7 @@ export function StickySheetBar({
               accessibilityRole="button"
               accessibilityLabel={`Rolar ${cpStatLabels[stat].name}: ${api.derived.stats[stat]}`}
               style={{
-                minHeight: 36,
+                minHeight: minTouchTarget,
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: spacing[1],

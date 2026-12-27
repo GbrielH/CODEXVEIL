@@ -301,8 +301,8 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
       title={`Nível ${plan.newTotalLevel}: ${plan.className || 'classe'} ${plan.newClassLevel}`}
       description={
         plan.classDef
-          ? 'Regras do SRD 5.2.1 e dos livros liberados. Escolha o que o nível oferece e aplique.'
-          : 'Esta classe não está no SRD nem nos livros liberados: o nível sobe e a vida é calculada, mas habilidades e magias ficam por sua conta.'
+          ? 'Regras gratuitas do D&D e dos livros liberados. Escolha o que o nível oferece e aplique.'
+          : 'Esta classe não está nas regras gratuitas do D&D nem nos livros liberados: o nível sobe e a vida é calculada, mas habilidades e magias ficam por sua conta.'
       }
     >
       <div className="flex flex-col gap-1.5">
@@ -339,7 +339,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
           </optgroup>
         </Select>
         <p className="text-xs text-fg-muted">
-          Multiclasse (SRD 5.2.1): 13 ou mais no atributo principal da classe nova e das que você já
+          Multiclasse (ter mais de uma classe): 13 ou mais no atributo principal da classe nova e das que você já
           tem.
         </p>
         {blockedOptions.length > 0 ? (
@@ -371,7 +371,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
           </p>
           {plan.multiclass.skillOptions.length > 0 ||
           plan.multiclass.instrumentOptions.length > 0 ? (
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {plan.multiclass.skillOptions.length > 0 ? (
                 <Select
                   aria-label="Perícia da nova classe"
@@ -461,7 +461,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
             {plan.subclassOptions.map((option) => (
               <option key={option.id} value={option.id}>
                 {option.name}
-                {option.book ? ` (${option.book})` : ' (SRD)'}
+                {option.book ? ` (${option.book})` : ' (regras gratuitas)'}
               </option>
             ))}
           </Select>
@@ -629,7 +629,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
               label="Talento"
             />
           </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {mode !== 'feat' ? (
               <AbilitySelect
                 label="Atributo"
@@ -701,7 +701,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
             </p>
           ) : null}
           {mode === 'feat' && featId === 'skilled' ? (
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
               {featSkills.map((value, position) => (
                 <Select
                   key={position}
@@ -730,7 +730,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
           ) : null}
           {mode === 'feat' && featId === 'magic_initiate' ? (
             <div className="mt-3 flex flex-col gap-3">
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Select
                   aria-label="Lista do Iniciado em Magia"
                   value={initiate.list}

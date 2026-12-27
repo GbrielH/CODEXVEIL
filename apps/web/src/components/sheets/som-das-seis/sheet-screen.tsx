@@ -285,7 +285,7 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions, deleteCar
           <Stat label="Iniciativa" value={derived.initiative} />
           <Stat label="Ações" value={derived.actions} />
           <Stat label="Bolsa" value={formatMoney(sheet.moneyCents)} />
-          <Stat label="Cartas de Sina" value={`${sheet.fate.cards.length}/2`} />
+          <Stat label="Cartas na mão" value={sheet.fate.cards.length} />
         </div>
         <p className="mt-2 text-xs text-fg-muted">
           Defesa {derived.defense} = {formatBreakdown(breakdown.defense)} · Iniciativa{' '}
@@ -351,12 +351,13 @@ function SdsSheetBody({ character, sheet: initial, rules, permissions, deleteCar
       {tab === 'personagem' ? (
         <div className="flex flex-col gap-5">
           {canEdit ? (
-            <div className="grid gap-5 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               <PortraitCard
                 characterId={character.id}
                 name={character.name}
                 portraitPath={character.portraitPath}
                 portraitUrl={character.portraitUrl}
+                version={version}
                 onVersion={setVersion}
                 description="A foto da personagem: aparece na ficha, na lista de personagens e na mesa. Visível para quem pode ver a ficha. PNG, JPEG ou WebP, até 5 MB."
               />
@@ -496,7 +497,7 @@ function TestsTab({
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_20rem]">
       <div className="flex flex-col gap-6">
         <Card>
           <CardHeader
@@ -789,7 +790,7 @@ function CombatTab({
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_22rem]">
       <div className="flex flex-col gap-6">
         <Card>
           <CardHeader
@@ -805,7 +806,7 @@ function CombatTab({
             = {formatBonusParts(attackBonusBreakdown(sheet, weapon, { close }))}
             {aimed ? ', mirou +1' : ''}.
           </p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <SelectField
               id="sds-weapon"
               label="Arma"
@@ -1323,7 +1324,10 @@ function FateTab({
           {sheet.fate.cards.length === 0 ? <PlayingCard card={null} hidden /> : null}
         </div>
         <p className="mt-4 text-sm text-fg-muted">
-          Puxadas nesta sessão: {sheet.fate.drawnThisSession}/2. As cartas também valem no Duelo.
+          Na mão agora: {sheet.fate.cards.length}. Já puxadas nesta sessão:{' '}
+          {sheet.fate.drawnThisSession} de 2
+          {canDrawFate(sheet) ? '' : ' (não dá para puxar mais até o fim da sessão)'}. Carta usada
+          sai da mão, mas continua contando como puxada. As cartas também valem no Duelo.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button
@@ -1352,7 +1356,7 @@ function FateTab({
 
 function AbilitiesTab({ sheet, save, canPlay, canEdit }: Shared) {
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_22rem]">
       <Card>
         <CardHeader
           title="Habilidades"
@@ -1497,7 +1501,7 @@ function MountTab({ sheet, save, rollDice, busy, canPlay, canEdit, toast, charac
     void save({ ...sheet, mount: { ...mount, ...patch } });
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader
           title="Montaria"
@@ -1779,7 +1783,7 @@ function ProgressTab({
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader
           title="Experiência"
@@ -2053,7 +2057,7 @@ function DuelTab({ sheet, save, canPlay, toast }: Shared) {
         title="Duelo ao pôr do sol"
         description="Poker Texas Hold’em: 2 cartas para cada duelista e 5 na mesa. A Juíza decide o momento do duelo."
       />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <TextField
           id="sds-duel-opponent"
           label="Oponente"

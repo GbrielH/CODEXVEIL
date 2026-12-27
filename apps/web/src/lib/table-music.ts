@@ -21,6 +21,10 @@ export type MusicState =
       musica: CampaignMusic | null;
     };
 
+/** Situação da própria conta, sem campanha (Perfil e página da Call). */
+export type SpotifyState =
+  { ligado: false } | { ligado: true; conectado: boolean; status: MusicStatus };
+
 /** O que a pessoa lê. Nada aqui a impede de seguir na mesa. */
 export const musicNotice: Record<Exclude<MusicStatus, 'ok'>, string> = {
   nao_conectado: 'Conecte o seu Spotify Premium para ouvir junto com a mesa.',
@@ -28,7 +32,7 @@ export const musicNotice: Record<Exclude<MusicStatus, 'ok'>, string> = {
   sem_aparelho: 'Abra o Spotify neste ou noutro aparelho, dê um play e toque em “Sincronizar”.',
   reconectar: 'O Spotify pediu para conectar de novo.',
   nao_liberado:
-    'A sua conta do Spotify ainda não foi liberada para este site. Peça ao mestre para incluir o seu e-mail na lista do app no Spotify.',
+    'A sua conta do Spotify ainda não foi liberada para este site. Peça a quem cuida do site para incluir o e-mail que você usa no Spotify.',
   ocupado: 'O Spotify não respondeu agora. Toque em “Sincronizar” em instantes.',
 };
 
@@ -49,6 +53,8 @@ async function request<T>(action: string, body?: unknown, init?: RequestInit): P
     throw new AppError('validation', data.error ?? 'O Spotify não respondeu agora. Tente de novo.');
   return data;
 }
+
+export const loadSpotifyState = () => request<SpotifyState>('estado');
 
 export const loadMusicState = (campaignId: string) =>
   request<MusicState>(`estado?campanha=${campaignId}`);

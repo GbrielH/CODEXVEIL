@@ -158,9 +158,7 @@ export function TavernCard({ compact = false }: { compact?: boolean }) {
         <>
           <span className="transition-opacity duration-150 group-data-[collapsed=true]/shell:opacity-0 min-w-0 flex-1">
             <span className="block text-sm font-medium text-fg">Taverna</span>
-            <span className="block truncate text-xs text-fg-muted">
-              Converse com a mesa e o Tomo
-            </span>
+            <span className="block truncate text-xs text-fg-muted">Mesa, amigos e Tomo</span>
           </span>
           {badge ? (
             <span className="absolute top-1 left-7 group-data-[collapsed=false]/shell:static group-data-[collapsed=false]/shell:pr-2">
@@ -459,8 +457,9 @@ function TavernPanel({
         if (uploadError) throw uploadError;
       }
       await sendTavernMessage(client, selected.channel, body, imagePath);
-      setDraft('');
-      setImage(null);
+      // Só limpa o que foi enviado: a pessoa pode ter começado a próxima mensagem.
+      setDraft((value) => (value === draft ? '' : value));
+      setImage((value) => (value === image ? null : value));
       await load();
       // "@tomo" chama o Tomo para responder na conversa.
       if (/@tomo\b/i.test(body)) {
@@ -558,7 +557,7 @@ function TavernPanel({
         <Beer className="h-5 w-5 text-fg-accent" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-base leading-tight">Taverna</h2>
-          <p className="truncate text-xs text-fg-muted">
+          <p className="text-xs text-fg-muted">
             Conversas da mesa, dos amigos e do Tomo. Tudo some depois de 24 horas.
           </p>
         </div>
@@ -651,18 +650,14 @@ function TavernPanel({
               </button>
               {selected ? <ChannelIcon option={selected} /> : null}
               <div className="min-w-0 flex-1">
-                <h3 className="truncate text-sm font-semibold text-fg">
+                <h3 className="line-clamp-2 text-sm font-semibold break-words text-fg">
                   {current === TOMO_ID ? 'Tomo, seu assistente' : (selected?.label ?? 'Conversa')}
                 </h3>
-                <p className="truncate text-xs text-fg-muted">
-                  {current === TOMO_ID
-                    ? 'Só você vê. Ele conhece a tela que está aberta agora.'
-                    : selected?.group === 'Amigos'
-                      ? `Só você e ${selected.label} leem.`
-                      : members.length
-                        ? `Leem: você, ${members.join(', ')}.`
-                        : 'Todo mundo desta campanha lê.'}
-                </p>
+                {current === TOMO_ID ? (
+                  <p className="text-xs text-fg-muted">
+                    Só você vê esta conversa. Ele conhece a tela que está aberta agora.
+                  </p>
+                ) : null}
               </div>
               {selected ? (
                 <button
@@ -818,8 +813,8 @@ function TavernPanel({
                 </p>
               ) : /@tomo\b/i.test(draft) ? (
                 <p className="px-3 py-1 text-xs text-fg-muted">
-                  Escreva sua pergunta depois de @tomo. Ele lê as últimas mensagens daqui e responde
-                  para todos desta conversa.
+                  Escreva sua pergunta depois de @tomo. Ele lê as últimas mensagens daqui, e a
+                  resposta aparece para todos desta conversa.
                 </p>
               ) : null}
               {image ? (
@@ -840,10 +835,19 @@ function TavernPanel({
                   {error}
                 </p>
               ) : null}
-              <form
-                onSubmit={(event) => void send(event)}
-                className="flex gap-2 border-t border-line p-2"
+              <p
+                id="taverna-quem-le"
+                className="line-clamp-3 border-t border-line px-3 pt-2 text-xs text-fg-secondary"
               >
+                <strong className="text-fg">Quem lê:</strong>{' '}
+                {selected.group === 'Amigos'
+                  ? `só você e ${selected.label}.`
+                  : members.length
+                    ? `todos desta campanha (você, ${members.join(', ')}).`
+                    : 'todos desta campanha, mestre e jogadores.'}{' '}
+                O Tomo só lê se alguém escrever @tomo.
+              </p>
+              <form onSubmit={(event) => void send(event)} className="flex gap-2 p-2">
                 <input
                   ref={fileInput}
                   type="file"
@@ -880,6 +884,7 @@ function TavernPanel({
                   autoComplete="off"
                   placeholder={`Escreva para ${selected.label}…`}
                   aria-label={`Mensagem para ${selected.label}`}
+                  aria-describedby="taverna-quem-le"
                   className="h-10 min-w-0 flex-1 rounded-md border border-line bg-sunken px-3 text-sm text-fg"
                 />
                 <button

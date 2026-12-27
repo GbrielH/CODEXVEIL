@@ -42,7 +42,7 @@ import { Notice } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
-import { colors, fonts, spacing } from '@/lib/theme';
+import { colors, fonts, minTouchTarget, spacing } from '@/lib/theme';
 import { NetTab, SkillsTab } from './ability-tabs';
 import { BodySwapCard } from './body-swap';
 import { CharacterTab, EvolutionTab } from './character-tab';
@@ -348,9 +348,15 @@ function Body({
                     accessibilityRole="button"
                     accessibilityLabel={`Rolar ${name}: ${derived.stats[stat]}${changed ? `, base ${sheet.stats[stat]}` : ''}`}
                     style={{
-                      flexBasis: '18%',
+                      // Duas colunas: em cinco, "Inteligência" e "Movimento" saíam cortados.
+                      flexBasis: '45%',
                       flexGrow: 1,
+                      minHeight: minTouchTarget,
+                      flexDirection: 'row',
                       alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: spacing[2],
+                      paddingHorizontal: spacing[3],
                       paddingVertical: 4,
                       borderWidth: 1,
                       borderColor: neon.line,
@@ -358,12 +364,13 @@ function Body({
                       backgroundColor: neon.sunken,
                     }}
                   >
-                    <AppText variant="small" numberOfLines={1} adjustsFontSizeToFit>
+                    <AppText variant="small" style={{ flexShrink: 1, fontSize: 13 }}>
                       {name}
                     </AppText>
                     <AppText
                       style={{
                         fontFamily: fonts.sansSemiBold,
+                        fontSize: 18,
                         color: changed ? neon.red : undefined,
                       }}
                     >
@@ -470,6 +477,7 @@ function Body({
                           getSupabase(),
                           character.id,
                           path,
+                          saved.current.version,
                         );
                       }}
                       onDone={() => {

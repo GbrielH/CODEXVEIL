@@ -8,7 +8,13 @@ import {
   type SourcebookCategory,
   type SpellSchool,
 } from '@codexveil/rpg-systems/dnd5e';
-import { BookOpen, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import {
+  cpCyberwareGroupLabels,
+  cpGearTypeLabels,
+  type CpCyberwareGroup,
+  type CpGearType,
+} from '@codexveil/rpg-systems/cyberpunk-red';
+import { BookOpen, ChevronLeft, ChevronRight, List, Search } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -66,7 +72,8 @@ function BookHeader({ reader }: { reader: BookReaderContext }) {
   );
 }
 
-function entryMeta(entry: BookEntryListing): string {
+/** Linha curta da entrada nas listas: tipo, desafio, preço… nos termos do sistema. */
+export function entryMeta(entry: BookEntryListing): string {
   // Tormenta20 (os campos só existem nos pacotes desse sistema).
   if (entry.meta.circle)
     return `${entry.meta.spellType ? `${entry.meta.spellType[0]!.toUpperCase()}${entry.meta.spellType.slice(1)} ` : ''}${entry.meta.circle}º círculo · ${entry.meta.school ?? ''}`;
@@ -83,6 +90,14 @@ function entryMeta(entry: BookEntryListing): string {
       .join(' · ');
   if (entry.meta.group && entry.kind === 'equipment')
     return [entry.meta.category, entry.meta.price].filter(Boolean).join(' · ');
+  if (entry.meta.gearKind || entry.meta.cost)
+    return [
+      cpGearTypeLabels[entry.meta.gearKind as CpGearType] ??
+        cpCyberwareGroupLabels[entry.meta.gearKind as CpCyberwareGroup],
+      `${Number(entry.meta.cost ?? 0).toLocaleString('pt-BR')}eb`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   if (entry.meta.energy) return `Energia ${entry.meta.energy.toLowerCase()}`;
   switch (entry.kind) {
     case 'section':
@@ -101,6 +116,116 @@ function entryMeta(entry: BookEntryListing): string {
     default:
       return '';
   }
+}
+
+function groupByChapter(entries: readonly BookEntryListing[]) {
+  const chapters: { chapter: string; entries: BookEntryListing[] }[] = [];
+  for (const entry of entries) {
+    const chapter = entry.meta.chapter || 'Sem capítulo';
+    const last = chapters[chapters.length - 1];
+    if (last?.chapter === chapter) last.entries.push(entry);
+    else chapters.push({ chapter, entries: [entry] });
+  }
+  return chapters;
+}
+
+/** Página anterior e seguinte do texto: a mesma barra em cima e embaixo da leitura. */
+function PageNav({
+  label,
+  previous,
+  next,
+  hrefOf,
+}: {
+  label: string;
+  previous: BookEntryListing | undefined;
+  next: BookEntryListing | undefined;
+  hrefOf: (entry: BookEntryListing) => Route;
+}) {
+  if (!previous && !next) return null;
+  return (
+    <nav aria-label={label} className="grid grid-cols-2 gap-2">
+      {previous ? (
+        <Link
+          href={hrefOf(previous)}
+          rel="prev"
+          className={buttonClasses('ghost', 'md', 'min-w-0 justify-start')}
+        >
+          <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 truncate">
+            <span className="sr-only">Página anterior: </span>
+            {previous.name}
+          </span>
+        </Link>
+      ) : (
+        <span />
+      )}
+      {next ? (
+        <Link
+          href={hrefOf(next)}
+          rel="next"
+          className={buttonClasses('ghost', 'md', 'min-w-0 justify-end')}
+        >
+          <span className="min-w-0 truncate">
+            <span className="sr-only">Próxima página: </span>
+            {next.name}
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </Link>
+      ) : null}
+    </nav>
+  );
+}
+
+/** Sumário que abre sem sair da página, com a página atual marcada. */
+function Contents({
+  sections,
+  currentKey,
+  hrefOf,
+}: {
+  sections: readonly BookEntryListing[];
+  currentKey: string;
+  hrefOf: (entry: BookEntryListing) => Route;
+}) {
+  if (sections.length < 2) return null;
+  return (
+    <details className="rounded-lg border border-line bg-card">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm font-medium text-fg">
+        <List className="h-4 w-4 shrink-0" aria-hidden="true" />
+        Sumário
+        <span className="font-normal text-fg-muted">({sections.length} páginas)</span>
+      </summary>
+      <nav
+        aria-label="Sumário"
+        className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto border-t border-line p-3"
+      >
+        {groupByChapter(sections).map((group, index) => (
+          <section key={`${group.chapter}-${index}`}>
+            <h3 className="px-2 text-sm font-semibold text-fg-secondary">{group.chapter}</h3>
+            <ol>
+              {group.entries.map((section) => (
+                <li key={section.id}>
+                  <Link
+                    href={hrefOf(section)}
+                    prefetch={false}
+                    aria-current={section.key === currentKey ? 'page' : undefined}
+                    className={cx(
+                      'flex min-h-11 items-center justify-between gap-3 rounded-md px-2 py-2 text-sm hover:bg-hover',
+                      section.key === currentKey
+                        ? 'bg-hover font-medium text-fg-accent'
+                        : 'text-fg',
+                    )}
+                  >
+                    {section.name}
+                    <span className="shrink-0 text-xs text-fg-subtle">{entryMeta(section)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
+      </nav>
+    </details>
+  );
 }
 
 /** Índice do livro: abas por tipo de conteúdo, busca e a lista de entradas. */
@@ -133,7 +258,9 @@ export async function BookIndexScreen({
   const needle = normalize(term.trim());
   const shown = needle
     ? entries.filter((entry) =>
-        normalize(`${entry.name} ${Object.values(entry.meta).join(' ')}`).includes(needle),
+        normalize(
+          `${entry.name} ${entryMeta(entry)} ${Object.values(entry.meta).join(' ')}`,
+        ).includes(needle),
       )
     : entries;
   const base = bookPath(reader.pack.id, '', reader.campaignId);
@@ -141,15 +268,7 @@ export async function BookIndexScreen({
     bookPath(reader.pack.id, `/${BOOK_KIND_SLUGS[kind]}/${entry.key}`, reader.campaignId) as Route;
 
   // Texto do livro agrupado por capítulo (sumário).
-  const chapters: { chapter: string; entries: BookEntryListing[] }[] = [];
-  if (kind === 'section') {
-    for (const entry of shown) {
-      const chapter = entry.meta.chapter || 'Sem capítulo';
-      const last = chapters[chapters.length - 1];
-      if (last?.chapter === chapter) last.entries.push(entry);
-      else chapters.push({ chapter, entries: [entry] });
-    }
-  }
+  const chapters = kind === 'section' ? groupByChapter(shown) : [];
 
   return (
     <div className="flex flex-col gap-5">
@@ -234,7 +353,7 @@ export async function BookIndexScreen({
           ))}
         </div>
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((entry) => (
             <li key={entry.id}>
               <Link
@@ -254,7 +373,7 @@ export async function BookIndexScreen({
   );
 }
 
-/** Uma entrada do livro, com a volta ao índice e, no texto, o capítulo anterior e o seguinte. */
+/** Uma entrada do livro, com a volta ao índice e, no texto, o sumário e as páginas vizinhas. */
 export async function BookEntryScreen({
   reader,
   kindSlug,
@@ -273,8 +392,9 @@ export async function BookEntryScreen({
   let previous: BookEntryListing | undefined;
   let next: BookEntryListing | undefined;
   let path: string[] = [];
+  let sections: BookEntryListing[] = [];
   if (kind === 'section') {
-    const sections = await listBookEntryIndex(supabase, [reader.pack.id], 'section');
+    sections = await listBookEntryIndex(supabase, [reader.pack.id], 'section');
     const position = sections.findIndex((section) => section.key === entry.key);
     previous = position > 0 ? sections[position - 1] : undefined;
     next = position >= 0 ? sections[position + 1] : undefined;
@@ -308,8 +428,14 @@ export async function BookEntryScreen({
         </p>
         <h2 className="mt-1 text-3xl leading-tight">{entry.name}</h2>
       </header>
+      {kind === 'section' ? (
+        <div className="flex max-w-4xl flex-col gap-2">
+          <PageNav label="Páginas, no topo" previous={previous} next={next} hrefOf={sectionHref} />
+          <Contents sections={sections} currentKey={entry.key} hrefOf={sectionHref} />
+        </div>
+      ) : null}
       <div className={cx('grid gap-6', (copyKind || missionStart) && 'lg:grid-cols-[1fr_22rem]')}>
-        <article className="min-w-0 max-w-3xl">
+        <article className="max-w-4xl min-w-0 [--book-text:1.0625rem]">
           {reader.pack.systemId === 'ordem2' ? (
             <Ordem2EntryView
               kind={kind}
@@ -318,7 +444,11 @@ export async function BookEntryScreen({
               campaignId={reader.campaignId}
             />
           ) : reader.pack.systemId === 'cyberpunk-red' ? (
-            <CyberpunkEntryView kind={kind} data={entry.data} />
+            <CyberpunkEntryView
+              kind={kind}
+              data={entry.data}
+              showHumanity={reader.kinds.includes('cp_gm')}
+            />
           ) : reader.pack.systemId === 'triangle-agency' ? (
             <TriangleEntryView kind={kind} data={entry.data} />
           ) : reader.pack.systemId === 'assimilacao' ? (
@@ -359,28 +489,9 @@ export async function BookEntryScreen({
         ) : null}
       </div>
       {previous || next ? (
-        <nav
-          aria-label="Capítulos"
-          className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:justify-between"
-        >
-          {previous ? (
-            <Link
-              href={sectionHref(previous)}
-              className={buttonClasses('ghost', 'md', 'justify-start')}
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              {previous.name}
-            </Link>
-          ) : (
-            <span />
-          )}
-          {next ? (
-            <Link href={sectionHref(next)} className={buttonClasses('ghost', 'md', 'justify-end')}>
-              {next.name}
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          ) : null}
-        </nav>
+        <div className="max-w-4xl border-t border-line pt-4">
+          <PageNav label="Páginas, no fim" previous={previous} next={next} hrefOf={sectionHref} />
+        </div>
       ) : null}
     </div>
   );

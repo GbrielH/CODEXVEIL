@@ -20,7 +20,7 @@ function Facts({
 }) {
   const shown = items.filter((item): item is readonly [string, ReactNode] => Boolean(item));
   return (
-    <dl className="grid gap-x-6 gap-y-2 rounded-md border border-line bg-sunken p-4 text-sm sm:grid-cols-[auto_1fr]">
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-2 rounded-md border border-line bg-sunken p-4 text-sm sm:grid-cols-[auto_1fr]">
       {shown.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-fg-muted">{label}</dt>
@@ -74,7 +74,16 @@ const Page = ({ value }: { value: number }) =>
   value ? <p className="text-xs text-fg-muted">Página {value}</p> : null;
 
 /** Entradas do pacote do Cyberpunk RED; todo o texto vem do exemplar importado pelo usuário. */
-export function CyberpunkEntryView({ kind, data }: { kind: string; data: unknown }) {
+export function CyberpunkEntryView({
+  kind,
+  data,
+  showHumanity,
+}: {
+  kind: string;
+  data: unknown;
+  /** O custo em Humanidade de cada implante é segredo do mestre (e do dono do livro). */
+  showHumanity: boolean;
+}) {
   const wrap = (page: number, children: ReactNode) => (
     <div className="flex flex-col gap-5">
       <Page value={page} />
@@ -127,7 +136,7 @@ export function CyberpunkEntryView({ kind, data }: { kind: string; data: unknown
                   : money(entry.cost),
               ],
               entry.install && ['Instalação', entry.install],
-              [
+              showHumanity && [
                 'Humanidade',
                 entry.humanity ? `${entry.humanity} na criação · ${entry.dice} em jogo` : 'Nenhuma',
               ],

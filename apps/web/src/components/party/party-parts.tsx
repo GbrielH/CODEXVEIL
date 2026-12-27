@@ -78,7 +78,7 @@ export function Scoreboard({
 }) {
   const { status } = state.room;
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {state.players.map((player) => {
         const hero = findPartyHero(player.hero);
         const done =
@@ -129,7 +129,8 @@ export function Scoreboard({
               {onRemove ? (
                 <button
                   type="button"
-                  className="text-xs text-fg-muted underline-offset-2 hover:text-ember-300 hover:underline"
+                  aria-label={`Remover ${player.name}`}
+                  className="-my-2 min-h-11 px-2 text-xs text-fg-muted underline-offset-2 hover:text-ember-300 hover:underline"
                   onClick={() => onRemove(player)}
                 >
                   Remover

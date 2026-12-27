@@ -38,7 +38,11 @@ export function CallUsageMeter({ usage }: { usage: CallUsageState | null }) {
   if (!usage) return null;
   if (usage.percentage === undefined) {
     return usage.nearLimit ? (
-      <Alert tone="warning">Os minutos de call do mês estão quase no fim.</Alert>
+      <Alert tone="warning">
+        {usage.exhausted
+          ? 'O tempo de call deste mês acabou. A call pode cair ou não abrir até o dia 1º.'
+          : 'O tempo de call deste mês está quase no fim.'}
+      </Alert>
     ) : null;
   }
 
@@ -47,9 +51,10 @@ export function CallUsageMeter({ usage }: { usage: CallUsageState | null }) {
   return (
     <div className="rounded-lg border border-line bg-sunken px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium text-fg">Minutos de call do mês: {percentage}%</span>
+        <span className="font-medium text-fg">Tempo de call usado neste mês: {percentage}%</span>
         <span className="text-xs text-fg-muted">
-          {usage.usedMinutes ?? 0} de {usage.limitMinutes ?? 0} min
+          {(usage.usedMinutes ?? 0).toLocaleString('pt-BR')} de{' '}
+          {(usage.limitMinutes ?? 0).toLocaleString('pt-BR')} minutos por mês
         </span>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised">
@@ -58,6 +63,22 @@ export function CallUsageMeter({ usage }: { usage: CallUsageState | null }) {
           style={{ width: `${Math.min(100, percentage)}%` }}
         />
       </div>
+      <details className="mt-1 text-fg-secondary">
+        <summary className="flex min-h-11 cursor-pointer items-center text-xs text-fg-muted hover:text-fg">
+          Como esta conta funciona
+        </summary>
+        <ul className="flex list-disc flex-col gap-1 pb-1 pl-5 text-xs">
+          <li>
+            Soma o tempo de cada pessoa conectada: 4 pessoas durante 1 hora gastam 240 minutos.
+          </li>
+          <li>O limite é um só para as calls de todas as mesas do site, não só da sua.</li>
+          <li>A contagem volta a zero no dia 1º de cada mês, no horário de Brasília.</li>
+          <li>
+            O limite vem do plano do LiveKit, o serviço que transmite a voz e o vídeo. O número
+            daqui é uma estimativa; se o plano acabar, a call pode cair ou não abrir.
+          </li>
+        </ul>
+      </details>
     </div>
   );
 }

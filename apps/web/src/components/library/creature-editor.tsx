@@ -80,7 +80,7 @@ export function CreatureEditor({
   systemId,
 }: CreatureEditorProps) {
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex flex-col gap-6">
         <ProfileCard
           campaignId={campaignId}
@@ -219,7 +219,7 @@ function ProfileCard({
           void save();
         }}
       >
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField
             id={`${id}-name`}
             label="Nome"
@@ -400,7 +400,8 @@ function GmDataCard({
       await updateCreatureGmData(getSupabaseBrowserClient(), creatureId, {
         notes: texts.data.notes,
         secrets: texts.data.secrets,
-        stats: parsedStats?.success ? parsedStats.data : {},
+        // Fora do D&D a ficha é editada em outro cartão: não vai junto, para não ser apagada.
+        ...(parsedStats?.success ? { stats: parsedStats.data } : {}),
       });
       clearDraft();
       toast({ tone: 'success', title: 'Dados do mestre salvos.' });
@@ -462,7 +463,7 @@ function GmDataCard({
               Ficha da criatura · D&amp;D 5e
             </legend>
             {errors.stats ? <Alert tone="danger">{errors.stats}</Alert> : null}
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <SelectField
                 id={`${id}-size`}
                 label="Tamanho"
@@ -545,7 +546,7 @@ function GmDataCard({
                 onChange={(event) => set({ hitPointFormula: event.target.value })}
               />
             </div>
-            <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_9rem]">
               <TextField
                 id={`${id}-speed`}
                 label="Deslocamento"
@@ -597,7 +598,7 @@ function GmDataCard({
                 </div>
               ))}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {(
                 [
                   ['savingThrows', 'Testes de resistência', 200],

@@ -442,7 +442,7 @@ function CastSpell({ spell, data }: { spell: CharacterAbility; data: Dnd5eSpellD
       plan?.save && casting
         ? `Alvos fazem teste de ${abilityLabels[plan.save].name} contra CD ${casting.saveDc}.`
         : null,
-      !plan ? 'Sem dados do SRD para esta magia: role manualmente, se precisar.' : null,
+      !plan ? 'Esta magia não tem números automáticos: role o dado você mesmo, se precisar.' : null,
       data.concentration ? 'Exige concentração.' : null,
     ].filter(Boolean);
     toast({ tone: 'info', title: `${name} conjurada`, description: notes.join(' ') });
@@ -628,7 +628,7 @@ function SpellSlotHelper() {
             Aplicar tabela de conjurador
           </Button>
           <p className="w-full text-xs text-fg-muted">
-            Usa a tabela de conjurador multiclasse do SRD 5.2. Meio-conjuradores somam metade do
+            Usa a tabela de quem lança magia com mais de uma classe. Meio-conjuradores somam metade do
             nível. Os espaços aparecem na aba “Jogo”.
           </p>
         </div>
@@ -774,7 +774,7 @@ function AbilityFormModal({
               )}
             </SelectField>
           ) : null}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <TextField
               id={`${id}-name`}
               label="Nome"
@@ -810,7 +810,7 @@ function AbilityFormModal({
             value={form.description}
             onChange={(event) => set({ description: event.target.value })}
             error={errors.description}
-            hint="Escreva com suas palavras ou cole textos de regras abertas (SRD)."
+            hint="Escreva com suas palavras ou cole o texto da regra."
           />
 
           {form.kind !== 'spell' && form.kind !== 'attack' ? (
@@ -877,7 +877,7 @@ function SpellFields({
   return (
     <fieldset className="flex flex-col gap-4 rounded-md border border-line p-3">
       <legend className="px-1 text-xs text-fg-muted">Detalhes da magia</legend>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`${id}-circle`} className="text-sm font-medium">
             Círculo (0 = truque)
@@ -976,7 +976,7 @@ function AttackFields({
       <legend className="px-1 text-xs text-fg-muted">
         Jogada de ataque: {formatModifier(attackRollBonus(value, derived))}
       </legend>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <SelectField
           id={`${id}-ability`}
           label="Atributo"

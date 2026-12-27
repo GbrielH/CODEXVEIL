@@ -465,3 +465,12 @@ ficha: as fichas ocultas continuam inacessíveis.
 **Correção (2026-11-22):** `move_my_token` deixava qualquer jogador mover o token de personagem de outro: `owner_id = auth.uid()` vira nulo em tokens sem dono e `not (nulo or falso)` não dispara a recusa. Agora a comparação nula conta como falsa (`20261122150000_move_my_token_null_fix.sql`). **Sons do crítico:** a pasta `users/{conta}/sounds/` aceita só áudio pelo nome do arquivo; o dono envia e apaga, quem divide campanha lê.
 
 - Imagens do crítico em `users/<conta>/auras/` (PNG/JPG/WebP/GIF): só o dono envia e apaga; quem divide campanha lê (2026-11-22).
+
+## Auditoria de 2026-12-26
+
+- **Humanidade:** o jogador vê a dezena e a frase. Salvar valores por tentativa não revela nem aumenta o número guardado. Ainda dá para
+  estimar editando EMP e implantes, e o custo por implante continua nos dados da loja que chegam ao navegador.
+- **Mapa:** token coberto pela névoa não sai do banco para outro jogador. Mostrar um mapa revela só os personagens do grupo.
+- **Livros:** a contagem de ameaças, missões e páginas do mestre só chega a quem pode abrir aquele tipo.
+- **Call:** a transcrição não escuta com o microfone desligado, e a reconexão mantém o microfone como estava.
+- **Tomo:** trechos de livro com o custo de Humanidade não vão para a conversa do jogador.

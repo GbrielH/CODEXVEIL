@@ -28,7 +28,7 @@ import { LevelUpButton } from './level-up-dialog';
 export function ProgressTab() {
   const { permissions } = useSheet();
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <div className="flex flex-col gap-5">
         <ExperienceCard />
         <EventsCard />
@@ -159,7 +159,7 @@ function EventsCard() {
       />
       {permissions.canEditPlay ? (
         <form
-          className="mb-4 grid gap-3 sm:grid-cols-[11rem_1fr_auto] sm:items-end"
+          className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-[11rem_1fr_auto] sm:items-end"
           onSubmit={(event) => {
             event.preventDefault();
             void add();

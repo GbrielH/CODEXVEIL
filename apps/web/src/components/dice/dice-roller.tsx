@@ -4,7 +4,6 @@ import { systemDiceDefaults } from '@codexveil/rpg-systems';
 import { getSessionState, rollDice, type DiceRoll } from '@codexveil/database';
 import {
   COMMON_DICE,
-  clipRollLabel,
   describeDiceRoll,
   diceRollModeLabels,
   naturalCheck,
@@ -26,6 +25,7 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { controlClasses } from '@/components/ui/control-classes';
+import { TermHint } from '@/components/ui/term-hint';
 import { useToast } from '@/components/ui/toast';
 import { cx } from '@/lib/cx';
 import { failureMessage } from '@/lib/client-errors';
@@ -178,12 +178,13 @@ function DiceProviderInner({
           const row = await rollDice(getSupabaseBrowserClient(), {
             campaignId,
             expression: request.expression,
-            label: clipRollLabel(
-              speakerName ? `${speakerName}: ${request.label ?? 'rolagem'}` : (request.label ?? ''),
-            ),
+            label: speakerName
+              ? `${speakerName}: ${request.label ?? 'rolagem'}`
+              : (request.label ?? ''),
             mode,
             visibility: request.secret || speakerSecret ? 'gm' : 'members',
             characterId,
+            critRange: request.critRange,
           });
           serverId = row.id;
           shown = fromServer(row);
@@ -333,6 +334,8 @@ export function DicePanel({
   const [die, setDie] = useState(defaults.skillDie);
   const [attribute, setAttribute] = useState('');
   const valid = parseDiceExpression(expression) !== null;
+  // Só os sistemas de d20 têm vantagem; nos outros a escolha não faria nada.
+  const hasAdvantage = systemDiceDefaults(systemId ?? colors?.systemId ?? '').skillDie === 20;
 
   // Monta a expressão com o dado, o atributo e a perícia escolhidos. A perícia já inclui o
   // atributo padrão dela; escolher outro atributo troca um pelo outro (quando o mestre pede
@@ -370,7 +373,13 @@ export function DicePanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Dados rápidos">
+      <p id={`${id}-dice`} className="-mb-2 text-sm font-medium">
+        Escolha o dado{' '}
+        <span className="font-normal text-fg-muted">
+          (ainda não rola; o número é a quantidade de lados)
+        </span>
+      </p>
+      <div className="grid grid-cols-7 gap-1.5" role="group" aria-labelledby={`${id}-dice`}>
         {COMMON_DICE.map((sides) => (
           <button
             key={sides}
@@ -381,7 +390,7 @@ export function DicePanel({
               setDie(sides);
               compose(sides, attribute, label);
             }}
-            title={`Usar 1d${sides} na expressão`}
+            title={`Preparar um dado de ${sides} lados`}
             className={cx(
               'tabular flex h-11 items-center justify-center rounded-lg border font-display text-sm transition-colors hover:border-parchment-300/60 hover:bg-hover hover:text-fg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-parchment-300 disabled:opacity-60',
               die === sides
@@ -448,7 +457,7 @@ export function DicePanel({
                           : 'text-fg-secondary hover:bg-hover hover:text-fg',
                       )}
                     >
-                      <span className="truncate">{entry.label}</span>
+                      <span className="min-w-0 break-words">{entry.label}</span>
                       <span className="tabular shrink-0 font-mono">
                         {entry.bonus >= 0 ? '+' : ''}
                         {entry.bonus}
@@ -513,7 +522,7 @@ export function DicePanel({
                           : 'text-fg-secondary hover:bg-hover hover:text-fg',
                       )}
                     >
-                      <span className="truncate">{skill.label}</span>
+                      <span className="min-w-0 break-words">{skill.label}</span>
                       <span
                         className={cx(
                           'tabular shrink-0 font-mono text-xs',
@@ -540,33 +549,53 @@ export function DicePanel({
             )}
           </div>
         </div>
-        <div
-          className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-raised p-1"
-          role="radiogroup"
-          aria-label="Vantagem"
-        >
-          {(['disadvantage', 'normal', 'advantage'] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={mode === option}
-              onClick={() => setMode(option)}
-              className={cx(
-                'h-9 truncate rounded-md px-2 text-sm transition-colors',
-                mode === option
-                  ? 'bg-parchment-200/15 text-fg-accent ring-1 ring-parchment-300/60'
-                  : 'text-fg-secondary hover:bg-hover hover:text-fg',
-              )}
+        {hasAdvantage ? (
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-2">
+              <span id={`${id}-mode`} className="text-sm font-medium">
+                Vantagem ou desvantagem
+              </span>
+              <TermHint term="Vantagem e desvantagem">
+                O dado de 20 lados é rolado duas vezes. Com vantagem vale o maior; com desvantagem,
+                o menor. Use quando o mestre disser que a situação ajuda ou atrapalha; senão, deixe
+                em Normal.
+              </TermHint>
+            </div>
+            <div
+              className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-raised p-1"
+              role="radiogroup"
+              aria-labelledby={`${id}-mode`}
             >
-              {diceRollModeLabels[option]}
-            </button>
-          ))}
-        </div>
+              {(['disadvantage', 'normal', 'advantage'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === option}
+                  onClick={() => setMode(option)}
+                  className={cx(
+                    'min-h-11 rounded-md px-2 text-sm transition-colors',
+                    mode === option
+                      ? 'bg-parchment-200/15 text-fg-accent ring-1 ring-parchment-300/60'
+                      : 'text-fg-secondary hover:bg-hover hover:text-fg',
+                  )}
+                >
+                  {diceRollModeLabels[option]}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-expression`} className="text-sm font-medium">
-            Expressão
-          </label>
+          <div className="flex items-center gap-2">
+            <label htmlFor={`${id}-expression`} className="text-sm font-medium">
+              O que vai ser rolado
+            </label>
+            <TermHint term="Como ler 2d6+3">
+              O número antes do “d” é quantos dados, o de depois é quantos lados cada um tem, e o
+              resto é somado no fim. 2d6+3 são dois dados de seis lados, mais 3.
+            </TermHint>
+          </div>
           <input
             id={`${id}-expression`}
             value={expression}
@@ -579,13 +608,13 @@ export function DicePanel({
           />
           <p id={`${id}-expression-hint`} className="text-xs text-fg-muted">
             {valid
-              ? 'Some dados e bônus: 1d20+5, 2d6+1d4+3, d100.'
-              : 'Use dados como 1d20+5 (até 100 dados).'}
+              ? 'Preenchido pelas escolhas acima. Pode mudar à mão: 1d20+5, 2d6+1d4+3, d100.'
+              : 'Não entendi. Escreva como 1d20+5 (até 100 dados).'}
           </p>
         </div>
         <div className="flex flex-col gap-3">
           {inCampaign ? (
-            <label className="flex items-center gap-2 text-sm text-fg-secondary">
+            <label className="flex min-h-11 items-center gap-2 text-sm text-fg-secondary">
               <input
                 type="checkbox"
                 checked={secret}

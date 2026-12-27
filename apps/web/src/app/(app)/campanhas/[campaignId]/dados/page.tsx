@@ -31,7 +31,7 @@ export default async function DicePage({ params }: PageProps<'/campanhas/[campai
   const skills = ownCharacter ? characterSkillBonuses(campaign.systemId, ownCharacter.sheet) : [];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_1fr]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,26rem)_1fr]">
       <div className="flex flex-col gap-6">
         {canRoll ? (
           <Card ornate>
@@ -77,8 +77,8 @@ export default async function DicePage({ params }: PageProps<'/campanhas/[campai
             title="Mural de rolagens"
             description={
               isGm
-                ? 'Todas as rolagens da campanha, inclusive as secretas.'
-                : 'Rolagens abertas da mesa e as suas.'
+                ? 'Todas as rolagens da campanha, inclusive as secretas. É o mesmo mural da aba Jogo.'
+                : 'Rolagens abertas da mesa e as suas. É o mesmo mural da aba Jogo.'
             }
           />
           <RollFeed
@@ -92,7 +92,7 @@ export default async function DicePage({ params }: PageProps<'/campanhas/[campai
         <CardHeader
           icon={<Dices className="h-5 w-5" aria-hidden="true" />}
           title="Mesa de dados"
-          description="Todos veem os dados caindo ao vivo. Rolagens só para o mestre não aparecem aqui."
+          description="Aqui os dados caem ao vivo para todos; para rolar, use “Rolar dados”. As rolagens só para o mestre não aparecem."
         />
         <DiceTable campaignId={campaign.id} />
       </Card>

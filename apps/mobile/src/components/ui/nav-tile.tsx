@@ -23,10 +23,7 @@ export function NavTile({
       style={({ pressed }) => [styles.tile, pressed && { backgroundColor: colors.hover }]}
     >
       <View style={styles.icon}>{icon}</View>
-      <AppText
-        style={{ fontFamily: fonts.sansMedium, color: colors.fg, textAlign: 'center' }}
-        numberOfLines={2}
-      >
+      <AppText style={styles.label} numberOfLines={2}>
         {label}
       </AppText>
     </Pressable>
@@ -46,12 +43,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    padding: spacing[2],
+    paddingVertical: spacing[2],
+    paddingHorizontal: spacing[1],
     borderRadius: radii.xl,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.card,
   },
+  label: { fontFamily: fonts.sansMedium, fontSize: 14, color: colors.fg, textAlign: 'center' },
   icon: {
     width: 40,
     height: 40,

@@ -31,7 +31,7 @@ export default async function CampaignInvitesPage({ params, searchParams }: Page
   const [friends, members] = await Promise.all([listFriends(supabase, user.id), listCampaignMembers(supabase, campaign.id, campaign.ownerId)]);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_1fr]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,26rem)_1fr]">
       <div className="flex flex-col gap-6">
       <Card ornate>
         <CardHeader

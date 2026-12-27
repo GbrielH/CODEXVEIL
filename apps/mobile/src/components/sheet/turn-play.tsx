@@ -18,6 +18,7 @@ import {
   turnActionKindLabels,
   turnBudget,
   turnModeLabels,
+  withCritRange,
   type TurnActionKind,
 } from '@codexveil/domain';
 import {
@@ -58,6 +59,8 @@ interface Option {
   ability: CharacterAbility | null;
   /** Dano da arma, rolado só depois que o mestre diz que o ataque acertou. */
   damage?: string | null;
+  /** Menor número do d20 que é crítico com esta arma. */
+  critRange?: number;
 }
 
 /**
@@ -158,7 +161,9 @@ export function TurnPlay({ campaignId }: { campaignId: string }) {
       sheet,
       derived,
       items,
-      features: abilities.filter((entry) => entry.kind !== 'attack' && entry.kind !== 'spell').map((entry) => entry.name),
+      features: abilities
+        .filter((entry) => entry.kind !== 'attack' && entry.kind !== 'spell')
+        .map((entry) => entry.name),
       effects: { rage: rage > 0 },
     };
     const list: Option[] = [];
@@ -166,16 +171,19 @@ export function TurnPlay({ campaignId }: { campaignId: string }) {
       if (ability.kind === 'attack') {
         if (!isAttackAvailable(ability.name, items)) continue;
         const parsed = dnd5eAttackDataSchema.safeParse(ability.data ?? {});
-        if (parsed.success)
+        if (parsed.success) {
+          const attack = resolveDnd5eAttack(ability.name, parsed.data, attackContext);
           list.push({
             key: ability.id,
             label: `Atacar: ${ability.name}`,
             kind: 'action',
             grantsAction: false,
-            roll: d20Expression(resolveDnd5eAttack(ability.name, parsed.data, attackContext).toHit),
+            roll: d20Expression(attack.toHit),
             ability,
-            damage: resolveDnd5eAttack(ability.name, parsed.data, attackContext).damage,
+            damage: attack.damage,
+            critRange: attack.critRange,
           });
+        }
       } else if (ability.kind === 'spell') {
         const parsed = dnd5eSpellDataSchema.safeParse(ability.data ?? {});
         const cost = spellTurnCost(parsed.success ? parsed.data.castingTime : '');
@@ -256,7 +264,8 @@ export function TurnPlay({ campaignId }: { campaignId: string }) {
       const done = await performTurnAction(getSupabase(), {
         combatantId: me.id,
         kind,
-        label: option.label,
+        // A margem de crítico vai no nome: o efeito sai igual para a mesa toda.
+        label: withCritRange(option.label, option.critRange),
         targetCombatantId: null,
         grantsAction: option.grantsAction,
         // Dados presenciais: o app não rola; o jogador pode anotar o resultado do dado físico.

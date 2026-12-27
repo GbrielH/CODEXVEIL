@@ -99,15 +99,24 @@ export default async function MyDicePage({ searchParams }: PageProps<'/meus-dado
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        eyebrow="Conta"
+        eyebrow="Dados de rolar"
         title="Meus dados"
-        description="Como os seus dados 3D aparecem na mesa, para você e para o grupo."
+        description={
+          <>
+            A aparência dos dados que você rola no jogo: cor, desenho, números e aura. Procurando
+            nome, e-mail ou senha? Eles ficam no{' '}
+            <Link href={routes.profile} className="text-fg-accent underline underline-offset-4">
+              Perfil
+            </Link>
+            .
+          </>
+        }
       />
       <Card>
         <CardHeader
           icon={<Dices className="h-5 w-5" aria-hidden="true" />}
           title="Seus dados"
-          description="O padrão vale em todas as rolagens. Os da coleção podem ser vinculados a personagens (na aba Personagem de cada ficha)."
+          description="O padrão vale em todas as rolagens. Um dado da coleção pode ser só de um personagem: escolha na aba Personagem da ficha dele."
         />
         <ul className="flex flex-wrap gap-2">
           <li>
@@ -176,7 +185,7 @@ export default async function MyDicePage({ searchParams }: PageProps<'/meus-dado
           <CardHeader
             icon={<Sparkles className="h-5 w-5" aria-hidden="true" />}
             title="Imagem e som do crítico"
-            description="Uma imagem e um som seus para o crítico de uma aura. Ficam guardados na sua conta, fora do código; quem divide campanha com você vê e ouve no crítico."
+            description="Uma imagem e um som seus para o crítico (o melhor resultado do dado) de uma aura. Quem joga com você vê e ouve."
           />
           <AuraArtCard userId={user.id} auras={auras} art={auraArt} sounds={auraSound} />
         </Card>
@@ -203,8 +212,8 @@ export default async function MyDicePage({ searchParams }: PageProps<'/meus-dado
       <Card>
         <CardHeader
           icon={<Sparkles className="h-5 w-5" aria-hidden="true" />}
-          title="Gerar a skin com IA"
-          description="Um prompt pronto para criar a textura do dado numa IA de imagens."
+          title="Criar o desenho com IA"
+          description="Copie este texto numa IA que cria imagens. Depois envie o resultado em “Imagem de fundo”, acima."
         />
         <SkinPrompt />
       </Card>

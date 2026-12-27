@@ -370,7 +370,7 @@ function ResourceFormModal({
             <p className="text-xs text-fg-muted">Vazio = sem limite.</p>
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SelectField
             id={`${id}-recovery`}
             label="Recupera em"

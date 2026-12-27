@@ -178,7 +178,7 @@ function WorldSection() {
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <Generator
         title="Paisagem"
         description="Naipe = terreno, valor = elemento."
@@ -283,7 +283,7 @@ function PeopleSection() {
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <Generator
         title="Gangue"
         description="1ª carta: naipe = estilo, valor = nome. 2ª carta: modus operandi."
@@ -339,7 +339,7 @@ function PeopleSection() {
           title="Recompensas por crime"
           description="Somadas na ficha de quem foi visto cometendo."
         />
-        <ul className="grid gap-1 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-2 lg:grid-cols-4">
           {SDS_CRIMES.map((entry) => (
             <li key={entry.crime} className="flex justify-between gap-2 border-b border-line py-1">
               <span>{entry.crime}</span>
@@ -360,7 +360,7 @@ function TravelSection() {
   const [table, setTable] = useState<0 | 1>(0);
   const columns = SDS_ADVENTURES[table];
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <Generator
         title="Viajando pelo Oeste"
         description="A cada 6 horas de viagem, uma carta: naipe = tipo de encontro, valor = qual."
@@ -440,7 +440,7 @@ function NpcSection() {
     });
   };
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader
           title="Gerador de PDJ (1d66)"
@@ -506,7 +506,7 @@ function NpcSection() {
         </ul>
       </Card>
       <Card>
-        <CardHeader title="Canalhas e patifes" description="PDJs prontos do livro." />
+        <CardHeader title="Canalhas e patifes" description="Personagens do mestre já prontos para usar na mesa." />
         <ul className="flex flex-col divide-y divide-line text-sm">
           {SDS_READY_NPCS.map((npc) => (
             <li key={npc.name} className="py-2">
@@ -546,7 +546,7 @@ function TablesSection() {
     { title: 'Nível de Porre', dice: '2d6', rows: SDS_DRUNK, start: 2 },
   ];
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       {lists.map((list) => (
         <Card key={list.title}>
           <CardHeader title={list.title} description={list.dice} />
@@ -562,7 +562,7 @@ function TablesSection() {
       ))}
       <Card className="lg:col-span-2">
         <CardHeader title="Guia de desgraças" />
-        <ul className="grid gap-3 text-sm sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           {SDS_HAZARDS.map((hazard) => (
             <li key={hazard.name}>
               <strong className="text-fg-accent">{hazard.name}:</strong> {hazard.rule}
@@ -584,13 +584,13 @@ function TrainSection() {
       <Card ornate>
         <CardHeader
           title={train.title}
-          description="Aventura pronta do livro (dados estruturados; o texto completo está no livro)."
+          description="Aventura pronta para jogar: o resumo, cada vagão, o que há do lado de fora e quem está no trem."
         />
         <p className="text-sm">{train.summary}</p>
         <p className="mt-2 text-sm text-fg-muted">{train.start}</p>
         <p className="mt-2 text-sm text-fg-muted">{train.betweenCars}</p>
       </Card>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {train.areas.map((area) => (
           <Card key={area.number}>
             <p className="font-serif text-lg text-fg-accent">
@@ -621,7 +621,7 @@ function TrainSection() {
       </Card>
       <Card>
         <CardHeader title="Personagens do trem" />
-        <ul className="grid gap-3 text-sm sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           {train.npcs.map((npc) => (
             <li key={npc.name} className="rounded-md border border-line p-3">
               <p className="font-medium">{npc.name}</p>

@@ -134,6 +134,7 @@ export function DiceProvider({
               mode,
               visibility: request.secret ? 'gm' : 'members',
               characterId,
+              critRange: request.critRange,
             }),
           );
         } else {

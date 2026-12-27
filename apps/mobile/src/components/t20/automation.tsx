@@ -35,7 +35,10 @@ export function describeT20Bonus(effect: T20BonusEffect): string {
   return [
     ...Object.entries(effect.skills ?? {})
       .filter(([, value]) => value)
-      .map(([skill, value]) => `${value > 0 ? '+' : ''}${value} em ${T20_SKILLS[skill as T20Skill].label}`),
+      .map(
+        ([skill, value]) =>
+          `${value > 0 ? '+' : ''}${value} em ${T20_SKILLS[skill as T20Skill].label}`,
+      ),
     effect.defense ? `+${effect.defense} na Defesa` : '',
     effect.speed ? `+${effect.speed}m de deslocamento` : '',
     effect.hitPoints ? `+${effect.hitPoints} PV` : '',
@@ -50,10 +53,14 @@ export function T20AutomaticBonusesCard({ bonuses }: { bonuses: readonly T20Auto
   if (!bonuses.length) return null;
   return (
     <Card>
-      <CardTitle title="Bônus automáticos" description="Raça, classe e poderes que valem sempre. Já estão somados aos números." />
+      <CardTitle
+        title="Bônus automáticos"
+        description="Raça, classe e poderes que valem sempre. Já estão somados aos números."
+      />
       {bonuses.map((bonus) => (
         <AppText key={bonus.source} variant="small">
-          <AppText style={{ color: colors.fg }}>{bonus.source}</AppText> {describeT20Bonus(bonus.effect)}
+          <AppText style={{ color: colors.fg }}>{bonus.source}</AppText>{' '}
+          {describeT20Bonus(bonus.effect)}
         </AppText>
       ))}
     </Card>
@@ -73,7 +80,10 @@ export function T20SituationalCard({
   if (!list.length) return null;
   return (
     <Card>
-      <CardTitle title="Bônus de situação" description="Ligue quando valer. Perícias, Defesa e deslocamento somam; ataque e dano viram lembrete." />
+      <CardTitle
+        title="Bônus de situação"
+        description="Ligue quando valer. Perícias, Defesa e deslocamento somam; ataque e dano viram lembrete."
+      />
       {list.map((bonus) => {
         const on = active.includes(bonus.id);
         return (
@@ -85,7 +95,11 @@ export function T20SituationalCard({
                 {[describeT20Bonus(bonus.effect), bonus.effect.note].filter(Boolean).join(' · ')}
               </AppText>
             </View>
-            <Switch value={on} onValueChange={() => onToggle(bonus.id)} accessibilityLabel={`${bonus.source}: ${bonus.when}`} />
+            <Switch
+              value={on}
+              onValueChange={() => onToggle(bonus.id)}
+              accessibilityLabel={`${bonus.source}: ${bonus.when}`}
+            />
           </View>
         );
       })}
@@ -112,13 +126,19 @@ export function T20GrantsCard(props: GrantsProps) {
   if (!props.grants.length && !props.itemGrants.length && !props.labelGrants.length) return null;
   return (
     <Card>
-      <CardTitle title="Escolhas pendentes" description="Habilidades e poderes que pedem uma escolha. Escolha e confirme." />
+      <CardTitle
+        title="Escolhas pendentes"
+        description="Habilidades e poderes que pedem uma escolha. Escolha e confirme."
+      />
       {props.grants.map((grant) => (
         <Picker
           key={grant.source}
           title={grant.title}
           count={grant.missing}
-          options={grant.options.map((option) => ({ id: option.id, name: 'circle' in option ? `${option.name} (${option.circle}º)` : option.name }))}
+          options={grant.options.map((option) => ({
+            id: option.id,
+            name: 'circle' in option ? `${option.name} (${option.circle}º)` : option.name,
+          }))}
           onConfirm={async (picked) => {
             const result = applyT20Grant(props.sheet, grant, picked);
             if ('error' in result) throw new Error(result.error);
@@ -135,7 +155,9 @@ export function T20GrantsCard(props: GrantsProps) {
                   resourceId: null,
                 }),
               );
-            const saved = await saveCharacterSheet(client, props.characterId, props.version, { sheet: result.sheet });
+            const saved = await saveCharacterSheet(client, props.characterId, props.version, {
+              sheet: result.sheet,
+            });
             props.onSheet(result.sheet, saved.version);
             props.onAbilities(created);
           }}
@@ -176,7 +198,9 @@ export function T20GrantsCard(props: GrantsProps) {
               );
             if (created.length) props.onAbilities(created);
             if (JSON.stringify(result.sheet) !== JSON.stringify(props.sheet)) {
-              const saved = await saveCharacterSheet(client, props.characterId, props.version, { sheet: result.sheet });
+              const saved = await saveCharacterSheet(client, props.characterId, props.version, {
+                sheet: result.sheet,
+              });
               props.onSheet(result.sheet, saved.version);
             }
           }}
@@ -206,7 +230,13 @@ function Picker({
   const [busy, setBusy] = useState(false);
   const toggle = (id: string) =>
     setPicked((current) =>
-      current.includes(id) ? current.filter((entry) => entry !== id) : count === 1 ? [id] : current.length < count ? [...current, id] : current,
+      current.includes(id)
+        ? current.filter((entry) => entry !== id)
+        : count === 1
+          ? [id]
+          : current.length < count
+            ? [...current, id]
+            : current,
     );
   const shown = open ? options : options.slice(0, 12);
   return (
@@ -231,7 +261,12 @@ function Picker({
         })}
       </View>
       {options.length > 12 ? (
-        <Button variant="ghost" compact label={open ? 'Mostrar menos' : `Ver todas (${options.length})`} onPress={() => setOpen(!open)} />
+        <Button
+          variant="ghost"
+          compact
+          label={open ? 'Mostrar menos' : `Ver todas (${options.length})`}
+          onPress={() => setOpen(!open)}
+        />
       ) : null}
       <Button
         compact
@@ -242,7 +277,15 @@ function Picker({
           setBusy(true);
           onConfirm(picked)
             .then(() => toast({ tone: 'success', title: 'Escolha gravada na ficha.' }))
-            .catch((error: unknown) => toast({ tone: 'danger', title: error instanceof Error && !('code' in error) ? error.message : failureMessage(error) }))
+            .catch((error: unknown) =>
+              toast({
+                tone: 'danger',
+                title:
+                  error instanceof Error && !('code' in error)
+                    ? error.message
+                    : failureMessage(error),
+              }),
+            )
             .finally(() => setBusy(false));
         }}
       />
@@ -257,14 +300,24 @@ function ItemGrant({ grant, characterId, onItems }: GrantsProps & { grant: T20It
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const count = Object.values(quantities).reduce((sum, value) => sum + value, 0);
-  const price = grant.options.reduce((sum, item) => sum + t20PriceValue(item.price) * (quantities[item.id] ?? 0), 0);
+  const price = grant.options.reduce(
+    (sum, item) => sum + t20PriceValue(item.price) * (quantities[item.id] ?? 0),
+    0,
+  );
   const confirm = async () => {
     const result = applyT20ItemGrant(grant, { baseId, upgradeId, quantities });
     if ('error' in result) return toast({ tone: 'danger', title: result.error });
     setBusy(true);
     try {
       const created: CharacterItem[] = [];
-      for (const item of result.items) created.push(await createCharacterItem(getSupabase(), characterId, { ...item, weight: null, isEquipped: false }));
+      for (const item of result.items)
+        created.push(
+          await createCharacterItem(getSupabase(), characterId, {
+            ...item,
+            weight: null,
+            isEquipped: false,
+          }),
+        );
       onItems(created);
       toast({ tone: 'success', title: 'Itens do Protótipo no inventário.' });
     } catch (error) {
@@ -273,11 +326,24 @@ function ItemGrant({ grant, characterId, onItems }: GrantsProps & { grant: T20It
       setBusy(false);
     }
   };
-  const chips = (list: readonly { id: string; name: string }[], value: string, set: (id: string) => void) => (
+  const chips = (
+    list: readonly { id: string; name: string }[],
+    value: string,
+    set: (id: string) => void,
+  ) => (
     <View style={styles.chips}>
       {list.map((option) => (
-        <Pressable key={option.id} onPress={() => set(option.id)} style={[styles.chip, value === option.id && styles.chipOn]}>
-          <AppText variant="small" style={{ color: value === option.id ? colors.fg : colors.fgSecondary }}>
+        <Pressable
+          key={option.id}
+          onPress={() => set(option.id)}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: value === option.id }}
+          style={[styles.chip, value === option.id && styles.chipOn]}
+        >
+          <AppText
+            variant="small"
+            style={{ color: value === option.id ? colors.fg : colors.fgSecondary }}
+          >
             {option.name}
           </AppText>
         </Pressable>
@@ -301,9 +367,28 @@ function ItemGrant({ grant, characterId, onItems }: GrantsProps & { grant: T20It
               <AppText variant="small" style={{ flex: 1 }}>
                 {item.name} ({item.price})
               </AppText>
-              <Button compact variant="ghost" label="–" onPress={() => setQuantities({ ...quantities, [item.id]: Math.max(0, (quantities[item.id] ?? 0) - 1) })} />
-              <AppText style={{ color: colors.fg, minWidth: 20, textAlign: 'center' }}>{quantities[item.id] ?? 0}</AppText>
-              <Button compact variant="ghost" label="+" onPress={() => setQuantities({ ...quantities, [item.id]: (quantities[item.id] ?? 0) + 1 })} />
+              <Button
+                compact
+                variant="ghost"
+                label="–"
+                onPress={() =>
+                  setQuantities({
+                    ...quantities,
+                    [item.id]: Math.max(0, (quantities[item.id] ?? 0) - 1),
+                  })
+                }
+              />
+              <AppText style={{ color: colors.fg, minWidth: 20, textAlign: 'center' }}>
+                {quantities[item.id] ?? 0}
+              </AppText>
+              <Button
+                compact
+                variant="ghost"
+                label="+"
+                onPress={() =>
+                  setQuantities({ ...quantities, [item.id]: (quantities[item.id] ?? 0) + 1 })
+                }
+              />
             </View>
           ))}
           <AppText variant="small">
@@ -318,8 +403,19 @@ function ItemGrant({ grant, characterId, onItems }: GrantsProps & { grant: T20It
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingVertical: spacing[1] },
-  block: { gap: spacing[2], borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: spacing[3] },
+  block: {
+    gap: spacing[2],
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+    paddingTop: spacing[3],
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[1] },
-  chip: { borderWidth: 1, borderColor: colors.line, borderRadius: radii.md, paddingHorizontal: spacing[2], paddingVertical: spacing[1] },
+  chip: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[1],
+  },
   chipOn: { borderColor: colors.fgAccent, backgroundColor: colors.hover },
 });

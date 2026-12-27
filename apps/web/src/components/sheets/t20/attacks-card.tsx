@@ -4,6 +4,7 @@ import type { CharacterItem } from '@codexveil/database';
 import { d20Expression, type DiceRollMode } from '@codexveil/domain';
 import {
   formatT20Bonus,
+  isT20Prototype,
   resolveT20Attack,
   t20GripLabels,
   t20RageMaxBonus,
@@ -15,6 +16,7 @@ import {
 import { Minus, Plus, Swords } from 'lucide-react';
 import { useState } from 'react';
 import { RollButton } from '@/components/dice/dice-roller';
+import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
 
 function useStoredRage(characterId: string): [number, (value: number) => void] {
@@ -67,8 +69,10 @@ export function T20AttacksCard({
   const rageMax = t20RageMaxBonus(sheet);
   const activeRage = Math.min(rage, rageMax);
   const weapons = items
-    .filter((item) => item.isEquipped && item.category === 'weapon')
-    .map((item) => ({ item, stats: t20WeaponStats(item.name, item.description, content) }));
+    .filter((item) => item.isEquipped && (item.category === 'weapon' || isT20Prototype(item)))
+    .map((item) => ({ item, stats: t20WeaponStats(item.name, item.description, content) }))
+    // Protótipo que não é arma (armadura, ferramenta) só entra se tiver dano.
+    .filter(({ item, stats }) => stats || item.category === 'weapon');
   // Estilo de Uma Arma exige a outra mão livre: outra arma ou escudo equipado ocupa a mão.
   const shieldEquipped = items.some((item) => item.isEquipped && /escudo/i.test(item.name));
 
@@ -113,8 +117,8 @@ export function T20AttacksCard({
       ) : null}
       {weapons.length === 0 ? (
         <p className="text-sm text-fg-muted">
-          Nenhuma arma equipada. Equipe uma arma no Inventário (de preferência escolhida do livro)
-          para atacar com ela.
+          Nenhuma arma equipada. Na aba Inventário, marque o quadradinho ao lado da arma para ela
+          aparecer aqui.
         </p>
       ) : (
         <ul className="divide-y divide-line">
@@ -124,8 +128,8 @@ export function T20AttacksCard({
                 <li key={item.id} className="py-3">
                   <p className="text-sm font-medium text-fg">{item.name}</p>
                   <p className="text-xs text-fg-muted">
-                    Não encontrei o dano desta arma. Escolha-a pelo &quot;Escolher do livro&quot; no
-                    Inventário, ou escreva na descrição: &quot;Dano 1d8 · Crítico 19/x3&quot;.
+                    Falta o dano desta arma. No Inventário, abra a arma e escreva na descrição:
+                    &quot;Dano 1d8 · Crítico 19/x3&quot;.
                   </p>
                 </li>
               );
@@ -140,7 +144,14 @@ export function T20AttacksCard({
             return (
               <li key={item.id} className="flex flex-col gap-2 py-3">
                 <span>
-                  <span className="block text-sm font-medium text-fg">{item.name}</span>
+                  <span className="block text-sm font-medium break-words text-fg">
+                    {item.name}
+                    {isT20Prototype(item) ? (
+                      <Badge tone="info" className="ml-2 align-middle">
+                        Protótipo
+                      </Badge>
+                    ) : null}
+                  </span>
                   <span className="block text-xs text-fg-muted">
                     {[
                       stats.damage,
@@ -206,6 +217,12 @@ export function T20AttacksCard({
                     </span>
                   </RollButton>
                 </div>
+                {isT20Prototype(item) && item.description ? (
+                  <p className="text-xs text-fg-secondary">
+                    {/Melhoria — [\s\S]*/.exec(item.description)?.[0] ?? item.description} O bônus da
+                    melhoria não entra na conta sozinho: some na hora.
+                  </p>
+                ) : null}
                 <p className="text-[11px] text-fg-subtle">Automático: {attack.notes.join(' · ')}</p>
               </li>
             );

@@ -2,6 +2,7 @@
 
 import {
   PARTY_CARDS,
+  PARTY_COMBAT,
   PARTY_LIMITS,
   PARTY_SAMPLE_ADVENTURE,
   findPartyCard,
@@ -45,6 +46,7 @@ import {
   Scoreboard,
   StatusBadge,
 } from './party-parts';
+import { DieGuide } from './party-guide';
 import type { PartyApi } from './use-party';
 
 const client = () => getSupabaseBrowserClient();
@@ -56,7 +58,7 @@ export function GmScreen({ api }: { api: PartyApi }) {
   const { state, run, busy, secondsLeft } = api;
   const { room, round } = state;
   const [confirm, confirmDialog] = useConfirm();
-  const [seconds, setSeconds] = useState(room.timerSeconds || PARTY_LIMITS.timerDefault);
+  const [seconds, setSeconds] = useState(room.timerSeconds ?? PARTY_LIMITS.timerDefault);
   const [autoClose, setAutoClose] = useState(true);
   const id = room.id;
   const router = useRouter();
@@ -134,7 +136,9 @@ export function GmScreen({ api }: { api: PartyApi }) {
   const timerField = (
     <TextField
       id={`${id}-seconds`}
-      label="Timer (segundos, 0 = sem timer)"
+      label="Tempo desta fase (segundos)"
+      hint={`De ${PARTY_LIMITS.timerMin} a ${PARTY_LIMITS.timerMax}; 0 é sem relógio.`}
+      onBlur={() => setSeconds((value) => (value > 0 ? Math.max(PARTY_LIMITS.timerMin, value) : 0))}
       type="number"
       min={0}
       max={PARTY_LIMITS.timerMax}
@@ -149,7 +153,7 @@ export function GmScreen({ api }: { api: PartyApi }) {
       {confirmDialog}
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-line bg-raised p-5">
         <div>
-          <p className="eyebrow">Código da sala · entre pelo app</p>
+          <p className="eyebrow">Código da sala · entre em Modo Festa, no app ou no site</p>
           <p className="tabular font-display text-6xl tracking-[0.25em] text-fg-accent sm:text-7xl">
             {room.code}
           </p>
@@ -184,8 +188,9 @@ export function GmScreen({ api }: { api: PartyApi }) {
         <>
           {state.players.length < PARTY_LIMITS.minPlayers ? (
             <Alert tone="info">
-              O Modo Festa fica melhor com {PARTY_LIMITS.minPlayers} a {PARTY_LIMITS.maxPlayers}{' '}
-              jogadores. Dá para começar com menos.
+              O ideal é de {PARTY_LIMITS.minPlayers} a {PARTY_LIMITS.maxPlayers} jogadores, além de
+              você. Com 1 já dá para começar, mas ninguém vota na própria ação, então a votação só
+              funciona bem a partir de {PARTY_LIMITS.minPlayers}.
             </Alert>
           ) : null}
           <SceneEditor
@@ -195,7 +200,7 @@ export function GmScreen({ api }: { api: PartyApi }) {
             disabled={!state.players.length || state.players.some((player) => !player.hero)}
             hint={
               !state.players.length
-                ? 'Esperando pelo menos 1 jogador entrar pelo código, no app.'
+                ? 'Esperando pelo menos 1 jogador entrar com o código, no app ou no site.'
                 : state.players.some((player) => !player.hero)
                   ? 'Espere todo mundo escolher um herói.'
                   : undefined
@@ -244,8 +249,8 @@ export function GmScreen({ api }: { api: PartyApi }) {
       {room.status === 'escrevendo' && round ? (
         <Card ornate>
           <CardHeader
-            title="Escrevam a ação no app!"
-            description="Ninguém vê a ação dos outros até a revelação."
+            title="Escrevam a sua ação!"
+            description="Cada um no seu celular. Ninguém vê a ação dos outros até a revelação."
           />
           <p className="text-2xl leading-relaxed whitespace-pre-wrap text-fg">{round.scene}</p>
           <p className="mt-4 text-lg text-fg-secondary">
@@ -312,6 +317,20 @@ export function GmScreen({ api }: { api: PartyApi }) {
               </Button>
             ) : null}
           </div>
+          {!round.winnerId ? null : round.kind === 'combate' ? (
+            <p className="mt-3 text-sm text-fg-secondary">
+              d20 é um dado de 20 lados. O site sorteia o número e soma o ataque da carta: com{' '}
+              {PARTY_COMBAT.hitTarget} ou mais, o grupo acerta. Um 1 sempre erra; um 20 sempre
+              acerta e dobra o dano.
+            </p>
+          ) : (
+            <details className="mt-3">
+              <summary className="flex min-h-11 cursor-pointer items-center text-sm text-fg-muted hover:text-fg">
+                O que é o d20 e o que cada número quer dizer
+              </summary>
+              <DieGuide />
+            </details>
+          )}
         </Card>
       ) : null}
 
@@ -329,7 +348,7 @@ export function GmScreen({ api }: { api: PartyApi }) {
 
       <CheckboxField
         id={`${id}-auto`}
-        label="Fechar a fase sozinho quando o timer zerar"
+        label="Fechar a fase sozinho quando o tempo acabar"
         checked={autoClose}
         onChange={(event) => setAutoClose(event.target.checked)}
       />
@@ -522,7 +541,7 @@ function CombatStarter({ api }: { api: PartyApi }) {
         description="Em cada turno, a galera vota numa carta de apoio ou de defesa."
         icon={<Swords className="h-5 w-5" />}
       />
-      <div className="grid items-end gap-3 sm:grid-cols-[1fr_8rem_8rem]">
+      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_8rem_8rem]">
         <TextField
           id={`${state.room.id}-enemy`}
           label="Inimigo"
@@ -552,7 +571,7 @@ function CombatStarter({ api }: { api: PartyApi }) {
       </div>
       <details className="mt-3 text-sm text-fg-secondary">
         <summary className="cursor-pointer">As 8 cartas</summary>
-        <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+        <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {PARTY_CARDS.map((card) => (
             <li key={card.key}>
               <CardFace card={card} />

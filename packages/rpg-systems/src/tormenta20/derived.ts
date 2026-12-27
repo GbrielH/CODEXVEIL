@@ -9,7 +9,7 @@ import {
   type T20AutomaticBonus,
   type T20BonusEffect,
 } from './bonuses';
-import { T20_ATTRIBUTES, type T20Attribute } from './attributes';
+import { T20_ATTRIBUTES, t20AttributeLabels, type T20Attribute } from './attributes';
 import { t20ConditionEffects } from './conditions';
 import { t20ManaLimit, t20Tier, type T20Tier } from './progression';
 import { T20_SKILLS, T20_SKILL_IDS, t20TrainingBonus, type T20Skill } from './skills';
@@ -23,6 +23,8 @@ export interface T20SkillValue {
   /** Pode ser usada (perícias "apenas treinadas" exigem treino). */
   usable: boolean;
   total: number;
+  /** De onde vem cada pedaço do total (somados, dão o `total`), para mostrar ao jogador. */
+  parts: { label: string; value: number }[];
 }
 
 export interface T20Derived {
@@ -81,20 +83,38 @@ export function computeT20Derived(
     T20_SKILL_IDS.map((skill) => {
       const definition = T20_SKILLS[skill];
       const isTrained = trained.has(skill);
-      let total =
-        halfLevel +
-        attributes[definition.attribute] +
-        (isTrained ? trainingBonus : 0) +
-        (sheet.skills.bonuses[skill] ?? 0) +
-        (automatic.skills[skill] ?? 0);
-      if (definition.armorPenalty)
-        total += sheet.defense.armorPenalty + effects.armorPenalty + automatic.armorPenalty;
-      total +=
-        effects.skills +
-        (PHYSICAL.includes(definition.attribute) ? effects.physical : effects.mental);
-      if (skill === 'reflexos') total += effects.reflexes;
-      if (skill === 'percepcao') total += effects.perception;
-      if (skill === 'iniciativa') total += effects.initiative;
+      const parts = [
+        { label: 'Metade do nível', value: halfLevel },
+        {
+          label: t20AttributeLabels[definition.attribute].name,
+          value: attributes[definition.attribute],
+        },
+        { label: 'Treinamento', value: isTrained ? trainingBonus : 0 },
+        ...automaticBonuses.map((bonus) => ({
+          label: bonus.source,
+          value: bonus.effect.skills?.[skill] ?? 0,
+        })),
+        ...situational.map((effect) => ({
+          label: 'Bônus de situação ligado',
+          value: effect.skills?.[skill] ?? 0,
+        })),
+        { label: 'Bônus anotado na ficha', value: sheet.skills.bonuses[skill] ?? 0 },
+        {
+          label: 'Penalidade de armadura',
+          value: definition.armorPenalty
+            ? sheet.defense.armorPenalty + effects.armorPenalty + automatic.armorPenalty
+            : 0,
+        },
+        {
+          label: 'Condições',
+          value:
+            effects.skills +
+            (PHYSICAL.includes(definition.attribute) ? effects.physical : effects.mental) +
+            (skill === 'reflexos' ? effects.reflexes : 0) +
+            (skill === 'percepcao' ? effects.perception : 0) +
+            (skill === 'iniciativa' ? effects.initiative : 0),
+        },
+      ].filter((part, index) => index < 2 || part.value !== 0);
       return [
         skill,
         {
@@ -103,7 +123,8 @@ export function computeT20Derived(
           attribute: definition.attribute,
           trained: isTrained,
           usable: isTrained || !definition.trainedOnly,
-          total,
+          total: parts.reduce((sum, part) => sum + part.value, 0),
+          parts,
         },
       ];
     }),
@@ -141,7 +162,7 @@ export function computeT20Derived(
     effects.speed === 'zero'
       ? 0
       : effects.speed === 'half'
-        ? Math.floor(sheet.identity.speed / 2 / 1.5) * 1.5
+        ? Math.floor((sheet.identity.speed + automatic.speed) / 2 / 1.5) * 1.5
         : sheet.identity.speed + automatic.speed;
 
   return {

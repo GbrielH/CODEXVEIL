@@ -5,9 +5,18 @@ export type CallAccessMode = 'open' | 'invite' | 'lobby';
 export type CallJoinStatus = 'approved' | 'waiting' | 'denied';
 
 export const callAccessModeLabels: Record<CallAccessMode, { name: string; hint: string }> = {
-  open: { name: 'Aberta', hint: 'Quem tiver o link ou o código entra.' },
-  invite: { name: 'Só convidados', hint: 'Entra quem você convidar.' },
-  lobby: { name: 'Sala de espera', hint: 'Você aprova cada pessoa que chega.' },
+  lobby: {
+    name: 'Sala de espera',
+    hint: 'Quem tem o link ou o código pede para entrar, e você aprova. Quem você convidar entra direto.',
+  },
+  invite: {
+    name: 'Só convidados',
+    hint: 'Só entra quem você convidar pela sua lista de amigos. O link sozinho não abre.',
+  },
+  open: {
+    name: 'Aberta',
+    hint: 'Qualquer pessoa com o link ou o código entra direto, sem você aprovar.',
+  },
 };
 
 export interface CallRoomSummary {

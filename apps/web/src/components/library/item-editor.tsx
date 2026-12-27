@@ -24,6 +24,7 @@ import { CheckboxField, SelectField, TextareaField, TextField } from '@/componen
 import { NumberInput } from '@/components/ui/number-input';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/client-errors';
+import { libraryTerms } from '@/lib/library-terms';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 /** Oculta ou revela o item aos jogadores, direto da lista. */
@@ -101,7 +102,8 @@ interface ItemForm {
 }
 
 /** Edição do item da biblioteca (o que já foi entregue aos personagens não muda). */
-export function ItemEditor({ item }: { item: CampaignItem }) {
+export function ItemEditor({ item, systemId }: { item: CampaignItem; systemId: string }) {
+  const terms = libraryTerms(systemId);
   const router = useRouter();
   const { toast } = useToast();
   const id = useId();
@@ -180,10 +182,12 @@ export function ItemEditor({ item }: { item: CampaignItem }) {
             </option>
           ))}
         </SelectField>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TextField
             id={`${id}-rarity`}
             label="Raridade"
+            placeholder={terms.rarity.example}
+            hint={terms.rarity.hint}
             maxLength={60}
             value={form.rarity}
             onChange={(event) => set({ rarity: event.target.value })}
@@ -192,6 +196,8 @@ export function ItemEditor({ item }: { item: CampaignItem }) {
           <TextField
             id={`${id}-value`}
             label="Valor"
+            placeholder={terms.value.example}
+            hint={terms.value.hint}
             maxLength={60}
             value={form.value}
             onChange={(event) => set({ value: event.target.value })}
@@ -222,12 +228,15 @@ export function ItemEditor({ item }: { item: CampaignItem }) {
           onChange={(event) => set({ description: event.target.value })}
           error={errors.description}
         />
-        <CheckboxField
-          id={`${id}-attunement`}
-          label="Exige sintonia"
-          checked={form.requiresAttunement}
-          onChange={(event) => set({ requiresAttunement: event.target.checked })}
-        />
+        {systemId === 'dnd5e' || item.requiresAttunement ? (
+          <CheckboxField
+            id={`${id}-attunement`}
+            label="Exige sintonia"
+            description="Item mágico que só funciona depois que o personagem passa um descanso curto com ele. Cada um tem até 3 assim."
+            checked={form.requiresAttunement}
+            onChange={(event) => set({ requiresAttunement: event.target.checked })}
+          />
+        ) : null}
         <CheckboxField
           id={`${id}-revealed`}
           label="Revelar aos jogadores"

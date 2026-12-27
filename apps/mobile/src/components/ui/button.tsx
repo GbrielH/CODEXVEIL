@@ -68,7 +68,6 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: inactive, busy: loading }}
-      hitSlop={compact ? 6 : 0}
       style={({ pressed }) => [
         styles.base,
         compact && styles.compact,
@@ -135,7 +134,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing[2],
   },
-  compact: { minHeight: 36, paddingHorizontal: spacing[3] },
+  compact: { paddingHorizontal: spacing[3] },
   inactive: { opacity: 0.55 },
   icon: {
     width: minTouchTarget,

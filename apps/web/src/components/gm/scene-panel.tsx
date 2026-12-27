@@ -9,7 +9,6 @@ import {
 } from '@codexveil/database';
 import { applyDamage, applyHealing } from '@codexveil/domain';
 import { conditionLabel, conditionsLeftAfter, findSystem } from '@codexveil/rpg-systems';
-import { creatureKindLabels } from '@codexveil/validation';
 import { Plus, Shield, Skull, Trash2, UserRound, Zap } from 'lucide-react';
 import { useId, useState } from 'react';
 import { HealthBar } from '@/components/characters/health-bar';
@@ -124,7 +123,7 @@ export function ScenePanel({
       <CardHeader
         icon={<Skull className="h-5 w-5" aria-hidden="true" />}
         title="Cena"
-        description="NPCs e monstros presentes nesta sessão."
+        description="NPCs e inimigos presentes nesta sessão."
         action={
           canManage ? (
             <Button
@@ -162,13 +161,14 @@ export function ScenePanel({
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2">
-                      <span className="truncate font-medium text-fg">{entity.name}</span>
-                      <Badge tone="neutral">{creatureKindLabels[entity.kind]}</Badge>
+                      <span className="min-w-0 font-medium break-words text-fg">{entity.name}</span>
+                      <Badge tone="neutral">{entity.kind === 'npc' ? 'NPC' : 'Inimigo'}</Badge>
                     </p>
                     <p className="flex flex-wrap gap-3 text-xs text-fg-muted">
                       {entity.armorClass !== null ? (
                         <span className="inline-flex items-center gap-1">
-                          <Shield className="h-3 w-3" aria-hidden="true" /> CA {entity.armorClass}
+                          <Shield className="h-3 w-3" aria-hidden="true" /> Defesa{' '}
+                          {entity.armorClass}
                         </span>
                       ) : null}
                       <span className="inline-flex items-center gap-1">
@@ -397,7 +397,7 @@ function AddEntityModal({
               {library.map((creature) => (
                 <option key={creature.id} value={creature.id}>
                   {creature.featured ? '★ ' : ''}
-                  {creature.name} ({creature.kind === 'npc' ? 'NPC' : 'monstro'}
+                  {creature.name} ({creature.kind === 'npc' ? 'NPC' : 'inimigo'}
                   {creature.hitPoints !== null ? ` · ${creature.hitPoints} PV` : ''})
                 </option>
               ))}
@@ -418,7 +418,7 @@ function AddEntityModal({
           </>
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_9rem]">
               <TextField
                 id={`${id}-name`}
                 label="Nome"
@@ -439,7 +439,7 @@ function AddEntityModal({
                   }))
                 }
               >
-                <option value="monster">Monstro</option>
+                <option value="monster">Inimigo</option>
                 <option value="npc">NPC</option>
               </SelectField>
             </div>
@@ -459,7 +459,7 @@ function AddEntityModal({
               </div>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor={`${id}-ac`} className="text-sm font-medium">
-                  CA
+                  Defesa
                 </label>
                 <NumberInput
                   id={`${id}-ac`}

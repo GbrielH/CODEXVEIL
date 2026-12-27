@@ -15,13 +15,14 @@ export function BookDeleteButton({ packId, name }: { packId: string; name: strin
     <ConfirmDialog
       trigger={(open) => (
         <Button
-          size="sm"
+          size="icon"
           variant="ghost"
+          className="text-fg-muted"
+          aria-label={`Remover o livro ${name}`}
+          title="Remover o livro"
           icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
           onClick={open}
-        >
-          Remover
-        </Button>
+        />
       )}
       title={`Remover “${name}”?`}
       description="O conteúdo do livro sai da sua conta e das campanhas em que ele estava liberado. Personagens e registros já criados com ele continuam como estão. Dá para importar de novo depois."

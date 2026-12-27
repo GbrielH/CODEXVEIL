@@ -14,21 +14,23 @@ import {
 } from '@codexveil/rpg-systems/tormenta20';
 import { parseAssimilacaoCampaignRules } from '@codexveil/rpg-systems/assimilacao';
 import { parseTriangleAgencyCampaignRules } from '@codexveil/rpg-systems/triangle-agency';
-import { ORDEM2_SETTINGS, ordem2SettingLabels, parseOrdem2CampaignRules } from '@codexveil/rpg-systems/ordem2';
 import {
-  SDS_HOUSE_RULES,
+  ORDEM2_SETTINGS,
+  ordem2SettingLabels,
+  parseOrdem2CampaignRules,
+} from '@codexveil/rpg-systems/ordem2';
+import {
   SDS_TONES,
   SDS_XP_QUESTIONS,
   parseSdsCampaignRules,
   sdsToneLabels,
 } from '@codexveil/rpg-systems/som-das-seis';
-import Link from 'next/link';
 import { HouseRule, SdsConsentNotice } from '@/components/som-das-seis/ui';
-import { routes } from '@/lib/routes';
 import type { FieldErrors } from '@codexveil/validation';
 import { useId, useState } from 'react';
 import { CheckboxField, SelectField, TextareaField, TextField } from '@/components/ui/field';
 import { CyberpunkRulesFields } from './cyberpunk-rules-fields';
+import { ReleasedBooks } from './released-books';
 import { SourcebookPicker, type CampaignBookOption } from './sourcebook-picker';
 
 export type { CampaignBookOption };
@@ -101,7 +103,13 @@ export function CampaignRulesFields({
 }
 
 /** O Som das Seis: consentimento, tom e as regras da casa que o livro deixa em aberto. */
-function SdsRulesFields({ initial, errors }: { initial: unknown; errors?: FieldErrors | undefined }) {
+function SdsRulesFields({
+  initial,
+  errors,
+}: {
+  initial: unknown;
+  errors?: FieldErrors | undefined;
+}) {
   const id = useId();
   const [rules, setRules] = useState(() => parseSdsCampaignRules(initial));
   const [extra, setExtra] = useState(() => rules.extraXpQuestions.join('\n'));
@@ -109,13 +117,15 @@ function SdsRulesFields({ initial, errors }: { initial: unknown; errors?: FieldE
     <fieldset className="sds-theme flex flex-col gap-5 rounded-md border border-line p-4 sm:p-5">
       <legend className="eyebrow px-1">Regras da mesa · O Som das Seis</legend>
       <SdsConsentNotice />
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <SelectField
           id={`${id}-tone`}
           name="rules.tone"
           label="Tom da campanha"
           value={rules.tone}
-          onChange={(event) => setRules({ ...rules, tone: event.target.value as typeof rules.tone })}
+          onChange={(event) =>
+            setRules({ ...rules, tone: event.target.value as typeof rules.tone })
+          }
           error={errors?.['rules.tone']}
         >
           {SDS_TONES.map((tone) => (
@@ -127,15 +137,16 @@ function SdsRulesFields({ initial, errors }: { initial: unknown; errors?: FieldE
         <SelectField
           id={`${id}-background`}
           name="rules.backgroundPoints"
-          label="Pontos de Antecedentes na criação (+ Intelecto)"
+          label="Pontos de Antecedentes na criação"
+          hint="Antecedentes são o que a pessoa fazia antes da história. Cada ponto de Intelecto soma mais um."
           value={String(rules.backgroundPoints)}
           onChange={(event) =>
             setRules({ ...rules, backgroundPoints: event.target.value === '5' ? 5 : 4 })
           }
           error={errors?.['rules.backgroundPoints']}
         >
-          <option value="4">4 pontos (texto do capítulo, padrão)</option>
-          <option value="5">5 pontos (resumo da p. 47)</option>
+          <option value="4">4 pontos (recomendado)</option>
+          <option value="5">5 pontos (um a mais para escolher)</option>
         </SelectField>
         <TextField
           id={`${id}-xp`}
@@ -143,19 +154,21 @@ function SdsRulesFields({ initial, errors }: { initial: unknown; errors?: FieldE
           type="number"
           min={1}
           max={100}
-          label="XP por nível (nível atual × este valor)"
+          label="Experiência (XP) para subir de nível"
+          hint={`Multiplica pelo nível atual: do 1º para o 2º são ${rules.xpPerLevel}; do 2º para o 3º, ${rules.xpPerLevel * 2}.`}
           value={String(rules.xpPerLevel)}
           onChange={(event) => setRules({ ...rules, xpPerLevel: Number(event.target.value) || 1 })}
           error={errors?.['rules.xpPerLevel']}
         />
       </div>
       <HouseRule>
-        {SDS_HOUSE_RULES.backgroundPoints} {SDS_HOUSE_RULES.levelUp}
+        A cada nível, o personagem ganha uma habilidade à escolha e um ponto de atributo.
       </HouseRule>
       <TextareaField
         id={`${id}-lines`}
         name="rules.lines"
         label="Linhas: temas que ficam fora da mesa"
+        hint="Assuntos que ninguém quer ver na história. Aparece para todos na Visão geral da campanha."
         rows={3}
         maxLength={2000}
         value={rules.lines}
@@ -165,8 +178,8 @@ function SdsRulesFields({ initial, errors }: { initial: unknown; errors?: FieldE
       <TextareaField
         id={`${id}-extra-xp`}
         name="rules.extraXpQuestions"
-        label="Perguntas extras de XP (uma por linha, até 10)"
-        hint={`Somam às 5 do livro: ${SDS_XP_QUESTIONS[0]} …`}
+        label="Perguntas extras de experiência (uma por linha, até 10)"
+        hint={`No fim da sessão, cada “sim” rende experiência. Já existem 5; a primeira é: ${SDS_XP_QUESTIONS[0]}`}
         rows={3}
         value={extra}
         onChange={(event) => setExtra(event.target.value)}
@@ -194,11 +207,12 @@ function TriangleAgencyRulesFields({
         Configurações próprias de Triangle Agency para a carreira dos Agentes e a resolução de
         conflitos diretos.
       </p>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <SelectField
           id={`${id}-time`}
           name="rules.timePerMission"
-          label="Tempo após cada missão"
+          label="Tempo gasto por missão"
+          hint="Tempo marca o avanço da carreira: quanto mais por missão, mais curta a campanha."
           value={String(rules.timePerMission)}
           onChange={(event) => setRules({ ...rules, timePerMission: Number(event.target.value) })}
           error={errors?.['rules.timePerMission']}
@@ -217,7 +231,8 @@ function TriangleAgencyRulesFields({
         <SelectField
           id={`${id}-conflict`}
           name="rules.conflictResolution"
-          label="Resolução de conflitos"
+          label="Como decidir conflitos entre Agentes"
+          hint="Usado quando dois jogadores querem coisas opostas."
           value={rules.conflictResolution}
           onChange={(event) =>
             setRules({
@@ -226,10 +241,10 @@ function TriangleAgencyRulesFields({
             })
           }
         >
-          <option value="dice">6d4 cumulativos</option>
+          <option value="dice">Dados (6 dados de 4 lados)</option>
           <option value="vote">Votação</option>
           <option value="rotating-judge">Juiz rotativo</option>
-          <option value="gm">Palavra final do Diretor</option>
+          <option value="gm">Palavra final do Diretor (o mestre)</option>
           <option value="birthday">Regra do aniversário</option>
         </SelectField>
       </div>
@@ -237,42 +252,17 @@ function TriangleAgencyRulesFields({
         id={`${id}-veto`}
         name="rules.vetoPoints"
         label="Usar Pontos de Veto"
-        description="Quem perde uma decisão recebe um ponto; 3 pontos garantem um objetivo."
+        description="Quem perde uma decisão recebe um ponto; com 3 pontos, a pessoa garante o que quer."
         checked={rules.vetoPoints}
         onChange={(event) => setRules({ ...rules, vetoPoints: event.target.checked })}
       />
-      <div className="flex flex-col gap-3 border-t border-line pt-4">
-        <p className="text-sm font-medium">Livro liberado</p>
-        {books.length ? (
-          books.map((book) => (
-            <CheckboxField
-              key={book.bookKey}
-              id={`${id}-book-${book.bookKey}`}
-              name="rules.sourcebooks"
-              value={book.bookKey}
-              label={book.name}
-              description={book.edition}
-              checked={rules.sourcebooks.includes(book.bookKey)}
-              onChange={(event) =>
-                setRules({
-                  ...rules,
-                  sourcebooks: event.target.checked
-                    ? [...new Set([...rules.sourcebooks, book.bookKey])]
-                    : rules.sourcebooks.filter((key) => key !== book.bookKey),
-                })
-              }
-            />
-          ))
-        ) : (
-          <p className="text-sm text-fg-muted">
-            Importe o pacote privado de Triangle Agency em{' '}
-            <Link href={routes.books} className="text-fg-brand underline-offset-2 hover:underline">
-              Meus livros
-            </Link>
-            .
-          </p>
-        )}
-      </div>
+      <ReleasedBooks
+        books={books}
+        selected={rules.sourcebooks}
+        onChange={(sourcebooks) => setRules((current) => ({ ...current, sourcebooks }))}
+        empty="A campanha funciona sem ele; com o livro, a mesa consulta o texto completo aqui."
+        unreleased="Os jogadores criam os Agentes, mas não consultam o texto completo das regras aqui."
+      />
     </fieldset>
   );
 }
@@ -293,14 +283,14 @@ function Ordem2RulesFields({
     <fieldset className="flex flex-col gap-5 rounded-md border border-line p-4 sm:p-5">
       <legend className="eyebrow px-1">Regras da mesa</legend>
       <p className="-mt-1 text-sm text-fg-muted">
-        O playtest Alpha se passa no mundo moderno e o Beta na Idade Média. O cenário define a
-        lista de perícias das fichas (Tecnologia e Máquinas ou Animais e Ofício).
+        A época define a lista de perícias das fichas: no mundo moderno há Tecnologia e Máquinas; na
+        Idade Média, Animais e Ofício. Os nomes Alpha e Beta são das duas versões de teste do jogo.
       </p>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <SelectField
           id={`${id}-setting`}
           name="rules.setting"
-          label="Cenário"
+          label="Época da história"
           value={rules.setting}
           onChange={(event) =>
             setRules({ ...rules, setting: event.target.value as typeof rules.setting })
@@ -316,51 +306,27 @@ function Ordem2RulesFields({
         <SelectField
           id={`${id}-dc`}
           name="rules.defaultDc"
-          label="DT padrão dos testes"
+          label="Dificuldade padrão dos testes (DT)"
+          hint="DT é o número que a rolagem precisa alcançar para dar certo. Você muda em cada teste."
           value={String(rules.defaultDc)}
           onChange={(event) => setRules({ ...rules, defaultDc: Number(event.target.value) })}
           error={errors?.['rules.defaultDc']}
         >
           {[5, 6, 7, 8, 9, 10].map((value) => (
             <option key={value} value={value}>
-              DT {value}
-              {value === 7 ? ' (playtest)' : ''}
+              {value}
+              {value === 7 ? ' (recomendada)' : ''}
             </option>
           ))}
         </SelectField>
       </div>
-      <div className="flex flex-col gap-3 border-t border-line pt-4">
-        <p className="text-sm font-medium">Livros liberados</p>
-        {books.length ? (
-          books.map((book) => (
-            <CheckboxField
-              key={book.bookKey}
-              id={`${id}-book-${book.bookKey}`}
-              name="rules.sourcebooks"
-              value={book.bookKey}
-              label={book.name}
-              description={book.edition}
-              checked={rules.sourcebooks.includes(book.bookKey)}
-              onChange={(event) =>
-                setRules({
-                  ...rules,
-                  sourcebooks: event.target.checked
-                    ? [...new Set([...rules.sourcebooks, book.bookKey])]
-                    : rules.sourcebooks.filter((key) => key !== book.bookKey),
-                })
-              }
-            />
-          ))
-        ) : (
-          <p className="text-sm text-fg-muted">
-            Importe os pacotes privados do Ordem Paranormal 2 em{' '}
-            <Link href={routes.books} className="text-fg-brand underline-offset-2 hover:underline">
-              Meus livros
-            </Link>
-            . Liberar o livro dá ao mestre as missões prontas e aos jogadores as regras.
-          </p>
-        )}
-      </div>
+      <ReleasedBooks
+        books={books}
+        selected={rules.sourcebooks}
+        onChange={(sourcebooks) => setRules((current) => ({ ...current, sourcebooks }))}
+        empty="A campanha funciona sem ele; com o livro, você recebe as missões prontas e os jogadores, as regras."
+        unreleased="Os jogadores criam os agentes, mas ficam sem o texto das regras aqui."
+      />
     </fieldset>
   );
 }
@@ -386,13 +352,6 @@ function T20RulesFields({
           )
         : current.attributeMethods.filter((entry) => entry !== method),
     }));
-  const toggleBook = (bookKey: string, checked: boolean) =>
-    setRules((current) => ({
-      ...current,
-      sourcebooks: checked
-        ? [...new Set([...current.sourcebooks, bookKey])]
-        : current.sourcebooks.filter((entry) => entry !== bookKey),
-    }));
   return (
     <fieldset className="flex flex-col gap-5 rounded-md border border-line p-4 sm:p-5">
       <legend className="eyebrow px-1">Criação de personagens</legend>
@@ -400,11 +359,12 @@ function T20RulesFields({
         Os jogadores criam os personagens num passo a passo com as regras do Tormenta20 e o conteúdo
         dos livros liberados abaixo.
       </p>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <SelectField
           id={`${id}-level`}
           name="rules.startingLevel"
           label="Nível inicial dos personagens"
+          hint="O 1º nível é o começo da carreira e o mais simples para quem está aprendendo."
           value={String(rules.startingLevel)}
           onChange={(event) =>
             setRules((current) => ({ ...current, startingLevel: Number(event.target.value) }))
@@ -439,31 +399,13 @@ function T20RulesFields({
           ) : null}
         </div>
       </div>
-      <div className="flex flex-col gap-3 border-t border-line pt-4">
-        <p className="text-sm font-medium text-fg">Livros liberados</p>
-        {books.length === 0 ? (
-          <p className="text-sm text-fg-muted">
-            Nenhum livro de Tormenta20 importado. Importe o pacote do livro em{' '}
-            <Link href={routes.books} className="text-fg-brand underline-offset-2 hover:underline">
-              Meus livros
-            </Link>{' '}
-            para liberar raças, classes, origens, poderes, magias e equipamento.
-          </p>
-        ) : (
-          books.map((book) => (
-            <CheckboxField
-              key={book.bookKey}
-              id={`${id}-book-${book.bookKey}`}
-              name="rules.sourcebooks"
-              value={book.bookKey}
-              label={book.name}
-              description={book.edition}
-              checked={rules.sourcebooks.includes(book.bookKey)}
-              onChange={(event) => toggleBook(book.bookKey, event.target.checked)}
-            />
-          ))
-        )}
-      </div>
+      <ReleasedBooks
+        books={books}
+        selected={rules.sourcebooks}
+        onChange={(sourcebooks) => setRules((current) => ({ ...current, sourcebooks }))}
+        empty="Sem ele, os jogadores não conseguem criar personagens: raças, classes, origens, poderes, magias e equipamento vêm do livro."
+        unreleased="Sem um livro liberado, os jogadores não têm raças, classes nem poderes para escolher."
+      />
     </fieldset>
   );
 }
@@ -494,8 +436,8 @@ function Dnd5eRulesFields({
     <fieldset className="@container flex flex-col gap-5 rounded-md border border-line p-4 sm:p-5">
       <legend className="eyebrow px-1">Criação de personagens</legend>
       <p className="-mt-1 text-sm text-fg-muted">
-        Os jogadores criam os personagens num passo a passo que segue as regras do SRD 5.2, os
-        livros liberados e as escolhas abaixo.
+        Os jogadores criam os personagens num passo a passo que segue as regras gratuitas do
+        D&amp;D, os livros liberados e as escolhas abaixo.
       </p>
       {/* Em telas largas (criação da campanha), os três controles ficam lado a lado. */}
       <div className="grid gap-5 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] @3xl:gap-8">
@@ -503,7 +445,7 @@ function Dnd5eRulesFields({
           id={`${id}-level`}
           name="rules.startingLevel"
           label="Nível inicial dos personagens"
-          hint="O SRD recomenda o 1º nível, ou o 3º para grupos experientes."
+          hint="Comece no 1º nível; o 3º é bom para grupos que já conhecem o jogo."
           value={String(rules.startingLevel)}
           onChange={(event) =>
             setRules((current) => ({ ...current, startingLevel: Number(event.target.value) }))
@@ -547,8 +489,8 @@ function Dnd5eRulesFields({
         <CheckboxField
           id={`${id}-evil`}
           name="rules.allowEvilAlignments"
-          label="Permitir alinhamentos malignos"
-          description="O SRD pressupõe personagens que não são malignos. Libere se a sua mesa quiser."
+          label="Permitir personagens malignos"
+          description="Tendência é o jeito de agir do personagem. O normal é não jogar com vilões; libere se a mesa quiser."
           checked={rules.allowEvilAlignments}
           onChange={(event) =>
             setRules((current) => ({ ...current, allowEvilAlignments: event.target.checked }))
@@ -585,14 +527,15 @@ function AssimilacaoRulesFields({
     <fieldset className="flex flex-col gap-5 rounded-md border border-line p-4 sm:p-5">
       <legend className="eyebrow px-1">Criação de Infectados</legend>
       <p className="-mt-1 text-sm text-fg-muted">
-        Os jogadores criam os Infectados num passo a passo com as regras do Assimilação RPG e as
-        Características dos livros liberados abaixo.
+        Infectados são os personagens dos jogadores. Eles são criados num passo a passo, com as
+        Características (mutações) dos livros liberados abaixo.
       </p>
-      <div className="grid gap-5 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
         <SelectField
           id={`${id}-det`}
           name="rules.startingDetermination"
-          label="Cabo de Guerra inicial"
+          label="Determinação e Assimilação iniciais"
+          hint="Um cabo de guerra: quando a infecção (Assimilação) sobe, a força de vontade (Determinação) cai."
           value={String(rules.startingDetermination)}
           onChange={(event) =>
             setRules((current) => ({
@@ -613,6 +556,7 @@ function AssimilacaoRulesFields({
           id={`${id}-xp`}
           name="rules.startingExperience"
           label="Experiência na criação"
+          hint="Pontos para comprar melhorias antes de começar."
           value={String(rules.startingExperience)}
           onChange={(event) =>
             setRules((current) => ({ ...current, startingExperience: Number(event.target.value) }))
@@ -621,14 +565,15 @@ function AssimilacaoRulesFields({
         >
           {[7, 10, 15, 20, 30, 40].map((value) => (
             <option key={value} value={value}>
-              {value} pontos{value === 7 ? ' (padrão do livro)' : ''}
+              {value} pontos{value === 7 ? ' (recomendado)' : ''}
             </option>
           ))}
         </SelectField>
         <SelectField
           id={`${id}-scarcity`}
           name="rules.scarcityCap"
-          label="Teto de Escassez inicial"
+          label="Itens iniciais: raridade máxima"
+          hint="Escassez vai de 0 (abundante) a 6 (quase extinto). Itens acima do teto ficam fora do começo."
           value={String(rules.scarcityCap)}
           onChange={(event) =>
             setRules((current) => ({ ...current, scarcityCap: Number(event.target.value) }))
@@ -637,43 +582,18 @@ function AssimilacaoRulesFields({
         >
           {Array.from({ length: 7 }, (_, value) => (
             <option key={value} value={value}>
-              Escassez {value}
+              Até Escassez {value}
             </option>
           ))}
         </SelectField>
       </div>
-      <div className="flex flex-col gap-3 border-t border-line pt-4">
-        <p className="text-sm font-medium text-fg">Livros liberados</p>
-        {books.length === 0 ? (
-          <p className="text-sm text-fg-muted">
-            Nenhum livro do Assimilação importado. Importe o pacote do livro em{' '}
-            <Link href={routes.books} className="text-fg-brand underline-offset-2 hover:underline">
-              Meus livros
-            </Link>{' '}
-            para liberar o texto das regras, as Características, as cartas e os Artefatos.
-          </p>
-        ) : (
-          books.map((book) => (
-            <CheckboxField
-              key={book.bookKey}
-              id={`${id}-book-${book.bookKey}`}
-              name="rules.sourcebooks"
-              value={book.bookKey}
-              label={book.name}
-              description={book.edition}
-              checked={rules.sourcebooks.includes(book.bookKey)}
-              onChange={(event) =>
-                setRules((current) => ({
-                  ...current,
-                  sourcebooks: event.target.checked
-                    ? [...new Set([...current.sourcebooks, book.bookKey])]
-                    : current.sourcebooks.filter((entry) => entry !== book.bookKey),
-                }))
-              }
-            />
-          ))
-        )}
-      </div>
+      <ReleasedBooks
+        books={books}
+        selected={rules.sourcebooks}
+        onChange={(sourcebooks) => setRules((current) => ({ ...current, sourcebooks }))}
+        empty="A campanha funciona sem ele, mas os jogadores anotam as Características à mão; com o livro, elas aparecem numa lista, junto com cartas e Artefatos."
+        unreleased="Os jogadores vão anotar as Características à mão, sem a lista pronta."
+      />
     </fieldset>
   );
 }

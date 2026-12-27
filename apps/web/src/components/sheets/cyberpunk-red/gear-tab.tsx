@@ -120,7 +120,7 @@ export function GearTab({ api }: { api: CpSheetApi }) {
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </div>
-              <div className="mt-2 grid items-end gap-3 sm:grid-cols-4">
+              <div className="mt-2 grid grid-cols-1 items-end gap-3 sm:grid-cols-4">
                 <SelectField
                   id={`${id}-quality-${index}`}
                   label="Qualidade"
@@ -183,7 +183,7 @@ export function GearTab({ api }: { api: CpSheetApi }) {
           title="Armadura"
           description="SP é a proteção: o dano acima dela passa, e cada acerto que fura a armadura tira 1 ponto da SP (ablação). Corpo e cabeça são peças separadas; vale a maior SP de cada local. Blindagem implantada fica na aba Cromo."
         />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {(['body', 'head'] as const).map((location) => {
             const piece = sheet.armor[location];
             return (
@@ -269,7 +269,7 @@ export function GearTab({ api }: { api: CpSheetApi }) {
                 {items.map(({ item, index }) => (
                   <li
                     key={index}
-                    className="grid items-end gap-3 rounded-md border border-line p-3 sm:grid-cols-[1fr_6rem_1fr_auto]"
+                    className="grid grid-cols-1 items-end gap-3 rounded-md border border-line p-3 sm:grid-cols-[1fr_6rem_1fr_auto]"
                   >
                     <SavedText
                       id={`${id}-item-${index}`}
@@ -323,7 +323,7 @@ export function GearTab({ api }: { api: CpSheetApi }) {
         <Card>
           <CardHeader
             title="Mercado noturno"
-            description="Armas, armadura, munição, veículos e o resto, descontando do dinheiro (eb = eurodólares). Implantes são comprados na aba Cromo, no próprio corpo."
+            description="Armas, armadura, munição, veículos e o resto. Ao confirmar uma compra, o preço sai na hora do seu dinheiro (eb = eurodólares). Implantes são comprados na aba Cromo, no próprio corpo."
             action={
               <span className="flex flex-wrap gap-2">
                 <Button size="sm" variant="ghost" onClick={() => api.goTo('cromo')}>

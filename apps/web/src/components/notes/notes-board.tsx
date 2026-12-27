@@ -42,6 +42,11 @@ interface NotesBoardProps {
   canWrite: boolean;
 }
 
+/** O cartão mostra 12 linhas; na tela mais estreita cabem uns 28 caracteres em cada uma. */
+const mayBeCut = (body: string) =>
+  body.split('\n').reduce((lines, line) => lines + Math.max(1, Math.ceil(line.length / 28)), 0) >
+  12;
+
 /** Mural de anotações. O banco só entrega as notas que o usuário pode ver. */
 export function NotesBoard({
   campaignId,
@@ -55,6 +60,7 @@ export function NotesBoard({
   const { toast } = useToast();
   const [editing, setEditing] = useState<NoteTarget | null>(null);
 
+  const [reading, setReading] = useState<CampaignNote | null>(null);
   const [deleting, setDeleting] = useState<CampaignNote | null>(null);
 
   const togglePin = async (note: CampaignNote) => {
@@ -87,7 +93,7 @@ export function NotesBoard({
   const lore = notes.filter((note) => note.visibility === 'gm');
   const own = notes.filter((note) => note.visibility !== 'gm');
   const list = (items: CampaignNote[]) => (
-    <ul className="grid gap-4 md:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {items.map((note) => {
         const mine = note.authorId === currentUserId;
         const canDelete = canWrite && mine;
@@ -159,12 +165,23 @@ export function NotesBoard({
               />
             ) : null}
             {note.body ? (
-              <p className="mt-2 line-clamp-[12] whitespace-pre-line font-serif leading-relaxed text-ink">
-                {note.body}
-              </p>
+              <>
+                <p className="mt-2 line-clamp-[12] break-words whitespace-pre-line font-serif leading-relaxed text-ink">
+                  {note.body}
+                </p>
+                {mayBeCut(note.body) ? (
+                  <button
+                    type="button"
+                    onClick={() => setReading(note)}
+                    className="mt-1 min-h-11 w-fit text-sm font-medium text-ink underline underline-offset-4"
+                  >
+                    Ler tudo<span className="sr-only">: {note.title}</span>
+                  </button>
+                ) : null}
+              </>
             ) : null}
             <p className="mt-auto flex flex-wrap items-center gap-2 pt-3 text-xs text-ink-muted">
-              <span>
+              <span suppressHydrationWarning>
                 {note.authorName} · {formatRelative(note.updatedAt)}
               </span>
             </p>
@@ -179,7 +196,10 @@ export function NotesBoard({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl">Anotações</h2>
-          <p className="text-sm text-fg-muted">Registros da campanha que só você lê.</p>
+          <p className="text-sm text-fg-muted">
+            Seu caderno da campanha: pistas, nomes e planos. Só você lê
+            {isGm ? ', nem os outros mestres' : ', nem o mestre'}.
+          </p>
         </div>
         {canWrite ? (
           <Button
@@ -200,7 +220,7 @@ export function NotesBoard({
             <div>
               <h3 className="flex items-center gap-2 text-lg">
                 <EyeOff className="h-4 w-4 text-fg-muted" aria-hidden="true" />
-                Lore e segredos do mestre
+                História e segredos do mestre (lore)
               </h3>
               <p className="text-sm text-fg-muted">
                 Só os mestres desta campanha leem. Os jogadores não veem esta seção, nem os títulos.
@@ -213,7 +233,7 @@ export function NotesBoard({
                 onClick={() => setEditing('new-gm')}
                 icon={<Plus className="h-4 w-4" aria-hidden="true" />}
               >
-                Nova lore
+                Novo segredo
               </Button>
             ) : null}
           </div>
@@ -221,7 +241,8 @@ export function NotesBoard({
             list(lore)
           ) : (
             <p className="text-sm text-fg-muted">
-              Quem está por trás de tudo, planos dos vilões, o que ainda vai acontecer…
+              Nenhum segredo anotado. Guarde aqui quem está por trás de tudo, os planos dos vilões e
+              o que ainda vai acontecer.
             </p>
           )}
         </section>
@@ -237,6 +258,16 @@ export function NotesBoard({
         list(own)
       )}
 
+      <Modal
+        open={reading !== null}
+        onClose={() => setReading(null)}
+        title={reading?.title ?? 'Anotação'}
+        size="lg"
+      >
+        <p className="font-serif text-lg leading-relaxed break-words whitespace-pre-wrap text-fg">
+          {reading?.body}
+        </p>
+      </Modal>
       <NoteFormModal campaignId={campaignId} note={editing} onClose={() => setEditing(null)} />
       <Modal
         open={deleting !== null}

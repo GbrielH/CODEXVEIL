@@ -1,11 +1,8 @@
-import {
-  findCallRoom,
-  listMyCallInvites,
-  listMyCallRooms,
-} from '@codexveil/database';
+import { findCallRoom, listMyCallInvites, listMyCallRooms } from '@codexveil/database';
 import { useRouter, type Href } from 'expo-router';
 import { DoorOpen, Video } from 'lucide-react-native';
 import { useState } from 'react';
+import { SpotifyConnect } from '@/components/call/spotify-connect';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { SectionHeader } from '@/components/ui/layout';
@@ -114,6 +111,7 @@ export default function CallTab() {
           ))}
         </>
       ) : null}
+      <SpotifyConnect />
     </Screen>
   );
 }

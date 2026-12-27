@@ -167,7 +167,7 @@ export function AssimilacaoCreationWizard({
   let body: ReactNode;
   if (step === 0) {
     body = (
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <TextField
           id="asrpg-name"
           label="Nome do Infectado"
@@ -252,7 +252,7 @@ export function AssimilacaoCreationWizard({
     );
     body = (
       <div className="flex flex-col gap-6">
-        <section className="grid gap-4 sm:grid-cols-2">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <h3 className="eyebrow sm:col-span-2">
             Origens (cada uma mantém +1 dado, uma vez por sessão)
           </h3>
@@ -283,7 +283,7 @@ export function AssimilacaoCreationWizard({
             }
           />
         </section>
-        <section className="grid gap-4 sm:grid-cols-2">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <h3 className="eyebrow sm:col-span-2">Propósitos</h3>
           {purpose('personal', 0, '1º Propósito Pessoal')}
           {purpose('personal', 1, '2º Propósito Pessoal')}
@@ -345,7 +345,7 @@ export function AssimilacaoCreationWizard({
       );
     };
     body = (
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-1 text-sm text-fg-muted lg:col-span-3">
           <p>{ASSIM_TERMS.aptitudes}</p>
           <p>{ASSIM_TERMS.results}</p>
@@ -430,7 +430,7 @@ export function AssimilacaoCreationWizard({
           </ul>
         ) : null}
         {catalog.length ? (
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {catalog.map((entry) => {
               const met = requirementMet(sheet, entry.requirement);
               const taken = chosen.has(entry.name.toLowerCase());
@@ -531,7 +531,7 @@ export function AssimilacaoCreationWizard({
   } else {
     body = (
       <div className="flex flex-col gap-4">
-        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <dt className="text-fg-muted">Cabo de Guerra</dt>
           <dd className="text-fg">
             <span className="block text-xs text-fg-muted">{ASSIM_TERMS.tug}</span>
@@ -586,7 +586,14 @@ export function AssimilacaoCreationWizard({
           Voltar
         </Button>
         {step < STEPS.length - 1 ? (
-          <Button onClick={() => setStep(step + 1)}>Próximo</Button>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {name.trim() ? null : (
+              <p className="text-sm text-fg-muted">Escreva o nome para continuar.</p>
+            )}
+            <Button disabled={!name.trim()} onClick={() => setStep(step + 1)}>
+              Próximo
+            </Button>
+          </div>
         ) : (
           <Button
             loading={busy}

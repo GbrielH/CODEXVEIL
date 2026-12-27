@@ -1,4 +1,4 @@
-import { listSystems } from '@codexveil/rpg-systems';
+import { listSystems, type SystemId } from '@codexveil/rpg-systems';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Wordmark } from '@/components/brand/emblem';
@@ -7,6 +7,25 @@ import { PageHeader } from '@/components/ui/page-header';
 import { routes } from '@/lib/routes';
 
 export const metadata: Metadata = { title: 'Licenças e atribuições' };
+
+/** Em palavras simples, o que o Codexveil usa de cada jogo. */
+const systemUse: Record<SystemId, string> = {
+  dnd5e:
+    'A editora liberou para uso gratuito uma parte das regras, chamada SRD. É dela que vêm as classes, espécies, antecedentes, talentos, equipamentos e condições. O Codexveil traduziu os nomes para o português (menos os das magias), resumiu as regras com palavras próprias e trocou as medidas para metros e quilos. As descrições completas das magias não são copiadas.',
+  tormenta20:
+    'As regras do jogo têm uma licença aberta, que permite o uso. O mundo, os nomes próprios e os textos do livro não são copiados: aparecem só quando você importa o seu exemplar.',
+  assimilacao:
+    'Este jogo não tem licença aberta. O Codexveil faz só as contas da ficha. Os textos do livro aparecem quando você importa o seu exemplar.',
+  'triangle-agency':
+    'Este jogo não tem licença aberta. O Codexveil faz só as contas da ficha. Os textos do livro aparecem quando você importa o seu exemplar.',
+  ordem2:
+    'Este jogo não tem licença aberta. As regras foram resumidas com palavras nossas. Os textos, mapas e missões aparecem quando você importa o seu exemplar.',
+  'cyberpunk-red':
+    'Este jogo não tem licença aberta, e o Codexveil não é um produto oficial dele. O site faz só as contas da ficha. Os textos e as tabelas do livro aparecem quando você importa o seu exemplar.',
+  'som-das-seis':
+    'O autor permite usar e adaptar as regras, desde que o nome dele apareça e que o resultado siga a mesma licença.',
+};
+const OPEN_LICENSE: readonly string[] = ['dnd5e', 'tormenta20', 'som-das-seis'];
 
 const thirdParty = [
   { name: 'Cinzel, Inter e Alegreya (fontes)', license: 'SIL Open Font License 1.1' },
@@ -26,31 +45,40 @@ export default function LicensesPage() {
         <PageHeader
           eyebrow="Transparência"
           title="Licenças e atribuições"
-          description="O Codexveil usa apenas conteúdo cuja reprodução é permitida. Nenhum texto de livros comerciais é copiado."
+          description="De quem é cada coisa que aparece no site e o que os autores permitem. O Codexveil não copia textos de livros vendidos: eles só aparecem quando você importa o seu."
         />
         {listSystems().map((system) => (
           <Card key={system.id} ornate>
             <h2 className="text-lg">{system.name}</h2>
-            <p className="mt-2 text-sm text-fg-muted">
-              Regras de referência: {system.license.work}, licenciado sob {system.license.licenseName}.
-              A criação de personagens usa classes, espécies, antecedentes, talentos, equipamento e o
-              cabeçalho técnico das magias do SRD; as condições trazem as regras do glossário do SRD.
-              Alterações feitas pelo Codexveil: nomes traduzidos para o português (exceto os das
-              magias), regras das condições traduzidas e adaptadas, resumos próprios no lugar do texto
-              das demais regras, medidas em metros e quilos; as descrições completas das magias não
-              são reproduzidas.
+            <p className="mt-2 text-sm text-fg-secondary">{systemUse[system.id as SystemId]}</p>
+            <p className="mt-4 text-xs text-fg-muted">
+              Crédito dos autores{system.id === 'dnd5e' ? ' (em inglês, como a licença pede)' : ''}:
             </p>
-            <blockquote lang="en" className="mt-4 border-l-2 border-parchment-400/50 pl-4 font-serif text-sm italic text-fg-secondary">
+            <blockquote
+              lang={system.id === 'dnd5e' ? 'en' : undefined}
+              className="mt-1 border-l-2 border-parchment-400/50 pl-4 font-serif text-sm italic text-fg-secondary"
+            >
               {system.license.attribution}
             </blockquote>
-            <p className="mt-4 text-sm">
-              <a href={system.license.licenseUrl} className="underline underline-offset-4" rel="noreferrer">
-                Texto da licença
+            <p className="mt-3 flex flex-wrap gap-x-4 text-sm">
+              <a
+                href={system.license.licenseUrl}
+                className="inline-flex min-h-11 items-center underline underline-offset-4"
+                rel="noreferrer"
+              >
+                {OPEN_LICENSE.includes(system.id)
+                  ? `Licença: ${system.license.licenseName}`
+                  : 'Site da editora'}
               </a>
-              {' · '}
-              <a href={system.license.sourceUrl} className="underline underline-offset-4" rel="noreferrer">
-                Fonte original
-              </a>
+              {system.license.sourceUrl !== system.license.licenseUrl ? (
+                <a
+                  href={system.license.sourceUrl}
+                  className="inline-flex min-h-11 items-center underline underline-offset-4"
+                  rel="noreferrer"
+                >
+                  Página do jogo
+                </a>
+              ) : null}
             </p>
           </Card>
         ))}
@@ -70,16 +98,26 @@ export default function LicensesPage() {
           </p>
         </Card>
         <Card>
-          <h2 className="text-lg">Software e fontes de terceiros</h2>
+          <h2 className="text-lg">Programas e letras de outras pessoas</h2>
+          <p className="mt-2 text-sm text-fg-secondary">
+            O site foi feito com estes projetos gratuitos. Ao lado, o nome da licença de cada um.
+          </p>
           <ul className="mt-3 divide-y divide-line text-sm">
             {thirdParty.map((item) => (
-              <li key={item.name} className="flex justify-between gap-4 py-2">
+              <li key={item.name} className="flex flex-wrap justify-between gap-x-4 py-2">
                 <span>{item.name}</span>
                 <span className="text-fg-muted">{item.license}</span>
               </li>
             ))}
           </ul>
         </Card>
+        <p className="text-sm text-fg-muted">
+          Algo seu está aqui sem crédito ou sem permissão?{' '}
+          <Link href={`${routes.privacy}#contato`} className="underline underline-offset-4">
+            Veja como falar com a gente
+          </Link>
+          .
+        </p>
       </main>
     </div>
   );

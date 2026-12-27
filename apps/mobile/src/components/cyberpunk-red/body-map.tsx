@@ -32,11 +32,26 @@ export const CHROME_THUMBS: Record<CpChromeThumb, number> = {
 };
 
 const MUTED = 'rgba(200, 196, 220, 0.45)';
-const LABEL_HEIGHT = 40;
+/** Texto das regiões vazias: apagado, mas legível sobre o painel escuro. */
+const MUTED_TEXT = '#A9A6BD';
+const LABEL_HEIGHT = 52;
+
+/*
+ * Quadro mais alto que o do site: no celular as laterais de 2/9 davam 60 px por rótulo e os nomes
+ * saíam cortados. Aqui os rótulos usam a margem preta da imagem, que não tem corpo.
+ */
+const FRAME_ASPECT = 0.82;
+const FRAME_MAX_WIDTH = 420;
+const LABEL_WIDTH = 0.275;
+const IMAGE_WIDTH = 2 / 3 / FRAME_ASPECT;
+const IMAGE_LEFT = (1 - IMAGE_WIDTH) / 2;
+/** Ponto do site (`CP_BODY_SPOTS`, fração do quadro 6:5) na fração deste quadro. */
+const frameX = (x: number) =>
+  IMAGE_LEFT + ((x - CP_BODY_LAYOUT.imageLeft) / CP_BODY_LAYOUT.imageWidth) * IMAGE_WIDTH;
 
 /**
  * Corpo holográfico com um rótulo por região nas laterais (a área de toque, com a contagem) e uma
- * linha até o ponto do corpo. Mesmas posições do site (`CP_BODY_SPOTS`). O fundo preto da imagem
+ * linha até o ponto do corpo. Mesmos pontos do site (`CP_BODY_SPOTS`). O fundo preto da imagem
  * some com `mixBlendMode: 'screen'` sobre o painel escuro.
  */
 export function BodyMap({
@@ -55,15 +70,17 @@ export function BodyMap({
   onSelect: (region: CpBodyRegion) => void;
 }) {
   const [width, setWidth] = useState(0);
-  const height = width / CP_BODY_LAYOUT.aspect;
+  const height = width / FRAME_ASPECT;
   const regions = CP_BODY_REGIONS.filter((region) => region.id !== 'other' || counts.other.pieces);
-  const labelWidth = width * (CP_BODY_LAYOUT.imageLeft - 0.01);
+  const labelWidth = width * LABEL_WIDTH;
   return (
     <View
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       style={{
         width: '100%',
-        aspectRatio: CP_BODY_LAYOUT.aspect,
+        maxWidth: FRAME_MAX_WIDTH,
+        alignSelf: 'center',
+        aspectRatio: FRAME_ASPECT,
         borderRadius: 8,
         backgroundColor: neon.sunken,
         overflow: 'hidden',
@@ -77,8 +94,8 @@ export function BodyMap({
             style={{
               position: 'absolute',
               top: 0,
-              left: width * CP_BODY_LAYOUT.imageLeft,
-              width: width * CP_BODY_LAYOUT.imageWidth,
+              left: width * IMAGE_LEFT,
+              width: width * IMAGE_WIDTH,
               height,
               mixBlendMode: 'screen',
             }}
@@ -98,10 +115,7 @@ export function BodyMap({
               const count = counts[region.id].pieces;
               const active = selected === region.id;
               const color = active ? neon.red : count ? neon.cyan : MUTED;
-              const edge =
-                spot.side === 'left'
-                  ? CP_BODY_LAYOUT.imageLeft - 0.005
-                  : 1 - CP_BODY_LAYOUT.imageLeft + 0.005;
+              const edge = spot.side === 'left' ? LABEL_WIDTH : 1 - LABEL_WIDTH;
               return (
                 <G key={region.id} opacity={active || count ? 1 : 0.6}>
                   {spot.anchors.map((anchor, index) => (
@@ -109,14 +123,14 @@ export function BodyMap({
                       <Line
                         x1={edge * width}
                         y1={spot.labelY * height}
-                        x2={anchor.x * width}
+                        x2={frameX(anchor.x) * width}
                         y2={anchor.y * height}
                         stroke={color}
                         strokeWidth={active ? 2 : 1}
                         strokeDasharray={count ? undefined : '3 4'}
                       />
                       <Circle
-                        cx={anchor.x * width}
+                        cx={frameX(anchor.x) * width}
                         cy={anchor.y * height}
                         r={count ? 6 : 4}
                         fill={color}
@@ -153,33 +167,34 @@ export function BodyMap({
                   height: LABEL_HEIGHT,
                   ...(spot.side === 'left' ? { left: 2 } : { right: 2 }),
                   justifyContent: 'center',
-                  paddingHorizontal: 4,
+                  paddingHorizontal: 5,
                   borderWidth: 1,
                   borderRadius: 6,
                   borderColor: active ? neon.red : count ? neon.cyan : neon.line,
-                  backgroundColor: pressed ? 'rgba(33, 230, 230, 0.12)' : 'rgba(17, 15, 24, 0.85)',
+                  backgroundColor: pressed ? 'rgba(33, 230, 230, 0.12)' : 'rgba(17, 15, 24, 0.94)',
                 })}
               >
                 <AppText
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
+                  numberOfLines={2}
+                  maxFontSizeMultiplier={1.1}
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     lineHeight: 14,
                     textAlign: spot.side === 'left' ? 'right' : 'left',
-                    fontFamily: count ? fonts.sansSemiBold : undefined,
-                    color: count || active ? undefined : MUTED,
+                    fontFamily: fonts.sansSemiBold,
+                    color: count || active ? undefined : MUTED_TEXT,
                   }}
                 >
                   {region.label}
                 </AppText>
                 <AppText
-                  numberOfLines={1}
+                  numberOfLines={2}
+                  maxFontSizeMultiplier={1.1}
                   style={{
-                    fontSize: 10,
+                    fontSize: 11,
                     lineHeight: 13,
                     textAlign: spot.side === 'left' ? 'right' : 'left',
-                    color: count ? neon.cyan : MUTED,
+                    color: count ? neon.cyan : MUTED_TEXT,
                   }}
                 >
                   {count

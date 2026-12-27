@@ -58,7 +58,7 @@ import { useSheet } from './context';
 
 export function InventoryTab() {
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <ItemsCard />
       <div className="flex flex-col gap-5">
         <CoinsCard />
@@ -240,7 +240,7 @@ function ItemsCard() {
                       className="h-5 w-5 shrink-0 accent-wine-500"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm text-fg">
+                      <p className="text-sm break-words text-fg">
                         {item.name}
                         {item.isEquipped ? (
                           <Badge tone="brand" className="ml-2 align-middle">
@@ -252,7 +252,7 @@ function ItemsCard() {
                         <p className="truncate text-xs text-fg-muted">
                           {[
                             item.weight !== null
-                              ? `${item.weight.toLocaleString('pt-BR')} cada`
+                              ? `${item.weight.toLocaleString('pt-BR')} ${sheet.combat.speedUnit === 'ft' ? 'lb' : 'kg'} cada`
                               : null,
                             item.description,
                           ]
@@ -441,7 +441,7 @@ function ItemFormModal({
             }
           />
         ) : null}
-        <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_12rem]">
           <TextField
             id={`${id}-name`}
             label="Nome"
@@ -518,7 +518,7 @@ function ItemFormModal({
           error={errors.notes}
         />
         {form.category === 'weapon' ? (
-          <fieldset className="grid gap-3 rounded-md border border-line p-3 sm:grid-cols-4" disabled={!permissions.canEditSheet}>
+          <fieldset className="grid grid-cols-1 gap-3 rounded-md border border-line p-3 sm:grid-cols-4" disabled={!permissions.canEditSheet}>
             <legend className="px-1 text-sm font-medium">Ataque {linkedAttack ? '' : '(novo, ao salvar)'}</legend>
             <SelectField
               id={`${id}-atk-ability`}

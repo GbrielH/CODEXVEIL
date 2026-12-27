@@ -428,11 +428,11 @@ Passar adiante não mexe em dinheiro. Chamar o carro autônomo é narrativo.
   modelo.
 - **Imagem:** a foto que o dono envia vale mais que o desenho do modelo. Trocar a foto também é só visual.
 
-**Decisão pendente do Gabriel: que imagem representa cada modelo.** Hoje é arte própria do Codexveil, no site e no app, no
+**Imagem de cada modelo: arte própria do Codexveil** (decidido pelo Gabriel em 2026-12-22), no site e no app, no
 mesmo padrão dos cromos, com as cores da corporação e um emblema próprio no lugar do logo.
 
 - **Arte própria (o que está feito):** serve para os 14 veículos do catálogo, no site e no app.
-- **Capturas oficiais, só no site:** a pesquisa achou imagem da CD PROJEKT RED para 8 dos 14, e 3 delas são só parecidas
+- **Capturas oficiais (descartadas):** a pesquisa achou imagem da CD PROJEKT RED para 8 dos 14, e 3 delas são só parecidas
   (High Performance Groundcar, AV-4 e Aerozep). Jetski, Lancha, Lancha com Cabine, Iate, Gyrocóptero e AV-9 não têm. Esses
   6, e o app inteiro, ficariam com a arte própria.
 

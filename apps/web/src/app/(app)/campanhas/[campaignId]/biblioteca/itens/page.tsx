@@ -1,8 +1,8 @@
 import { listCampaignItems, listLibraryFolders } from '@codexveil/database';
 import type { Metadata } from 'next';
+import { CreatePanel } from '@/components/library/create-panel';
 import { LibraryNav } from '@/components/library/library-nav';
 import { NpcLibrary } from '@/components/library/npc-library';
-import { Card, CardHeader } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
 import { loadCampaignOrNotFound } from '@/lib/campaigns';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -32,50 +32,49 @@ export default async function ItemsPage({
   return (
     <div className="flex flex-col gap-6">
       <Notice value={query.aviso} />
-      <div
-        className={
-          canManage ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]' : 'flex flex-col gap-6'
-        }
-      >
-        <section aria-label="Itens da campanha" className="flex min-w-0 flex-col gap-4">
-          <LibraryNav
-            campaignId={campaign.id}
-            active="items"
-            isGm={isGm}
-            systemId={campaign.systemId}
-          />
-          <p className="text-sm text-fg-muted">
-            {isGm
-              ? `${campaign.systemId === 'dnd5e' ? 'Itens criados por você (fora do livro) e itens mágicos copiados do SRD.' : terms.itemsIntro} Entregue-os aos personagens pela página do item.`
-              : 'Itens que o mestre revelou ao grupo.'}
-          </p>
-          <NpcLibrary
-            campaignId={campaign.id}
-            cards={items.map((item) => itemShelfCard(campaign.id, item, isGm))}
-            groups={groups}
-            monsterLabel={terms.monster}
-            canManage={canManage}
-            initialSearch={typeof query.busca === 'string' ? query.busca.trim() : ''}
-            searchLabel="Buscar itens"
-            empty={{
-              title: isGm ? 'Nenhum item ainda' : 'Nada revelado ainda',
-              description: isGm
-                ? campaign.systemId === 'dnd5e'
-                  ? 'Crie um item ao lado ou copie um item mágico pela aba “Itens mágicos SRD”.'
-                  : 'Crie um item ao lado ou copie itens dos livros importados (aba Livros).'
-                : 'Quando o mestre revelar itens, eles aparecerão aqui.',
-            }}
-          />
-        </section>
+      <section aria-label="Itens da campanha" className="flex min-w-0 flex-col gap-4">
+        <LibraryNav
+          campaignId={campaign.id}
+          active="items"
+          isGm={isGm}
+          systemId={campaign.systemId}
+        />
+        <p className="text-sm text-fg-muted">
+          {isGm
+            ? `${campaign.systemId === 'dnd5e' ? 'Itens criados por você e itens mágicos copiados do SRD (as regras gratuitas de D&D).' : terms.itemsIntro} Entregue-os aos personagens pela página do item.`
+            : 'Itens que o mestre revelou ao grupo.'}
+        </p>
         {canManage ? (
-          <aside>
-            <Card ornate>
-              <CardHeader title="Novo item" description={terms.itemHint} />
-              <NewItemForm campaignId={campaign.id} />
-            </Card>
-          </aside>
+          <CreatePanel
+            options={[
+              {
+                key: 'item',
+                label: 'Novo item',
+                title: 'Novo item',
+                description: terms.itemHint,
+                content: <NewItemForm campaignId={campaign.id} systemId={campaign.systemId} />,
+              },
+            ]}
+          />
         ) : null}
-      </div>
+        <NpcLibrary
+          campaignId={campaign.id}
+          cards={items.map((item) => itemShelfCard(campaign.id, item, isGm))}
+          groups={groups}
+          monsterLabel={terms.monster}
+          canManage={canManage}
+          initialSearch={typeof query.busca === 'string' ? query.busca.trim() : ''}
+          searchLabel="Buscar itens"
+          empty={{
+            title: isGm ? 'Nenhum item ainda' : 'Nada revelado ainda',
+            description: isGm
+              ? campaign.systemId === 'dnd5e'
+                ? 'Toque em “Novo item” ou copie um item mágico pela aba “Itens mágicos SRD”.'
+                : 'Toque em “Novo item” e escreva o que ele faz.'
+              : 'Quando o mestre revelar itens, eles aparecerão aqui.',
+          }}
+        />
+      </section>
     </div>
   );
 }

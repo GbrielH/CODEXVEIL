@@ -99,7 +99,7 @@ export function Pips({
             accessibilityRole="button"
             accessibilityLabel={`${label}: ${index + 1}`}
             accessibilityState={{ selected: filled, disabled: !onChange }}
-            hitSlop={6}
+            hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }}
             style={{
               width: 24,
               height: 24,
@@ -482,6 +482,7 @@ export function CharacterTab({
   characterName,
   portraitPath,
   portraitUrl,
+  version,
   onVersion,
   onReload,
 }: Part & {
@@ -489,6 +490,7 @@ export function CharacterTab({
   characterName: string;
   portraitPath: string | null;
   portraitUrl: string | null;
+  version: number;
   onVersion: (version: number) => void;
   onReload?: () => void;
 }) {
@@ -523,7 +525,7 @@ export function CharacterTab({
             currentPath={portraitPath}
             pathFor={(fileName) => characterPortraitPath(characterId, fileName)}
             apply={async (path) =>
-              onVersion(await setCharacterPortrait(getSupabase(), characterId, path))
+              onVersion(await setCharacterPortrait(getSupabase(), characterId, path, version))
             }
             onDone={() => {
               toast({ tone: 'success', title: 'Foto atualizada.' });

@@ -331,12 +331,13 @@ function SheetBody({
           />
         ) : null}
         {permissions.canEditSheet ? (
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <PortraitCard
               characterId={character.id}
               name={character.name}
               portraitPath={character.portraitPath}
               portraitUrl={character.portraitUrl}
+              version={() => saved.current.version}
               onVersion={(version) => {
                 saved.current.version = version;
               }}

@@ -1,7 +1,8 @@
 import { getCampaign, getCampaignItem } from '@codexveil/database';
 import { itemCategoryLabels } from '@codexveil/domain';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
+import { ItemForm } from '@/components/library/item-form';
 import { AppText, Badge } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
 import { useCampaignTheme } from '@/components/ui/system-theme';
@@ -10,17 +11,22 @@ import { useAsyncData } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
 
-/** Item revelado pelo mestre, para consulta. */
+/** Item da Biblioteca: o jogador consulta o que foi liberado; o mestre cria (`novo`) e edita. */
 export default function ItemScreen() {
   const { id, itemId } = useLocalSearchParams<{ id: string; itemId: string }>();
+  const router = useRouter();
   const theme = useCampaignTheme(id);
   const userId = useUserId();
   const { data, error, loading, refreshing, reload } = useAsyncData(async () => {
     const supabase = getSupabase();
     const campaign = await getCampaign(supabase, id, userId);
     if (!campaign) return null;
+    if (itemId === 'novo')
+      return campaign.role === 'gm' && campaign.status === 'active'
+        ? { campaign, item: null }
+        : null;
     const item = await getCampaignItem(supabase, itemId);
-    return item && item.campaignId === campaign.id ? item : null;
+    return item && item.campaignId === campaign.id ? { campaign, item } : null;
   }, `${id}:${itemId}:${userId}`);
 
   if (loading) return <LoadingState />;
@@ -35,9 +41,27 @@ export default function ItemScreen() {
       </Screen>
     );
   }
-  const item = data;
+  const { campaign, item } = data;
+  if (!item)
+    return (
+      <Screen theme={theme} eyebrow={campaign.name} title="Novo item">
+        <Stack.Screen options={{ title: 'Novo item' }} />
+        <ItemForm
+          campaignId={campaign.id}
+          systemId={campaign.systemId}
+          item={null}
+          onSaved={(created) =>
+            router.replace({
+              pathname: '/campanha/[id]/item/[itemId]',
+              params: { id: campaign.id, itemId: created },
+            })
+          }
+        />
+      </Screen>
+    );
   return (
-    <Screen theme={theme}
+    <Screen
+      theme={theme}
       eyebrow={itemCategoryLabels[item.category]}
       title={item.name}
       subtitle={
@@ -50,13 +74,23 @@ export default function ItemScreen() {
       <Stack.Screen options={{ title: item.name }} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {item.requiresAttunement ? <Badge label="Exige sintonia" tone="brand" /> : null}
-        {item.srdName ? <Badge label="SRD 5.2.1" tone="parchment" /> : null}
+        {item.srdName ? <Badge label="Das regras gratuitas de D&D" tone="parchment" /> : null}
       </View>
       {item.description ? (
         <AppText variant="serif">{item.description}</AppText>
       ) : (
         <AppText variant="muted">Sem descrição.</AppText>
       )}
+      {campaign.role === 'gm' && campaign.status === 'active' ? (
+        <ItemForm
+          key={JSON.stringify(item)}
+          campaignId={campaign.id}
+          systemId={campaign.systemId}
+          item={item}
+          onSaved={reload}
+          onDeleted={() => router.back()}
+        />
+      ) : null}
     </Screen>
   );
 }

@@ -48,6 +48,33 @@ describe('API do Muse: rotas', () => {
     expect([...wrong.allowed].sort()).toEqual(['GET', 'POST']);
   });
 
+  it('a lista de personagens não mostra a Humanidade ao jogador', async () => {
+    const row = {
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Mercenária de teste',
+      system_id: 'cyberpunk-red',
+      campaign_id: null,
+      campaign: null,
+      portrait_path: null,
+      updated_at: '2026-01-01T00:00:00Z',
+      sheet: {
+        humanity: { current: 23, max: 50 },
+        cyberware: [{ id: 'olho', name: 'Cyberolho', humanityLost: 7 }],
+      },
+    };
+    const query: Record<string, unknown> = {};
+    for (const step of ['select', 'eq', 'or']) query[step] = () => query;
+    query.order = () => Promise.resolve({ data: [row], error: null });
+    const reply = await matchRoute('GET', 'personagens').route!.handler({
+      context: { client: { from: () => query }, userId: row.id },
+      query: new URLSearchParams(),
+    } as unknown as Parameters<(typeof API_ROUTES)[number]['handler']>[0]);
+    const text = JSON.stringify(reply);
+    expect(text).toContain('Mercenária de teste');
+    expect(text).toContain('Cyberolho');
+    expect(text).not.toMatch(/humanity/i);
+  });
+
   it('vincular e desvincular personagem já criado: mesmo caminho, permissão de personagens', () => {
     const path = 'personagens/11111111-1111-4111-8111-111111111111/vincular';
     const link = matchRoute('POST', path);

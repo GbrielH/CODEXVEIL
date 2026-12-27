@@ -12,6 +12,7 @@ import {
 import { createClient, processLock } from '@supabase/supabase-js';
 import Storage from 'expo-sqlite/kv-store';
 import { AppState, type AppStateStatus } from 'react-native';
+import { trackedFetch } from './connection';
 
 // As variáveis EXPO_PUBLIC_* precisam ser lidas de forma literal para o Expo embuti-las.
 export const supabaseConfig = parseSupabasePublicConfig({
@@ -37,6 +38,7 @@ export function getSupabase(): CodexveilClient {
     supabaseConfig.config.url,
     supabaseConfig.config.publishableKey,
     {
+      global: { fetch: trackedFetch },
       auth: {
         // Sessão guardada no armazenamento privado do app (SQLite), renovada automaticamente.
         storage: Storage,

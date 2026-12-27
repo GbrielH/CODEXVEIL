@@ -42,7 +42,7 @@ describe('base do Tomo', () => {
       'segredo do mestre',
     );
     expect(tomoKnowledge({ systemId: 'cyberpunk-red', isGm: true })).toContain(
-      'Painel de Sanidade',
+      'Painel de Humanidade',
     );
   });
 });

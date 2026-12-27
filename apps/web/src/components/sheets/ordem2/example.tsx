@@ -29,7 +29,7 @@ export function Ordem2Example() {
     <details className="rounded-lg border border-line bg-raised/40 p-3">
       <summary className="cursor-pointer text-sm font-medium">{ORDEM2_EXAMPLE.title}</summary>
       <p className="mt-2 text-sm text-fg-muted">{ORDEM2_EXAMPLE.notice}</p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Part title="Quem é" note={notes.profile}>
           <strong>{ORDEM2_EXAMPLE.name}</strong>, {ordem2ProfileLabels[sheet.profile!]},{' '}
           {sheet.vocation}, nível {sheet.level}

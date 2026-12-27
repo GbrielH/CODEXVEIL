@@ -12,11 +12,14 @@ import {
   type FieldErrors,
 } from '@codexveil/validation';
 import { LogOut } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { AppVersion } from '@/components/app-version';
 import { NewPasswordForm } from '@/components/change-password';
+import { SpotifyConnect } from '@/components/call/spotify-connect';
 import { FriendsCard } from '@/components/friends-card';
+import { MuseCard } from '@/components/muse-card';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { CheckRow, Chip } from '@/components/ui/controls';
@@ -31,7 +34,7 @@ import { failureMessage } from '@/lib/errors';
 import { useAsyncData } from '@/lib/hooks';
 import { isPushEnabled, setPushEnabled, type PushSetupResult } from '@/lib/notifications';
 import { useSession, useUserId } from '@/lib/session';
-import { getSupabase, siteUrl } from '@/lib/supabase';
+import { getSupabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
 import type { Profile } from '@codexveil/database';
 
@@ -187,44 +190,35 @@ function PushCard() {
   );
 }
 
-/** As chaves do Muse são geradas e revogadas só no site (aqui fica o aviso e o atalho). */
-function MuseCard() {
-  return (
-    <Card>
-      <AppText variant="heading">Conectar o Muse</AppText>
-      <AppText variant="small" style={{ color: colors.fgMuted }}>
-        O Muse é o seu assistente de IA: com uma chave só sua, ele monta campanhas, sessões, NPCs e
-        mapas na sua conta. Gerar, ver o uso e revogar chaves é feito no site, em Perfil → Conectar
-        o Muse.
-      </AppText>
-      <Button
-        label="Abrir no site"
-        variant="secondary"
-        onPress={() => void Linking.openURL(`${siteUrl}/perfil/muse`)}
-      />
-    </Card>
-  );
-}
-
 export default function ProfileScreen() {
   const userId = useUserId();
   const { email, signOut } = useSession();
   const confirm = useConfirm();
+  const router = useRouter();
   const { data, error, loading, reload } = useAsyncData(
     () => getProfile(getSupabase(), userId),
     userId,
   );
 
-  if (loading) return <LoadingState />;
-
   return (
     <Screen title="Perfil" subtitle={email ?? undefined}>
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
+      {loading ? <LoadingState /> : null}
       {data ? (
         <ProfileForm key={data.displayName + data.bio} profile={data} onSaved={reload} />
       ) : null}
       <FriendsCard />
+      <Card>
+        <AppText variant="heading">Meus livros</AppText>
+        <AppText variant="muted">Os livros que você importou e a versão de cada um.</AppText>
+        <Button
+          label="Ver meus livros"
+          variant="secondary"
+          onPress={() => router.push('/livros')}
+        />
+      </Card>
       <PushCard />
+      <SpotifyConnect />
       <MuseCard />
       <Card>
         <AppText variant="heading">Alterar senha</AppText>

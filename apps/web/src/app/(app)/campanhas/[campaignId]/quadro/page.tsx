@@ -7,6 +7,7 @@ import {
   listCampaignHandouts,
   listSessionBlocks,
   listSessions,
+  pickCurrentSession,
   resolveBlockReferences,
   signedMediaUrls,
 } from '@codexveil/database';
@@ -32,6 +33,7 @@ import { loadCampaignPeople } from '@/lib/campaign-people';
 import { loadCampaignOrNotFound } from '@/lib/campaigns';
 import { revealMeta } from '@/lib/reveal-blocks';
 import { boardPath, campaignPath, sessionPath } from '@/lib/routes';
+import { inOrder } from '@/lib/sessions-order';
 import { loadSessionEditor } from '@/lib/session-editor-data';
 import { loadSessionPeople } from '@/lib/session-people';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -67,7 +69,7 @@ export default async function BoardPage({
       : null;
   const selected =
     sessions.find((entry) => entry.id === (text('s') ?? boardSession)) ??
-    sessions.find((entry) => entry.status === 'in_progress') ??
+    pickCurrentSession(sessions) ??
     sessions[0] ??
     null;
   if (!selected)
@@ -84,10 +86,6 @@ export default async function BoardPage({
       />
     );
 
-  const wantedPanel = PANELS.find((entry) => entry === text('painel')) ?? 'roteiro';
-  // Campanha arquivada: só leitura, sem editor.
-  const panel: Panel = wantedPanel === 'editar' && !canManage ? 'roteiro' : wantedPanel;
-
   const [boards, blocks, people] = await Promise.all([
     listBoardsWithItems(supabase, selected.id),
     listSessionBlocks(supabase, selected.id),
@@ -99,6 +97,12 @@ export default async function BoardPage({
     active ? getBoard(supabase, active.id) : null,
   ]);
   const items = board ? parseBoardItems(board.items) : [];
+  // Sem texto escrito, um quadro já montado abre sozinho: o painel vazio parecia dizer que ele sumiu.
+  const wantedPanel =
+    PANELS.find((entry) => entry === text('painel')) ??
+    (blocks.length || !items.length ? 'roteiro' : 'nenhum');
+  // Campanha arquivada: só leitura, sem editor.
+  const panel: Panel = wantedPanel === 'editar' && !canManage ? 'roteiro' : wantedPanel;
   const handoutIds = new Set(
     items.flatMap((item) => ('handoutId' in item && item.handoutId ? [item.handoutId] : [])),
   );
@@ -193,7 +197,7 @@ export default async function BoardPage({
         <h2 className="text-xl">Quadro</h2>
         {panel === 'roteiro' ? <LiveRefresh campaignId={campaign.id} /> : null}
         <nav className="flex flex-wrap items-center gap-2" aria-label="Sessão do quadro">
-          {sessions.map((entry) => (
+          {inOrder(sessions).map((entry) => (
             <Link
               key={entry.id}
               href={boardPath(campaign.id, { s: entry.id, painel: panel }) as Route}
@@ -217,8 +221,8 @@ export default async function BoardPage({
         </Link>
       </div>
       <p className="text-sm text-fg-muted">
-        Só você vê esta tela. Leia o roteiro ao lado e libere daqui: botão direito num bloco do
-        quadro ou o botão Liberar no roteiro.
+        Só você vê esta tela. Para mostrar algo aos jogadores, clique num bloco do quadro e em
+        “Liberar para os jogadores”, ou use o botão Liberar no roteiro. O Codexveil pergunta antes.
       </p>
       <BoardStage
         tabs={panelTabs}

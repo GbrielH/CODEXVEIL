@@ -101,7 +101,7 @@ export function CharacterReview({ draft }: { draft: Dnd5eDraft }) {
       </dl>
       <p className="-mt-3 text-xs text-fg-subtle">CA: {combat.armorClassSource}.</p>
 
-      <section className="grid gap-6 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div>
           <h3 className="eyebrow mb-2">Atributos e salvaguardas</h3>
           <table className="w-full text-sm">
@@ -168,7 +168,7 @@ export function CharacterReview({ draft }: { draft: Dnd5eDraft }) {
       {attacks.length > 0 ? (
         <section>
           <h3 className="eyebrow mb-2">Ataques</h3>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {attacks.map((attack) => {
               const data = dnd5eAttackDataSchema.parse(attack.data);
               const bonus = attackRollBonus(data, derived);
@@ -243,7 +243,7 @@ export function CharacterReview({ draft }: { draft: Dnd5eDraft }) {
       {spells.length > 0 ? (
         <section>
           <h3 className="eyebrow mb-2">Magias ({spells.length})</h3>
-          <ul className="grid gap-1 text-sm sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
             {spells.map((spell) => {
               const data = dnd5eSpellDataSchema.parse(spell.data);
               return (
@@ -278,7 +278,7 @@ export function CharacterReview({ draft }: { draft: Dnd5eDraft }) {
             Sem itens (escolha o equipamento ou o ouro inicial).
           </p>
         ) : (
-          <ul className="grid gap-1 text-sm sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
             {items.map((item) => (
               <li key={item.name} className="flex justify-between gap-2 border-b border-line py-1">
                 <span>

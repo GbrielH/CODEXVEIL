@@ -16,6 +16,7 @@ import { requireSessionUser } from '@/lib/auth';
 import { callPath, routes } from '@/lib/routes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { EndedCallTranscripts } from '@/components/call/ended-call-transcripts';
+import { SpotifyConnect } from '@/components/call/spotify-connect';
 import { CallStart } from './call-start';
 
 export const metadata: Metadata = { title: 'Call' };
@@ -93,6 +94,7 @@ export default async function CallPage() {
           </ul>
         </Card>
       ) : null}
+      <SpotifyConnect returnTo={routes.call} />
       <EndedCallTranscripts items={ended} />
     </div>
   );

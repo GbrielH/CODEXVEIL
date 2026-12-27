@@ -1,6 +1,7 @@
 'use client';
 
 import { deleteCharacterDraft, type CharacterDraftSummary } from '@codexveil/database';
+import { findSystem } from '@codexveil/rpg-systems';
 import { FilePen, Trash2 } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -13,8 +14,6 @@ import { failureMessage } from '@/lib/client-errors';
 import { formatDateTime } from '@/lib/format';
 import { routes } from '@/lib/routes';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
-
-const SYSTEM_NAMES: Record<string, string> = { dnd5e: 'D&D 5e', tormenta20: 'Tormenta20' };
 
 /** Endereço do assistente com o rascunho (mesma campanha ou ficha pessoal do mesmo sistema). */
 function continueHref(draft: CharacterDraftSummary): Route {
@@ -63,7 +62,7 @@ export function DraftList({ drafts }: { drafts: CharacterDraftSummary[] }) {
             <div className="min-w-0">
               <p className="truncate font-medium text-fg">{draft.name || 'Personagem sem nome'}</p>
               <p className="text-xs text-fg-muted">
-                {SYSTEM_NAMES[draft.systemId] ?? draft.systemId} ·{' '}
+                {findSystem(draft.systemId)?.name ?? draft.systemId} ·{' '}
                 {draft.campaignName ?? 'Ficha pessoal'} · salvo em {formatDateTime(draft.updatedAt)}
               </p>
             </div>

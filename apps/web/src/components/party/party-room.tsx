@@ -44,7 +44,7 @@ export function PartyRoom({ roomId }: { roomId: string }) {
   );
 }
 
-/** O caminho principal do jogador é o app; esta é a reserva no navegador, com as mesmas ações. */
+/** Tela do jogador no navegador, com as mesmas ações do app. */
 function PlayerScreen({ api }: { api: PartyApi }) {
   const { state, run, busy, secondsLeft } = api;
   const { room, round } = state;
@@ -63,7 +63,9 @@ function PlayerScreen({ api }: { api: PartyApi }) {
         </div>
         <PhaseTimer seconds={secondsLeft} />
       </header>
-      <Alert tone="info">O jeito principal de jogar é pelo app do Codexveil no celular.</Alert>
+      <Alert tone="info">
+        Jogue por aqui ou pelo app do Codexveil no celular: é a mesma partida, com as mesmas ações.
+      </Alert>
 
       {room.status === 'lobby' || !me?.hero ? (
         <Card>
@@ -71,7 +73,7 @@ function PlayerScreen({ api }: { api: PartyApi }) {
             title="Escolha seu herói"
             description="Cada herói só pode ser de uma pessoa na sala."
           />
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {PARTY_HEROES.map((hero) => {
               const blocked = taken.has(hero.key);
               const mine = me?.hero === hero.key;

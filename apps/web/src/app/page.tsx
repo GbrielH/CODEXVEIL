@@ -1,14 +1,13 @@
-import { listSystems } from '@codexveil/rpg-systems';
-import { BookOpenText, Crown, EyeOff, ScrollText, Smartphone, Users } from 'lucide-react';
+import { listSystems, type SystemId } from '@codexveil/rpg-systems';
+import { BookOpenText, Crown, EyeOff, Map as MapIcon, ScrollText, Smartphone, Swords, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import Image from 'next/image';
 import { ArcaneScene } from '@/components/brand/arcane-scene';
 import { ArcaneSigil } from '@/components/brand/arcane-sigil';
 import { Wordmark } from '@/components/brand/emblem';
-import { Badge } from '@/components/ui/badge';
+import { SystemSymbol } from '@/components/brand/symbol-svg';
 import { ButtonLink } from '@/components/ui/button';
 import { Divider } from '@/components/ui/divider';
-import { Glyph } from '@/components/ui/glyph';
 import { getSessionUser } from '@/lib/auth';
 import { routes } from '@/lib/routes';
 
@@ -16,8 +15,18 @@ interface Feature {
   icon: ReactNode;
   title: string;
   description: string;
-  status: 'available' | 'building';
 }
+
+/** Uma frase por sistema, para quem ainda não conhece nenhum. */
+const systemPitch: Record<SystemId, string> = {
+  dnd5e: 'Fantasia clássica: heróis, magia, masmorras e dragões.',
+  tormenta20: 'Fantasia épica brasileira, com heróis, deuses e magia.',
+  assimilacao: 'Horror e sobrevivência num mundo tomado pela Assimilação.',
+  'triangle-agency': 'Agentes de uma empresa estranha caçam anomalias da realidade.',
+  ordem2: 'Investigadores enfrentam o paranormal (versão de teste do jogo).',
+  'cyberpunk-red': 'Mercenários com implantes cibernéticos num futuro sombrio.',
+  'som-das-seis': 'Faroeste com cartas do destino e duelos de pôquer.',
+};
 
 const features: Feature[] = [
   {
@@ -25,36 +34,44 @@ const features: Feature[] = [
     title: 'Campanhas e convites',
     description:
       'Crie campanhas, convide jogadores por código ou link e defina quem é mestre e quem é jogador em cada mesa.',
-    status: 'available',
   },
   {
-    icon: <Glyph name="d20" className="h-6 w-6" />,
-    title: 'Fichas de D&D 5e',
+    icon: <Swords className="h-6 w-6" aria-hidden="true" />,
+    title: 'Fichas que fazem as contas',
     description:
-      'Atributos, perícias, vida e recursos calculados pelas regras do SRD 5.2, com alterações salvas com segurança.',
-    status: 'available',
+      'Cada sistema tem a própria ficha e um passo a passo para criar o personagem. Vida, testes e recursos são calculados para você.',
   },
   {
     icon: <Crown className="h-6 w-6" aria-hidden="true" />,
     title: 'Painel do mestre',
     description:
-      'Estado do grupo, NPCs e monstros da cena e uma ordem de iniciativa para conduzir a sessão sem trocar de tela.',
-    status: 'available',
+      'A vida do grupo, os personagens e inimigos da cena e a ordem de quem age, tudo na mesma tela.',
+  },
+  {
+    icon: <MapIcon className="h-6 w-6" aria-hidden="true" />,
+    title: 'Mapa e dados ao vivo',
+    description:
+      'Mova as peças no mapa e role os dados: quem está na mesa vê na hora, no computador ou no celular.',
   },
   {
     icon: <EyeOff className="h-6 w-6" aria-hidden="true" />,
     title: 'Roteiros com segredos protegidos',
     description:
-      'Prepare sessões em blocos e marque notas como privadas: o banco de dados nunca as envia aos jogadores.',
-    status: 'available',
+      'Prepare a história em partes e libere cada uma na hora certa. O que está escondido nunca chega aos jogadores.',
+  },
+  {
+    icon: <BookOpenText className="h-6 w-6" aria-hidden="true" />,
+    title: 'Regras explicadas na tela',
+    description:
+      'Os termos vêm com explicação ao lado, e o Tomo, o assistente do site, responde às suas dúvidas durante o jogo.',
   },
 ];
 
 const steps = [
   {
     icon: <ScrollText className="h-5 w-5" aria-hidden="true" />,
-    title: 'Abra o grimório',
-    text: 'Crie sua conta e uma campanha com o sistema de RPG da mesa.',
+    title: 'Crie a campanha',
+    text: 'Abra sua conta e escolha qual jogo de RPG a mesa vai usar.',
   },
   {
     icon: <Users className="h-5 w-5" aria-hidden="true" />,
@@ -64,7 +81,7 @@ const steps = [
   {
     icon: <BookOpenText className="h-5 w-5" aria-hidden="true" />,
     title: 'Conduza a história',
-    text: 'Fichas, notas e roteiros organizados num só lugar, no navegador ou no celular.',
+    text: 'Fichas, notas e roteiros organizados num só lugar, no computador ou no celular.',
   },
 ];
 
@@ -100,8 +117,8 @@ export default async function HomePage() {
         </nav>
       </header>
 
-      <main id="conteudo" className="flex-1">
-        <section className="mx-auto grid w-full max-w-6xl items-center gap-12 px-4 pt-10 pb-20 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:pt-20">
+      <main id="conteudo" className="flex-1 overflow-x-clip">
+        <section className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 px-4 pt-10 pb-20 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:pt-20">
           <div className="animate-fade-up">
             <p className="eyebrow text-wine-300">O grimório digital de RPG de mesa</p>
             <h1 className="mt-4 text-4xl leading-[1.1] [text-shadow:0_2px_24px_rgb(0_0_0/0.8)] sm:text-6xl">
@@ -132,7 +149,8 @@ export default async function HomePage() {
               )}
             </div>
             <p className="mt-6 text-sm text-fg-muted">
-              Sistemas suportados: {systems.map((system) => system.name).join(', ')}.
+              Funciona com {systems.length} jogos de RPG:{' '}
+              {systems.map((system) => system.name).join(', ')}.
             </p>
           </div>
 
@@ -150,15 +168,39 @@ export default async function HomePage() {
           <h2 id="recursos" className="sr-only">
             Recursos
           </h2>
-          <ul className="grid gap-4 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {features.map((feature) => (
               <li key={feature.title} className="ornate rounded-lg border border-line bg-card p-6 shadow-card">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-fg-brand">{feature.icon}</span>
-                  {feature.status === 'building' ? <Badge tone="parchment">Em construção</Badge> : null}
-                </div>
+                <span className="text-fg-brand">{feature.icon}</span>
                 <h3 className="mt-4 text-lg">{feature.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-fg-muted">{feature.description}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="sistemas" className="mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6">
+          <h2 id="sistemas" className="text-center text-2xl">
+            Escolha o seu jogo
+          </h2>
+          <p className="mx-auto mt-3 max-w-2xl text-center text-sm text-fg-muted">
+            Cada campanha usa um destes sistemas, que são os conjuntos de regras do RPG. D&amp;D 5e e
+            O Som das Seis já vêm com as regras para começar. Nos outros, os textos do livro
+            aparecem quando você importa o exemplar que já tem.
+          </p>
+          <ul className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {systems.map((system) => (
+              <li
+                key={system.id}
+                className="flex items-start gap-3 rounded-lg border border-line bg-card p-4"
+              >
+                <SystemSymbol systemId={system.id} className="h-10 w-10 shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-base leading-snug">{system.name}</h3>
+                  <p className="mt-1 text-sm text-fg-muted">
+                    {systemPitch[system.id as SystemId]}
+                  </p>
+                </div>
               </li>
             ))}
           </ul>
@@ -168,7 +210,7 @@ export default async function HomePage() {
           <h2 id="como-funciona" className="text-center text-2xl">
             Como funciona
           </h2>
-          <ol className="mt-10 grid gap-6 md:grid-cols-3">
+          <ol className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
             {steps.map((step, index) => (
               <li key={step.title} className="flex gap-4">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-parchment-400/40 font-display text-fg-accent">
@@ -193,7 +235,7 @@ export default async function HomePage() {
 
       <footer className="border-t border-line">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-8 text-xs text-fg-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>© {new Date().getFullYear()} Codexveil. Conteúdo de regras sob CC-BY-4.0 (SRD 5.2.1).</p>
+          <p>© {new Date().getFullYear()} Codexveil. Cada jogo pertence aos seus autores; os créditos estão em Licenças.</p>
           <nav className="flex flex-wrap gap-4" aria-label="Transparência">
             <a href={routes.privacy} className="underline decoration-line-strong underline-offset-4 hover:text-fg">
               Privacidade

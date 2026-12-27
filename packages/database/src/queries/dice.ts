@@ -5,6 +5,8 @@
  */
 import {
   AppError,
+  clipRollLabel,
+  withCritRange,
   type DiceRollMode,
   type RolledDiceGroup,
   type SharedVisibility,
@@ -45,6 +47,8 @@ export interface DiceRollRequest {
   /** `gm` = rolagem secreta (só o mestre vê). */
   visibility?: SharedVisibility;
   characterId?: string | null;
+  /** Menor número do d20 que é crítico neste ataque (19 = 19–20); vai no nome, para a mesa toda. */
+  critRange?: number | undefined;
 }
 
 const ROLL_COLUMNS =
@@ -112,7 +116,7 @@ export async function rollDice(
   const { data, error } = await client.rpc('roll_dice', {
     p_campaign_id: request.campaignId,
     p_expression: request.expression,
-    p_label: request.label ?? '',
+    p_label: clipRollLabel(withCritRange(request.label ?? '', request.critRange)),
     p_mode: request.mode ?? 'normal',
     p_visibility: request.visibility ?? 'members',
     ...(request.characterId ? { p_character_id: request.characterId } : {}),

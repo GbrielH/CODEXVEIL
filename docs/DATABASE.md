@@ -686,3 +686,16 @@ Aplicada no projeto CODEXVEIL em 2026-12-23.
 - **Conteúdo compartilhado** (`content_pack_id`): antes de mudar, o livro é separado da cópia
   compartilhada; depois, volta a ser deduplicado. A mudança de uma pessoa não afeta outra.
 - `list_orphan_book_sources`: arquivos sem livro, para a função `cleanup-orphans`.
+
+## Auditoria de 2026-12-26 (`20261229030000` a `20261229061000`)
+
+- **`call_music_pending(room)`:** diz ao mestre quem da Call ainda não conectou o Spotify. Só com a sala ativa e para mestre já aprovado
+  nela. Não devolve token nem dado da conta.
+- **Humanidade (`20261229050000`):** a atual nunca passa da máxima. O jogador não grava número, perda permanente nem registro: a perda
+  do implante é sorteada no banco. Ficha parcial, sem atributos, não corta nada. Nenhuma ficha é regravada pela migração; a que
+  estiver acima da máxima se acerta na próxima vez em que for salva.
+- **Token sob a névoa (`20261229051000`):** o jogador não recebe token de outra pessoa que está coberto pela névoa. O próprio continua
+  vindo.
+- **Contagem dos livros:** sai de `book_packs.entry_counts`, que toda a mesa lia, e vai para `book_entry_counts`, uma linha por tipo, com o
+  mesmo acesso do conteúdo. São duas partes: `20261229060000` só acrescenta, e `20261229061000` esvazia a coluna antiga e fecha a
+  leitura de `entry_total`, `content_bytes` e `content_hash`. A segunda só pode entrar com o site novo no ar.

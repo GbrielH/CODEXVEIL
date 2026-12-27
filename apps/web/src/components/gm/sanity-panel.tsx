@@ -45,7 +45,7 @@ const parse = (sheet: unknown): CyberpunkSheet | null => {
 };
 
 /**
- * Painel de sanidade do mestre (Cyberpunk RED): Humanidade atual e máxima, EMP, PV, SP, Sorte e
+ * Painel de Humanidade do mestre (Cyberpunk RED): Humanidade atual e máxima, EMP, PV, SP, Sorte e
  * o cromo de cada personagem do grupo e de cada NPC de ficha completa da campanha, com o ajuste
  * manual (motivo obrigatório) e o histórico. Cada um é uma linha recolhida; quem está em cena vem
  * primeiro, e o resto abre quando o mestre pede ou busca. Só aparece na vista do mestre; o jogador continua
@@ -134,6 +134,11 @@ export function SanityPanel({
   );
 }
 
+/** Implante baixa a Humanidade máxima; a atual gravada antes disso não pode aparecer acima dela. */
+function shownHumanity(sheet: CyberpunkSheet): number {
+  return Math.min(sheet.humanity.current, computeCyberpunkDerived(sheet).humanityMax);
+}
+
 function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolean }) {
   const id = useId();
   const router = useRouter();
@@ -142,7 +147,7 @@ function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolea
   // Depois de salvar, vale a ficha gravada até a página trazer a versão nova.
   const [saved, setSaved] = useState<{ from: unknown; sheet: CyberpunkSheet } | null>(null);
   const parsed = saved && saved.from === character.sheet ? saved.sheet : parse(character.sheet);
-  const [current, setCurrent] = useState<number | null>(parsed?.humanity.current ?? null);
+  const [current, setCurrent] = useState<number | null>(parsed ? shownHumanity(parsed) : null);
   const [max, setMax] = useState<number | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -160,7 +165,8 @@ function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolea
   const sign = humanitySign(sheet);
   const bands = humanityBandsForGm(sheet.stats.emp);
   const wantedMax = max ?? derived.humanityMax;
-  const changed = current !== sheet.humanity.current || wantedMax !== derived.humanityMax;
+  const shown = shownHumanity(sheet);
+  const changed = current !== shown || wantedMax !== derived.humanityMax;
 
   const apply = async () => {
     const client = getSupabaseBrowserClient();
@@ -183,7 +189,7 @@ function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolea
       const full = { ...next, humanity: { ...next.humanity, full: true } };
       await saveCharacterSheet(client, character.id, state.version, { sheet: full });
       setSaved({ from: character.sheet, sheet: full });
-      setCurrent(next.humanity.current);
+      setCurrent(shownHumanity(next));
       setReason('');
       setMax(null);
       toast({ tone: 'success', title: `Humanidade de ${character.name} ajustada` });
@@ -209,7 +215,7 @@ function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolea
           />
           <span className="min-w-36 flex-1 truncate font-medium text-fg">{character.name}</span>
           <span className="shrink-0 text-xs text-fg-secondary tabular-nums">
-            Hum. {sheet.humanity.current}/{derived.humanityMax} · EMP {derived.stats.emp}
+            Humanidade {shown}/{derived.humanityMax} · EMP {derived.stats.emp}
           </span>
           <Badge
             tone={
@@ -233,7 +239,7 @@ function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolea
           </p>
           <dl className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-2 text-sm">
             {[
-              ['Humanidade', `${sheet.humanity.current} / ${derived.humanityMax}`],
+              ['Humanidade', `${shown} / ${derived.humanityMax}`],
               ['EMP', `${derived.stats.emp} (de ${sheet.stats.emp})`],
               ['PV', hp ? `${hp.current} / ${hp.max ?? '—'}` : '—'],
               ['SP', `corpo ${derived.sp.body} · cabeça ${derived.sp.head}`],

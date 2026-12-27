@@ -607,7 +607,7 @@ export const CP_QUICK_GUIDE: readonly CpGuideCard[] = [
           ['Típico', '1.000 eb'],
           ['Perigoso', '2.000 eb'],
         ],
-        note: 'É a base do livro; o mestre e a negociação mudam o valor.',
+        note: 'É o valor de partida; o mestre e a negociação mudam o valor.',
       },
     ],
   },

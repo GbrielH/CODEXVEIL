@@ -195,7 +195,7 @@ export function T20ThreatView({
           .filter(Boolean)
           .join(' · ')}
       />
-      <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]">
         {rows
           .filter(([, value]) => value)
           .map(([label, value]) => (
@@ -320,7 +320,7 @@ export function T20ThreatEditor({
           Recuperamos o que você tinha preenchido e ainda não salvou. Confira e salve.
         </p>
       ) : null}
-      <div className="grid gap-3 rounded-2xl border border-line bg-gradient-to-b from-wine-950/40 to-charcoal-900 p-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-line bg-gradient-to-b from-wine-950/40 to-charcoal-900 p-4 sm:grid-cols-2">
         <TextField
           id="t20-type"
           label="Tipo e tamanho"

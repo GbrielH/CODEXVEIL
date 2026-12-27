@@ -35,6 +35,7 @@ import {
   ArrowUpRight,
   Clapperboard,
   Copy,
+  Ellipsis,
   Eye,
   ExternalLink,
   EyeOff,
@@ -60,6 +61,7 @@ import {
   Undo2,
   UserPlus,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
@@ -79,6 +81,7 @@ import { prepareImageForUpload } from '@/lib/images';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { Select } from '@/components/ui/select';
 import { useContextMenu } from '@/components/ui/context-menu';
+import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { useConfirm } from '@/components/ui/use-confirm';
 import type { CampaignPerson } from '@/lib/campaign-people';
@@ -114,6 +117,7 @@ import {
   type PdfItem,
   type PersonRef,
   type VideoItem,
+  ownHandoutId,
 } from './board-items';
 import { catchUp, mergeBoard, sameBoard, type BoardNews } from './board-merge';
 import { VideoCard } from './video-card';
@@ -299,7 +303,8 @@ function naturalSize(url: string): Promise<{ w: number; h: number } | null> {
  * cada mudança. Ctrl+Z desfaz e Ctrl+Shift+Z (ou Ctrl+Y) refaz. Imagens entram pelo botão ou
  * colando (Ctrl+V). Shift ou Ctrl + clique seleciona vários; Ctrl+A seleciona tudo; Ctrl+C copia,
  * Ctrl+V cola (inclusive em outro quadro) e Ctrl+D duplica. `readOnly` (campanha arquivada) só deixa mover a visão e aproximar.
- * Botão direito numa imagem, nota ou texto (ou "Liberar" na barra, com o bloco selecionado) entrega
+ * "Mais ações" (no bloco selecionado e na barra) abre o mesmo menu do botão direito. Nele, ou em
+ * "Liberar" na barra, a imagem, a nota ou o texto é entregue. Liberar pergunta antes e entrega
  * o bloco aos jogadores como uma Revelação, sem sair do quadro; o mesmo menu oculta de volta e
  * bloqueia o bloco no lugar. O card de personagem entra no elenco da sessão e, liberado, aparece na
  * Biblioteca dos jogadores; a fala pode ser ligada a um personagem, para o mestre ver a foto.
@@ -342,6 +347,8 @@ export function BoardCanvas({
   const [openMenu, menuElement] = useContextMenu();
   const [released, setReleased] = useState<Record<string, boolean>>(handouts);
   const [releasing, setReleasing] = useState<string | null>(null);
+  // Imagem aberta em tamanho grande (dois cliques ou “Ampliar”).
+  const [zoomed, setZoomed] = useState<string | null>(null);
   const [items, setItems] = useState<BoardItem[]>(initialItems);
   const [selected, setSelected] = useState<string | null>(null);
   // Seleção múltipla: blocos somados com Shift ou Ctrl + clique (o principal fica em `selected`).
@@ -604,7 +611,7 @@ export function BoardCanvas({
       toast({
         tone: 'info',
         title: held.length === 1 ? 'Este bloco está bloqueado.' : 'Há blocos bloqueados.',
-        description: 'Para apagar, desbloqueie antes com o botão direito.',
+        description: 'Para apagar, abra “Mais ações” e escolha Desbloquear.',
       });
     if (ids.size === 0) return;
     const kept = (list: BoardItem[]) =>
@@ -729,8 +736,15 @@ export function BoardCanvas({
         .map((item) =>
           item.type === 'arrow'
             ? { ...item, id: ids.get(item.id)!, from: ids.get(item.from)!, to: ids.get(item.to)! }
-            : // A cópia nasce solta, mesmo que o original esteja bloqueado.
-              { ...item, id: ids.get(item.id)!, x: item.x + 32, y: item.y + 32, locked: undefined },
+            : // A cópia nasce solta e sem a Revelação do original, que pode ser de outra campanha.
+              {
+                ...item,
+                id: ids.get(item.id)!,
+                x: item.x + 32,
+                y: item.y + 32,
+                locked: undefined,
+                handoutId: undefined,
+              },
         );
       if (!pasted.length) return;
       change((current) => [...current, ...pasted]);
@@ -754,6 +768,8 @@ export function BoardCanvas({
     const onKey = (event: KeyboardEvent) => {
       if (editing || picking || (event.target as HTMLElement | null)?.closest('input, textarea'))
         return;
+      // Com uma janela aberta por cima, Delete e os atalhos não mexem no quadro.
+      if (document.querySelector('[aria-modal="true"]')) return;
       const mod = event.ctrlKey || event.metaKey;
       if (mod && event.key.toLowerCase() === 'z') {
         event.preventDefault();
@@ -1359,7 +1375,7 @@ export function BoardCanvas({
       toast({
         tone: 'success',
         title: 'Vídeo no quadro',
-        description: 'Só você vê até tocar para todos, pelo botão do card ou pelo botão direito.',
+        description: 'Só você vê até tocar para todos, pelo botão do card.',
       });
     } catch (cause) {
       setVideoBlocked(cause instanceof StorageBlockedError);
@@ -1378,6 +1394,17 @@ export function BoardCanvas({
     item: VideoItem,
     action: 'tocar' | 'pausar' | 'retomar' | 'encerrar' | 'previa',
   ) => {
+    if (
+      action === 'tocar' &&
+      !(await confirm({
+        title: `Tocar “${videos[item.videoId]?.name ?? item.name}” para todos?`,
+        description:
+          'O vídeo abre em tela cheia agora para todos os jogadores que estão com a campanha aberta. Para conferir antes, use “Prévia (só você)” em Mais ações.',
+        confirmLabel: 'Tocar para todos',
+        tone: 'primary',
+      }))
+    )
+      return;
     // A aba da prévia abre já no clique: depois da espera, o navegador a bloquearia.
     const tab = action === 'previa' ? window.open('', '_blank') : null;
     try {
@@ -1557,26 +1584,42 @@ export function BoardCanvas({
 
   const release = async (item: BoxItem) => {
     if (item.type === 'character') return showPerson(item, true);
+    const fields = boardReleaseFields(item, itemsRef.current);
+    const image = item.type === 'image' ? imageUrls[item.path] : undefined;
     if (
       !(await confirm({
         title: 'Liberar este bloco para os jogadores?',
-        description:
-          'O quadro é só seu: nada nele está marcado para os jogadores. O bloco vira uma Revelação e aparece na hora para eles, na aba Sessão (Revelações e anexos).' +
-          (item.type === 'speech' && item.speaker.trim()
-            ? ` Eles leem a fala com o nome “${item.speaker.trim()}”, sem a foto.`
-            : item.type === 'pdf'
-              ? ' Eles abrem o arquivo inteiro: confira se não há segredo nele.'
-              : ''),
-        confirmLabel: 'Liberar',
+        description: (
+          <div className="flex flex-col gap-3">
+            <div>
+              <p>Todos os jogadores vão ver agora:</p>
+              <blockquote className="mt-1 max-h-60 overflow-y-auto rounded-md border border-line bg-sunken/50 p-3 text-fg">
+                <strong className="block break-words">{fields.title}</strong>
+                {image ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- endereço assinado, temporário
+                  <img src={image} alt="" className="mt-2 max-h-40 rounded" />
+                ) : null}
+                {fields.body && fields.body !== fields.title ? (
+                  <span className="mt-1 block break-words whitespace-pre-wrap">{fields.body}</span>
+                ) : null}
+              </blockquote>
+            </div>
+            {item.type === 'speech' ? <p>A foto de quem fala não aparece para eles.</p> : null}
+            {item.type === 'pdf' ? (
+              <p>Eles abrem o arquivo inteiro: confira se não há segredo nele.</p>
+            ) : null}
+            <p>Fica na aba Sessão, em Revelações. O resto do quadro continua só seu.</p>
+          </div>
+        ),
+        confirmLabel: 'Liberar para os jogadores',
         tone: 'primary',
       }))
     )
       return;
     setReleasing(item.id);
     try {
-      const fields = boardReleaseFields(item, itemsRef.current);
       const handoutId = await releaseBoardItem(getSupabaseBrowserClient(), campaignId, {
-        handoutId: item.handoutId,
+        handoutId: ownHandoutId(item, itemsRef.current),
         ...fields,
         imagePath: item.type === 'image' ? item.path : null,
         file: item.type === 'pdf' ? { path: item.path, name: item.name } : null,
@@ -1616,15 +1659,36 @@ export function BoardCanvas({
 
   /** Imagem → mapa com grade do tamanho dela, já na tela dos jogadores. */
   const putOnGrid = async (item: ImageItem) => {
+    const url = imageUrls[item.path];
+    const { title } = boardReleaseFields(item, itemsRef.current);
+    const name = (title === 'Imagem' ? `Mapa: ${boardTitle}` : title).slice(0, 80);
+    if (
+      !(await confirm({
+        title: 'Mostrar esta imagem como mapa?',
+        description: (
+          <div className="flex flex-col gap-3">
+            {url ? (
+              // eslint-disable-next-line @next/next/no-img-element -- endereço assinado, temporário
+              <img src={url} alt="" className="max-h-48 self-start rounded" />
+            ) : null}
+            <p>
+              A imagem inteira, sem névoa, vira o mapa “{name}”, com quadradinhos, e aparece agora
+              para todos os jogadores, no lugar do mapa que eles estiverem vendo.
+            </p>
+          </div>
+        ),
+        confirmLabel: 'Mostrar aos jogadores',
+        tone: 'primary',
+      }))
+    )
+      return;
     setReleasing(item.id);
     try {
-      const url = imageUrls[item.path];
       const size = (url && (await naturalSize(url))) || item;
-      const { title } = boardReleaseFields(item, itemsRef.current);
       await createMapFromImage(getSupabaseBrowserClient(), {
         campaignId,
         sessionId,
-        name: (title === 'Imagem' ? `Mapa: ${boardTitle}` : title).slice(0, 80),
+        name,
         path: item.path,
         ...gridForImage(size.w, size.h),
         activate: true,
@@ -1673,6 +1737,15 @@ export function BoardCanvas({
                     icon: <Eye className="h-4 w-4" aria-hidden="true" />,
                     onSelect: () => void release(item),
                   },
+            ]
+          : []),
+        ...(item.type === 'image' && imageUrls[item.path]
+          ? [
+              {
+                label: 'Ampliar a imagem (só você)',
+                icon: <ZoomIn className="h-4 w-4" aria-hidden="true" />,
+                onSelect: () => setZoomed(item.path),
+              },
             ]
           : []),
         ...(item.type === 'image'
@@ -1787,8 +1860,23 @@ export function BoardCanvas({
     );
   };
 
+  /** O mesmo menu do botão direito, aberto por um botão à vista (mouse, toque ou teclado). */
+  const moreActions = (event: ReactMouseEvent<HTMLElement>, item: BoxItem) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    event.stopPropagation();
+    menuFor(
+      {
+        clientX: rect.left,
+        clientY: rect.bottom + 4,
+        preventDefault: () => undefined,
+        stopPropagation: () => undefined,
+      } as ReactMouseEvent,
+      item,
+    );
+  };
+
   const toolButton =
-    'inline-flex h-9 items-center gap-1.5 rounded-md border border-line px-2.5 text-sm text-fg hover:bg-hover disabled:opacity-50 aria-pressed:border-fg-brand aria-pressed:bg-hover';
+    'inline-flex h-9 pointer-coarse:h-11 items-center gap-1.5 rounded-md border border-line px-2.5 text-sm text-fg hover:bg-hover disabled:opacity-50 aria-pressed:border-fg-brand aria-pressed:bg-hover';
 
   const renderBox = (item: BoxItem) => {
     const isSelected = selected === item.id || multi.includes(item.id);
@@ -1808,8 +1896,8 @@ export function BoardCanvas({
           if (item.type === 'character') {
             if (person) window.open(person.href, '_blank', 'noopener');
           } else if (item.type === 'pdf') void openPdf(item);
-          else if (!readOnly && item.type !== 'image' && item.type !== 'video')
-            startEditing(item.id);
+          else if (item.type === 'image') setZoomed(item.path);
+          else if (!readOnly && item.type !== 'video') startEditing(item.id);
         }}
       >
         {item.type === 'frame' ? (
@@ -2002,7 +2090,7 @@ export function BoardCanvas({
         ) : null}
         {item.locked ? (
           <span
-            title="Bloqueado: botão direito para desbloquear"
+            title="Bloqueado no lugar: desbloqueie em Mais ações"
             className="pointer-events-none absolute -top-2.5 right-2 z-20 rounded-full border border-line bg-canvas p-1 text-fg-muted shadow"
           >
             <Lock className="h-3 w-3" aria-hidden="true" />
@@ -2013,6 +2101,20 @@ export function BoardCanvas({
           <span className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-md bg-black/40 text-xs text-white">
             Um instante…
           </span>
+        ) : null}
+        {selected === item.id && !multi.length && !readOnly && !isEditing ? (
+          <button
+            type="button"
+            aria-haspopup="menu"
+            onPointerDown={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
+            onClick={(event) => moreActions(event, item)}
+            // Do mesmo tamanho na tela em qualquer zoom.
+            style={{ transform: `scale(${1 / view.zoom})` }}
+            className="absolute right-0 bottom-full z-30 mb-3 inline-flex h-9 origin-bottom-right items-center gap-1.5 rounded-md border border-line-strong bg-raised px-2.5 text-sm text-fg shadow-lg hover:bg-hover pointer-coarse:h-11"
+          >
+            <Ellipsis className="h-4 w-4" aria-hidden="true" /> Mais ações
+          </button>
         ) : null}
         {isSelected && !readOnly && !isEditing && !item.locked ? (
           <span
@@ -2029,6 +2131,16 @@ export function BoardCanvas({
     <div className="flex flex-col gap-2">
       {confirmDialog}
       {menuElement}
+      <Modal open={zoomed !== null} onClose={() => setZoomed(null)} title="Imagem" size="full">
+        {zoomed && imageUrls[zoomed] ? (
+          // eslint-disable-next-line @next/next/no-img-element -- endereço assinado do Storage, temporário
+          <img
+            src={imageUrls[zoomed]}
+            alt="Imagem do quadro ampliada"
+            className="max-h-[calc(100dvh-9rem)] w-full object-contain"
+          />
+        ) : null}
+      </Modal>
       {picking ? (
         <PeoplePicker
           title={picking.speech ? 'Quem está falando?' : 'Adicionar personagem'}
@@ -2254,6 +2366,18 @@ export function BoardCanvas({
           <button
             type="button"
             className={toolButton}
+            aria-haspopup="menu"
+            disabled={!selectedItem || selectedItem.type === 'arrow'}
+            title="Liberar, bloquear no lugar, ampliar, pôr no mapa… Selecione um bloco antes"
+            onClick={(event) =>
+              selectedItem && selectedItem.type !== 'arrow' && moreActions(event, selectedItem)
+            }
+          >
+            <Ellipsis className="h-4 w-4" aria-hidden="true" /> Mais ações
+          </button>
+          <button
+            type="button"
+            className={toolButton}
             disabled={!selected}
             onClick={removeSelected}
           >
@@ -2280,7 +2404,7 @@ export function BoardCanvas({
         <p className="text-xs text-fg-muted">
           {multi.length
             ? `${multi.length + (selected ? 1 : 0)} blocos selecionados: arraste para mover juntos, Delete apaga, Ctrl+C copia e Ctrl+D duplica.`
-            : 'Dica: o botão direito num bloco libera para os jogadores e também bloqueia no lugar. Shift ou Ctrl + clique seleciona vários; Ctrl+C e Ctrl+V copiam e colam (até entre quadros).'}
+            : 'Clique num bloco e abra “Mais ações” (ou o botão direito) para liberar aos jogadores, bloquear no lugar ou ampliar. Dois cliques editam o texto e ampliam a imagem. Shift ou Ctrl + clique seleciona vários; Ctrl+C e Ctrl+V copiam e colam, até entre quadros.'}
         </p>
       ) : null}
       {connectFrom !== undefined ? (
@@ -2407,7 +2531,7 @@ export function BoardCanvas({
           <button
             type="button"
             aria-label="Afastar"
-            className="rounded p-1.5 hover:bg-hover"
+            className="rounded p-1.5 hover:bg-hover pointer-coarse:p-3.5"
             onClick={() => zoomBy(1 / 1.2)}
           >
             <Minus className="h-4 w-4" aria-hidden="true" />
@@ -2418,7 +2542,7 @@ export function BoardCanvas({
           <button
             type="button"
             aria-label="Aproximar"
-            className="rounded p-1.5 hover:bg-hover"
+            className="rounded p-1.5 hover:bg-hover pointer-coarse:p-3.5"
             onClick={() => zoomBy(1.2)}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -2427,7 +2551,7 @@ export function BoardCanvas({
             type="button"
             aria-label="Ver tudo"
             title="Ver tudo"
-            className="rounded p-1.5 hover:bg-hover"
+            className="rounded p-1.5 hover:bg-hover pointer-coarse:p-3.5"
             onClick={fit}
           >
             <Maximize className="h-4 w-4" aria-hidden="true" />

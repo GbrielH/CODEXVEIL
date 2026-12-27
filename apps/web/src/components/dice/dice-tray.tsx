@@ -6,7 +6,8 @@ import type { DiceRoll } from '@codexveil/database';
 import type DiceBox from '@3d-dice/dice-box-threejs';
 import { naturalCheck } from '@codexveil/domain';
 import type { DiceAura } from '@codexveil/validation';
-import { ChevronDown, ChevronUp, Dices, Lock } from 'lucide-react';
+import { ChevronDown, Dices, Lock } from 'lucide-react';
+import { Popover } from 'radix-ui';
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '@/lib/cx';
@@ -346,15 +347,13 @@ export function DiceTray({
   const critical = natural?.kind === 'critical';
   const fumble = natural?.kind === 'fumble';
 
-  const toggle = () => {
-    setOpen((current) => {
-      try {
-        window.localStorage.setItem(STORAGE_KEY, String(!current));
-      } catch {
-        // Ignora: só lembra a preferência quando há armazenamento local.
-      }
-      return !current;
-    });
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, String(next));
+    } catch {
+      // Ignora: só lembra a preferência quando há armazenamento local.
+    }
   };
 
   if (!mounted) return null;
@@ -364,7 +363,7 @@ export function DiceTray({
       {last && bubbleKey === last.key && natural && !last.aura ? (
         <CritBanner key={last.key} kind={natural.kind} />
       ) : null}
-      <div className="fixed right-3 bottom-20 z-50 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col items-stretch gap-2 lg:bottom-4">
+      <div className="pointer-events-none fixed right-3 bottom-20 z-50 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col items-stretch gap-2 lg:bottom-4">
         {/* Resultado da última rolagem, logo acima da caixinha. */}
         <div aria-live="polite" className="min-h-0">
           {last && bubbleKey === last.key ? (
@@ -404,69 +403,106 @@ export function DiceTray({
         </div>
         <aside
           aria-label="Dados"
-          className="overflow-hidden rounded-lg border border-line-strong bg-raised/95 shadow-2xl backdrop-blur"
+          className={cx(
+            'pointer-events-auto overflow-hidden border border-line-strong bg-raised/95 shadow-2xl backdrop-blur',
+            showing ? 'rounded-lg' : 'w-fit self-end rounded-full',
+          )}
         >
-          <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 select-none">
-            <Dices className="h-4 w-4 text-fg-accent" aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate text-xs text-fg-secondary">
-              {rolling ? (
-                <>
-                  Rolando… · {rolling.rollerName}
-                  {rolling.roll.label ? ` · ${rolling.roll.label}` : ''}
-                </>
-              ) : last ? (
-                <>
-                  {last.secret ? (
-                    <Lock className="mr-1 inline h-3 w-3 text-amber-300" aria-label="Secreta" />
-                  ) : null}
-                  <strong className="text-fg">{rollHeadline(last.roll)}</strong> · {last.rollerName}
-                  {last.roll.label ? ` · ${last.roll.label}` : ''}
-                </>
-              ) : open ? (
-                'Dados da mesa (abre quando alguém rolar)'
-              ) : (
-                'Dados da mesa (recolhidos)'
-              )}
-            </span>
-            {palette ? (
-              <Link
-                href={routes.myDice}
-                aria-label="Personalizar os seus dados"
-                title="Personalizar os seus dados (Meus dados)"
-                className="rounded p-0.5 hover:bg-hover"
+          {showing ? (
+            <div className="flex items-center gap-2 border-b border-line pl-3 select-none">
+              <Dices className="h-4 w-4 shrink-0 text-fg-accent" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate text-xs text-fg-secondary">
+                {rolling ? (
+                  <>
+                    Rolando… · {rolling.rollerName}
+                    {rolling.roll.label ? ` · ${rolling.roll.label}` : ''}
+                  </>
+                ) : last ? (
+                  <>
+                    {last.secret ? (
+                      <Lock className="mr-1 inline h-3 w-3 text-amber-300" aria-label="Secreta" />
+                    ) : null}
+                    <strong className="text-fg">{rollHeadline(last.roll)}</strong> ·{' '}
+                    {last.rollerName}
+                    {last.roll.label ? ` · ${last.roll.label}` : ''}
+                  </>
+                ) : null}
+              </span>
+              <button
+                type="button"
+                onClick={() => changeOpen(false)}
+                className="flex min-h-11 items-center gap-1 px-3 text-xs text-fg-secondary hover:text-fg"
               >
-                {myColor ? (
-                  <DieIcon color={myColor} className="h-5 w-5" />
-                ) : (
-                  <DieIcon color={DEFAULT_COLOR} className="h-5 w-5" />
-                )}
-              </Link>
-            ) : null}
-            <button
-              type="button"
-              onClick={toggle}
-              aria-label={open ? 'Recolher os dados' : 'Abrir os dados'}
-              className="rounded p-0.5 text-fg-muted hover:text-fg"
-            >
-              {open ? (
                 <ChevronDown className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <ChevronUp className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
-          </div>
+                Minimizar
+              </button>
+            </div>
+          ) : (
+            <Popover.Root>
+              <Popover.Trigger
+                type="button"
+                className="flex min-h-11 items-center gap-2 px-3 text-sm text-fg-secondary hover:text-fg data-[state=open]:text-fg-accent"
+              >
+                <DieIcon color={myColor ?? DEFAULT_COLOR} className="h-5 w-5" />
+                Dados
+                {last ? (
+                  <strong className="tabular text-fg">
+                    <span className="sr-only">Último resultado: </span>
+                    {rollHeadline(last.roll)}
+                  </strong>
+                ) : null}
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Content
+                  aria-label="Mesinha de dados"
+                  side="top"
+                  align="end"
+                  sideOffset={8}
+                  collisionPadding={12}
+                  className="z-[120] flex w-72 max-w-[calc(100vw-1.5rem)] flex-col gap-2 rounded-lg border border-line-strong bg-raised p-3 text-sm text-fg-secondary shadow-overlay outline-none"
+                >
+                  <strong className="text-fg">Mesinha de dados</strong>
+                  <p>
+                    {campaignId
+                      ? 'Quando alguém da campanha rola, os dados caem aqui e o resultado aparece em cima. Depois ela volta a ser este botão, para não cobrir a página.'
+                      : 'Quando você rola, os dados caem aqui e o resultado aparece em cima. Depois ela volta a ser este botão, para não cobrir a página.'}
+                  </p>
+                  <label className="flex min-h-11 items-center gap-2 text-fg">
+                    <input
+                      type="checkbox"
+                      checked={open}
+                      onChange={(event) => changeOpen(event.target.checked)}
+                      className="h-4 w-4 accent-wine-500"
+                    />
+                    Mostrar os dados caindo
+                  </label>
+                  <p className="text-xs text-fg-muted">
+                    Desmarcada, só o resultado aparece. As rolagens continuam valendo.
+                  </p>
+                  {palette ? (
+                    <Link
+                      href={routes.myDice}
+                      className="flex min-h-11 items-center text-fg-accent underline-offset-4 hover:underline"
+                    >
+                      Mudar a cor dos meus dados
+                    </Link>
+                  ) : null}
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
+          )}
           {/* O canvas da biblioteca fica preso ao tamanho da área (senão ele estica a caixinha). A
               área mantém a altura mesmo escondida: a cena 3D nasce do tamanho certo. */}
           <div
             className={cx(
               'overflow-hidden transition-[max-height] duration-200 motion-reduce:transition-none',
-              showing ? 'max-h-56' : 'max-h-0',
+              showing ? 'max-h-56' : 'max-h-0 w-0',
             )}
           >
             <div
               id={containerId}
               className={cx(
-                'relative h-56 w-full overflow-hidden [&_canvas]:absolute [&_canvas]:inset-0 [&_canvas]:!h-full [&_canvas]:!w-full',
+                'relative h-56 w-[calc(min(24rem,100vw-1.5rem)-2px)] overflow-hidden [&_canvas]:absolute [&_canvas]:inset-0 [&_canvas]:!h-full [&_canvas]:!w-full',
                 !open && 'hidden',
               )}
             >

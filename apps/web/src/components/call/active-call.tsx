@@ -5,6 +5,7 @@ import {
   endCallPresence,
   heartbeatCallPresence,
   leaveCallRoom,
+  listCallParticipants,
   saveTranscriptSegment,
   startCallPresence,
 } from '@codexveil/database';
@@ -33,6 +34,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { CallMusic } from '@/components/call/call-music';
+import type { CallMediaChoice } from '@/components/call/call-preview';
 import { CallStage } from '@/components/call/call-stage';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
@@ -53,6 +55,9 @@ export interface ActiveCall {
   token: string;
   url: string;
   transcriptionEnabled: boolean;
+  /** Criou a sala: é quem aprova a sala de espera. */
+  isOwner: boolean;
+  media: CallMediaChoice;
 }
 
 interface ActiveCallValue {
@@ -122,7 +127,8 @@ function AudioProcessingBridge({
   const applied = useRef('');
 
   useEffect(() => {
-    if (lastMicrophoneError) onMicState('blocked', mediaErrorMessage(lastMicrophoneError, 'microfone'));
+    if (lastMicrophoneError)
+      onMicState('blocked', mediaErrorMessage(lastMicrophoneError, 'microfone'));
     else if (ready && isMicrophoneEnabled) onMicState('ok', null);
     else if (ready) onMicState('off', null);
     else onMicState('none', null);
@@ -152,6 +158,7 @@ function AudioProcessingBridge({
       // Filtro embutido: só reabre o microfone quando a escolha mudou (evita um corte à toa).
       if (!first || !noiseReduction)
         await track.restartTrack({
+          deviceId: track.mediaStreamTrack.getSettings().deviceId,
           echoCancellation: true,
           noiseSuppression: noiseReduction,
           autoGainControl: true,
@@ -170,7 +177,8 @@ function AudioProcessingBridge({
   useEffect(() => {
     if (previewing && before.current === null) {
       before.current = isMicrophoneEnabled;
-      if (isMicrophoneEnabled) void localParticipant.setMicrophoneEnabled(false).catch(() => undefined);
+      if (isMicrophoneEnabled)
+        void localParticipant.setMicrophoneEnabled(false).catch(() => undefined);
     } else if (!previewing && before.current !== null) {
       const restore = before.current;
       before.current = null;
@@ -216,11 +224,40 @@ function CallLiveStatus({ startedAt }: { startedAt: Date | null }) {
   );
 }
 
+/** Com a sala de espera, quem criou precisa saber que alguém chegou mesmo fora da página da call. */
+function useWaitingCount(roomId: string, enabled: boolean): number {
+  const [count, setCount] = useState(0);
+  const load = useCallback(() => {
+    if (!enabled) return;
+    listCallParticipants(getSupabaseBrowserClient(), roomId)
+      .then((people) => setCount(people.filter((person) => person.status === 'waiting').length))
+      .catch(() => undefined);
+  }, [enabled, roomId]);
+  useEffect(() => load(), [load]);
+  useRealtimeRefresh(
+    `call-espera:${roomId}`,
+    [{ table: 'call_participants', filter: `room_id=eq.${roomId}` }],
+    load,
+    enabled,
+  );
+  return count;
+}
+
 /** Barrinha flutuante quando a pessoa está fora da página da call: microfone, voltar e sair. */
 function MiniCallBar({ call, onLeave }: { call: ActiveCall; onLeave: () => void }) {
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
+  const waiting = useWaitingCount(call.roomId, call.isOwner);
   return (
-    <div className="fixed bottom-4 left-1/2 z-[85] flex -translate-x-1/2 items-center gap-2 rounded-full border border-line bg-raised/95 py-1.5 pr-1.5 pl-4 text-sm shadow-lg backdrop-blur">
+    <div className="fixed bottom-4 left-1/2 z-[85] flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-line bg-raised/95 py-1.5 pr-1.5 pl-4 text-sm shadow-lg backdrop-blur">
+      {waiting > 0 ? (
+        <Link
+          href={callPath(call.slug) as Route}
+          role="status"
+          className="absolute bottom-full left-1/2 mb-2 inline-flex min-h-11 w-max -translate-x-1/2 items-center rounded-full border border-amber-400/60 bg-raised px-4 font-medium text-amber-300 shadow-lg"
+        >
+          {waiting === 1 ? '1 pessoa quer entrar: ver' : `${waiting} pessoas querem entrar: ver`}
+        </Link>
+      ) : null}
       <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-verdigris-400" />
       <span className="max-w-[12rem] truncate text-fg">Na call: {call.title}</span>
       <Button
@@ -265,14 +302,15 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
     state: 'none',
     message: null,
   });
+  // Como o microfone estava por último: quem se silenciou não volta falando depois de uma queda.
+  const micOn = useRef(false);
   const [liveIdentities, setLiveIdentities] = useState<string[]>([]);
-  const onMicState = useCallback(
-    (state: MicState, message: string | null) =>
-      setMic((current) =>
-        current.state === state && current.message === message ? current : { state, message },
-      ),
-    [],
-  );
+  const onMicState = useCallback((state: MicState, message: string | null) => {
+    micOn.current = state === 'ok';
+    setMic((current) =>
+      current.state === state && current.message === message ? current : { state, message },
+    );
+  }, []);
   const intentional = useRef(false);
   const [provider] = useState(() => createBrowserTranscription());
   const supported = useSyncExternalStore(
@@ -308,6 +346,7 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
   /** Queda inesperada (aba em segundo plano, rede): pede um token novo e entra de novo. */
   const reconnect = useCallback(
     async (current: ActiveCall) => {
+      const microphone = micOn.current;
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           const response = await fetch('/api/call/token', {
@@ -318,7 +357,12 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
           const body = (await response.json()) as { token?: string; url?: string };
           if (body.token && body.url) {
             const { token, url } = body;
-            setCall((now) => (now?.roomId === current.roomId ? { ...now, token, url } : now));
+            // A câmera não volta sozinha, e o microfone só se estava ligado na hora da queda.
+            setCall((now) =>
+              now?.roomId === current.roomId
+                ? { ...now, token, url, media: { ...now.media, camera: false, microphone } }
+                : now,
+            );
             return;
           }
         } catch {
@@ -382,10 +426,13 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
     Boolean(call),
   );
 
-  // Transcreve a própria voz enquanto conectado, com a gravação ligada e sem pausa (em qualquer página).
+  // Transcreve a própria voz enquanto conectado, com o microfone da call aberto, a gravação ligada e
+  // sem pausa (em qualquer página). O navegador escuta por fora da call: sem olhar o microfone dela,
+  // quem está mudo teria a fala gravada.
   const roomId = call?.roomId ?? null;
+  const speaking = mic.state === 'ok';
   useEffect(() => {
-    if (!roomId || !connected || !enabled || paused || !provider.supported) return;
+    if (!roomId || !connected || !enabled || !speaking || paused || !provider.supported) return;
     provider.start(
       (speech) => {
         setProblem(null);
@@ -396,7 +443,7 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
       (message) => setProblem(message),
     );
     return () => provider.stop();
-  }, [roomId, connected, enabled, paused, provider]);
+  }, [roomId, connected, enabled, speaking, paused, provider]);
 
   const value = useMemo<ActiveCallValue>(
     () => ({
@@ -435,7 +482,8 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
   );
 
   const reportNoise = useCallback(
-    (message: string) => toast({ tone: 'warning', title: 'Áudio do microfone', description: message }),
+    (message: string) =>
+      toast({ tone: 'warning', title: 'Áudio do microfone', description: message }),
     [toast],
   );
 
@@ -448,8 +496,16 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
           token={call.token}
           serverUrl={call.url}
           connect
-          audio
-          video={false}
+          audio={
+            call.media.microphone && call.media.microphoneId
+              ? { deviceId: call.media.microphoneId }
+              : call.media.microphone
+          }
+          video={
+            call.media.camera && call.media.cameraId
+              ? { deviceId: call.media.cameraId }
+              : call.media.camera
+          }
           style={{ display: 'contents' }}
           onConnected={() => {
             intentional.current = false;
@@ -468,10 +524,15 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
             else void reconnect(call);
           }}
           onError={(error) =>
-            toast({ tone: 'danger', title: 'Problema na call', description: callErrorMessage(error) })
+            toast({
+              tone: 'danger',
+              title: 'Problema na call',
+              description: callErrorMessage(error),
+            })
           }
           onMediaDeviceFailure={(failure, kind) => {
-            const media = kind === 'videoinput' ? 'camera' : kind === 'audioinput' ? 'microfone' : null;
+            const media =
+              kind === 'videoinput' ? 'camera' : kind === 'audioinput' ? 'microfone' : null;
             const name =
               failure === MediaDeviceFailure.PermissionDenied
                 ? 'NotAllowedError'
@@ -482,7 +543,8 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
                     : '';
             toast({
               tone: 'warning',
-              title: media === 'camera' ? 'Câmera' : media === 'microfone' ? 'Microfone' : 'Dispositivo',
+              title:
+                media === 'camera' ? 'Câmera' : media === 'microfone' ? 'Microfone' : 'Dispositivo',
               description: mediaErrorMessage({ name }, media ?? 'microfone'),
             });
           }}

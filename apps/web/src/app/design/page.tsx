@@ -58,26 +58,26 @@ export default function DesignSystemPage() {
 
       <section className="flex flex-col gap-4">
         <h2 className="text-xl">Cores oficiais e semânticas</h2>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Object.entries(brandColors).map(([name, value]) => (
             <Swatch key={name} name={name} value={value} />
           ))}
         </ul>
-        <ul className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {(['canvas', 'card', 'fg', 'fgSecondary', 'fgMuted', 'fgAccent', 'fgBrand', 'primary', 'success', 'warning', 'danger', 'info', 'hpTemp'] as const).map(
             (name) => (
               <Swatch key={name} name={name} value={colors[name]} />
             ),
           )}
         </ul>
-        <ul className="grid gap-4 sm:grid-cols-5">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-5">
           {Object.entries(palette.wine).map(([step, value]) => (
             <Swatch key={step} name={`wine-${step}`} value={value} />
           ))}
         </ul>
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="text-xl">Tipografia</h2>
           <p className="mt-4 font-display text-3xl text-fg-accent">Cinzel — títulos e capitulares</p>
@@ -112,7 +112,7 @@ export default function DesignSystemPage() {
         <InteractiveDemo />
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card ornate>
           <CardHeader title="Formulário" description="Rótulos, dicas e erros ligados por aria-describedby." />
           <div className="flex flex-col gap-4">
@@ -149,7 +149,7 @@ export default function DesignSystemPage() {
 
       <Divider label="Estados" />
 
-      <section className="grid gap-6 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <EmptyState
           icon={<Inbox className="h-8 w-8" aria-hidden="true" />}
           title="Nenhum registro"

@@ -413,7 +413,7 @@ function T20SheetBody(props: Props) {
                   currentPath={props.portraitPath}
                   pathFor={(fileName) => characterPortraitPath(props.character.id, fileName)}
                   apply={async (path) => {
-                    setVersion(await setCharacterPortrait(getSupabase(), props.character.id, path));
+                    setVersion(await setCharacterPortrait(getSupabase(), props.character.id, path, version));
                   }}
                   onDone={() => {
                     toast({ tone: 'success', title: 'Retrato atualizado.' });

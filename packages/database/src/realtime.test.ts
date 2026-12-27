@@ -213,6 +213,24 @@ describe('subscribeToChanges', () => {
     expect(fake.removed).toHaveLength(1);
   });
 
+  it('token que não chega: avisa que está sem conexão e entra quando ele chegar', async () => {
+    let release: () => void = () => undefined;
+    const fake = fakeClient(() => new Promise<void>((resolve) => (release = resolve)));
+    const statuses: RealtimeStatus[] = [];
+    subscribeToChanges(fake.client, 'x', [{ table: 'characters' }], {
+      onChange: vi.fn(),
+      onStatus: (status) => statuses.push(status),
+      readyTimeoutMs: 1000,
+    });
+    vi.advanceTimersByTime(1000);
+    expect(statuses).toEqual(['connecting', 'offline']);
+    release();
+    await flush();
+    fake.setStatus('SUBSCRIBED');
+    fake.system(postgresOk);
+    expect(statuses).toEqual(['connecting', 'offline', 'live']);
+  });
+
   it('entra no canal mesmo se a busca do token falhar', async () => {
     const fake = fakeClient(() => Promise.reject(new Error('sem rede')));
     subscribeToChanges(fake.client, 'x', [{ table: 'characters' }], { onChange: vi.fn() });

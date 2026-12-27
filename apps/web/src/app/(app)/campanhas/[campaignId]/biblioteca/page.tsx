@@ -10,10 +10,10 @@ import {
 import { summarizeSheet } from '@codexveil/rpg-systems';
 import type { Metadata } from 'next';
 import { FileText } from 'lucide-react';
+import { CreatePanel } from '@/components/library/create-panel';
 import { LibraryNav } from '@/components/library/library-nav';
 import { NpcLibrary } from '@/components/library/npc-library';
 import type { ShelfCard } from '@/components/library/npc-shelf';
-import { Card, CardHeader } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
 import { loadCampaignOrNotFound } from '@/lib/campaigns';
 import { campaignPath, librarySheetPath } from '@/lib/routes';
@@ -107,110 +107,110 @@ export default async function LibraryPage({
   return (
     <div className="flex flex-col gap-6">
       <Notice value={query.aviso} />
-      <div
-        className={
-          canManage ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]' : 'flex flex-col gap-6'
-        }
-      >
-        <section aria-label="Registros da biblioteca" className="flex flex-col gap-4">
-          <LibraryNav
-            campaignId={campaign.id}
-            active={kind ?? 'all'}
-            isGm={isGm}
-            systemId={campaign.systemId}
-          />
-          {!isGm ? (
-            <p className="text-sm text-fg-muted">
-              Personagens, criaturas, itens e documentos que o mestre já revelou ao grupo.
-            </p>
-          ) : null}
-          {documents.length ? (
-            <section aria-label="Documentos" className="rounded-lg border border-line p-3">
-              <h2 className="mb-2 font-display text-lg">Documentos</h2>
-              <ul className="flex flex-col gap-1">
-                {documents.map((handout) => {
-                  const url = documentUrls[handout.filePath ?? ''];
-                  return (
-                    <li key={handout.id} className="flex items-center gap-2 text-sm">
-                      <FileText className="h-5 w-5 shrink-0 text-fg-brand" aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate">{handout.title}</span>
-                      {url ? (
-                        <a
-                          href={url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-fg-brand underline underline-offset-2"
-                        >
-                          Abrir PDF<span className="sr-only">: {handout.title}</span>
-                        </a>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ) : null}
-          <NpcLibrary
-            campaignId={campaign.id}
-            cards={cards}
-            groups={groups}
-            monsterLabel={terms.monster}
-            canManage={canManage}
-            initialSearch={search}
-            searchLabel={
-              kind
-                ? `Buscar NPCs e ${terms.monstersLower}`
-                : `Buscar NPCs, ${terms.monstersLower} e itens`
-            }
-            empty={
-              isGm
-                ? {
-                    title: 'Biblioteca vazia',
-                    description: `Cadastre NPCs e ${terms.monstersLower} uma vez e reutilize-os em qualquer sessão, sem precisar recriá-los.`,
-                  }
-                : {
-                    title: 'Nada revelado ainda',
-                    description:
-                      'Quando o mestre revelar NPCs, criaturas ou itens, eles aparecerão aqui.',
-                  }
-            }
-          />
-        </section>
-        {canManage ? (
-          <aside className="flex flex-col gap-6">
-            <Card ornate>
-              <CardHeader
-                title="Novo registro"
-                description="Estatísticas e segredos são preenchidos na página do registro."
-              />
-              <NewCreatureForm
-                campaignId={campaign.id}
-                systemId={campaign.systemId}
-                defaultKind={kind ?? 'npc'}
-              />
-            </Card>
-            {/* Geradores de fantasia: fora das mesas em que não combinam (Cyberpunk RED). */}
-            {terms.quickGenerators ? (
-              <Card>
-                <CardHeader
-                  title="NPC rápido"
-                  description="Nome, aparência, jeito de falar, motivação e segredo num clique."
-                />
-                <QuickNpc campaignId={campaign.id} />
-              </Card>
-            ) : null}
-            {terms.quickGenerators ? (
-              <Card>
-                <CardHeader
-                  title="Monstro rápido"
-                  description="Aparência, comportamento, habilidade e fraqueza num clique."
-                />
-                <QuickMonster campaignId={campaign.id} />
-              </Card>
-            ) : null}
-          </aside>
+      <section aria-label="Registros da biblioteca" className="flex min-w-0 flex-col gap-4">
+        <LibraryNav
+          campaignId={campaign.id}
+          active={kind ?? 'all'}
+          isGm={isGm}
+          systemId={campaign.systemId}
+        />
+        {!isGm ? (
+          <p className="text-sm text-fg-muted">
+            Personagens, criaturas, itens e documentos que o mestre já revelou ao grupo.
+          </p>
         ) : null}
-      </div>
+        {documents.length ? (
+          <section aria-label="Documentos" className="rounded-lg border border-line p-3">
+            <h2 className="mb-2 font-display text-lg">Documentos</h2>
+            <ul className="flex flex-col gap-1">
+              {documents.map((handout) => {
+                const url = documentUrls[handout.filePath ?? ''];
+                return (
+                  <li key={handout.id} className="flex items-center gap-2 text-sm">
+                    <FileText className="h-5 w-5 shrink-0 text-fg-brand" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate">{handout.title}</span>
+                    {url ? (
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-fg-brand underline underline-offset-2"
+                      >
+                        Abrir PDF<span className="sr-only">: {handout.title}</span>
+                      </a>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+        {canManage ? (
+          <CreatePanel
+            options={[
+              {
+                key: 'novo',
+                label: `Novo NPC ou ${terms.monster.toLowerCase()}`,
+                title: `Novo NPC ou ${terms.monster.toLowerCase()}`,
+                description:
+                  'Comece pelo nome. Os números de combate e os segredos você preenche na página dele, depois de criar.',
+                content: (
+                  <NewCreatureForm
+                    campaignId={campaign.id}
+                    systemId={campaign.systemId}
+                    defaultKind={kind ?? 'npc'}
+                  />
+                ),
+              },
+              // Geradores de fantasia: fora das mesas em que não combinam (Cyberpunk RED).
+              ...(terms.quickGenerators
+                ? [
+                    {
+                      key: 'npc',
+                      label: 'Sortear NPC',
+                      title: 'NPC sorteado',
+                      description:
+                        'Nome, aparência, jeito de falar, motivação e segredo num clique.',
+                      content: <QuickNpc campaignId={campaign.id} />,
+                    },
+                    {
+                      key: 'monstro',
+                      label: 'Sortear monstro',
+                      title: 'Monstro sorteado',
+                      description: 'Aparência, comportamento, habilidade e fraqueza num clique.',
+                      content: <QuickMonster campaignId={campaign.id} />,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        ) : null}
+        <NpcLibrary
+          campaignId={campaign.id}
+          cards={cards}
+          groups={groups}
+          monsterLabel={terms.monster}
+          canManage={canManage}
+          initialSearch={search}
+          searchLabel={
+            kind
+              ? `Buscar NPCs e ${terms.monstersLower}`
+              : `Buscar NPCs, ${terms.monstersLower} e itens`
+          }
+          empty={
+            isGm
+              ? {
+                  title: 'Biblioteca vazia',
+                  description: `Cadastre NPCs e ${terms.monstersLower} uma vez e reutilize-os em qualquer sessão, sem precisar recriá-los.`,
+                }
+              : {
+                  title: 'Nada revelado ainda',
+                  description:
+                    'Quando o mestre revelar NPCs, criaturas ou itens, eles aparecerão aqui.',
+                }
+          }
+        />
+      </section>
     </div>
   );
 }

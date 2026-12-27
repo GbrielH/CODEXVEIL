@@ -25,7 +25,7 @@ export interface MobEntry {
 const EMPTY: SessionCast = { creatureIds: [], characterIds: [] };
 
 /**
- * NPCs e monstros para pôr no mapa. Por padrão mostra só os da sessão: os separados à mão (estrela)
+ * NPCs e inimigos para pôr no mapa. Por padrão mostra só os da sessão: os separados à mão (estrela)
  * e os que têm card no quadro ou bloco no roteiro dela. "Todos" abre a biblioteca inteira, com busca pelo nome.
  */
 export function MobPicker({
@@ -114,7 +114,7 @@ export function MobPicker({
   if (!mobs.length) {
     return (
       <p className="text-xs text-fg-muted">
-        Sem NPCs ou monstros na biblioteca: crie-os na aba Biblioteca para colocá-los aqui.
+        Sem NPCs ou inimigos na biblioteca: crie-os na aba Biblioteca para colocá-los aqui.
       </p>
     );
   }
@@ -122,7 +122,7 @@ export function MobPicker({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium text-fg">NPCs e monstros</span>
+        <span className="text-sm font-medium text-fg">NPCs e inimigos</span>
         <div className="flex rounded-md border border-line text-xs" role="group" aria-label="Lista">
           {(
             [
@@ -157,7 +157,7 @@ export function MobPicker({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Buscar pelo nome"
-          aria-label="Buscar NPCs e monstros"
+          aria-label="Buscar NPCs e inimigos"
           className="h-8 w-full rounded-md border border-line bg-sunken pr-2 pl-8 text-sm text-fg placeholder:text-fg-muted focus:border-fg-brand focus:outline-none"
         />
       </div>
@@ -165,12 +165,14 @@ export function MobPicker({
         <p className="text-xs text-fg-muted">
           {query.trim()
             ? 'Nada encontrado.'
-            : 'Ninguém nesta sessão ainda. Ponha um card de personagem no Quadro ou marque a estrela em “Todos”.'}
+            : 'Ninguém nesta sessão ainda. Ponha um card de personagem no Quadro ou toque na estrela ao lado do nome em “Todos”.'}
         </p>
       ) : null}
       <p className="text-xs text-fg-muted">
-        Entram ocultos. Para os jogadores verem nome e foto, selecione o token e desmarque “Oculto dos
-        jogadores”.
+        <strong className="text-fg-secondary">Pôr</strong> coloca no mapa, oculto dos jogadores;
+        para eles verem nome e foto, selecione o token e desmarque “Oculto dos jogadores”. A{' '}
+        <strong className="text-fg-secondary">estrela</strong> só separa a pessoa para esta sessão:
+        ela fica em “Da sessão” e no topo das suas listas.
       </p>
       <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
         {shown.map((mob) => {
@@ -184,7 +186,8 @@ export function MobPicker({
                 aria-label={
                   starred ? `Tirar ${mob.name} da sessão` : `Separar ${mob.name} para a sessão`
                 }
-                className="rounded p-1 hover:bg-hover"
+                title={starred ? 'Tirar da sessão' : 'Separar para a sessão'}
+                className="flex h-11 w-9 shrink-0 items-center justify-center rounded hover:bg-hover"
               >
                 <Star
                   className={cx(
@@ -197,9 +200,10 @@ export function MobPicker({
               <button
                 type="button"
                 onClick={() => onAdd(mob)}
-                className="flex min-w-0 flex-1 items-center gap-2 rounded px-2 py-1 text-left text-sm text-fg hover:bg-hover"
+                aria-label={`Pôr ${mob.name} no mapa`}
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded px-2 py-1 text-left text-sm text-fg hover:bg-hover"
               >
-                <span className="min-w-0 flex-1 truncate">
+                <span className="min-w-0 flex-1 break-words">
                   {mob.name}
                   {mob.kind === 'character' ? (
                     <span className="ml-1 text-xs text-fg-muted">(ficha completa)</span>
@@ -208,7 +212,9 @@ export function MobPicker({
                     <span className="ml-1 text-xs text-fg-accent">no quadro ou roteiro</span>
                   ) : null}
                 </span>
-                <Plus className="h-3.5 w-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+                <span className="flex shrink-0 items-center gap-1 text-xs text-fg-accent">
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Pôr
+                </span>
               </button>
             </li>
           );

@@ -44,6 +44,9 @@ import {
   listCampaignMaps,
   listCampaignNotes,
   listCampaignNpcSheets,
+  listCharacterAbilities,
+  listCharacterConditions,
+  listCharacterItems,
   listCharacterResources,
   listCreatures,
   listMapTokens,
@@ -103,6 +106,7 @@ import {
   type BoardItem,
   type PdfItem,
   type VideoItem,
+  ownHandoutId,
 } from '@/components/boards/board-items';
 import { loadCampaignPeople, type CampaignPerson } from '@/lib/campaign-people';
 import { createCharacterFromApi } from '@/lib/api/characters';
@@ -115,6 +119,7 @@ import {
   videoFinishSchema,
   videoStartSchema,
 } from '@/lib/videos';
+import { calculatedNumbers, splitAbilities } from '@/lib/character-contents';
 import { linkCharacterToCampaign, unlinkCharacter, type LinkResult } from '@/lib/character-link';
 import { siteUrl } from '@/lib/env';
 import { requireScope, type ApiContext } from './auth';
@@ -756,7 +761,7 @@ route({
         'confirmar',
       );
     const handoutId = await releaseBoardItem(client, campaign.id, {
-      handoutId: item.handoutId,
+      handoutId: ownHandoutId(item, items),
       ...boardReleaseFields(item, items),
       imagePath: item.type === 'image' ? item.path : null,
       file: item.type === 'pdf' ? { path: item.path, name: item.name } : null,
@@ -1615,7 +1620,7 @@ route({
   path: 'personagens',
   scope: 'ler',
   handler: async ({ context, query }) =>
-    ok(paginate(await listMyCharacters(context.client, context.userId), query)),
+    ok(paginate((await listMyCharacters(context.client, context.userId)).map(playerView), query)),
 });
 
 route({
@@ -1651,9 +1656,26 @@ route({
   handler: async (call) => {
     const character = await getCharacter(call.context.client, id(call), call.context.userId);
     if (!character) throw notFound('o personagem');
+    const { client } = call.context;
+    const [resources, items, entries, conditions] = await Promise.all([
+      listCharacterResources(client, character.id),
+      listCharacterItems(client, character.id),
+      listCharacterAbilities(client, character.id),
+      listCharacterConditions(client, character.id),
+    ]);
+    const calculated = calculatedNumbers(
+      character.systemId,
+      character.sheet,
+      items,
+      conditions.map((condition) => condition.key),
+    );
     return ok({
       ...characterReply(character),
-      resources: await listCharacterResources(call.context.client, character.id),
+      resources,
+      items,
+      ...splitAbilities(entries),
+      conditions,
+      ...(calculated ? { calculated } : {}),
     });
   },
 });

@@ -26,6 +26,8 @@ import { LiveBadge } from '@/components/ui/save-status';
 import { EmptyState } from '@/components/ui/states';
 import { SpeechBalloon } from '@/components/ui/speech-balloon';
 import { useToast } from '@/components/ui/toast';
+import { useConfirm } from '@/components/ui/use-confirm';
+import { ZoomableImage } from '@/components/ui/zoomable-image';
 import { failureMessage } from '@/lib/client-errors';
 import { formatRelative } from '@/lib/format';
 import { prepareImage } from '@/lib/images';
@@ -73,8 +75,28 @@ export function HandoutsBoard({
     () => router.refresh(),
   );
   const names = new Map(party.map((member) => [member.id, member.name]));
+  const [confirm, confirmDialog] = useConfirm();
 
   const toggleReveal = async (handout: CampaignHandout) => {
+    const readers =
+      handout.audience === 'all'
+        ? 'Todos os jogadores'
+        : handout.characterIds.map((id) => names.get(id) ?? 'Personagem').join(', ');
+    const parts = [
+      handout.body ? 'o texto' : null,
+      handout.imagePath ? 'a imagem' : null,
+      handout.filePath ? `o PDF inteiro (${handout.fileName})` : null,
+    ].filter(Boolean);
+    if (
+      !handout.isRevealed &&
+      !(await confirm({
+        title: `Revelar “${handout.title}”?`,
+        description: `${readers} ${handout.audience === 'all' || handout.characterIds.length > 1 ? 'passam' : 'passa'} a ver agora o título${parts.length ? `, ${parts.join(', ')}` : ''}.`,
+        confirmLabel: 'Revelar agora',
+        tone: 'primary',
+      }))
+    )
+      return;
     setBusyId(handout.id);
     try {
       await setCampaignHandoutRevealed(getSupabaseBrowserClient(), handout.id, !handout.isRevealed);
@@ -109,6 +131,7 @@ export function HandoutsBoard({
 
   return (
     <div className="flex flex-col gap-5">
+      {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm text-fg-muted">
           {isGm
@@ -139,7 +162,7 @@ export function HandoutsBoard({
           }
         />
       ) : (
-        <ul className="grid gap-4 lg:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {handouts.map((handout) => {
             const imageUrl = handout.imagePath ? images[handout.imagePath] : undefined;
             return (
@@ -154,7 +177,7 @@ export function HandoutsBoard({
                         <h2 className="text-xl">
                           {handout.speechColor ? `Fala de ${handout.title}` : handout.title}
                         </h2>
-                        <p className="text-xs text-fg-muted">
+                        <p className="text-xs text-fg-muted" suppressHydrationWarning>
                           {handout.isRevealed && handout.revealedAt
                             ? `Revelada ${formatRelative(handout.revealedAt)}`
                             : 'Preparada: só o mestre vê'}
@@ -180,19 +203,12 @@ export function HandoutsBoard({
                       </div>
                     </div>
                     {imageUrl ? (
-                      <a
-                        href={imageUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="block overflow-hidden rounded-md border border-line"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada e temporária do Storage. */}
-                        <img
-                          src={imageUrl}
-                          alt={handout.title}
-                          className="max-h-[28rem] w-full object-contain bg-sunken"
-                        />
-                      </a>
+                      <ZoomableImage
+                        src={imageUrl}
+                        alt={handout.title}
+                        wrapperClassName="block overflow-hidden rounded-md border border-line"
+                        className="max-h-[28rem] w-full bg-sunken object-contain"
+                      />
                     ) : null}
                     {handout.filePath ? (
                       files[handout.filePath] ? (
@@ -434,7 +450,7 @@ function HandoutForm({
             party.length === 0 ? (
               <p className="text-xs text-fg-muted">Nenhum personagem na campanha ainda.</p>
             ) : (
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {party.map((member) => (
                   <CheckboxField
                     key={member.id}

@@ -22,7 +22,10 @@ export const metadata: Metadata = { title: 'Itens mágicos SRD' };
 const PAGE_SIZE = 48;
 
 function normalize(text: string): string {
-  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
 }
 
 /** "Uncommon (+1), Rare (+2), or Very Rare (+3)" → ["Uncommon", "Rare", "Very Rare"]. */
@@ -38,7 +41,10 @@ function single(value: string | string[] | undefined): string {
 }
 
 /** Itens mágicos do SRD 5.2.1 para o mestre copiar aos itens da campanha. */
-export default async function SrdItemsPage({ params, searchParams }: PageProps<'/campanhas/[campaignId]/biblioteca/srd-itens'>) {
+export default async function SrdItemsPage({
+  params,
+  searchParams,
+}: PageProps<'/campanhas/[campaignId]/biblioteca/srd-itens'>) {
   const [{ campaignId }, query] = await Promise.all([params, searchParams]);
   const { campaign } = await loadCampaignOrNotFound(campaignId);
   // O SRD é de D&D 5e: outras mesas usam as ameaças e itens dos próprios livros.
@@ -53,7 +59,8 @@ export default async function SrdItemsPage({ params, searchParams }: PageProps<'
   const needle = normalize(term);
   const filtered = items.filter(
     (item) =>
-      (!needle || normalize(`${item.namePt} ${item.name} ${describeSrdMagicItem(item)}`).includes(needle)) &&
+      (!needle ||
+        normalize(`${item.namePt} ${item.name} ${describeSrdMagicItem(item)}`).includes(needle)) &&
       (!category || item.category === category) &&
       (!rarity || rarityTerms(item.rarity).includes(rarity)),
   );
@@ -74,15 +81,20 @@ export default async function SrdItemsPage({ params, searchParams }: PageProps<'
     <div className="flex flex-col gap-5">
       <LibraryNav campaignId={campaign.id} active="srd-items" isGm />
       <p className="text-sm text-fg-muted">
-        Os {items.length} itens mágicos do SRD 5.2.1. Copie um para os itens da campanha (oculto dos jogadores) e entregue-o aos
-        personagens. Nomes e descrições seguem o original, em inglês.
+        Os {items.length} itens mágicos do SRD 5.2.1, a parte gratuita das regras de D&D. Copie um
+        para os itens da campanha (oculto dos jogadores) e entregue-o aos personagens. As descrições
+        seguem o original, em inglês. A raridade diz o quanto o item é difícil de achar: do comum ao
+        lendário, quanto mais raro, mais forte costuma ser.
       </p>
 
-      <InstantFilterForm className="grid gap-3 rounded-lg border border-line bg-card p-3 sm:grid-cols-[1fr_12rem_11rem] sm:items-end">
+      <InstantFilterForm className="grid grid-cols-1 gap-3 rounded-lg border border-line bg-card p-3 sm:grid-cols-[1fr_12rem_11rem] sm:items-end">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Buscar
           <span className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-fg-subtle" aria-hidden="true" />
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-fg-subtle"
+              aria-hidden="true"
+            />
             <input
               type="search"
               name="q"
@@ -121,23 +133,33 @@ export default async function SrdItemsPage({ params, searchParams }: PageProps<'
       </InstantFilterForm>
 
       <p className="text-sm text-fg-muted" aria-live="polite">
-        {filtered.length === items.length ? `${filtered.length} itens` : `${filtered.length} de ${items.length} itens`}
+        {filtered.length === items.length
+          ? `${filtered.length} itens`
+          : `${filtered.length} de ${items.length} itens`}
         {pages > 1 ? ` · página ${page} de ${pages}` : ''}
       </p>
 
       {shown.length === 0 ? (
-        <EmptyState icon={<Gem className="h-8 w-8" aria-hidden="true" />} title="Nenhum item encontrado" description="Tente outro nome ou limpe os filtros." />
+        <EmptyState
+          icon={<Gem className="h-8 w-8" aria-hidden="true" />}
+          title="Nenhum item encontrado"
+          description="Tente outro nome ou limpe os filtros."
+        />
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((item) => (
             <li key={item.name}>
               <Link
-                href={campaignPath(campaign.id, `/biblioteca/srd-itens/${srdSlug(item.name)}`) as Route}
+                href={
+                  campaignPath(campaign.id, `/biblioteca/srd-itens/${srdSlug(item.name)}`) as Route
+                }
                 className="flex h-full flex-col rounded-lg border border-line bg-card px-3 py-2.5 shadow-card transition-colors hover:border-parchment-400/40 hover:bg-raised"
               >
                 <span className="font-display text-base text-fg-accent">
                   {item.namePt}
-                  {item.namePt !== item.name ? <span className="ml-2 font-sans text-xs text-fg-subtle">{item.name}</span> : null}
+                  {item.namePt !== item.name ? (
+                    <span className="ml-2 font-sans text-xs text-fg-subtle">{item.name}</span>
+                  ) : null}
                 </span>
                 <span className="text-xs text-fg-secondary">{describeSrdMagicItem(item)}</span>
               </Link>

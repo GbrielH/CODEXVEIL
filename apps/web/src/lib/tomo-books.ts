@@ -23,6 +23,8 @@ export function passageText(data: unknown, isGm: boolean): string {
     else if (value && typeof value === 'object')
       for (const [key, item] of Object.entries(value)) {
         if (['key', 'id', 'image', 'images', 'page'].includes(key)) continue;
+        // No implante, `dice` é o dado da perda de Humanidade: some junto com ela.
+        if (!isGm && key === 'dice' && 'humanity' in value) continue;
         walk(item, ['text', 'body', 'name', 'title', 'blocks'].includes(key) ? '' : key);
       }
   };

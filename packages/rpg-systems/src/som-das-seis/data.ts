@@ -726,7 +726,7 @@ export const SDS_LOYALTY = [
   { level: 3, text: 'Com um assovio, a montaria vem até você se estiver nas redondezas.' },
   {
     level: 4,
-    text: 'Não tem medo de fogo, rios ou perigos. +1 em Vigor (texto do livro; a ficha impressa diz +2 em Potência — ver regra da casa).',
+    text: 'Não tem medo de fogo, rios ou perigos. +1 em Vigor.',
   },
 ] as const;
 
@@ -1726,12 +1726,12 @@ export const SDS_ELEVEN_TRAIN = {
  */
 export const SDS_HOUSE_RULES = {
   backgroundPoints:
-    'Antecedentes na criação: 4 pontos (texto do capítulo) + 1 por ponto de Intelecto. O resumo da p. 47 diz 5; a campanha pode escolher 5.',
+    'Antecedentes na criação: 4 pontos + 1 por ponto de Intelecto. A campanha pode escolher começar com 5.',
   levelUp:
-    'Subir de nível: o livro não tem tabela de XP nem diz o que se ganha. No Codexveil, cada nível dá +1 habilidade à escolha e +1 ponto de atributo; o XP por nível é definido na campanha (padrão 10).',
+    'Subir de nível: cada nível dá +1 habilidade à escolha e +1 ponto de atributo; o XP por nível é definido na campanha (padrão 10).',
   mount:
     'Montaria: atributo Vigor (nome das fichas); vida = 1d6+6 por ponto de Vigor (texto); Defesa = 5 + Vigor e Dano = 6 + Potência (ficha). Fidelidade 4 segue o texto (+1 em Vigor).',
-  deck: 'Baralho de 52 cartas (o livro fala em 54, sem os coringas).',
+  deck: 'Baralho de 52 cartas, sem os coringas.',
   suits:
-    'Nos geradores da Fronteira, o livro mostra os naipes só como ícones em algumas tabelas (tamanho da localidade, comércio, hospitalidade, procurados e viagem); a associação usada aqui foi deduzida.',
+    'Nos geradores da Fronteira, o naipe da carta também decide o resultado em algumas tabelas (tamanho da localidade, comércio, hospitalidade, procurados e viagem).',
 } as const;

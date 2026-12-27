@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  DND5E_SOURCEBOOKS,
-  dnd5eOfficialLinks,
-  sourcebookUrl,
-} from '@codexveil/rpg-systems/dnd5e';
+import { DND5E_SOURCEBOOKS, dnd5eOfficialLinks, sourcebookUrl } from '@codexveil/rpg-systems/dnd5e';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { CheckboxField } from '@/components/ui/field';
@@ -81,7 +77,7 @@ export function SourcebookPicker({
     <div className="flex flex-col gap-3">
       <p className="text-sm font-medium text-fg">Conteúdo do sistema</p>
       {modeFieldName ? <input type="hidden" name={modeFieldName} value={mode} /> : null}
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {(['base', 'expanded'] as const).map((option) => (
           <label
             key={option}
@@ -102,7 +98,7 @@ export function SourcebookPicker({
             </span>
             <span className="text-xs text-fg-muted">
               {option === 'base'
-                ? 'Só o SRD 5.2.1, gratuito e já pronto no Codexveil. Sem nada para escolher.'
+                ? 'Só as regras gratuitas do D&D (chamadas de SRD), já prontas no Codexveil. É o caminho mais simples para começar.'
                 : `Escolha os livros que ${who}. Cada livro importado em "Meus livros" traz tudo o que tem: espécies, classes, antecedentes, magias, monstros e itens.`}
             </span>
           </label>
@@ -134,7 +130,7 @@ export function SourcebookPicker({
                 'own',
                 books.map((book) => book.bookKey),
               )}
-              <div className="grid gap-2 sm:grid-cols-2 @3xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 @3xl:grid-cols-3">
                 {books.map((book) => (
                   <CheckboxField
                     key={book.bookKey}
@@ -173,7 +169,7 @@ export function SourcebookPicker({
               <p className="text-xs text-fg-muted">
                 Marcados antes, sem conteúdo no Codexveil (desmarque para tirar):
               </p>
-              <div className="grid gap-2 sm:grid-cols-2 @3xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 @3xl:grid-cols-3">
                 {legacy.map((bookId) => (
                   <CheckboxField
                     key={bookId}
@@ -197,7 +193,9 @@ export function SourcebookPicker({
 /** Livros escolhidos (pelo mestre ou na ficha), cada um com o link da página oficial. */
 export function SourcebookLinks({ ids, label }: { ids: readonly string[]; label: string }) {
   if (ids.length === 0)
-    return <p className="text-sm text-fg-muted">Sistema base: só o SRD 5.2.1, gratuito.</p>;
+    return (
+      <p className="text-sm text-fg-muted">Sistema base: só as regras gratuitas do D&D (SRD).</p>
+    );
   return (
     <p className="text-sm text-fg-secondary">
       {label}{' '}

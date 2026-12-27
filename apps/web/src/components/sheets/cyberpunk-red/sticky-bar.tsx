@@ -117,7 +117,7 @@ export function StickySheetBar({
             aria-label="Atributos (STATs): clique para rolar"
           >
             {CP_STATS.map((stat) => (
-              <li key={stat} className="min-w-14 flex-1">
+              <li key={stat} className="min-w-[4.75rem] flex-1">
                 <button
                   type="button"
                   disabled={!api.canPlay || api.busy}
@@ -126,7 +126,7 @@ export function StickySheetBar({
                   onClick={() => onRoll(stat)}
                   className="flex h-9 w-full items-center justify-center gap-1 rounded border border-line bg-sunken px-1 text-xs transition-colors hover:border-line-strong hover:bg-hover disabled:cursor-default disabled:hover:bg-sunken"
                 >
-                  <span className="truncate text-fg-muted">{cpStatLabels[stat].name}</span>
+                  <span className="whitespace-nowrap text-fg-muted">{cpStatLabels[stat].name}</span>
                   <span className="tabular text-sm font-semibold text-fg">
                     {api.derived.stats[stat]}
                   </span>

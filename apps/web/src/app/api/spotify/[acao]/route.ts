@@ -16,9 +16,12 @@ import { siteUrl, spotifyConfig } from '@/lib/env';
 import { routes } from '@/lib/routes';
 import {
   SpotifyError,
+  appStateMatches,
   exchangeSpotifyCode,
   findSpotifyTrack,
+  isAppState,
   requireSpotify,
+  sealAppState,
   sealTokens,
   spotifyAuthorizeUrl,
   syncSpotify,
@@ -46,6 +49,23 @@ const back = (path: string, result: string) => {
   return response;
 };
 
+/**
+ * Volta ao app. O código só vale com a conta que fez o pedido (`concluir` confere), então a página
+ * não grava nada. O botão existe porque o navegador pode segurar a abertura automática.
+ */
+function backToApp(params: URLSearchParams): Response {
+  const target = new URLSearchParams();
+  for (const name of ['code', 'state', 'error']) {
+    const value = params.get(name);
+    if (value) target.set(name, value);
+  }
+  const link = `codexveil://spotify?${target.toString()}`.replaceAll('&', '&amp;');
+  return new Response(
+    `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="refresh" content="0;url=${link}"><title>Voltar ao Codexveil</title></head><body style="margin:0;min-height:100vh;display:grid;place-content:center;gap:16px;padding:24px;text-align:center;font:18px system-ui;background:#14101c;color:#f5ede7"><p>Falta um passo: volte ao app do Codexveil para terminar de conectar o Spotify.</p><p><a href="${link}" style="display:inline-block;padding:14px 24px;border-radius:999px;background:#1ed760;color:#000;font-weight:600;text-decoration:none">Voltar ao app</a></p></body></html>`,
+    { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } },
+  );
+}
+
 function failure(error: unknown): Response {
   if (error instanceof SpotifyError) return json({ error: error.message }, error.status);
   if (isAppError(error))
@@ -71,12 +91,21 @@ export async function GET(
   if (acao === 'estado') {
     const session = await sessionFrom(request);
     if (!session) return json({ error: 'Entre na sua conta.' }, 401);
-    const campaignId = uuidSchema.safeParse(url.searchParams.get('campanha'));
-    if (!campaignId.success) return json({ error: 'Campanha inválida.' }, 400);
+    const campaign = url.searchParams.get('campanha');
+    const campaignId = uuidSchema.safeParse(campaign);
+    if (campaign !== null && !campaignId.success) return json({ error: 'Campanha inválida.' }, 400);
     if (!spotifyConfig()) return json({ ligado: false });
     try {
       const { supabase, userId } = session;
-      const [account, music, campaign] = await Promise.all([
+      if (!campaignId.success) {
+        const account = await getSpotifyAccount(supabase, userId);
+        return json({
+          ligado: true,
+          conectado: account !== null,
+          status: account?.status ?? 'nao_conectado',
+        });
+      }
+      const [account, music, table] = await Promise.all([
         getSpotifyAccount(supabase, userId),
         getCampaignMusic(supabase, campaignId.data),
         getCampaign(supabase, campaignId.data, userId),
@@ -85,7 +114,7 @@ export async function GET(
         ligado: true,
         conectado: account !== null,
         status: account?.status ?? 'nao_conectado',
-        mestre: campaign?.role === 'gm',
+        mestre: table?.role === 'gm',
         musica: music,
       });
     } catch (error) {
@@ -94,6 +123,8 @@ export async function GET(
   }
 
   if (acao !== 'conectar' && acao !== 'retorno') return json({ error: 'Não encontrado.' }, 404);
+  if (acao === 'retorno' && isAppState(url.searchParams.get('state') ?? ''))
+    return backToApp(url.searchParams);
   const config = spotifyConfig();
   const session = await sessionFrom(request);
   if (acao === 'conectar') {
@@ -144,6 +175,10 @@ export async function GET(
 }
 
 const syncSchema = z.object({ campanha: uuidSchema, parar: z.boolean().default(false) });
+const finishSchema = z.object({
+  code: z.string().min(1).max(2000),
+  state: z.string().min(1).max(1000),
+});
 const playSchema = z.object({
   campanha: uuidSchema,
   sessao: uuidSchema.nullable().default(null),
@@ -151,7 +186,11 @@ const playSchema = z.object({
   nome: z.string().max(200).default(''),
 });
 
-/** `tocar` (mestre, para a mesa), `sincronizar` (cada um, na própria conta) e `desconectar`. */
+/**
+ * `tocar` (mestre, para a mesa), `sincronizar` (cada um, na própria conta) e `desconectar`. Pelo app,
+ * que não tem os cookies do site: `conectar` devolve o endereço do Spotify e `concluir` recebe o
+ * `code` e o `state` que voltam em `codexveil://spotify`.
+ */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ acao: string }> },
@@ -166,7 +205,17 @@ export async function POST(
       await deleteSpotifyAccount(supabase, userId);
       return json({ ok: true });
     }
-    requireSpotify();
+    const config = requireSpotify();
+    if (acao === 'conectar')
+      return json({ url: spotifyAuthorizeUrl(config, sealAppState(config, userId)) });
+    if (acao === 'concluir') {
+      const input = finishSchema.safeParse(body);
+      if (!input.success || !appStateMatches(config, userId, input.data.state))
+        return json({ error: 'Este pedido venceu ou é de outra conta. Conecte de novo.' }, 400);
+      const tokens = await exchangeSpotifyCode(config, input.data.code);
+      await saveSpotifyAccount(supabase, userId, sealTokens(config, userId, tokens));
+      return json({ ok: true });
+    }
     if (acao === 'sincronizar') {
       const input = syncSchema.safeParse(body);
       if (!input.success) return json({ error: 'Pedido inválido.' }, 400);

@@ -534,34 +534,52 @@ export async function saveCharacterSheet(
       ...(isRecord(sent) && !sent.full ? { sheet: saved.sheet } : {}),
     };
   }
+  throw await staleSheetError(client, characterId, expectedVersion);
+}
 
+/** Por que a gravação condicionada à versão não alterou nada: conflito, sumiu ou sem permissão. */
+async function staleSheetError(
+  client: CodexveilClient,
+  characterId: string,
+  expectedVersion: number,
+): Promise<AppError> {
   const { data: current, error: currentError } = await client
     .from('characters')
     .select('version')
     .eq('id', characterId)
     .maybeSingle();
-  if (currentError) throw toAppError(currentError);
-  if (!current) throw new AppError('not_found');
+  if (currentError) return toAppError(currentError);
+  if (!current) return new AppError('not_found');
   if (current.version !== expectedVersion) {
-    throw new AppError('conflict', undefined, { details: { currentVersion: current.version } });
+    return new AppError('conflict', undefined, { details: { currentVersion: current.version } });
   }
-  throw new AppError('forbidden');
+  return new AppError('forbidden');
 }
 
-/** Define (ou remove) o retrato. Devolve a nova versão da ficha. */
+/**
+ * Define (ou remove) o retrato. Devolve a nova versão da ficha. Quem guarda a ficha aberta manda
+ * `expectedVersion`: se ela mudou em outro lugar, lança `conflict` em vez de adotar a versão nova
+ * com os dados antigos na tela.
+ */
 export async function setCharacterPortrait(
   client: CodexveilClient,
   characterId: string,
   portraitPath: string | null,
+  expectedVersion?: number,
 ): Promise<number> {
-  const { data, error } = await client
+  const update = client
     .from('characters')
     .update({ portrait_path: portraitPath })
-    .eq('id', characterId)
-    .select('version');
+    .eq('id', characterId);
+  const { data, error } = await (
+    expectedVersion === undefined ? update : update.eq('version', expectedVersion)
+  ).select('version');
   if (error) throw toAppError(error);
   const row = data[0];
-  if (!row) throw new AppError('forbidden');
+  if (!row)
+    throw expectedVersion === undefined
+      ? new AppError('forbidden')
+      : await staleSheetError(client, characterId, expectedVersion);
   return row.version;
 }
 
@@ -1130,13 +1148,17 @@ export async function createCharacterAbility(
   return toCharacterAbility(data);
 }
 
-/** O tipo (`kind`) não muda depois de criado: magias continuam magias. */
+/**
+ * O tipo (`kind`) não muda depois de criado: magias continuam magias. Numa engenhoca (Tormenta20),
+ * `expectedUses` é o contador que a tela leu: se ele mudou em outro lugar, lança `conflict`.
+ */
 export async function updateCharacterAbility(
   client: CodexveilClient,
   abilityId: string,
   fields: Omit<AbilityFields, 'kind'>,
+  expectedUses?: number,
 ): Promise<CharacterAbility> {
-  const { data, error } = await client
+  const update = client
     .from('character_abilities')
     .update({
       name: fields.name,
@@ -1145,11 +1167,13 @@ export async function updateCharacterAbility(
       data: fields.data,
       resource_id: fields.resourceId,
     })
-    .eq('id', abilityId)
-    .select(ABILITY_COLUMNS);
+    .eq('id', abilityId);
+  const { data, error } = await (
+    expectedUses === undefined ? update : update.eq('data->gadget->>uses', String(expectedUses))
+  ).select(ABILITY_COLUMNS);
   if (error) throw toAppError(error);
   const row = data[0];
-  if (!row) throw new AppError('forbidden');
+  if (!row) throw new AppError(expectedUses === undefined ? 'forbidden' : 'conflict');
   return toCharacterAbility(row);
 }
 
@@ -1436,8 +1460,16 @@ export async function setCharacterNpcListed(
 }
 
 /** O dono decide se o retrato aparece para o grupo quando as fichas estão ocultas. */
-export async function setCharacterPortraitShared(client: CodexveilClient, characterId: string, shared: boolean): Promise<void> {
-  const { data, error } = await client.from('characters').update({ share_portrait: shared }).eq('id', characterId).select('id');
+export async function setCharacterPortraitShared(
+  client: CodexveilClient,
+  characterId: string,
+  shared: boolean,
+): Promise<void> {
+  const { data, error } = await client
+    .from('characters')
+    .update({ share_portrait: shared })
+    .eq('id', characterId)
+    .select('id');
   if (error) throw toAppError(error);
   if (data.length === 0) throw new AppError('forbidden');
 }

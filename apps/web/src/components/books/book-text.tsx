@@ -4,10 +4,16 @@ import { withAssimSymbols } from '@/components/assimilacao/symbols';
 /**
  * Texto dos livros em Markdown simples: títulos (#), parágrafos, listas ("- "), tabelas ("|"),
  * citações ("> ", textos para ler em voz alta), **negrito** e *itálico*. Nada vira HTML: o texto do pacote é exibido como texto.
+ * O leitor do livro aumenta a letra com `--book-text`; em fichas e cartões vale o tamanho pequeno.
  */
 export function BookText({ body, className }: { body: string; className?: string }) {
   return (
-    <div className={className ?? 'flex flex-col gap-3 text-sm leading-relaxed text-fg-secondary'}>
+    <div
+      className={
+        className ??
+        'flex flex-col gap-3 text-[length:var(--book-text,0.875rem)] leading-relaxed text-fg-secondary'
+      }
+    >
       {blocks(body)}
     </div>
   );

@@ -31,6 +31,7 @@ import {
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useCampaignColors } from '@/components/dice/campaign-colors';
 import { WallPatterns, WallShape } from './wall-art';
+import { isUnderFog } from './map-reveal';
 import { FloorPatterns, MapIconShape, floorPatternId } from './map-decorations';
 
 /** Ferramenta do mestre no tabuleiro. */
@@ -250,15 +251,19 @@ export function MapBoard({
   const canDrag = (token: MapToken) =>
     tool === 'move' && (isGm || (token.ownerId !== null && token.ownerId === myUserId) || (token.kind === 'character' && token.characterId !== null && token.characterId === myCharacterId));
 
+  const openCells = useMemo(
+    () => (map.fogEnabled ? fogCells(map.fogRevealed) : null),
+    [map.fogEnabled, map.fogRevealed],
+  );
   const unrevealedPath = useMemo(() => {
-    if (!map.fogEnabled) return '';
-    const revealed = fogCells(map.fogRevealed);
+    if (!openCells) return '';
+    const revealed = openCells;
     let path = '';
     for (let y = 0; y < map.rows; y += 1) {
       for (let x = 0; x < map.cols; x += 1) if (!revealed.has(`${x},${y}`)) path += `M${x} ${y}h1v1h-1z`;
     }
     return path;
-  }, [map.fogEnabled, map.fogRevealed, map.cols, map.rows]);
+  }, [openCells, map.cols, map.rows]);
 
   // Linha de visão (só para o jogador, com o mapa configurado e o token dele no mapa).
   const sight = useMemo(() => {
@@ -280,7 +285,12 @@ export function MapBoard({
   // Fora da linha de visão os tokens nem aparecem (só o próprio).
   const visibleToMe = (token: MapToken) => {
     const side = tokenSizeSquares[token.size];
-    const light = lightCells.get(`${Math.floor(token.x + side / 2)},${Math.floor(token.y + side / 2)}`);
+    // Sob a névoa o jogador só vê o que é dele: nem o nome do resto aparece.
+    const mine = token.id === myToken?.id || (token.ownerId !== null && token.ownerId === myUserId);
+    if (!isGm && !mine && openCells && isUnderFog(token, side, openCells)) return false;
+    const light = lightCells.get(
+      `${Math.floor(token.x + side / 2)},${Math.floor(token.y + side / 2)}`,
+    );
     if (!isGm && light === 'dark' && token.id !== myToken?.id) return false;
     if (!sight || token.id === myToken?.id) return true;
     return pointInPolygon({ x: token.x + side / 2, y: token.y + side / 2 }, sight);

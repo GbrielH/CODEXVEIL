@@ -69,11 +69,11 @@ export function CharacterCoverCard({
         />
       </div>
       <div className="flex flex-1 flex-col p-5 pt-3">
-        <p className="truncate font-display text-lg leading-tight text-fg-accent group-hover:text-parchment-100">
+        <p className="line-clamp-2 font-display text-lg break-words leading-tight text-fg-accent group-hover:text-parchment-100">
           {name}
         </p>
-        <p className="truncate text-sm text-fg-secondary">{subtitle}</p>
-        <p className="mt-auto truncate pt-2 text-xs text-fg-muted">
+        <p className="line-clamp-2 text-sm text-fg-secondary">{subtitle}</p>
+        <p className="mt-auto pt-2 text-xs text-fg-muted" suppressHydrationWarning>
           {meta}
           {meta && updatedAt ? ' · ' : null}
           {updatedAt ? `atualizado ${formatRelative(updatedAt)}` : null}

@@ -45,11 +45,7 @@ import {
   type AssimCard,
 } from '@/components/assimilacao/assim-cards';
 import { AssimDieFace, AssimMarkIcon } from '@/components/assimilacao/die-face';
-import {
-  AssimSymbol,
-  AssimSymbolLegend,
-  withAssimSymbols,
-} from '@/components/assimilacao/symbols';
+import { AssimSymbol, AssimSymbolLegend, withAssimSymbols } from '@/components/assimilacao/symbols';
 import {
   CampaignLinkCard,
   type LinkCampaignOption,
@@ -475,7 +471,7 @@ function SheetBody({
           </span>
         </span>
       </div>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
         {[
           {
             track: determination,
@@ -685,7 +681,7 @@ function SheetBody({
             <p className="bg-sunken px-3 py-1 text-center text-xs text-fg-secondary">
               {band.title}
             </p>
-            <div className="grid gap-px bg-line sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-px bg-line sm:grid-cols-2">
               {band.levels.map((level) => {
                 const title = HEALTH_LEVEL_TITLES[6 - level]!;
                 const filled =
@@ -779,7 +775,7 @@ function SheetBody({
         title="Teste"
         description="Instinto (d6) + Conhecimento ou Prática (d10). Mantém o melhor dado."
       />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <SelectField
           id="asrpg-instinct"
           label="Instinto"
@@ -933,7 +929,7 @@ function SheetBody({
   const originsCard = (
     <Card>
       <CardHeader title="Origens e Propósitos" />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextField
           id="asrpg-o-event"
           label="Evento Marcante"
@@ -1129,7 +1125,7 @@ function SheetBody({
                 className="h-9 w-48 rounded-md border border-line bg-sunken px-3 text-sm text-fg placeholder:text-fg-muted focus:border-fg-brand focus:outline-none"
               />
             </div>
-            <ul className="grid max-h-96 gap-2 overflow-y-auto sm:grid-cols-2">
+            <ul className="grid grid-cols-1 max-h-96 gap-2 overflow-y-auto sm:grid-cols-2">
               {bookCharacteristics
                 .filter((item) =>
                   item.name.toLowerCase().includes(characteristicQuery.trim().toLowerCase()),
@@ -1267,7 +1263,7 @@ function SheetBody({
           Nenhuma Assimilação ainda. Elas chegam quando o Cabo de Guerra pende para a Assimilação.
         </p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {sheet.assimilations.map((entry, index) => {
             const card = bookCards.find((item) => item.name === entry.name);
             const update = (changes: Partial<typeof entry>) =>
@@ -1404,7 +1400,7 @@ function SheetBody({
   const identityCard = (
     <Card>
       <CardHeader title="História" />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <SelectField
           id="asrpg-gen"
           label="Geração"
@@ -1484,98 +1480,100 @@ function SheetBody({
     <div className="flex flex-col gap-5">
       {/* Cabeçalho (como o do Tormenta20): retrato, nome, origens e os números do jogo. */}
       <GhostAura active={state.level === 0}>
-      <header className="relative isolate overflow-hidden rounded-2xl border border-line p-5 sm:p-6">
-        <ArcaneScene
-          seed={character.name || character.id}
-          className="absolute inset-0 -z-10 opacity-60"
-          options={{ noMoon: true }}
-        />
-        <span
-          className="absolute inset-0 -z-10 bg-gradient-to-r from-charcoal-950 via-charcoal-950/85 to-charcoal-950/60"
-          aria-hidden="true"
-        />
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          {character.portraitUrl ? (
-            <ZoomableImage
-              src={character.portraitUrl}
-              alt={`Retrato de ${character.name}`}
-              wrapperClassName="inline-block shrink-0 self-start"
-              className="h-28 w-28 rounded-t-[999px] rounded-b-md object-cover ring-2 ring-wine-400/60 ring-offset-2 ring-offset-charcoal-950"
-            />
-          ) : (
-            // Sem retrato: a mesma moldura com a inicial (o retrato é enviado na aba de imagens).
-            <span
-              aria-hidden="true"
-              className="flex h-28 w-28 shrink-0 items-center justify-center self-start rounded-t-[999px] rounded-b-md bg-wine-900/70 font-display text-5xl text-fg-accent ring-2 ring-wine-400/60 ring-offset-2 ring-offset-charcoal-950"
-            >
-              {character.name.trim().charAt(0).toUpperCase() || '?'}
-            </span>
-          )}
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="eyebrow text-wine-300">
-              Assimilação RPG
-              {sheet.identity.generation ? ` · ${generationLabels[sheet.identity.generation]}` : ''}
-            </p>
-            <h1 className="text-3xl leading-tight [text-shadow:0_2px_16px_rgb(0_0_0/0.8)] sm:text-4xl">
-              {character.name}
-            </h1>
-            <p className="text-fg-secondary">
-              {[sheet.origins.occupation, sheet.origins.event].filter(Boolean).join(' · ') ||
-                'Infectado(a)'}
-            </p>
-            <p className="text-xs text-fg-muted">
-              {character.ownerName ? `Jogador: ${character.ownerName} · ` : ''}
-              {character.campaign ? `Campanha: ${character.campaign.name}` : 'Ficha pessoal'}
-            </p>
+        <header className="relative isolate overflow-hidden rounded-2xl border border-line p-5 sm:p-6">
+          <ArcaneScene
+            seed={character.name || character.id}
+            className="absolute inset-0 -z-10 opacity-60"
+            options={{ noMoon: true }}
+          />
+          <span
+            className="absolute inset-0 -z-10 bg-gradient-to-r from-charcoal-950 via-charcoal-950/85 to-charcoal-950/60"
+            aria-hidden="true"
+          />
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            {character.portraitUrl ? (
+              <ZoomableImage
+                src={character.portraitUrl}
+                alt={`Retrato de ${character.name}`}
+                wrapperClassName="inline-block shrink-0 self-start"
+                className="h-28 w-28 rounded-t-[999px] rounded-b-md object-cover ring-2 ring-wine-400/60 ring-offset-2 ring-offset-charcoal-950"
+              />
+            ) : (
+              // Sem retrato: a mesma moldura com a inicial (o retrato é enviado na aba de imagens).
+              <span
+                aria-hidden="true"
+                className="flex h-28 w-28 shrink-0 items-center justify-center self-start rounded-t-[999px] rounded-b-md bg-wine-900/70 font-display text-5xl text-fg-accent ring-2 ring-wine-400/60 ring-offset-2 ring-offset-charcoal-950"
+              >
+                {character.name.trim().charAt(0).toUpperCase() || '?'}
+              </span>
+            )}
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="eyebrow text-wine-300">
+                Assimilação RPG
+                {sheet.identity.generation
+                  ? ` · ${generationLabels[sheet.identity.generation]}`
+                  : ''}
+              </p>
+              <h1 className="text-3xl leading-tight [text-shadow:0_2px_16px_rgb(0_0_0/0.8)] sm:text-4xl">
+                {character.name}
+              </h1>
+              <p className="text-fg-secondary">
+                {[sheet.origins.occupation, sheet.origins.event].filter(Boolean).join(' · ') ||
+                  'Infectado(a)'}
+              </p>
+              <p className="text-xs text-fg-muted">
+                {character.ownerName ? `Jogador: ${character.ownerName} · ` : ''}
+                {character.campaign ? `Campanha: ${character.campaign.name}` : 'Ficha pessoal'}
+              </p>
+            </div>
           </div>
-        </div>
-        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {[
-            {
-              label: 'Determinação',
-              value: `${determination?.current ?? 0} / ${tug.determinationLevel}`,
-              hint: `Nível ${tug.determinationLevel}`,
-            },
-            {
-              label: 'Assimilação',
-              value: `${assimilation?.current ?? 0} / ${tug.assimilationLevel}`,
-              hint: `Nível ${tug.assimilationLevel}`,
-            },
-            {
-              label: 'Saúde',
-              value: HEALTH_LEVEL_TITLES[6 - state.level] ?? 'Morte',
-              hint: `${state.remaining} / ${state.total} pontos`,
-            },
-            {
-              label: 'Experiência',
-              value: `${sheet.experience.total - sheet.experience.spent}`,
-              hint: `de ${sheet.experience.total}`,
-            },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-md border border-line bg-charcoal-950/60 px-3 py-2 text-center"
-            >
-              <dt className="text-[11px] tracking-wider text-fg-muted uppercase">{stat.label}</dt>
-              <dd className="font-display text-xl text-fg">{stat.value}</dd>
-              <dd className="text-[11px] text-fg-subtle">{stat.hint}</dd>
-            </div>
-          ))}
-        </dl>
-        <dl className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
-          {INSTINCTS.map((instinct) => (
-            <div
-              key={instinct}
-              className="rounded-md border border-wine-400/30 bg-wine-950/60 px-2 py-2 text-center"
-            >
-              <dt className="text-[11px] tracking-wider text-fg-muted uppercase">
-                {aptitudeLabels[instinct]}
-              </dt>
-              <dd className="font-display text-xl text-fg">{sheet.instincts[instinct]}</dd>
-            </div>
-          ))}
-        </dl>
-      </header>
+          <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              {
+                label: 'Determinação',
+                value: `${determination?.current ?? 0} / ${tug.determinationLevel}`,
+                hint: `Nível ${tug.determinationLevel}`,
+              },
+              {
+                label: 'Assimilação',
+                value: `${assimilation?.current ?? 0} / ${tug.assimilationLevel}`,
+                hint: `Nível ${tug.assimilationLevel}`,
+              },
+              {
+                label: 'Saúde',
+                value: HEALTH_LEVEL_TITLES[6 - state.level] ?? 'Morte',
+                hint: `${state.remaining} / ${state.total} pontos`,
+              },
+              {
+                label: 'Experiência',
+                value: `${sheet.experience.total - sheet.experience.spent}`,
+                hint: `de ${sheet.experience.total}`,
+              },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="rounded-md border border-line bg-charcoal-950/60 px-3 py-2 text-center"
+              >
+                <dt className="text-[11px] tracking-wider text-fg-muted uppercase">{stat.label}</dt>
+                <dd className="font-display text-xl text-fg">{stat.value}</dd>
+                <dd className="text-[11px] text-fg-subtle">{stat.hint}</dd>
+              </div>
+            ))}
+          </dl>
+          <dl className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {INSTINCTS.map((instinct) => (
+              <div
+                key={instinct}
+                className="rounded-md border border-wine-400/30 bg-wine-950/60 px-2 py-2 text-center"
+              >
+                <dt className="text-[11px] tracking-wider text-fg-muted uppercase">
+                  {aptitudeLabels[instinct]}
+                </dt>
+                <dd className="font-display text-xl text-fg">{sheet.instincts[instinct]}</dd>
+              </div>
+            ))}
+          </dl>
+        </header>
       </GhostAura>
       <Tabs
         label="Ficha do Infectado"
@@ -1586,7 +1584,7 @@ function SheetBody({
             value: 'jogo',
             label: 'Jogo',
             content: (
-              <div className="grid gap-5 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 <div className="flex flex-col gap-5">
                   {tugCard}
                   {healthCard}
@@ -1608,13 +1606,13 @@ function SheetBody({
                     title="Aptidões"
                     description="Instintos rolam d6; Conhecimentos e Práticas, d10."
                   />
-                  <div className="grid gap-5 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
                     {aptitudeColumn('Instintos', 'instincts', INSTINCTS, 1, '6')}
                     {aptitudeColumn('Conhecimentos', 'knowledges', KNOWLEDGES, 0, '1')}
                     {aptitudeColumn('Práticas', 'practices', PRACTICES, 0, '1')}
                   </div>
                 </Card>
-                <div className="grid gap-5 lg:grid-cols-2">
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                   {characteristicsCard}
                   {assimilationsCard}
                 </div>
@@ -1640,13 +1638,14 @@ function SheetBody({
             content: (
               <div className="flex flex-col gap-5">
                 {editable && variant === 'full' ? (
-                  <div className="grid gap-5 lg:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                     <div className="flex flex-col gap-3">
                       <PortraitCard
                         characterId={character.id}
                         name={character.name}
                         portraitPath={character.portraitPath}
                         portraitUrl={character.portraitUrl}
+                        version={version}
                         onVersion={setVersion}
                       />
                       <ImagePromptCard prompt={characterImagePrompt(imageInput)} />

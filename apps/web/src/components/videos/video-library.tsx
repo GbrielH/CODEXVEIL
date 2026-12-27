@@ -285,7 +285,7 @@ export function VideoLibrary({
         </Alert>
       ) : null}
       {data.videos.length ? (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {data.videos.map((video) => (
             <li
               key={video.id}

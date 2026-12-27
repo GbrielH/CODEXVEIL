@@ -38,7 +38,7 @@ export function Ordem2Phases({
       aria-label="Fases da rodada"
       className="flex flex-col gap-3 rounded-md border border-line bg-sunken/50 p-3"
     >
-      <ol className="grid gap-2 sm:grid-cols-3">
+      <ol className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {ORDEM2_COMBAT_PHASES.map((entry, index) => (
           <li
             key={entry.key}

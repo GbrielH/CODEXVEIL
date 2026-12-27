@@ -180,6 +180,8 @@ export function t20AbilityCost(ability: {
 }): number {
   const data = ability.data as { cost?: number } | null | undefined;
   if (ability.kind === 'spell') return data?.cost ?? 1;
+  const gadget = (ability.data as { gadget?: { cost?: number } } | null | undefined)?.gadget;
+  if (gadget) return gadget.cost ?? 0;
   const match = /(\d+)\s*PM\b/.exec(ability.description ?? '');
   return match ? Number(match[1]) : 0;
 }

@@ -69,7 +69,7 @@ function subtable(
   const table = tables.find((entry) => entry.title.includes(key));
   const rows = table?.subtables[label] ?? Object.values(table?.subtables ?? {})[0];
   const row = pick(rows, percent(random));
-  return row ? [row.text, ...row.extra].filter(Boolean).join(' — ') : `(role na ${key})`;
+  return row ? [row.text, ...row.extra].filter(Boolean).join(' — ') : 'à escolha do mestre';
 }
 
 /** Equipamento: 1d6 → 1–3 arma, 4–5 armadura ou escudo, 6 esotérico. */
@@ -104,7 +104,7 @@ function rollItem(tables: readonly Table[], text: string, random: () => number):
     return Array.from({ length: count }, () => {
       const roll = Math.min(100, percent(random) + (potions[2] ? 20 : 0));
       const row = pick(table?.subtables['Poção'] ?? Object.values(table?.subtables ?? {})[0], roll);
-      return row ? `Poção: ${[row.text, ...row.extra].join(' — ')}` : 'Poção (role na Tabela 8-12)';
+      return row ? `Poção: ${[row.text, ...row.extra].join(' — ')}` : 'Poção à escolha do mestre';
     });
   }
   const magic = /^m[áa]gico\s*\((menor|m[ée]dio|maior)\)/i.exec(clean);
@@ -115,8 +115,12 @@ function rollItem(tables: readonly Table[], text: string, random: () => number):
         ? 'maior'
         : 'médio';
     const roll = d(6, random);
-    if (roll <= 2) return [`Arma mágica (${tier}): role na Tabela 8-8 do livro`];
-    if (roll === 3) return [`Armadura ou escudo mágico (${tier}): role na Tabela 8-10 do livro`];
+    const enchanted = (key: string, label: string) =>
+      tables.some((entry) => entry.title.includes(key))
+        ? subtable(tables, key, label, random)
+        : 'o mestre escolhe o item e o encanto';
+    if (roll <= 2) return [`Arma mágica (${tier}): ${enchanted('8-8', 'Encanto')}`];
+    if (roll === 3) return [`Armadura ou escudo mágico (${tier}): ${enchanted('8-10', 'Encanto')}`];
     const key = tier === 'menor' ? '8-13' : tier === 'maior' ? '8-15' : '8-14';
     return [`Acessório (${tier}): ${subtable(tables, key, 'Acessório', random)}`];
   }

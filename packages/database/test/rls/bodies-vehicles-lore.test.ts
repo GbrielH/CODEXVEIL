@@ -298,6 +298,14 @@ describe('transferência de corpo', () => {
     await save(ana, anaId, without);
     const kept = await read(anaId);
     expect(kept.sheet.vessel.humanityBonus).toBe(15);
+    // App antigo grava sem o corpo: a Humanidade continua a do corpo novo, sem cair para o limite velho.
+    const still = await db.as(gm, (s) =>
+      s.one<{ current: number }>(
+        `select (data ->> 'current')::int as current from public.character_secrets where character_id = $1`,
+        [anaId],
+      ),
+    );
+    expect(still.current).toBe(85);
 
     const undo = (user: TestUser) =>
       db.as(user, (s) =>

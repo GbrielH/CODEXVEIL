@@ -165,7 +165,7 @@ function OptionList({
           total={spec.options.length}
         />
       ) : null}
-      <div role="radiogroup" aria-label={spec.label} className="grid gap-2 sm:grid-cols-2">
+      <div role="radiogroup" aria-label={spec.label} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {filter.visible.map((option) => {
           const selected = option.id === value;
           const disabled = Boolean(option.disabledReason) && !selected;
@@ -363,7 +363,7 @@ function SpellPicker({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar pelo nome (em inglês, como no SRD)"
+            placeholder="Buscar pelo nome (em inglês)"
             className="h-10 w-full rounded-md border border-line-strong bg-sunken pr-3 pl-9 text-sm text-fg placeholder:text-fg-subtle focus-visible:border-parchment-300 focus-visible:outline-none"
           />
         </label>
@@ -388,7 +388,7 @@ function SpellPicker({
         ) : null}
       </div>
       <ul
-        className="grid max-h-80 gap-1 overflow-y-auto rounded-md border border-line p-1 sm:grid-cols-2"
+        className="grid grid-cols-1 max-h-80 gap-1 overflow-y-auto rounded-md border border-line p-1 sm:grid-cols-2"
         aria-label={spec.label}
       >
         {filtered.map((option) => {
@@ -503,7 +503,7 @@ function AbilityIncrease({
           </ModeButton>
         </div>
         {twoAndOne ? (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <AbilitySelect
               label="+2 em"
               abilities={spec.abilities}
@@ -522,7 +522,7 @@ function AbilityIncrease({
             {spec.abilities.map((ability) => `${abilityLabels[ability].name} +1`).join(' · ')}
           </p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {[0, 1, 2].map((slot) => (
               <AbilitySelect
                 key={slot}
@@ -569,7 +569,7 @@ function AbilityIncrease({
           onChange={(ability) => setAsi('two', ability, '')}
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <AbilitySelect
             label="+1 em"
             abilities={spec.abilities}

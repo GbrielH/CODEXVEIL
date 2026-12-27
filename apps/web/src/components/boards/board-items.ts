@@ -303,6 +303,18 @@ export const newId = () =>
     : `${Date.now()}-${Math.random()}`;
 
 /**
+ * Revelação que este bloco pode reaproveitar ao ser liberado. Um card copiado antigamente divide a
+ * mesma Revelação com o original: reaproveitá-la trocaria o texto do outro, então cria uma nova.
+ */
+export const ownHandoutId = (item: BoxItem, items: readonly BoardItem[]): string | undefined =>
+  items.some(
+    (other) =>
+      other.type !== 'arrow' && other.id !== item.id && other.handoutId === item.handoutId,
+  )
+    ? undefined
+    : item.handoutId;
+
+/**
  * Título e texto da Revelação criada ao liberar um bloco do quadro: nota e texto viram o próprio
  * texto (a primeira linha é o título); imagem leva o título da moldura em que está, se houver.
  */

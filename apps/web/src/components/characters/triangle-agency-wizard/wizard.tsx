@@ -26,6 +26,7 @@ import {
   answersComplete,
   answersFor,
 } from '@/components/characters/creation-answers';
+import { CreationMap } from '@/components/characters/creation-map';
 import { PendingList } from '@/components/characters/pending-list';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -61,6 +62,11 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
   const questions = campaign?.questions ?? [];
   // Linhas em branco não contam: o servidor as descarta antes de conferir Relacionamentos e Habilidades.
   const issues = creationIssues(dropBlankRelationships(sheet));
+  const pending = pendingItems('triangle-agency', {
+    issues,
+    nameMissing: !name.trim() && 'Dê um nome ao Agente.',
+    answersMissing: !answersComplete(questions, answers),
+  });
   const gqTotal = Object.values(sheet.qualityAssurances.maximum).reduce(
     (sum, value) => sum + value,
     0,
@@ -93,11 +99,28 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
         <h2 className="mt-1 text-2xl">Construa o ARC do Agente</h2>
         <p className="mt-2 text-sm text-fg-secondary">{TRIANGLE_TERMS.arc}</p>
         <p className="mt-1 text-xs text-fg-muted">
-          Cada opção tem um resumo nosso abaixo do campo; a regra completa fica no livro importado.
+          Siga os 5 passos na ordem. Embaixo de cada campo está o que a escolha faz no jogo.
         </p>
       </header>
+      <CreationMap
+        pending={pending}
+        steps={[
+          { label: 'Quem é o Agente', ids: ['nome', 'anomalia', 'realidade', 'competencia'] },
+          { label: 'Habilidades Anômalas', ids: ['habilidades'] },
+          { label: 'Garantias de Qualidade', ids: ['garantias'] },
+          { label: 'Relacionamentos', ids: ['relacionamentos'] },
+          { label: 'História', ids: ['historia', 'perguntas'] },
+        ]}
+      />
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      <section className="grid gap-5 sm:grid-cols-2">
+      <section className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <h3 className="font-display text-xl">1. Quem é o Agente</h3>
+          <p className="text-sm text-fg-muted">
+            O ARC é a soma de Anomalia (o poder estranho), Realidade (a vida fora do trabalho) e
+            Competência (a função na Agência).
+          </p>
+        </div>
         <div id="etapa-nome" className="scroll-mt-24">
           <TextField
             id="triangle-name"
@@ -205,12 +228,12 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
         id="etapa-habilidades"
         className="scroll-mt-24 flex flex-col gap-4 border-t border-line pt-5"
       >
-        <h3 className="font-display text-xl">3 Habilidades Anômalas</h3>
-        <p className="text-sm text-fg-muted">Obrigatório: dê nome às 3 Habilidades Anômalas.</p>
+        <h3 className="font-display text-xl">2. Habilidades Anômalas</h3>
+        <p className="text-sm text-fg-muted">Três coisas impossíveis que a sua Anomalia permite. Dê um nome a cada uma e diga qual Qualidade ela usa nos testes.</p>
         {sheet.anomalousAbilities.map((ability, index) => (
           <div
             key={index}
-            className="grid gap-3 rounded-md border border-line p-4 sm:grid-cols-[1fr_14rem]"
+            className="grid grid-cols-1 gap-3 rounded-md border border-line p-4 sm:grid-cols-[1fr_14rem]"
           >
             <TextField
               id={`triangle-ability-${index}`}
@@ -256,7 +279,7 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
         className="scroll-mt-24 flex flex-col gap-4 border-t border-line pt-5"
       >
         <div>
-          <h3 className="font-display text-xl">Garantias de Qualidade</h3>
+          <h3 className="font-display text-xl">3. Garantias de Qualidade</h3>
           <p className="text-sm text-fg-muted">
             Distribua 9 GQs entre exatamente 3 Qualidades. Total: {gqTotal}/9.
           </p>
@@ -264,7 +287,7 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
             {TRIANGLE_TERMS.gq} {TRIANGLE_TERMS.quality}
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {TRIANGLE_QUALITIES.map((quality) => (
             <SelectField
               id={`triangle-gq-${quality}`}
@@ -297,12 +320,12 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
         id="etapa-relacionamentos"
         className="scroll-mt-24 flex flex-col gap-4 border-t border-line pt-5"
       >
-        <h3 className="font-display text-xl">3 Relacionamentos</h3>
+        <h3 className="font-display text-xl">4. Relacionamentos</h3>
         <p className="text-sm text-fg-muted">
-          Obrigatório: dê nome aos 3 Relacionamentos. A descrição pode ficar para depois.
+          Três pessoas importantes na vida do Agente. O nome é obrigatório; a descrição pode ficar para depois.
         </p>
         {sheet.relationships.map((relationship, index) => (
-          <div key={index} className="grid gap-3 sm:grid-cols-2">
+          <div key={index} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField
               id={`triangle-relationship-${index}`}
               label={`Relacionamento ${index + 1}`}
@@ -334,7 +357,14 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
         ))}
       </section>
 
-      <section className="grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
+      <section
+        id="etapa-historia"
+        className="grid grid-cols-1 scroll-mt-24 gap-4 border-t border-line pt-5 sm:grid-cols-2"
+      >
+        <div className="sm:col-span-2">
+          <h3 className="font-display text-xl">5. História</h3>
+          <p className="text-sm text-fg-muted">Opcional: dá para escrever depois, na ficha.</p>
+        </div>
         <TextareaField
           id="triangle-anomaly-contact"
           label="Como entrou em contato com a Anomalia?"
@@ -373,11 +403,7 @@ export function TriangleAgencyCreationWizard({ campaign }: { campaign: CampaignI
       ) : null}
       <PendingList
         title="Integração pendente"
-        items={pendingItems('triangle-agency', {
-          issues,
-          nameMissing: !name.trim() && 'Dê um nome ao Agente.',
-          answersMissing: !answersComplete(questions, answers),
-        })}
+        items={pending}
       />
       <div className="flex justify-end">
         <Button

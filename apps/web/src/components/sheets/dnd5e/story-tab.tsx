@@ -26,7 +26,7 @@ const advancementLabels: Record<(typeof ADVANCEMENT_MODES)[number], string> = {
 export function StoryTab() {
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <IdentityCard />
         <ClassesCard />
       </div>
@@ -44,7 +44,7 @@ function IdentityCard() {
   return (
     <Card>
       <CardHeader title="Identidade" />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <SelectField
           id={`${id}-species`}
           label="Espécie"
@@ -167,7 +167,7 @@ function ClassesCard() {
                 <SelectField
                   id={`${id}-${index}-class`}
                   label="Escolha a classe"
-                  hint="Esta classe não é do SRD 5.2.1. Escolha a classe correspondente para a ficha seguir as regras."
+                  hint="Não reconhecemos esta classe. Escolha a classe correspondente para a ficha seguir as regras."
                   value=""
                   onChange={(event) => {
                     const chosen = listClasses().find((option) => option.id === event.target.value);
@@ -240,7 +240,7 @@ function DetailsCard() {
       <p className="mt-1 text-sm text-ink-muted">
         Registro de quem o personagem é. Tudo é salvo automaticamente.
       </p>
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
         {(
           [
             { key: 'height', label: 'Altura' },

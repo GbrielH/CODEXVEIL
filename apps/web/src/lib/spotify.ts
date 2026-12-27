@@ -56,29 +56,59 @@ export interface SpotifyTokens {
   expiresAt: number;
 }
 
-const keyOf = (config: Config) =>
-  Buffer.from(hkdfSync('sha256', config.clientSecret, 'codexveil', 'spotify-conexao-v1', 32));
+type SealPurpose = 'spotify-conexao-v1' | 'spotify-estado-app-v1';
+
+const keyOf = (config: Config, purpose: SealPurpose) =>
+  Buffer.from(hkdfSync('sha256', config.clientSecret, 'codexveil', purpose, 32));
 
 /** AES-256-GCM, preso à conta (`userId`): a linha copiada para outra pessoa não abre. */
-export function sealTokens(config: Config, userId: string, tokens: SpotifyTokens): string {
+function seal(config: Config, purpose: SealPurpose, userId: string, value: unknown): string {
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', keyOf(config), iv).setAAD(Buffer.from(userId));
-  const body = Buffer.concat([cipher.update(JSON.stringify(tokens), 'utf8'), cipher.final()]);
-  return `v1.${Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64url')}`;
+  const cipher = createCipheriv('aes-256-gcm', keyOf(config, purpose), iv).setAAD(
+    Buffer.from(userId),
+  );
+  const body = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64url');
 }
 
-/** `null` se a cifra não abre (segredo trocado, linha adulterada). */
-export function openTokens(config: Config, userId: string, sealed: string): SpotifyTokens | null {
+/** `null` se a cifra não abre (segredo trocado, outra conta, texto adulterado). */
+function unseal(config: Config, purpose: SealPurpose, userId: string, sealed: string): unknown {
   try {
-    const raw = Buffer.from(sealed.replace(/^v1\./, ''), 'base64url');
-    const decipher = createDecipheriv('aes-256-gcm', keyOf(config), raw.subarray(0, 12))
+    const raw = Buffer.from(sealed, 'base64url');
+    const decipher = createDecipheriv('aes-256-gcm', keyOf(config, purpose), raw.subarray(0, 12))
       .setAAD(Buffer.from(userId))
       .setAuthTag(raw.subarray(12, 28));
     const text = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]);
-    return JSON.parse(text.toString('utf8')) as SpotifyTokens;
+    return JSON.parse(text.toString('utf8')) as unknown;
   } catch {
     return null;
   }
+}
+
+export const sealTokens = (config: Config, userId: string, tokens: SpotifyTokens): string =>
+  `v1.${seal(config, 'spotify-conexao-v1', userId, tokens)}`;
+
+export const openTokens = (config: Config, userId: string, sealed: string): SpotifyTokens | null =>
+  unseal(config, 'spotify-conexao-v1', userId, sealed.replace(/^v1\./, '')) as SpotifyTokens | null;
+
+const APP_STATE = 'app.';
+const APP_STATE_MS = 10 * 60_000;
+
+/**
+ * `state` do pedido feito pelo app, que não tem o cookie do site. Vai cifrado e preso à conta: quem
+ * conclui precisa ser a mesma pessoa que começou, senão alguém ligaria a conta dele à sua.
+ */
+export const sealAppState = (config: Config, userId: string): string =>
+  `${APP_STATE}${seal(config, 'spotify-estado-app-v1', userId, { ate: Date.now() + APP_STATE_MS })}`;
+
+export const isAppState = (state: string): boolean => state.startsWith(APP_STATE);
+
+export function appStateMatches(config: Config, userId: string, state: string): boolean {
+  if (!isAppState(state)) return false;
+  const value = unseal(config, 'spotify-estado-app-v1', userId, state.slice(APP_STATE.length)) as {
+    ate?: unknown;
+  } | null;
+  return typeof value?.ate === 'number' && value.ate > Date.now();
 }
 
 // --- Conta ------------------------------------------------------------------------------------------

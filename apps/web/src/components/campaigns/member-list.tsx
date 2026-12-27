@@ -4,7 +4,6 @@ import type { CampaignMember } from '@codexveil/database';
 import { campaignRoleLabels } from '@codexveil/domain';
 import { Crown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
 import {
   leaveCampaignAction,
   removeMemberAction,
@@ -22,6 +21,8 @@ interface MemberListProps {
   campaignId: string;
   campaignName: string;
   members: CampaignMember[];
+  /** Personagens vinculados de cada participante (só o mestre recebe). */
+  characterNames?: { userId: string; names: string[] }[];
   currentUserId: string;
   viewerIsOwner: boolean;
   viewerIsGm: boolean;
@@ -32,6 +33,7 @@ export function MemberList({
   campaignId,
   campaignName,
   members,
+  characterNames = [],
   currentUserId,
   viewerIsOwner,
   viewerIsGm,
@@ -39,8 +41,6 @@ export function MemberList({
 }: MemberListProps) {
   const router = useRouter();
   const { toast } = useToast();
-  const [pendingRole, startRoleTransition] = useTransition();
-  const [busyMember, setBusyMember] = useState<string | null>(null);
 
   /** Executa a ação; erros mantêm o diálogo aberto com a mensagem. */
   const run = async (action: () => Promise<ActionResult | undefined>) => {
@@ -48,28 +48,6 @@ export function MemberList({
     if (result && !result.ok) throw new Error(result.message);
     if (result?.message) toast({ tone: 'success', title: result.message });
     router.refresh();
-  };
-
-  const changeRole = (member: CampaignMember) => {
-    const nextRole = member.role === 'gm' ? 'player' : 'gm';
-    setBusyMember(member.userId);
-    startRoleTransition(async () => {
-      const result = await setMemberRoleAction(campaignId, member.userId, nextRole);
-      setBusyMember(null);
-      if (!result.ok) {
-        toast({
-          tone: 'danger',
-          title: 'Não foi possível alterar o papel',
-          description: result.message,
-        });
-        return;
-      }
-      toast({
-        tone: 'success',
-        title: `${member.displayName}: ${result.message ?? 'papel alterado'}`,
-      });
-      router.refresh();
-    });
   };
 
   return (
@@ -84,6 +62,8 @@ export function MemberList({
         const canChangeRole = isActive && viewerIsOwner && !member.isOwner;
         const canTransfer = isActive && viewerIsOwner && !member.isOwner && member.role === 'gm';
         const canLeave = isSelf && !member.isOwner;
+        const promoting = member.role !== 'gm';
+        const characters = characterNames.find((entry) => entry.userId === member.userId)?.names;
 
         return (
           <li
@@ -109,24 +89,68 @@ export function MemberList({
                     {member.isOwner ? 'Mestre responsável' : campaignRoleLabels[member.role]}
                   </Badge>
                 </div>
+                {member.isOwner ? (
+                  <p className="mt-1 text-xs text-fg-muted">
+                    Só ele arquiva, exclui a campanha e muda o papel dos participantes.
+                  </p>
+                ) : characters && member.role === 'player' ? (
+                  <p className="mt-1 text-xs break-words text-fg-muted">
+                    {characters.length
+                      ? `Joga com ${characters.join(', ')}`
+                      : 'Ainda sem personagem nesta campanha'}
+                  </p>
+                ) : null}
               </div>
             </div>
 
             <div className="flex flex-wrap gap-2 sm:justify-end">
               {canChangeRole ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  loading={pendingRole && busyMember === member.userId}
-                  onClick={() => changeRole(member)}
-                >
-                  {member.role === 'gm' ? 'Tornar jogador' : 'Tornar mestre'}
-                </Button>
+                <ConfirmDialog
+                  trigger={(open) => (
+                    <Button size="sm" variant="ghost" className="min-h-11" onClick={open}>
+                      {promoting ? 'Tornar mestre' : 'Tornar jogador'}
+                    </Button>
+                  )}
+                  title={
+                    promoting
+                      ? `Tornar ${member.displayName} mestre?`
+                      : `Tornar ${member.displayName} jogador?`
+                  }
+                  description={
+                    promoting ? (
+                      <div className="flex flex-col gap-2">
+                        <p>
+                          <strong className="text-fg">{member.displayName}</strong> passa a ver tudo
+                          o que está escondido dos jogadores: roteiro, NPCs, segredos do mestre,
+                          rolagens secretas e todas as fichas.
+                        </p>
+                        <p>
+                          Também poderá editar a campanha, conduzir sessões, convidar e remover
+                          jogadores. Arquivar, excluir e mudar papéis continuam só com você.
+                        </p>
+                        <p>Você pode desfazer depois, mas não o que a pessoa já tiver lido.</p>
+                      </div>
+                    ) : (
+                      <>
+                        <strong className="text-fg">{member.displayName}</strong> deixa de ver o que
+                        está escondido dos jogadores e não edita mais a campanha. O que a pessoa
+                        criou continua aqui.
+                      </>
+                    )
+                  }
+                  confirmLabel={promoting ? 'Tornar mestre' : 'Tornar jogador'}
+                  tone="primary"
+                  onConfirm={() =>
+                    run(() =>
+                      setMemberRoleAction(campaignId, member.userId, promoting ? 'gm' : 'player'),
+                    )
+                  }
+                />
               ) : null}
               {canTransfer ? (
                 <ConfirmDialog
                   trigger={(open) => (
-                    <Button size="sm" variant="secondary" onClick={open}>
+                    <Button size="sm" variant="ghost" className="min-h-11" onClick={open}>
                       Transferir campanha
                     </Button>
                   )}
@@ -146,12 +170,18 @@ export function MemberList({
               {canRemove ? (
                 <ConfirmDialog
                   trigger={(open) => (
-                    <Button size="sm" variant="danger" onClick={open}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="min-h-11 text-danger"
+                      aria-label={`Remover ${member.displayName} da campanha`}
+                      onClick={open}
+                    >
                       Remover
                     </Button>
                   )}
                   title={`Remover ${member.displayName}?`}
-                  description="A pessoa perde o acesso à campanha. Os personagens dela são desvinculados, mas continuam na conta dela."
+                  description="A pessoa perde o acesso à campanha na hora. Os personagens dela saem do grupo e dos combates abertos, mas continuam na conta dela. Para voltar, será preciso um novo convite."
                   confirmLabel="Remover participante"
                   onConfirm={() => run(() => removeMemberAction(campaignId, member.userId))}
                 />
@@ -159,7 +189,12 @@ export function MemberList({
               {canLeave ? (
                 <ConfirmDialog
                   trigger={(open) => (
-                    <Button size="sm" variant="danger" onClick={open}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="min-h-11 text-danger"
+                      onClick={open}
+                    >
                       Sair da campanha
                     </Button>
                   )}

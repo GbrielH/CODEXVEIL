@@ -37,7 +37,7 @@ import type { CpWeapon, CyberpunkSheet } from './sheet';
 
 /** Cyberpunk RED não tem nível de personagem: dito na criação e na ficha. */
 export const CP_NO_LEVEL =
-  'Cyberpunk RED não tem nível de personagem: você evolui subindo o posto do papel e as perícias com PM (os IP do livro).';
+  'Cyberpunk RED não tem nível de personagem: você evolui subindo o posto do papel e as perícias com PM (Pontos de Melhoria).';
 
 export const CP_GLOSSARY = {
   edgerunner:
@@ -54,7 +54,7 @@ export const CP_GLOSSARY = {
   cyberware:
     'Cyberware (ou "cromo"): implantes de máquina no corpo — olhos, braços, chips no cérebro. Dão poderes, mas custam Humanidade.',
   eurodollar: 'eb: eurodólares, a moeda do jogo.',
-  ip: 'PM (Pontos de Melhoria; no livro, IP): o mestre dá ao fim das sessões; servem para subir as perícias e o posto do papel. Não existe nível de personagem.',
+  ip: 'PM (Pontos de Melhoria, também chamados de IP): o mestre dá ao fim das sessões; servem para subir as perícias e o posto do papel. Não existe nível de personagem.',
   dv: 'DV (Dificuldade): o número que o teste precisa passar. Quem define é o mestre; no tiro, vem da distância até o alvo.',
   sp: 'SP (proteção): quanto a armadura segura. O dano acima do SP passa; cada acerto que passa gasta 1 de SP.',
   head: 'Cabeça e corpo são duas peças de armadura separadas. Sem nada na cabeça, um tiro mirado na cabeça entra inteiro.',

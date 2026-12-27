@@ -13,6 +13,7 @@ import { AuraIcon } from '@/components/dice/aura-icons';
 import { Avatar } from '@/components/ui/avatar';
 import { cx } from '@/lib/cx';
 import { setAuraGrantAction } from './actions';
+import { AuraSearch, findAuras } from './aura-search';
 
 interface FriendGrants {
   userId: string;
@@ -28,6 +29,8 @@ interface FriendGrants {
 export function AuraGrants({ friends }: { friends: FriendGrants[] }) {
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const found = findAuras(ACTIVE_DICE_AURAS, query);
   const [, startTransition] = useTransition();
   const [grants, applyGrant] = useOptimistic(
     Object.fromEntries(friends.map((friend) => [friend.userId, friend.auras])) as Record<
@@ -65,7 +68,7 @@ export function AuraGrants({ friends }: { friends: FriendGrants[] }) {
   return (
     <div className="flex flex-col gap-3">
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
         {friends.map((friend) => {
           const mine = grants[friend.userId] ?? [];
           const expanded = open === friend.userId;
@@ -82,13 +85,16 @@ export function AuraGrants({ friends }: { friends: FriendGrants[] }) {
               <button
                 type="button"
                 aria-expanded={expanded}
-                onClick={() => setOpen(expanded ? null : friend.userId)}
+                onClick={() => {
+                  setOpen(expanded ? null : friend.userId);
+                  setQuery('');
+                }}
                 className="flex w-full items-center gap-3 p-3 text-left"
               >
                 <Avatar name={friend.displayName} icon={friend.avatarIcon} size="sm" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-medium text-fg">{friend.displayName}</span>
-                  <span className="flex items-center gap-1 text-xs text-fg-muted">
+                  <span className="flex flex-wrap items-center gap-1 text-xs text-fg-muted">
                     {mine.length === 0
                       ? 'Nenhuma aura liberada'
                       : `${mine.length} de ${ACTIVE_DICE_AURAS.length} auras`}
@@ -105,8 +111,14 @@ export function AuraGrants({ friends }: { friends: FriendGrants[] }) {
               </button>
               {expanded ? (
                 <div className="flex flex-col gap-2 border-t border-line p-3">
+                  <AuraSearch
+                    id={`procurar-aura-${friend.userId}`}
+                    value={query}
+                    onChange={setQuery}
+                    found={found.length}
+                  />
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-                    {ACTIVE_DICE_AURAS.map((aura) => {
+                    {found.map((aura) => {
                       const allowed = mine.includes(aura);
                       return (
                         <button
@@ -116,7 +128,7 @@ export function AuraGrants({ friends }: { friends: FriendGrants[] }) {
                           aria-checked={allowed}
                           onClick={() => toggle(friend.userId, aura, !allowed)}
                           className={cx(
-                            'flex h-9 min-w-0 items-center gap-2 rounded-md border px-2 text-sm transition-colors',
+                            'flex min-h-11 min-w-0 items-center gap-2 text-left rounded-md border px-2 text-sm transition-colors',
                             allowed
                               ? 'border-fg-brand bg-hover text-fg'
                               : 'border-line text-fg-secondary hover:bg-hover',
@@ -131,15 +143,15 @@ export function AuraGrants({ friends }: { friends: FriendGrants[] }) {
                             {allowed ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
                           </span>
                           <AuraIcon aura={aura} />
-                          <span className="truncate">{diceAuraLabels[aura].name}</span>
+                          <span className="min-w-0 break-words">{diceAuraLabels[aura].name}</span>
                         </button>
                       );
                     })}
                   </div>
-                  <div className="flex gap-3 text-xs">
+                  <div className="flex gap-3 text-sm">
                     <button
                       type="button"
-                      className="text-fg-brand hover:underline"
+                      className="min-h-11 text-fg-brand hover:underline"
                       onClick={() =>
                         ACTIVE_DICE_AURAS.filter((aura) => !mine.includes(aura)).forEach((aura) =>
                           toggle(friend.userId, aura, true),
@@ -150,7 +162,7 @@ export function AuraGrants({ friends }: { friends: FriendGrants[] }) {
                     </button>
                     <button
                       type="button"
-                      className="text-fg-secondary hover:underline"
+                      className="min-h-11 text-fg-secondary hover:underline"
                       onClick={() => mine.forEach((aura) => toggle(friend.userId, aura, false))}
                     >
                       Retirar todas

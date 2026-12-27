@@ -391,6 +391,7 @@ function Body({
           characterName={character.name}
           portraitPath={portraitPath}
           portraitUrl={portraitUrl}
+          version={version}
           onVersion={setVersion}
           onReload={onReload}
         />

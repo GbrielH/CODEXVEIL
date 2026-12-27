@@ -264,11 +264,16 @@ export async function setCreatureArchived(
 export async function updateCreatureGmData(
   client: CodexveilClient,
   creatureId: string,
-  input: CreatureGmData,
+  /** Sem `stats`, a ficha guardada fica como está. */
+  input: Omit<CreatureGmData, 'stats'> & { stats?: Json },
 ): Promise<void> {
   const { data, error } = await client
     .from('creature_gm_data')
-    .update({ stats: input.stats, notes: input.notes, secrets: input.secrets })
+    .update({
+      notes: input.notes,
+      secrets: input.secrets,
+      ...(input.stats === undefined ? {} : { stats: input.stats }),
+    })
     .eq('creature_id', creatureId)
     .select('creature_id');
   if (error) throw toAppError(error);

@@ -2,8 +2,6 @@
 
 import { CAMPAIGN_MEDIA_BUCKET, saveDice } from '@codexveil/database';
 import {
-  DICE_AURAS,
-  INACTIVE_DICE_AURAS,
   DICE_FONTS,
   diceAuraLabels,
   diceFontLabels,
@@ -26,11 +24,13 @@ import {
   type ReactNode,
 } from 'react';
 import { diceFontFamily } from '@/components/dice/dice-look';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { StickySaveBar } from '@/components/ui/sticky-save-bar';
+import { TermHint } from '@/components/ui/term-hint';
 import { cx } from '@/lib/cx';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { updateDiceLookAction } from '../perfil/actions';
+import { AuraSearch, findAuras } from './aura-search';
 
 /** Tamanho da face desenhada (a biblioteca estica a imagem em cada face do dado). */
 const SIZE = 512;
@@ -109,7 +109,7 @@ export function DiceEditor({
   target?: { id: string | null; name: string };
   /** Auras que a conta pode usar (criador: todas; amigos: as liberadas). O banco confere. */
   auras?: readonly DiceAura[];
-  /** Conta de criador (só muda o texto do seletor). */
+  /** Conta de criador (só muda a explicação do seletor). */
   creator?: boolean;
   userId: string;
   initial: DiceLook;
@@ -132,8 +132,12 @@ export function DiceEditor({
   );
   const [sound, setSound] = useAuraSound();
   const canAura = auras.length > 0;
+  const [auraQuery, setAuraQuery] = useState('');
+  const foundAuras = findAuras(auras, auraQuery);
   const [diceName, setDiceName] = useState(target?.name ?? '');
   const [blank, setBlank] = useState(!initialImageUrl);
+  // Salvar antes de a imagem guardada aparecer gravaria um desenho vazio por cima dela.
+  const [faceReady, setFaceReady] = useState(!initialImageUrl);
   const [version, setVersion] = useState(0);
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -160,7 +164,14 @@ export function DiceEditor({
       ctx.clearRect(0, 0, SIZE, SIZE);
       drawCover(ctx, image);
       setVersion((value) => value + 1);
+      setFaceReady(true);
     };
+    image.onerror = () =>
+      setResult({
+        ok: false,
+        message:
+          'O desenho guardado não carregou. Recarregue a página antes de salvar, para não perdê-lo.',
+      });
     image.src = initialImageUrl;
   }, [initialImageUrl]);
 
@@ -255,6 +266,7 @@ export function DiceEditor({
     const previous = history.current.pop();
     if (!ctx || !previous) return;
     ctx.putImageData(previous, 0, 0);
+    setBlank(!previous.data.some((value, index) => index % 4 === 3 && value !== 0));
     setVersion((value) => value + 1);
   };
   const clear = () => {
@@ -364,8 +376,7 @@ export function DiceEditor({
 
   return (
     <div className="flex flex-col gap-5">
-      {result ? <Alert tone={result.ok ? 'success' : 'danger'}>{result.message}</Alert> : null}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             {tools.map(({ key, label, icon: Icon }) => (
@@ -375,7 +386,7 @@ export function DiceEditor({
                 aria-pressed={tool === key}
                 onClick={() => setTool(key)}
                 className={cx(
-                  'flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm transition-colors',
+                  'flex h-11 items-center gap-1.5 rounded-md border px-3 text-sm transition-colors',
                   tool === key
                     ? 'border-fg-brand bg-hover text-fg'
                     : 'border-line text-fg-secondary hover:bg-hover',
@@ -391,7 +402,7 @@ export function DiceEditor({
                 type="color"
                 value={color}
                 onChange={(event) => setColor(event.target.value)}
-                className="h-9 w-12 cursor-pointer rounded border border-line bg-transparent"
+                className="h-11 w-12 cursor-pointer rounded border border-line bg-transparent"
               />
             </label>
             <label className="flex items-center gap-2 text-sm text-fg">
@@ -464,7 +475,7 @@ export function DiceEditor({
               <p className="text-xs text-fg-muted">
                 Assim fica uma face do dado na mesa.
                 {canAura && aura
-                  ? ' A aura emana do dado enquanto ele rola; no crítico, toma a tela de todos.'
+                  ? ' A aura aparece em volta do dado enquanto ele rola. No crítico (o melhor resultado do dado), toma a tela de todos.'
                   : null}
               </p>
               {canAura && aura ? (
@@ -482,7 +493,7 @@ export function DiceEditor({
             </div>
           </div>
           <DiceTestTable getLook={testLook} />
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <p className="text-sm font-medium text-fg">Cor do dado</p>
               <input
@@ -490,7 +501,7 @@ export function DiceEditor({
                 aria-label="Cor do dado"
                 value={dieColor ?? DEFAULT_DIE}
                 onChange={(event) => setDieColor(event.target.value)}
-                className="h-9 w-12 cursor-pointer rounded border border-line bg-transparent"
+                className="h-11 w-12 cursor-pointer rounded border border-line bg-transparent"
               />
             </div>
             <div className="flex flex-col gap-2">
@@ -498,9 +509,10 @@ export function DiceEditor({
               <div className="flex items-center gap-2">
                 <input
                   type="color"
+                  aria-label="Cor dos números"
                   value={numberColor ?? '#ffffff'}
                   onChange={(event) => setNumberColor(event.target.value)}
-                  className="h-9 w-12 cursor-pointer rounded border border-line bg-transparent"
+                  className="h-11 w-12 cursor-pointer rounded border border-line bg-transparent"
                 />
                 <Button
                   size="sm"
@@ -524,7 +536,7 @@ export function DiceEditor({
                   onClick={() => setFont(key)}
                   style={key ? { fontFamily: diceFontLabels[key].family } : undefined}
                   className={cx(
-                    'h-9 truncate rounded-md border px-2 text-sm transition-colors',
+                    'h-11 truncate rounded-md border px-2 text-sm transition-colors',
                     font === key
                       ? 'border-fg-brand bg-hover text-fg'
                       : 'border-line text-fg-secondary hover:bg-hover',
@@ -537,42 +549,46 @@ export function DiceEditor({
           </div>
           {canAura ? (
             <div className="flex flex-col gap-2">
-              <p className="text-sm font-medium text-fg">
-                Aura{' '}
-                <span className="text-xs font-normal text-fg-muted">
-                  {creator ? '(exclusivo de criador)' : '(liberada pelo criador)'}
-                </span>
+              <p className="flex items-center gap-2 text-sm font-medium text-fg">
+                Aura
+                <TermHint term="Aura">
+                  É um efeito animado em volta do dado.{' '}
+                  {creator
+                    ? 'A sua é uma conta de criador: ela tem todas as auras e escolhe quais cada amigo pode usar, em “Auras dos amigos”, mais abaixo.'
+                    : 'Nem toda conta tem. Aqui aparecem só as que um amigo com conta de criador liberou para você.'}
+                </TermHint>
               </p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 2xl:grid-cols-6">
-                {[null, ...DICE_AURAS].map((key) => {
-                  const inactive =
-                    key !== null &&
-                    INACTIVE_DICE_AURAS.some((inactiveAura) => inactiveAura === key);
-                  const unavailable = key !== null && !auras.includes(key);
-                  if (unavailable && !inactive) return null;
-                  return (
-                    <button
-                      key={key ?? 'sem'}
-                      type="button"
-                      aria-pressed={aura === key}
-                      disabled={inactive}
-                      onClick={() => setAura(key)}
-                      className={cx(
-                        'flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-md border px-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-35',
-                        aura === key
-                          ? 'border-fg-brand bg-hover text-fg'
-                          : 'border-line text-fg-secondary hover:bg-hover',
-                      )}
-                    >
-                      {key ? <AuraIcon aura={key} /> : null}
-                      <span className="truncate">
-                        {key
-                          ? `${diceAuraLabels[key].name}${inactive ? ' · Em breve' : ''}`
-                          : 'Sem aura'}
-                      </span>
-                    </button>
-                  );
-                })}
+              {auras.length > 12 ? (
+                <AuraSearch
+                  id="procurar-aura"
+                  value={auraQuery}
+                  onChange={setAuraQuery}
+                  found={foundAuras.length}
+                />
+              ) : null}
+              <p className="text-xs text-fg-muted">
+                Escolhida: {aura ? diceAuraLabels[aura].name : 'sem aura'}.
+              </p>
+              <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto p-1 sm:grid-cols-3 2xl:grid-cols-4">
+                {[...(auraQuery.trim() ? [] : [null]), ...foundAuras].map((key) => (
+                  <button
+                    key={key ?? 'sem'}
+                    type="button"
+                    aria-pressed={aura === key}
+                    onClick={() => setAura(key)}
+                    className={cx(
+                      'flex min-h-11 min-w-0 items-center gap-1.5 rounded-md border px-2 py-1 text-left text-sm transition-colors',
+                      aura === key
+                        ? 'border-fg-brand bg-hover text-fg'
+                        : 'border-line text-fg-secondary hover:bg-hover',
+                    )}
+                  >
+                    {key ? <AuraIcon aura={key} /> : null}
+                    <span className="min-w-0 break-words">
+                      {key ? diceAuraLabels[key].name : 'Sem aura'}
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
           ) : null}
@@ -584,19 +600,42 @@ export function DiceEditor({
                 maxLength={40}
                 onChange={(event) => setDiceName(event.target.value)}
                 placeholder="Ex.: Escamas douradas"
-                className="h-9 rounded-md border border-line bg-sunken px-3 text-sm font-normal text-fg focus:border-fg-brand focus:outline-none"
+                className="h-11 rounded-md border border-line bg-sunken px-3 text-sm font-normal text-fg focus:border-fg-brand focus:outline-none"
               />
             </label>
           ) : null}
-          <Button loading={pending} onClick={save} disabled={Boolean(target) && !diceName.trim()}>
-            {target
-              ? target.id
-                ? 'Salvar este dado'
-                : 'Salvar na coleção'
-              : 'Salvar como dado padrão'}
-          </Button>
         </div>
       </div>
+      <StickySaveBar
+        hint={
+          result ? (
+            <span
+              role={result.ok ? 'status' : 'alert'}
+              className={result.ok ? 'text-verdigris-300' : 'text-danger'}
+            >
+              {result.message}
+            </span>
+          ) : target && !diceName.trim() ? (
+            'Dê um nome ao dado para poder salvar.'
+          ) : target ? (
+            'Salva só este dado da coleção.'
+          ) : (
+            'Vale para todas as suas rolagens, menos nos personagens com dado próprio.'
+          )
+        }
+      >
+        <Button
+          loading={pending}
+          onClick={save}
+          disabled={!faceReady || (Boolean(target) && !diceName.trim())}
+        >
+          {target
+            ? target.id
+              ? 'Salvar este dado'
+              : 'Salvar na coleção'
+            : 'Salvar como dado padrão'}
+        </Button>
+      </StickySaveBar>
     </div>
   );
 }

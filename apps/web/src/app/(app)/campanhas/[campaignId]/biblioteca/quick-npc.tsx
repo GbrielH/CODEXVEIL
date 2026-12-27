@@ -20,10 +20,21 @@ export function QuickNpc({ campaignId }: { campaignId: string }) {
 
   return (
     <div className="flex flex-col gap-3 text-sm">
-      <div className="flex items-end gap-2">
-        <TextField id="npc-seed" label="Semente" maxLength={40} value={seed} onChange={(event) => setSeed(event.target.value)} />
-        <Button variant="secondary" icon={<Dices className="h-4 w-4" aria-hidden="true" />} onClick={() => setSeed(randomSeed())}>
-          Outro
+      <div className="flex flex-wrap items-start gap-2">
+        <TextField
+          id="npc-seed"
+          label="Código do sorteio"
+          hint="Anote o código para achar este mesmo resultado depois."
+          maxLength={40}
+          value={seed}
+          onChange={(event) => setSeed(event.target.value)}
+        />
+        <Button
+          variant="secondary"
+          icon={<Dices className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => setSeed(randomSeed())}
+        >
+          Sortear outro
         </Button>
       </div>
       <div className="flex flex-col gap-1 rounded-md border border-line p-3">
@@ -61,7 +72,10 @@ export function QuickNpc({ campaignId }: { campaignId: string }) {
           icon={<Megaphone className="h-4 w-4" aria-hidden="true" />}
           onClick={() => {
             queueCallNpc(npc.name);
-            toast({ tone: 'success', title: 'Vai aparecer nos botões de "Quem está falando" da próxima call.' });
+            toast({
+              tone: 'success',
+              title: 'Vai aparecer nos botões de "Quem está falando" da próxima call.',
+            });
           }}
         >
           Usar na call

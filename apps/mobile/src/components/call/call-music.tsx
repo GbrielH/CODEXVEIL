@@ -6,45 +6,15 @@ import { AppText } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
 import { useRealtimeRefresh } from '@/lib/hooks';
-import { getSupabase, siteUrl } from '@/lib/supabase';
+import {
+  spotifyNotice,
+  spotifyRequest,
+  startSpotifyConnection,
+  type MusicState,
+  type SpotifyStatus,
+} from '@/lib/spotify';
+import { getSupabase } from '@/lib/supabase';
 import { colors, radii, spacing } from '@/lib/theme';
-
-type Status =
-  | 'ok'
-  | 'sem_premium'
-  | 'sem_aparelho'
-  | 'reconectar'
-  | 'nao_conectado'
-  | 'nao_liberado'
-  | 'ocupado';
-
-interface MusicState {
-  ligado: boolean;
-  conectado?: boolean;
-  status?: Status;
-  mestre?: boolean;
-  musica?: CampaignMusic | null;
-}
-
-const NOTICE: Record<Exclude<Status, 'ok'>, string> = {
-  nao_conectado: 'Conecte o seu Spotify Premium pelo site para ouvir junto com a mesa.',
-  sem_premium: 'O Spotify só deixa tocar por aqui com conta Premium. A mesa segue normal sem ela.',
-  sem_aparelho: 'Abra o Spotify neste ou noutro aparelho, dê um play e toque em “Sincronizar”.',
-  reconectar: 'O Spotify pediu para conectar de novo, pelo site.',
-  nao_liberado: 'A sua conta do Spotify ainda não foi liberada para este app. Fale com o mestre.',
-  ocupado: 'O Spotify não respondeu agora. Toque em “Sincronizar” em instantes.',
-};
-
-async function call<T>(path: string, body?: unknown): Promise<T> {
-  const token = (await getSupabase().auth.getSession()).data.session?.access_token ?? '';
-  const response = await fetch(`${siteUrl}/api/spotify/${path}`, {
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
-  });
-  const data = (await response.json()) as T & { error?: string };
-  if (!response.ok) throw new Error(data.error ?? 'O Spotify não respondeu agora.');
-  return data;
-}
 
 /**
  * Música da mesa na Call do app: a mesma do site. Cada pessoa toca na própria conta do Spotify, pelo
@@ -72,14 +42,14 @@ export function CallMusic({ roomId }: { roomId: string }) {
 function TableMusic({ campaignId }: { campaignId: string }) {
   const toast = useToast();
   const [state, setState] = useState<MusicState | null>(null);
-  const [status, setStatus] = useState<Status>('nao_conectado');
+  const [status, setStatus] = useState<SpotifyStatus>('nao_conectado');
   const [busy, setBusy] = useState(false);
   /** Tocando nesta conta por causa da mesa: só então faz sentido mandar parar. */
   const sounding = useRef(false);
 
   const load = useCallback(async () => {
     try {
-      const next = await call<MusicState>(`estado?campanha=${campaignId}`);
+      const next = await spotifyRequest<MusicState>(`estado?campanha=${campaignId}`);
       setState(next);
       setStatus((current) =>
         !next.conectado
@@ -111,7 +81,10 @@ function TableMusic({ campaignId }: { campaignId: string }) {
     async (stop = false) => {
       setBusy(true);
       try {
-        const result = await call<{ status: Status; musica: CampaignMusic | null }>('sincronizar', {
+        const result = await spotifyRequest<{
+          status: SpotifyStatus;
+          musica: CampaignMusic | null;
+        }>('sincronizar', {
           campanha: campaignId,
           parar: stop,
         });
@@ -144,7 +117,9 @@ function TableMusic({ campaignId }: { campaignId: string }) {
     () => () => {
       if (!sounding.current) return;
       sounding.current = false;
-      void call('sincronizar', { campanha: campaignId, parar: true }).catch(() => undefined);
+      void spotifyRequest('sincronizar', { campanha: campaignId, parar: true }).catch(
+        () => undefined,
+      );
     },
     [campaignId],
   );
@@ -180,7 +155,7 @@ function TableMusic({ campaignId }: { campaignId: string }) {
       ) : null}
       {status === 'ok' ? null : (
         <AppText variant="small" style={{ color: '#e8c872' }}>
-          {NOTICE[status]}
+          {spotifyNotice[status]}
         </AppText>
       )}
       <View style={styles.row}>
@@ -201,7 +176,15 @@ function TableMusic({ campaignId }: { campaignId: string }) {
               label="Conectar o Spotify"
               compact
               variant="secondary"
-              onPress={() => void Linking.openURL(`${siteUrl}/api/spotify/conectar?voltar=/call`)}
+              onPress={() =>
+                void startSpotifyConnection().catch((cause: unknown) =>
+                  toast({
+                    tone: 'danger',
+                    title: 'O Spotify não abriu',
+                    description: failureMessage(cause),
+                  }),
+                )
+              }
             />
             <Button label="Já conectei" compact variant="ghost" onPress={() => void load()} />
           </>

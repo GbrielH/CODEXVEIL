@@ -180,7 +180,7 @@ export function CyberpunkEnemyEditor({
         {stats.attacks.map((attack, index) => (
           <div
             key={index}
-            className="grid items-end gap-2 rounded-md border border-line p-3 sm:grid-cols-[1fr_6rem_7rem_auto]"
+            className="grid grid-cols-1 items-end gap-2 rounded-md border border-line p-3 sm:grid-cols-[1fr_6rem_7rem_auto]"
           >
             <TextField
               id={`cp-enemy-attack-${index}`}

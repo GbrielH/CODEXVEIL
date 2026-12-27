@@ -35,7 +35,6 @@ import { Button } from '@/components/ui/button';
 import { MenuButton, type MenuItem } from '@/components/ui/menu';
 import { useConfirm } from '@/components/ui/use-confirm';
 import { useToast } from '@/components/ui/toast';
-import { ZoomableImage } from '@/components/ui/zoomable-image';
 import { failureMessage } from '@/lib/client-errors';
 import { cx } from '@/lib/cx';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
@@ -100,10 +99,13 @@ export function useOpenSections(scope: string) {
   };
 }
 
+const countText = (total: number) => `${total} ${total === 1 ? 'registro' : 'registros'}`;
+
 /** Cabeçalho de grupo ou pasta que recolhe, aceita cartões arrastados e tem as próprias ações. */
 export function ShelfSection({
   title,
   count,
+  countLabel,
   folded,
   onToggle,
   onDrop,
@@ -113,6 +115,8 @@ export function ShelfSection({
 }: {
   title: ReactNode;
   count: number;
+  /** Texto do contador ("3 registros"); ausente, só o número. */
+  countLabel?: string;
   folded: boolean;
   onToggle: () => void;
   /** Recebe os ids soltos (separados por vírgula); ausente, a seção não aceita cartões. */
@@ -164,14 +168,14 @@ export function ShelfSection({
           type="button"
           aria-expanded={!folded}
           onClick={onToggle}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left"
         >
           <ChevronDown
             className={cx('h-4 w-4 shrink-0 transition-transform', folded && '-rotate-90')}
             aria-hidden="true"
           />
           <span className="truncate font-display text-lg text-fg">{title}</span>
-          <Badge tone="neutral">{count}</Badge>
+          <Badge tone="neutral">{countLabel ?? count}</Badge>
           {over ? <span className="text-xs text-fg-accent">Solte aqui</span> : null}
         </button>
         {actions}
@@ -241,6 +245,7 @@ export function NameForm({
 export function NpcShelf({
   campaignId,
   cards,
+  allCards,
   groups,
   monsterLabel,
   canManage,
@@ -248,6 +253,8 @@ export function NpcShelf({
 }: {
   campaignId: string;
   cards: ShelfCard[];
+  /** Sem o filtro da busca: a seleção e as contagens valem para todos. */
+  allCards: ShelfCard[];
   groups: LibraryFolder[];
   /** "Inimigo", "Monstro", "Ameaça"… conforme o sistema. */
   monsterLabel: string;
@@ -313,7 +320,7 @@ export function NpcShelf({
     }
   };
   const move = (ids: readonly string[], groupId: string | null) => {
-    const chosen = cards.filter(
+    const chosen = allCards.filter(
       (card) => ids.includes(card.id) && (groupOf(card.id)?.id ?? null) !== groupId,
     );
     if (!chosen.length) return;
@@ -383,6 +390,12 @@ export function NpcShelf({
       : []),
   ];
 
+  const pick = (card: ShelfCard) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (!next.delete(card.id)) next.add(card.id);
+      return next;
+    });
   const renderCard = (card: ShelfCard) => (
     <li key={card.id}>
       <div
@@ -396,11 +409,10 @@ export function NpcShelf({
           event.dataTransfer.effectAllowed = 'move';
         }}
         className={cx(
-          'flex h-full items-start gap-1 rounded-lg border bg-card shadow-card transition-colors hover:bg-raised',
+          'relative flex h-full items-start gap-1 rounded-lg border bg-card shadow-card transition-colors hover:bg-raised',
           picked.has(card.id)
             ? 'border-parchment-300'
             : 'border-line hover:border-parchment-400/40',
-          card.archived && 'opacity-70',
         )}
       >
         {selecting ? (
@@ -408,26 +420,33 @@ export function NpcShelf({
             type="checkbox"
             aria-label={`Selecionar ${card.name}`}
             checked={picked.has(card.id)}
-            onChange={() =>
-              setPicked((current) => {
-                const next = new Set(current);
-                if (!next.delete(card.id)) next.add(card.id);
-                return next;
-              })
-            }
-            className="mt-5 ml-3 h-4 w-4 accent-wine-500"
+            onChange={() => pick(card)}
+            className="relative z-[1] mt-5 ml-3 h-4 w-4 accent-wine-500"
           />
         ) : null}
         <Link
           href={card.href as Route}
           draggable={false}
-          className="flex min-w-0 flex-1 gap-3 rounded-lg p-3"
+          onClick={(event) => {
+            // Escolhendo vários, o toque no cartão marca em vez de sair da página.
+            if (!selecting) return;
+            event.preventDefault();
+            pick(card);
+          }}
+          // O `after` estende o link ao cartão inteiro. Os botões vêm depois e ficam por cima sem
+          // z-index: com ele, o menu aberto passaria por baixo dos botões do cartão seguinte.
+          className={cx(
+            "flex min-w-0 flex-1 gap-3 rounded-lg p-3 after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-parchment-300",
+            card.archived && 'opacity-70',
+          )}
         >
           <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-wine-950 text-parchment-300">
             {card.imageUrl ? (
-              <ZoomableImage
+              // eslint-disable-next-line @next/next/no-img-element -- URL assinada e temporária do Storage.
+              <img
                 src={card.imageUrl}
-                alt={card.name}
+                alt=""
+                draggable={false}
                 className={cx('h-full w-full object-cover', card.archived && 'grayscale')}
               />
             ) : card.kind === 'item' ? (
@@ -464,7 +483,7 @@ export function NpcShelf({
           </span>
         </Link>
         {canManage ? (
-          <div className="flex shrink-0 flex-col items-end gap-1 p-2">
+          <div className="pointer-events-none relative flex shrink-0 flex-col items-end gap-1 p-2 *:pointer-events-auto">
             {menuOf(card).length ? (
               <MenuButton label={`Opções de ${card.name}`} items={menuOf(card)} />
             ) : null}
@@ -497,7 +516,7 @@ export function NpcShelf({
   );
   const grid = (list: ShelfCard[], empty: string) =>
     list.length ? (
-      <ul className="grid gap-3 sm:grid-cols-2">{list.map(renderCard)}</ul>
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{list.map(renderCard)}</ul>
     ) : (
       <p className="text-sm text-fg-muted">{empty}</p>
     );
@@ -595,7 +614,7 @@ export function NpcShelf({
     // O grupo é o mesmo em todos os filtros: avisa quando o que há nele é de outro tipo.
     const elsewhere = group.entries.filter((entry) => {
       const id = entryRef(entry);
-      return id !== null && !(id in moved) && !cards.some((card) => card.id === id);
+      return id !== null && !(id in moved) && !allCards.some((card) => card.id === id);
     }).length;
     // Na busca, só aparece o grupo que tem resultado.
     if (searching && !total) return null;
@@ -620,6 +639,7 @@ export function NpcShelf({
         key={group.id}
         title={group.name}
         count={total}
+        countLabel={`${countText(total)}${elsewhere ? ` + ${elsewhere} de outro tipo` : ''}`}
         folded={!searching && !isOpen(group.id)}
         onToggle={() => toggle(group.id)}
         {...(canManage ? { onDrop: (ids: string) => move(ids.split(','), group.id) } : {})}
@@ -712,6 +732,7 @@ export function NpcShelf({
           <ShelfSection
             title="Sem grupo"
             count={loose.length}
+            countLabel={countText(loose.length)}
             // O que ainda não foi guardado fica à vista: aqui o registro é de quem FECHOU.
             folded={!searching && isOpen('sem-grupo-fechado')}
             onToggle={() => toggle('sem-grupo-fechado')}
@@ -728,6 +749,7 @@ export function NpcShelf({
         <ShelfSection
           title="Mortos e arquivados"
           count={archived.length}
+          countLabel={countText(archived.length)}
           folded={!searching && !isOpen('arquivados')}
           onToggle={() => toggle('arquivados')}
           hint="Fora da lista principal, do combate e do mapa. A ficha continua inteira: abra os três pontinhos para trazer de volta."

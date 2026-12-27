@@ -48,11 +48,12 @@ export function t20DefenseFromItems(items: readonly T20GearItem[]): T20Sheet['de
   const body = equipped.find((item) => item !== shield);
   const bodyStats = body ? stats(body.description)! : null;
   const shieldStats = shield ? stats(shield.description)! : null;
+  // Os mesmos limites do esquema da ficha: um número fora deles gravaria uma ficha que não abre mais.
   return {
-    armor: bodyStats?.defense ?? 0,
-    shield: shieldStats?.defense ?? 0,
+    armor: Math.min(40, bodyStats?.defense ?? 0),
+    shield: Math.min(20, shieldStats?.defense ?? 0),
     other: 0,
     useDexterity: !(body && HEAVY.some((name) => plain(body.name).includes(name))),
-    armorPenalty: (bodyStats?.penalty ?? 0) + (shieldStats?.penalty ?? 0),
+    armorPenalty: Math.max(-20, (bodyStats?.penalty ?? 0) + (shieldStats?.penalty ?? 0)),
   };
 }

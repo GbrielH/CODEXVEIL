@@ -1,4 +1,5 @@
-import { SYSTEM_DESCRIPTIONS, listSystems, type SystemId } from '@codexveil/rpg-systems';
+import { listSystems, type SystemId } from '@codexveil/rpg-systems';
+import { SYSTEM_GUIDE } from '@/components/campaigns/system-guide';
 import { requireSessionUser } from '@/lib/auth';
 import { ownReadyBookPacks } from '@/lib/books';
 import { routes } from '@/lib/routes';
@@ -23,7 +24,7 @@ export default async function NewCampaignPage() {
   const systems = listSystems().map((system) => ({
     id: system.id,
     name: system.name,
-    description: SYSTEM_DESCRIPTIONS[system.id as SystemId],
+    guide: SYSTEM_GUIDE[system.id as SystemId],
   }));
 
   return (

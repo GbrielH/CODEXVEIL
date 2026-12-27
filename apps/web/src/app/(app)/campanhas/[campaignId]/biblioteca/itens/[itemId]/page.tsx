@@ -37,18 +37,27 @@ export default async function ItemPage({ params }: Props) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href={campaignPath(campaign.id, '/biblioteca/itens') as Route} className="text-sm text-fg-muted hover:text-fg">
+      <Link
+        href={campaignPath(campaign.id, '/biblioteca/itens') as Route}
+        className="text-sm text-fg-muted hover:text-fg"
+      >
         ← Itens
       </Link>
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start">
         <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg border border-parchment-400/30 bg-wine-950 text-parchment-300 shadow-card">
-          {item.srdName ? <Gem className="h-9 w-9" aria-hidden="true" /> : <Package className="h-9 w-9" aria-hidden="true" />}
+          {item.srdName ? (
+            <Gem className="h-9 w-9" aria-hidden="true" />
+          ) : (
+            <Package className="h-9 w-9" aria-hidden="true" />
+          )}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap gap-2">
             <Badge tone="neutral">{itemCategoryLabels[item.category]}</Badge>
             {item.requiresAttunement ? <Badge tone="info">Exige sintonia</Badge> : null}
-            <Badge tone={item.srdName ? 'parchment' : 'brand'}>{item.srdName ? 'SRD 5.2.1' : 'Criado pelo mestre'}</Badge>
+            <Badge tone={item.srdName ? 'parchment' : 'brand'}>
+              {item.srdName ? 'SRD 5.2.1' : 'Criado pelo mestre'}
+            </Badge>
             {isGm && item.visibility === 'gm' ? (
               <Badge tone="warning" icon={<EyeOff className="h-3 w-3" aria-hidden="true" />}>
                 Oculto dos jogadores
@@ -57,18 +66,25 @@ export default async function ItemPage({ params }: Props) {
           </div>
           <h2 className="mt-2 text-3xl leading-tight">{item.name}</h2>
           <p className="text-fg-secondary">
-            {[item.rarity, item.value ? `Valor: ${item.value}` : null, item.weight !== null ? `Peso: ${item.weight.toLocaleString('pt-BR')}` : null]
+            {[
+              item.rarity ? `Raridade: ${item.rarity}` : null,
+              item.value ? `Valor: ${item.value}` : null,
+              item.weight !== null ? `Peso: ${item.weight.toLocaleString('pt-BR')}` : null,
+            ]
               .filter(Boolean)
               .join(' · ')}
           </p>
           {item.description ? (
-            <p className="mt-3 max-w-3xl whitespace-pre-line font-serif text-lg leading-relaxed text-fg">{item.description}</p>
+            <p className="mt-3 max-w-3xl whitespace-pre-line font-serif text-lg leading-relaxed text-fg">
+              {item.description}
+            </p>
           ) : (
             <p className="mt-3 text-sm text-fg-muted">Sem descrição.</p>
           )}
           {item.srdName ? (
             <p className="mt-3 text-xs text-fg-subtle">
-              Texto do System Reference Document 5.2.1 (Wizards of the Coast, CC-BY-4.0), no original em inglês. Veja as{' '}
+              Texto do System Reference Document 5.2.1 (Wizards of the Coast, CC-BY-4.0), no
+              original em inglês. Veja as{' '}
               <Link href="/licencas" className="underline underline-offset-4">
                 licenças
               </Link>
@@ -79,10 +95,17 @@ export default async function ItemPage({ params }: Props) {
       </header>
 
       {canManage ? (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <ItemEditor item={item} />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <ItemEditor item={item} systemId={campaign.systemId} />
           <div className="flex flex-col gap-6">
-            <GiveItemCard item={item} party={party.map((character) => ({ id: character.id, name: character.name, ownerName: character.ownerName }))} />
+            <GiveItemCard
+              item={item}
+              party={party.map((character) => ({
+                id: character.id,
+                name: character.name,
+                ownerName: character.ownerName,
+              }))}
+            />
             <DeleteItemCard campaignId={campaign.id} itemId={item.id} name={item.name} />
           </div>
         </div>

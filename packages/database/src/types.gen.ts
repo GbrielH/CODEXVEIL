@@ -274,6 +274,32 @@ export type Database = {
           },
         ];
       };
+      book_entry_counts: {
+        Row: {
+          kind: string;
+          pack_id: string;
+          total: number;
+        };
+        Insert: {
+          kind: string;
+          pack_id: string;
+          total: number;
+        };
+        Update: {
+          kind?: string;
+          pack_id?: string;
+          total?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'book_entry_counts_pack_id_fkey';
+            columns: ['pack_id'];
+            isOneToOne: false;
+            referencedRelation: 'book_packs';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       book_packs: {
         Row: {
           book_key: string;
@@ -4407,6 +4433,12 @@ export type Database = {
           p_parser_version: number;
         };
         Returns: string;
+      };
+      call_music_pending: {
+        Args: {
+          p_room_id: string;
+        };
+        Returns: string[];
       };
       call_usage_month: {
         Args: never;

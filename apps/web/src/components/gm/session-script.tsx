@@ -131,12 +131,16 @@ export function SessionScript({
       <CardHeader
         icon={<ScrollText className="h-5 w-5" aria-hidden="true" />}
         title="Roteiro da sessão"
-        description={`O roteiro inteiro, na ordem em que você escreveu. Nada começa liberado: quando os jogadores chegarem num trecho (NPC, lugar, pista), clique com o botão direito nele ou use “Liberar”. ${released} de ${releasable.length} trechos liberados.`}
+        description={
+          blocks.length
+            ? `O roteiro inteiro, na ordem em que você escreveu. Nada começa liberado: quando os jogadores chegarem num trecho (NPC, lugar, pista), use o botão “Liberar” dele. ${released} de ${releasable.length} trechos liberados.`
+            : 'O texto da sessão, escrito em blocos, para ler e liberar aos poucos. É opcional.'
+        }
       />
       {blocks.length === 0 ? (
         <p className="text-sm text-fg-muted">
           {boardCards
-            ? `O quadro ao lado tem ${boardCards === 1 ? '1 cartão' : `${boardCards} cartões`}: libere direto nele, com o botão direito. Este painel é outra coisa: o texto da sessão, escrito em blocos, que ainda está em branco.`
+            ? `Seu quadro está guardado: ${boardCards === 1 ? 'o cartão dele aparece' : `os ${boardCards} cartões dele aparecem`} ao lado e você libera por lá mesmo, clicando no cartão e em “Liberar para os jogadores”. Só este texto da sessão é que ainda não foi escrito.`
             : 'O texto desta sessão ainda está em branco.'}{' '}
           {editHref ? (
             <a href={editHref} className="text-fg-accent underline underline-offset-4">

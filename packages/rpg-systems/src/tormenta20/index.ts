@@ -89,3 +89,4 @@ export * from './grants';
 export * from './race-choices';
 export * from './equipment-defense';
 export * from './carry';
+export * from './sheet-view';

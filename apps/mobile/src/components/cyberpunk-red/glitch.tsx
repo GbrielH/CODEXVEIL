@@ -1,5 +1,12 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Animated, Image, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import {
+  Animated,
+  Image,
+  Platform,
+  StyleSheet,
+  View,
+  type ImageSourcePropType,
+} from 'react-native';
 import { useEffectsLevel } from '@/lib/effects';
 import { neon } from './neon';
 
@@ -68,27 +75,21 @@ const GHOSTS = [
   { tint: neon.red, side: 1 },
   { tint: neon.cyan, side: -1 },
 ] as const;
-const GHOST_OPACITY = [0, 0.12, 0.2, 0.3, 0.45, 0.6, 0.8] as const;
-
-/** Fatias do corpo nas faixas 5 e 6: topo e altura (%), e quanto cada uma sai do lugar. */
-const SLICES = [
-  [0, 14, -0.7],
-  [14, 11, 1.4],
-  [25, 17, -0.3],
-  [42, 9, -1.7],
-  [51, 16, 0.8],
-  [67, 12, -1.1],
-  [79, 21, 0.5],
-] as const;
+/** Por faixa: força e distância das cópias coloridas em repouso, só uma franja na borda do corpo. */
+const GHOST_OPACITY = [0, 0.12, 0.16, 0.2, 0.24, 0.28, 0.32] as const;
+const GHOST_OFFSET = [0, 1, 1, 1.5, 1.5, 2, 2] as const;
+/** Abaixo do Android 10 não há `mixBlendMode`: a tinta viraria um retângulo sólido sobre o corpo. */
+const CAN_BLEND = Platform.OS !== 'android' || Platform.Version >= 29;
 
 /**
- * O corpo do mapa de cromo: a cópia vermelha e a ciano se separam da imagem conforme a mente piora.
- * Nas faixas 5 e 6 o corpo fica em fatias fora do lugar e não volta mais ao normal.
- * Efeitos "Leves": as cópias ficam paradas, deslocadas. "Desligados": só o corpo.
+ * O corpo do mapa de cromo. Em repouso ele fica sempre inteiro e no lugar, para as linhas das
+ * regiões apontarem certo; a faixa de Humanidade só engrossa a franja vermelha e ciano e, com os
+ * efeitos completos, faz o corpo tremer por um instante. "Leves": só a franja. "Desligados": só o
+ * corpo.
  */
 export function GlitchDoll({ source, band }: { source: ImageSourcePropType; band: number }) {
-  const { level, shift, moving } = useGlitch(band, 2);
-  const config = configOf(band);
+  const { level, shift, moving } = useGlitch(band, 0.6);
+  const strength = configOf(band) ? Math.min(6, band) : 0;
   const body = (
     <Image
       source={source}
@@ -98,70 +99,43 @@ export function GlitchDoll({ source, band }: { source: ImageSourcePropType; band
       style={{ width: '100%', height: '100%' }}
     />
   );
-  if (!config || level === 'off') return body;
+  if (!strength || level === 'off') return body;
   return (
     <>
-      {band >= 5 ? (
-        SLICES.map(([top, height, side]) => (
-          <Animated.View
-            key={top}
-            style={{
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              top: `${top}%`,
-              height: `${height}%`,
-              overflow: 'hidden',
-              transform: [
+      <Animated.View style={moving ? { transform: [{ translateX: shift }] } : undefined}>
+        {body}
+      </Animated.View>
+      {CAN_BLEND
+        ? GHOSTS.map(({ tint, side }) => (
+            <Animated.View
+              key={tint}
+              style={[
+                StyleSheet.absoluteFill,
                 {
-                  translateX: Animated.add(
-                    Animated.multiply(shift, side),
-                    config[1] * side * (band === 6 ? 1.2 : 0.6),
-                  ),
+                  opacity: GHOST_OPACITY[strength],
+                  mixBlendMode: 'screen',
+                  transform: [
+                    {
+                      translateX: Animated.add(
+                        Animated.multiply(shift, -side),
+                        (GHOST_OFFSET[strength] ?? 0) * side,
+                      ),
+                    },
+                  ],
                 },
-                { skewX: band === 6 ? `${side * 8}deg` : '0deg' },
-              ],
-            }}
-          >
-            <View
-              style={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                top: `${(-100 * top) / height}%`,
-                height: `${10_000 / height}%`,
-              }}
+              ]}
             >
               {body}
-            </View>
-          </Animated.View>
-        ))
-      ) : (
-        <Animated.View style={moving ? { transform: [{ translateX: shift }] } : undefined}>
-          {body}
-        </Animated.View>
-      )}
-      {GHOSTS.map(({ tint, side }) => (
-        <Animated.View
-          key={tint}
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              opacity: GHOST_OPACITY[Math.min(6, band)],
-              mixBlendMode: 'screen',
-              transform: [
-                { translateX: Animated.add(Animated.multiply(shift, -side), config[1] * side) },
-              ],
-            },
-          ]}
-        >
-          {body}
-          {/* Tinta por cima em multiplicação: o fundo preto continua preto e some no `screen`. */}
-          <View
-            style={[StyleSheet.absoluteFill, { backgroundColor: tint, mixBlendMode: 'multiply' }]}
-          />
-        </Animated.View>
-      ))}
+              {/* Tinta por cima em multiplicação: o fundo preto continua preto e some no `screen`. */}
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: tint, mixBlendMode: 'multiply' },
+                ]}
+              />
+            </Animated.View>
+          ))
+        : null}
     </>
   );
 }

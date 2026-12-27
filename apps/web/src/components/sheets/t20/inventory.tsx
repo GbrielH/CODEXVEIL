@@ -1,6 +1,6 @@
 'use client';
 
-import { t20Carry } from '@codexveil/rpg-systems/tormenta20';
+import { isT20Prototype, t20Carry } from '@codexveil/rpg-systems/tormenta20';
 import {
   adjustCharacterItemQuantity,
   createCharacterItem,
@@ -101,7 +101,7 @@ export function T20Inventory({ characterId, items, setItems, canEdit, capacity: 
       <Card>
         <CardHeader
           title="Carga"
-          description="Cada item ocupa espaços (campo “Espaços” do item). Acima do limite, o personagem fica sobrecarregado."
+          description="Espaço é a medida de quanto você carrega: a maioria dos itens ocupa 1. Item sem espaço anotado conta como 0. Acima do limite, o personagem fica sobrecarregado."
         />
         <div
           className="h-2 w-full overflow-hidden rounded-full bg-sunken"
@@ -129,6 +129,7 @@ export function T20Inventory({ characterId, items, setItems, canEdit, capacity: 
       <Card>
         <CardHeader
           title="Itens"
+          description="Marque o quadradinho só no que está na mão ou vestido: arma marcada vira ataque na aba Jogo e armadura marcada soma na Defesa. O que está guardado, como corda e saco de dormir, fica desmarcado."
           action={
             canEdit ? (
               <Button
@@ -155,7 +156,7 @@ export function T20Inventory({ characterId, items, setItems, canEdit, capacity: 
                 <h3 className="eyebrow mb-2 text-[11px]">{itemCategoryLabels[group.category]}</h3>
                 <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
                   {group.items.map((item) => (
-                    <li key={item.id} className="flex items-center gap-2 px-3 py-2">
+                    <li key={item.id} className="flex flex-wrap items-center justify-end gap-2 px-3 py-2">
                       <input
                         type="checkbox"
                         checked={item.isEquipped}
@@ -165,22 +166,28 @@ export function T20Inventory({ characterId, items, setItems, canEdit, capacity: 
                         title="Equipado"
                         className="h-5 w-5 shrink-0 accent-wine-500"
                       />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-fg">
+                      <div className="min-w-[10rem] flex-1">
+                        <p className="text-sm break-words text-fg">
                           {item.name}
                           {item.isEquipped ? (
                             <Badge tone="brand" className="ml-2 align-middle">
                               Equipado
                             </Badge>
                           ) : null}
+                          {isT20Prototype(item) ? (
+                            <Badge tone="info" className="ml-2 align-middle">
+                              Protótipo
+                            </Badge>
+                          ) : null}
                         </p>
-                        {item.description || item.weight !== null ? (
-                          <p className="truncate text-xs text-fg-muted">
+                        {item.description || item.notes || item.weight !== null ? (
+                          <p className="line-clamp-2 text-xs break-words text-fg-muted">
                             {[
                               item.weight !== null
                                 ? `${item.weight.toLocaleString('pt-BR')} espaço(s) cada`
                                 : null,
                               item.description,
+                              item.notes,
                             ]
                               .filter(Boolean)
                               .join(' · ')}
@@ -365,7 +372,7 @@ function ItemFormModal({
             }
           />
         ) : null}
-        <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_12rem]">
           <TextField
             id={`${id}-name`}
             label="Nome"
@@ -418,7 +425,7 @@ function ItemFormModal({
               allowEmpty
               onCommit={(value) => setForm((current) => ({ ...current, weight: value }))}
             />
-            <p className="text-xs text-fg-muted">Itens pequenos ocupam 0,5; a maioria, 1.</p>
+            <p className="text-xs text-fg-muted">Itens pequenos ocupam 0,5; a maioria, 1. Vazio conta como 0.</p>
           </div>
         </div>
         <TextareaField

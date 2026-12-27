@@ -11,7 +11,7 @@ import {
   useTracks,
   type TrackReferenceOrPlaceholder,
 } from '@livekit/react-native';
-import { LocalAudioTrack, Track } from 'livekit-client';
+import { DisconnectReason, LocalAudioTrack, Track } from 'livekit-client';
 import {
   AudioLines,
   Mic,
@@ -61,14 +61,30 @@ function Tile({
   );
 }
 
+/** Saiu de propósito, foi tirado da sala ou entrou por outro aparelho: não é queda, não reconecta. */
+const LEFT = new Set<DisconnectReason | undefined>([
+  DisconnectReason.CLIENT_INITIATED,
+  DisconnectReason.ROOM_DELETED,
+  DisconnectReason.PARTICIPANT_REMOVED,
+  DisconnectReason.DUPLICATE_IDENTITY,
+]);
+
 function Controls({
+  onMicrophone,
   onLeave,
   onError,
 }: {
+  onMicrophone: (on: boolean) => void;
   onLeave: () => void;
   onError: (message: string) => void;
 }) {
-  const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
+  const { localParticipant, microphoneTrack, isMicrophoneEnabled, isCameraEnabled } =
+    useLocalParticipant();
+  // Sem faixa publicada (entrando ou caindo) não há escolha a informar.
+  const published = Boolean(microphoneTrack);
+  useEffect(() => {
+    if (published) onMicrophone(isMicrophoneEnabled);
+  }, [published, isMicrophoneEnabled, onMicrophone]);
   const room = useRoomContext();
   const [front, setFront] = useState(true);
   const [reduceNoise, setReduceNoise] = useState(true);
@@ -166,12 +182,14 @@ function Stage({
   people,
   connectedAt,
   usageNearLimit,
+  onMicrophone,
   onLeave,
   onError,
 }: {
   people: CallParticipant[];
   connectedAt: Date | null;
   usageNearLimit: boolean;
+  onMicrophone: (on: boolean) => void;
   onLeave: () => void;
   onError: (message: string) => void;
 }) {
@@ -204,7 +222,7 @@ function Stage({
           </AppText>
         ) : null}
       </View>
-      <Controls onLeave={onLeave} onError={onError} />
+      <Controls onMicrophone={onMicrophone} onLeave={onLeave} onError={onError} />
     </View>
   );
 }
@@ -216,19 +234,26 @@ function Stage({
 export function CallStage({
   token,
   url,
+  microphone,
   participants,
   connectedAt,
   usageNearLimit,
   onConnected,
+  onMicrophone,
+  onDropped,
   onLeave,
   onError,
 }: {
   token: string;
   url: string;
+  /** Entrar com o microfone ligado? Depois de uma queda, vale como estava na hora dela. */
+  microphone: boolean;
   participants: CallParticipant[];
   connectedAt: Date | null;
   usageNearLimit: boolean;
   onConnected: () => void;
+  onMicrophone: (on: boolean) => void;
+  onDropped: () => void;
   onLeave: () => void;
   onError: (message: string) => void;
 }) {
@@ -243,10 +268,10 @@ export function CallStage({
       serverUrl={url}
       token={token}
       connect
-      audio
+      audio={microphone}
       video={false}
       onConnected={onConnected}
-      onDisconnected={onLeave}
+      onDisconnected={(reason?: DisconnectReason) => (LEFT.has(reason) ? onLeave() : onDropped())}
       onError={(error) => onError(error.message)}
       onMediaDeviceFailure={() =>
         onError('Microfone ou câmera bloqueados. Libere nas configurações do aparelho.')
@@ -266,6 +291,7 @@ export function CallStage({
         people={participants}
         connectedAt={connectedAt}
         usageNearLimit={usageNearLimit}
+        onMicrophone={onMicrophone}
         onLeave={onLeave}
         onError={onError}
       />

@@ -9,6 +9,7 @@ import { BookDownloadButton } from '@/components/books/book-download';
 import { BookHistory } from '@/components/books/book-history';
 import { SystemBadge } from '@/components/books/system-badge';
 import { Badge } from '@/components/ui/badge';
+import { buttonClasses } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/states';
@@ -56,8 +57,32 @@ export default async function MyBooksPage({ searchParams }: PageProps<'/livros'>
         <CardHeader
           icon={<Library className="h-5 w-5" aria-hidden="true" />}
           title="Importar um livro"
-          description="Escolha o arquivo do livro (pacote .json do Codexveil). O arquivo fica guardado só para você: quando a leitura for corrigida, o livro se atualiza sozinho, sem importar de novo."
+          description="Escolha o arquivo do livro. Ele fica guardado só para você: quando a leitura for corrigida, o livro se atualiza sozinho, sem importar de novo."
         />
+        <details className="mb-4 rounded-md border border-line bg-sunken text-sm text-fg-secondary">
+          <summary className="flex min-h-11 cursor-pointer items-center px-4 font-medium text-fg">
+            Que arquivo é esse e onde eu consigo?
+          </summary>
+          <div className="flex flex-col gap-2 px-4 pb-4">
+            <p>
+              É um arquivo que termina em <strong>.json</strong>, com o texto e as tabelas de um
+              livro de RPG já organizados para o Codexveil. O PDF do livro não serve aqui.
+            </p>
+            <p>
+              O arquivo é feito a partir do livro que <strong>você comprou</strong>, por quem cuida
+              do Codexveil: fale com essa pessoa e diga qual é o seu livro. Se você já importou o
+              livro em outra conta sua, abra Meus livros nela e use “Baixar cópia”.
+            </p>
+            <p>
+              O Codexveil não vende nem distribui livros. Não peça nem repasse o arquivo de um livro
+              que a pessoa não tem: para a mesa usar o seu, basta liberá-lo na campanha.
+            </p>
+            <p>
+              Sem nenhum livro você já joga: as regras gratuitas de D&amp;D e o Som das Seis vêm
+              prontos.
+            </p>
+          </div>
+        </details>
         <BookImporter userId={user.id} existingKeys={packs.map((pack) => pack.bookKey)} />
       </Card>
 
@@ -71,17 +96,17 @@ export default async function MyBooksPage({ searchParams }: PageProps<'/livros'>
               defaultValue={query}
               maxLength={80}
               placeholder="Nome do livro ou do sistema"
-              className="h-10 rounded-md border border-line-strong bg-sunken px-3 text-fg"
+              className="h-11 rounded-md border border-line-strong bg-sunken px-3 text-fg"
             />
           </label>
           <button
             type="submit"
-            className="h-10 rounded-md border border-line-strong px-4 text-sm text-fg hover:bg-hover"
+            className="h-11 rounded-md border border-line-strong px-4 text-sm text-fg hover:bg-hover"
           >
             Buscar
           </button>
           {query ? (
-            <Link href={routes.books} className="h-10 px-2 py-2 text-sm text-fg-brand">
+            <Link href={routes.books} className="h-11 px-2 py-3 text-sm text-fg-brand">
               Limpar
             </Link>
           ) : null}
@@ -96,10 +121,10 @@ export default async function MyBooksPage({ searchParams }: PageProps<'/livros'>
         <EmptyState
           icon={<BookOpen className="h-8 w-8" aria-hidden="true" />}
           title="Nenhum livro importado"
-          description="Depois de importar, libere o livro nas regras da campanha (Configurações): espécies, classes, antecedentes, magias, monstros e itens dele passam a valer na mesa."
+          description="Depois de importar, libere o livro nas Configurações da campanha: espécies, classes, antecedentes, magias, monstros e itens dele passam a valer na mesa."
         />
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {shown.map((pack) => (
             <li key={pack.id}>
               <Card className="flex h-full flex-col gap-3">
@@ -112,12 +137,9 @@ export default async function MyBooksPage({ searchParams }: PageProps<'/livros'>
                   <Badge>Versão {pack.dataVersion}</Badge>
                   {pack.isReady ? null : <Badge tone="warning">Importação incompleta</Badge>}
                 </div>
-                <Link
-                  href={bookPath(pack.id) as Route}
-                  className="font-display text-xl text-fg-accent hover:underline"
-                >
+                <h2 className="font-display text-xl leading-tight break-words text-fg-accent">
                   {pack.name}
-                </Link>
+                </h2>
                 <p className="text-sm text-fg-muted">
                   {describeBookCounts(pack.entryCounts, pack.systemId) ||
                     'Sem conteúdo de regras (só texto).'}
@@ -132,9 +154,9 @@ export default async function MyBooksPage({ searchParams }: PageProps<'/livros'>
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
                   <Link
                     href={bookPath(pack.id) as Route}
-                    className="text-sm text-fg-brand underline-offset-2 hover:underline"
+                    className={buttonClasses('secondary', 'md')}
                   >
-                    Abrir o livro
+                    Abrir o livro<span className="sr-only">: {pack.name}</span>
                   </Link>
                   <div className="flex flex-wrap gap-1">
                     <BookDownloadButton pack={pack} />

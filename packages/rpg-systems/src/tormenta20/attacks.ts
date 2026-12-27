@@ -12,6 +12,7 @@
 import type { T20Content } from './content';
 import type { T20Derived } from './derived';
 import type { T20Sheet } from './sheet';
+import { t20BaseItemName } from './sheet-view';
 
 /**
  * melee: só corpo a corpo (Luta, +For); melee-thrown: corpo a corpo que também pode ser arremessada
@@ -111,10 +112,13 @@ export function t20WeaponStats(
   description: string,
   content: T20Content | null,
 ): T20WeaponStats | null {
-  const target = plain(itemName);
-  const fromBook = content?.equipment.find(
-    (entry) => entry.group === 'arma' && plain(entry.name) === target,
-  );
+  const bookWeapon = (name: string) =>
+    content?.equipment.find(
+      (entry) => entry.group === 'arma' && plain(entry.name) === plain(name),
+    );
+  const written = /Dano\s+\d+d\d+/i.test(description);
+  const fromBook =
+    bookWeapon(itemName) ?? (written ? undefined : bookWeapon(t20BaseItemName(itemName)));
   if (fromBook) {
     const crit = parseT20Critical(fromBook.critical);
     return {

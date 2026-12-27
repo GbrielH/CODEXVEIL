@@ -41,8 +41,10 @@ import {
   importOnePageDungeon,
   paintFog,
   paintMapTexture,
+  mapConditionsFor,
   mapIlluminationLabels,
   mapWeatherLabels,
+  mapWords,
   mapLightLabels,
   pointInPolygon,
   rectsFromCells,
@@ -84,8 +86,6 @@ import {
   SquareDashed,
   StickyNote,
   Trash2,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -96,6 +96,7 @@ import { CheckboxField, SelectField, TextField } from '@/components/ui/field';
 import { NumberInput } from '@/components/ui/number-input';
 import { Modal } from '@/components/ui/modal';
 import { LiveBadge } from '@/components/ui/save-status';
+import { TermHint } from '@/components/ui/term-hint';
 import { useToast } from '@/components/ui/toast';
 import { cx } from '@/lib/cx';
 import { failureMessage } from '@/lib/client-errors';
@@ -107,6 +108,8 @@ import { GridChoice, type GridOption } from './grid-choice';
 import { CELL, MapBoard, type MapTool } from './map-board';
 import { useBoardViewport } from './use-board-viewport';
 import { useMapData } from './use-map-data';
+import { firstMap, isPartyToken, mapRevealSummary } from './map-reveal';
+import { ZoomControls } from './zoom-controls';
 
 export interface MapCharacter {
   id: string;
@@ -163,7 +166,7 @@ const TOOLS: { tool: MapTool; label: string; icon: ReactNode }[] = [
   { tool: 'ruler', label: 'Régua', icon: <Ruler className="h-4 w-4" aria-hidden="true" /> },
   {
     tool: 'area',
-    label: 'Área de magia',
+    label: 'Área de efeito',
     icon: <CircleDot className="h-4 w-4" aria-hidden="true" />,
   },
   { tool: 'draw', label: 'Desenhar', icon: <Pencil className="h-4 w-4" aria-hidden="true" /> },
@@ -271,6 +274,9 @@ export function MapManager({
   const pendingPatch = useRef<{ mapId: string; patch: SessionMapPatch } | null>(null);
   const tokenInputRef = useRef<HTMLInputElement>(null);
   const sizeLabels = tokenSizeLabels(systemId);
+  const words = mapWords(systemId);
+  const conditionOptions = mapConditionsFor(systemId);
+  const party = useMemo(() => new Set(characters.map((entry) => entry.id)), [characters]);
   const selectedKey = useMemo(() => (selectedId ? { id: selectedId } : null), [selectedId]);
 
   const {
@@ -317,21 +323,19 @@ export function MapManager({
   const [newSessionId, setNewSessionId] = useState(sessionId);
   const [selectedLayer, setSelectedLayer] = useState<number | null>(null);
   const sessionMaps = maps.filter((entry) => entry.sessionId === newSessionId);
-  // Abre nos mapas da sessão atual: o ativo, senão o primeiro preparado.
-  const pickDefault = (list: SessionMap[]) => {
-    const inSession = list.filter((entry) => entry.sessionId === sessionId);
-    return inSession.find((entry) => entry.isActive)?.id ?? inSession[0]?.id ?? null;
-  };
+  /** A sessão escolhida no topo acompanha o mapa aberto. */
+  const openMap = useCallback((entry: SessionMap | null | undefined) => {
+    setSelectedId(entry?.id ?? null);
+    if (entry) setNewSessionId(entry.sessionId);
+  }, []);
 
   const reloadMaps = useCallback(async () => {
     try {
       const next = await listCampaignMaps(getSupabaseBrowserClient(), campaignId);
       setMaps(next);
-      setSelectedId((current) => current ?? pickDefault(next));
     } catch {
       // Mantém a lista anterior.
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- pickDefault só lê a sessão atual.
   }, [campaignId]);
 
   useEffect(() => {
@@ -340,14 +344,14 @@ export function MapManager({
       .then((next) => {
         if (!active) return;
         setMaps(next);
-        setSelectedId((current) => current ?? pickDefault(next));
+        openMap(firstMap(next, sessionId));
         setLoaded(true);
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- pickDefault só lê a sessão atual.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a sessão da página só vale ao abrir.
   }, [campaignId]);
 
   // Outra aba ou aparelho trocou o mapa ativo: o mapa desta tela deixa de ser o ativo (o tempo
@@ -365,13 +369,13 @@ export function MapManager({
         if (!active) return;
         setMaps(next);
         const now = next.find((entry) => entry.isActive);
-        if (now) setSelectedId(now.id);
+        if (now) openMap(now);
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [map, campaignId]);
+  }, [map, campaignId, openMap]);
 
   const fail = (title: string, error: unknown) =>
     toast({ tone: 'danger', title, description: failureMessage(error, 'Tente novamente.') });
@@ -694,7 +698,7 @@ export function MapManager({
     const revealed = fogCells(map.fogRevealed);
     const before = revealed.size;
     for (const token of tokens) {
-      if (token.kind !== 'character') continue;
+      if (!isPartyToken(token, party)) continue;
       const side = tokenSizeSquares[token.size];
       const radius = token.visionRadius || (map.lineOfSight ? 0 : DEFAULT_REVEAL_RADIUS);
       const polygon = visibilityPolygon(
@@ -800,7 +804,7 @@ export function MapManager({
       setSelectedId(mapId);
       toast({
         tone: 'success',
-        title: `Masmorra “${dungeon.title}” importada.`,
+        title: `“${dungeon.title}” importada.`,
         description: `${dungeon.stats.rects} salas e corredores, ${dungeon.walls.length} paredes e ${dungeon.legend.length} notas na legenda (só você vê). Névoa e linha de visão já estão ligadas.`,
       });
     } catch (error) {
@@ -812,7 +816,7 @@ export function MapManager({
         });
       else if (error instanceof Error && !('code' in error))
         toast({ tone: 'danger', title: 'Não deu para importar', description: error.message });
-      else fail('A masmorra não foi importada', error);
+      else fail(`A ${words.dungeon} não foi importada`, error);
     } finally {
       setBusy(false);
       if (dungeonInputRef.current) dungeonInputRef.current.value = '';
@@ -824,10 +828,14 @@ export function MapManager({
     const client = getSupabaseBrowserClient();
     try {
       const dungeon = generateDungeon(dungeonSeed, dungeonSize);
+      const title = dungeon.title.replace(
+        /^Masmorra/,
+        words.dungeon.charAt(0).toUpperCase() + words.dungeon.slice(1),
+      );
       const mapId = await createSessionMap(client, {
         campaignId,
         sessionId: newSessionId,
-        name: dungeon.title,
+        name: title,
         cols: dungeon.cols,
         rows: dungeon.rows,
         showGrid: true,
@@ -857,11 +865,11 @@ export function MapManager({
       setSelectedId(mapId);
       toast({
         tone: 'success',
-        title: `Masmorra “${dungeon.title}” criada.`,
+        title: `“${title}” criada.`,
         description: `${dungeon.labels.length} salas numeradas, ${dungeon.doors.length} portas, névoa e linha de visão ligadas.`,
       });
     } catch (error) {
-      fail('A masmorra não foi gerada', error);
+      fail(`A ${words.dungeon} não foi gerada`, error);
     } finally {
       setBusy(false);
     }
@@ -970,6 +978,33 @@ export function MapManager({
 
   const toggleActive = async () => {
     if (!map) return;
+    if (!map.isActive) {
+      const summary = mapRevealSummary(map, tokens, party);
+      const other = maps.find((entry) => entry.isActive && entry.id !== map.id);
+      const ok = await confirm({
+        title: `Mostrar “${map.name}” aos jogadores?`,
+        description: (
+          <ul className="flex list-disc flex-col gap-1.5 pl-5">
+            <li>
+              Todos os jogadores passam a ver este mapa
+              {other ? `, no lugar de “${other.name}”` : ''}. {summary.background}
+            </li>
+            <li>
+              {summary.shown.length
+                ? `Tokens que aparecem, com nome e foto: ${summary.shown.join(', ')}.`
+                : 'Nenhum token aparece.'}
+            </li>
+            {summary.hidden.length ? (
+              <li>Continuam ocultos: {summary.hidden.join(', ')}.</li>
+            ) : null}
+            <li>Suas anotações secretas e a legenda das salas não aparecem.</li>
+          </ul>
+        ),
+        confirmLabel: 'Mostrar aos jogadores',
+        tone: 'primary',
+      });
+      if (!ok) return;
+    }
     setBusy(true);
     try {
       const client = getSupabaseBrowserClient();
@@ -977,7 +1012,7 @@ export function MapManager({
       // Posições iniciais: os tokens dos jogadores preparados ocultos aparecem ao mostrar o mapa.
       const prepared = map.isActive
         ? []
-        : tokens.filter((entry) => entry.kind === 'character' && entry.isHidden);
+        : tokens.filter((entry) => entry.isHidden && isPartyToken(entry, party));
       await Promise.all(
         prepared.map((entry) => updateMapToken(client, entry.id, { isHidden: false })),
       );
@@ -1020,7 +1055,8 @@ export function MapManager({
       pendingPatch.current = null;
       await deleteSessionMap(client, map.id);
       await removeUnusedMapMedia(client, media);
-      setSelectedId(null);
+      const rest = maps.filter((entry) => entry.id !== map.id && entry.sessionId === newSessionId);
+      openMap(firstMap(rest, newSessionId));
       await reloadMaps();
     } catch (error) {
       fail('O mapa não foi apagado', error);
@@ -1135,9 +1171,11 @@ export function MapManager({
       ) ?? mapIds[0]!;
     if (current?.id === target) return;
     await setActiveMap(client, campaignId, target);
-    setSelectedId(target);
+    const next = maps.find((entry) => entry.id === target);
+    if (next) openMap(next);
+    else setSelectedId(target);
     await reloadMaps();
-  }, [followsTurn, canManage, campaignId, maps, reloadMaps]);
+  }, [followsTurn, canManage, campaignId, maps, openMap, reloadMaps]);
   useRealtimeRefresh(
     `mapa-turno:${campaignId}`,
     [{ table: 'campaign_turns', filter: `campaign_id=eq.${campaignId}` }],
@@ -1153,7 +1191,7 @@ export function MapManager({
       <CardHeader
         icon={<MapIcon className="h-5 w-5" aria-hidden="true" />}
         title="Mapa da sessão"
-        description="Cada quadrado = 1,5 m. Ative um mapa para os jogadores verem; eles movem só o próprio token."
+        description="Cada quadrado = 1,5 m. Token é a peça de cada personagem no mapa. Os jogadores só veem o mapa que você mostrar, e movem só o próprio token."
         action={map ? <LiveBadge status={live} /> : undefined}
       />
       <div className="flex flex-wrap items-end gap-2">
@@ -1188,42 +1226,42 @@ export function MapManager({
             {sessionMaps.map((entry) => (
               <option key={entry.id} value={entry.id}>
                 {entry.name}
-                {entry.isActive ? ' (ativo)' : ''}
+                {entry.isActive ? ' (os jogadores veem)' : ''}
               </option>
             ))}
           </SelectField>
         ) : (
           <p className="pb-2 text-sm text-fg-muted">Nenhum mapa preparado para esta sessão.</p>
         )}
-          {canManage && map ? (
-            <>
-              <Button
-                variant={map.isActive ? 'secondary' : 'primary'}
-                icon={<Radio className="h-4 w-4" aria-hidden="true" />}
-                loading={busy}
-                onClick={() => void toggleActive()}
-              >
-                {map.isActive ? 'Esconder dos jogadores' : 'Mostrar aos jogadores'}
-              </Button>
-              <input
-                ref={inputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="sr-only"
-                onChange={(event) =>
-                  event.target.files?.[0] && void uploadImage(event.target.files[0])
-                }
-              />
-              <Button
-                variant="secondary"
-                icon={<ImageUp className="h-4 w-4" aria-hidden="true" />}
-                disabled={busy}
-                onClick={() => inputRef.current?.click()}
-              >
-                Adicionar imagem
-              </Button>
-            </>
-          ) : null}
+        {canManage && map ? (
+          <>
+            <Button
+              variant={map.isActive ? 'secondary' : 'primary'}
+              icon={<Radio className="h-4 w-4" aria-hidden="true" />}
+              loading={busy}
+              onClick={() => void toggleActive()}
+            >
+              {map.isActive ? 'Esconder dos jogadores' : 'Mostrar aos jogadores'}
+            </Button>
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={(event) =>
+                event.target.files?.[0] && void uploadImage(event.target.files[0])
+              }
+            />
+            <Button
+              variant="secondary"
+              icon={<ImageUp className="h-4 w-4" aria-hidden="true" />}
+              disabled={busy}
+              onClick={() => inputRef.current?.click()}
+            >
+              Adicionar imagem
+            </Button>
+          </>
+        ) : null}
       </div>
       {map ? (
         <div className="mt-4 flex flex-col gap-4">
@@ -1240,36 +1278,60 @@ export function MapManager({
                 <Button
                   key={entry.tool}
                   size="sm"
+                  className="min-h-11"
                   variant={tool === entry.tool ? 'primary' : 'secondary'}
                   icon={entry.icon}
                   aria-pressed={tool === entry.tool}
                   onClick={() => setTool(entry.tool)}
                 >
-                  {entry.label}
+                  {entry.tool === 'area' ? words.area : entry.label}
                 </Button>
               ))}
             {canManage && map.fogEnabled ? (
               <>
                 <Button
                   size="sm"
+                  className="min-h-11"
                   variant="ghost"
-                  onClick={() => patchMap({ fogRevealed: [[0, 0, map.cols, map.rows]] })}
+                  onClick={async () => {
+                    if (
+                      !map.isActive ||
+                      (await confirm({
+                        title: 'Tirar toda a névoa?',
+                        description: `Os jogadores estão vendo “${map.name}” e passam a ver a imagem inteira. Tokens ocultos continuam ocultos.`,
+                        confirmLabel: 'Revelar tudo',
+                        tone: 'primary',
+                      }))
+                    )
+                      patchMap({ fogRevealed: [[0, 0, map.cols, map.rows]] });
+                  }}
                 >
                   Revelar tudo
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => patchMap({ fogRevealed: [] })}>
+                <Button
+                  size="sm"
+                  className="min-h-11"
+                  variant="ghost"
+                  onClick={() => patchMap({ fogRevealed: [] })}
+                >
                   Cobrir tudo
                 </Button>
               </>
             ) : null}
             {canManage && map.areas.length ? (
-              <Button size="sm" variant="ghost" onClick={() => patchMap({ areas: [] })}>
+              <Button
+                size="sm"
+                className="min-h-11"
+                variant="ghost"
+                onClick={() => patchMap({ areas: [] })}
+              >
                 Limpar áreas
               </Button>
             ) : null}
             {canManage && map.drawings.some((drawing) => drawing.type === 'texture') ? (
               <Button
                 size="sm"
+                className="min-h-11"
                 variant="ghost"
                 onClick={async () => {
                   if (
@@ -1291,6 +1353,7 @@ export function MapManager({
             {canManage && map.walls.length ? (
               <Button
                 size="sm"
+                className="min-h-11"
                 variant="ghost"
                 onClick={async () => {
                   if (await confirm({ title: 'Apagar todas as paredes?', confirmLabel: 'Apagar' }))
@@ -1300,28 +1363,14 @@ export function MapManager({
                 Limpar paredes
               </Button>
             ) : null}
-            <span className="ml-auto flex items-center gap-1">
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Diminuir o zoom"
-                onClick={() => setZoom((value) => Math.max(0.3, value - 0.2))}
-              >
-                <ZoomOut className="h-4 w-4" aria-hidden="true" />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Aumentar o zoom"
-                onClick={() => setZoom((value) => Math.min(3, value + 0.2))}
-              >
-                <ZoomIn className="h-4 w-4" aria-hidden="true" />
-              </Button>
+            <span className="ml-auto">
+              <ZoomControls zoom={zoom} setZoom={setZoom} />
             </span>
           </div>
           {tool === 'image' ? (
             <p className="text-xs text-fg-muted">
-              Arraste uma imagem para posicioná-la dentro da grade; a largura fica em Configurações deste mapa, abaixo.
+              Arraste uma imagem para posicioná-la dentro da grade; a largura fica em Configurações
+              deste mapa, abaixo.
             </p>
           ) : null}
           {tool === 'ruler' ? (
@@ -1437,14 +1486,15 @@ export function MapManager({
           ) : null}
           {tool === 'erase-drawing' ? (
             <p className="text-xs text-fg-muted">
-              Clique num traço, ícone ou anotação, ou arraste por cima, para apagar. A textura do chão sai com{' '}
-              <strong>Apagar textura</strong>; paredes, com <strong>Apagar parede</strong>.
+              Clique num traço, ícone ou anotação, ou arraste por cima, para apagar. A textura do
+              chão sai com <strong>Apagar textura</strong>; paredes, com{' '}
+              <strong>Apagar parede</strong>.
             </p>
           ) : null}
           {tool === 'erase-wall' ? (
             <p className="text-xs text-fg-muted">
-              Clique numa parede (ou arraste por cima de várias) para apagar, ou use <strong>Limpar paredes</strong> para
-              tirar todas.
+              Clique numa parede (ou arraste por cima de várias) para apagar, ou use{' '}
+              <strong>Limpar paredes</strong> para tirar todas.
             </p>
           ) : null}
           {tool === 'light' ? (
@@ -1462,7 +1512,8 @@ export function MapManager({
                 ))}
               </SelectField>
               <p className="text-xs text-fg-muted">
-                Clique no mapa para colocar. Tocha: 4/8 quadrados; lanterna: 6/12.
+                Clique no mapa para colocar. Tocha: clareia bem até 4 quadrados e fraco até 8.
+                Lanterna: bem até 6 e fraco até 12.
               </p>
               {map.lights.map((light) => (
                 <Button
@@ -1516,7 +1567,7 @@ export function MapManager({
             </p>
           ) : null}
 
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
             <div
               ref={boardAreaRef}
               className={cx('relative bg-canvas', fullscreen && 'fixed inset-0 z-[70] p-2')}
@@ -1742,7 +1793,7 @@ export function MapManager({
                           setTokenCondition(event.target.value as MapConditionKey)
                         }
                       >
-                        {MAP_CONDITIONS.map((condition) => (
+                        {conditionOptions.map((condition) => (
                           <option key={condition.key} value={condition.key}>
                             {condition.icon} {condition.name}
                           </option>
@@ -1848,7 +1899,21 @@ export function MapManager({
                       id={`${id}-oculto`}
                       label="Oculto dos jogadores"
                       checked={token.isHidden}
-                      onChange={(event) => patchToken(token, { isHidden: event.target.checked })}
+                      onChange={async (event) => {
+                        const isHidden = event.target.checked;
+                        if (
+                          isHidden ||
+                          !map.isActive ||
+                          isPartyToken(token, party) ||
+                          (await confirm({
+                            title: `Mostrar “${token.label}” aos jogadores?`,
+                            description: `Eles passam a ver no mapa o nome “${token.label}”, a foto e o lugar do token. A ficha e os números continuam só com você.`,
+                            confirmLabel: 'Mostrar no mapa',
+                            tone: 'primary',
+                          }))
+                        )
+                          patchToken(token, { isHidden });
+                      }}
                     />
                     <Button
                       variant="ghost"
@@ -1927,7 +1992,7 @@ export function MapManager({
                           size: 'medium' as const,
                         })),
                     ]}
-                    // NPCs e monstros sempre entram ocultos: o mestre libera (nome e foto) quando quiser.
+                    // NPCs e inimigos sempre entram ocultos: o mestre libera (nome e foto) quando quiser.
                     onAdd={(mob) =>
                       void addToken(
                         mob.kind === 'creature'
@@ -2022,8 +2087,8 @@ export function MapManager({
                   }}
                 />
                 <p className={cx('flex items-center gap-1.5 text-xs text-fg-muted')}>
-                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> Tokens ocultos aparecem
-                  translúcidos só para você.
+                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> Tokens ocultos aparecem meio
+                  transparentes só para você.
                 </p>
               </aside>
             ) : null}
@@ -2093,7 +2158,7 @@ export function MapManager({
                 }}
               />
             </div>
-            <fieldset className="grid gap-3 rounded-md border border-line p-3 sm:grid-cols-3 lg:grid-cols-6">
+            <fieldset className="grid grid-cols-1 gap-3 rounded-md border border-line p-3 sm:grid-cols-3 lg:grid-cols-6">
               <legend className="px-1 text-xs text-fg-muted">Ajuste da imagem e da grade</legend>
               <div className="flex flex-col gap-2 sm:col-span-3 lg:col-span-6">
                 {map.images.length === 0 ? (
@@ -2286,7 +2351,7 @@ export function MapManager({
           <summary className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-wine-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-wine-500">
             <Plus className="h-4 w-4" aria-hidden="true" />
             Novo mapa
-            <span className="font-normal text-white/80">· criar, importar ou gerar masmorra</span>
+            <span className="font-normal text-white/80">· em branco, importado ou sorteado</span>
           </summary>
           <div className="mt-3 flex flex-wrap items-end gap-3">
             <p className="w-full text-xs text-fg-muted">
@@ -2313,15 +2378,16 @@ export function MapManager({
                 Criar mapa
               </Button>
               {!newName.trim() || newGrid === null ? (
-                <span className="text-xs text-fg-muted">
-                  Falta {!newName.trim() ? 'o nome' : ''}
+                <span className="text-sm text-fg-accent" role="status">
+                  Para criar, falta {!newName.trim() ? 'o nome' : ''}
                   {!newName.trim() && newGrid === null ? ' e ' : ''}
                   {newGrid === null ? 'escolher com ou sem grid' : ''}.
                 </span>
               ) : null}
             </div>
             <p className="w-full border-t border-line pt-3 text-xs text-fg-muted">
-              Ou uma masmorra pronta (sempre com grid, porque as paredes seguem os quadradinhos):
+              Ou uma {words.dungeon} pronta: salas, corredores, portas e paredes já desenhados. Vem
+              sempre com quadradinhos (grid), porque as paredes seguem as linhas deles.
             </p>
             <input
               ref={dungeonInputRef}
@@ -2339,11 +2405,18 @@ export function MapManager({
               disabled={busy}
               onClick={() => dungeonInputRef.current?.click()}
             >
-              Importar masmorra
+              Importar {words.dungeon}
             </Button>
+            <span className="pb-3">
+              <TermHint term={`Importar ${words.dungeon}`}>
+                Lê o arquivo JSON (um arquivo de dados) que o gerador gratuito One Page Dungeon
+                exporta. O passo a passo está em “Tutorial e geradores de mapa”, no fim desta tela.
+              </TermHint>
+            </span>
             <TextField
               id={`${id}-semente`}
-              label="Semente da masmorra"
+              label="Palavra do sorteio"
+              hint="Escreva qualquer palavra. A mesma palavra gera sempre o mesmo desenho; troque para sortear outro."
               maxLength={40}
               value={dungeonSeed}
               onChange={(event) => setDungeonSeed(event.target.value)}
@@ -2364,7 +2437,7 @@ export function MapManager({
               disabled={busy}
               onClick={() => void createGeneratedDungeon()}
             >
-              Gerar masmorra
+              Gerar {words.dungeon}
             </Button>
           </div>
         </details>
@@ -2396,8 +2469,8 @@ export function MapManager({
               <p className="mt-1">
                 Nos geradores gratuitos do watabou há reino, cidade, vila, caverna, masmorra e casa.
                 Gere a <strong>masmorra</strong> (One Page Dungeon), exporte em{' '}
-                <strong>JSON</strong> e clique em <strong>Importar masmorra</strong>. O mapa nasce
-                pronto:
+                <strong>JSON</strong> e clique em <strong>Importar {words.dungeon}</strong>. O mapa
+                nasce pronto:
               </p>
               <ul className="mt-1 list-disc space-y-0.5 pl-5">
                 <li>grade do tamanho certo e paredes de pedra em volta das salas e corredores;</li>
@@ -2420,7 +2493,7 @@ export function MapManager({
               Abrir geradores
             </a>
           </div>
-          <MapTutorial />
+          <MapTutorial area={words.area} dungeon={words.dungeon} />
         </details>
       ) : null}
       <Modal
@@ -2593,7 +2666,7 @@ export function roomLegend(secrets: readonly MapDrawing[]): { number: number; te
  * Tutorial do mapa para o mestre: o passo a passo das ferramentas e a importação de masmorras do
  * One Page Dungeon (watabou). Fica recolhido; aberto, ensina do zero.
  */
-function MapTutorial() {
+function MapTutorial({ area, dungeon }: { area: string; dungeon: string }) {
   return (
     <details className="mt-3 rounded-lg border border-line bg-sunken/40 p-3 text-sm">
       <summary className="cursor-pointer font-medium text-fg">
@@ -2631,11 +2704,11 @@ function MapTutorial() {
           </ol>
         </section>
         <section>
-          <h3 className="font-display text-fg">2. Masmorra pronta em um minuto</h3>
+          <h3 className="font-display text-fg">2. Salas e corredores prontos em um minuto</h3>
           <p className="mt-1">
-            Informe uma <strong>semente</strong>, escolha pequena, média ou grande e clique em{' '}
-            <strong>Gerar masmorra</strong>. O gerador do Codexveil cria salas, corredores, portas,
-            números, paredes, névoa e linha de visão sem serviço externo.
+            Escreva qualquer <strong>palavra do sorteio</strong>, escolha pequena, média ou grande e
+            clique em <strong>Gerar {dungeon}</strong>. O gerador do Codexveil cria salas,
+            corredores, portas, números, paredes, névoa e linha de visão sem serviço externo.
           </p>
           <ol className="mt-1 list-decimal space-y-1 pl-5">
             <li>
@@ -2655,7 +2728,7 @@ function MapTutorial() {
               No menu de exportação do gerador, salve em <strong>JSON</strong>.
             </li>
             <li>
-              Aqui, escolha a sessão e clique em <strong>Importar masmorra</strong> com esse
+              Aqui, escolha a sessão e clique em <strong>Importar {dungeon}</strong> com esse
               arquivo.
             </li>
             <li>
@@ -2676,7 +2749,7 @@ function MapTutorial() {
           <h3 className="font-display text-fg">3. Salas numeradas e legenda</h3>
           <p className="mt-1">
             Com <strong>Sala numerada</strong>, clique numa sala: o próximo número aparece para
-            todos, e o que tem nela (monstros, armadilhas, tesouro) fica na legenda abaixo do mapa,
+            todos, e o que tem nela (inimigos, armadilhas, tesouro) fica na legenda abaixo do mapa,
             só para você.
           </p>
         </section>
@@ -2684,16 +2757,16 @@ function MapTutorial() {
           <h3 className="font-display text-fg">4. Durante o jogo</h3>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             <li>
-              <strong>Ative</strong> o mapa para os jogadores verem; cada um move só o próprio
-              token.
+              Clique em <strong>Mostrar aos jogadores</strong> para eles verem o mapa; cada um move
+              só o próprio token.
             </li>
             <li>
               Ponha personagens e criaturas da biblioteca como tokens; tokens novos entram ocultos
               até você mostrar.
             </li>
             <li>
-              Use a <strong>Régua</strong> para distâncias e <strong>Área de magia</strong> para
-              cones, esferas e linhas.
+              Use a <strong>Régua</strong> para distâncias e <strong>{area}</strong> para cones,
+              círculos e linhas (explosão, gás, disparo em área).
             </li>
           </ul>
         </section>

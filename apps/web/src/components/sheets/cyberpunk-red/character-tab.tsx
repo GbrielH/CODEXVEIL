@@ -81,7 +81,7 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
     }));
   const points = (field: PointField, options: readonly string[], label: (key: string) => string) =>
     roleRank(sheet, field) ? (
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {options.map((key) => {
           const value = (sheet.abilities[field] as Record<string, number>)[key] ?? 0;
           return (
@@ -223,7 +223,7 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
         incomplete={!origin}
         {...fold('origem')}
       >
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
             <SelectField
               id={`${id}-origin`}
@@ -342,7 +342,7 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
                 title={`Faltam ${missing.length} pergunta(s) da história`}
                 className="mb-3"
               >
-                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {missing.map((table) => (
                     <SelectField
                       key={table.key}
@@ -369,7 +369,7 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
                 </div>
               </Alert>
             ) : null}
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {sheet.lifepath.map((item, index) => (
                 <SavedText
                   key={index}
@@ -471,7 +471,7 @@ function ImprovementCard({ api }: { api: CpSheetApi }) {
         title={`${sheet.improvementPoints} Pontos de Melhoria`}
         description={`${CP_IMPROVEMENT_HELP} Um papel novo exige posto 4 em algum.`}
       />
-      <div className="grid items-end gap-3 sm:grid-cols-[10rem_1fr_12rem_auto]">
+      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[10rem_1fr_12rem_auto]">
         <SavedNumber
           id={`${id}-points`}
           label="PM guardados"

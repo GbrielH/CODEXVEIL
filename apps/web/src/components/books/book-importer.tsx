@@ -63,8 +63,8 @@ export function BookImporter({ userId, existingKeys }: { userId: string; existin
         step: 'error',
         message:
           error instanceof SyntaxError
-            ? 'O arquivo não é um JSON válido.'
-            : failureMessage(error, 'Este arquivo não é um pacote de livro do Codexveil.'),
+            ? 'Não consegui ler este arquivo. Escolha o arquivo do livro que termina em .json (o PDF não serve).'
+            : failureMessage(error, 'Este arquivo não é um livro preparado para o Codexveil.'),
       });
     } finally {
       if (input.current) input.current.value = '';
@@ -119,7 +119,7 @@ export function BookImporter({ userId, existingKeys }: { userId: string; existin
         type="file"
         accept="application/json,.json"
         className="sr-only"
-        aria-label="Escolher pacote de livro"
+        aria-label="Escolher arquivo do livro"
         onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) void read(file);

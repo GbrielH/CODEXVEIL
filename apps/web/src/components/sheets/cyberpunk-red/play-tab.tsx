@@ -60,6 +60,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { CpGlossary } from '@/components/cyberpunk-red/glossary';
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field';
+import { useConfirm } from '@/components/ui/use-confirm';
 import { SavedNumber, Stat, type CpSheetApi } from './api';
 
 /** Ajustes do próximo teste, divididos entre Jogo, Perícias e NET. */
@@ -183,7 +184,7 @@ export function SituationCard({
         der (cobertura, pressa, ajuda). <strong className="text-fg-secondary">Sorte:</strong> pontos
         somados ao teste, gastos ao rolar; enchem a cada sessão.
       </p>
-      <div className="grid items-end gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
         {withDv ? (
           <SelectField
             id={`${id}-dv`}
@@ -429,6 +430,7 @@ function HistoryCard({ api }: { api: CpSheetApi }) {
 function TherapyCard({ api }: { api: CpSheetApi }) {
   const { sheet, derived, canPlay, busy, showHumanity } = api;
   const [note, setNote] = useState<string | null>(null);
+  const [confirm, dialog] = useConfirm();
   const therapy = (kind: 'padrao' | 'extrema') =>
     void api.run(async () => {
       const blocked = therapyBlock(sheet, kind);
@@ -436,6 +438,16 @@ function TherapyCard({ api }: { api: CpSheetApi }) {
         setNote(blocked);
         return;
       }
+      const cost = CP_THERAPY_COST[kind];
+      const eb = (value: number) => `${value.toLocaleString('pt-BR')}eb`;
+      if (
+        !(await confirm({
+          title: `Pagar a terapia ${kind === 'extrema' ? 'extrema' : 'padrão'}?`,
+          description: `Leva 1 semana no jogo e custa ${eb(cost)}, que saem do dinheiro da ficha assim que você confirmar. Você tem ${eb(sheet.money)} e fica com ${eb(sheet.money - cost)}.`,
+          confirmLabel: `Pagar ${eb(cost)}`,
+        }))
+      )
+        return;
       const before = sheet.humanity.current;
       const next = await rollTherapy(showHumanity ? api.roll : api.hiddenRoll, sheet, kind);
       if (!next || !(await api.update(() => next))) return;
@@ -452,6 +464,7 @@ function TherapyCard({ api }: { api: CpSheetApi }) {
     : derived.humanity >= derived.humanityMax;
   return (
     <Card>
+      {dialog}
       <CardHeader
         icon={<Brain className="h-5 w-5" aria-hidden="true" />}
         title="Terapia"
@@ -616,7 +629,7 @@ function PassivesCard({ api }: { api: CpSheetApi }) {
         title="Sempre ligado no seu corpo"
         description="Implantes que funcionam sozinhos. Não somam número: lembre a mesa quando a cena pedir. Os que somam já estão na conta dos testes, da iniciativa, dos PV e da proteção."
       />
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {pieces.map((piece) => (
           <li key={piece.key} className="rounded-md border border-line px-3 py-2 text-sm">
             <span className="font-medium text-fg">{piece.name}</span>
@@ -668,7 +681,7 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
         }.${
           result.autoInjury
             ? ` Você já estava mortalmente ferido: lesão crítica automática${
-                injury ? ` (${injury.name})` : ' (role na tabela do livro)'
+                injury ? ` (${injury.name})` : ' (o mestre diz qual foi)'
               }, com +${CRITICAL_INJURY_DAMAGE} direto nos PV, e o Teste de Morte ficou 1 mais difícil.`
             : ''
         }`,
@@ -765,7 +778,7 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
         {derived.sp.head === 0 ? ' Cabeça sem armadura: um tiro na cabeça entra inteiro.' : ''}
       </p>
 
-      <div className="mt-4 grid items-end gap-3 sm:grid-cols-4">
+      <div className="mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-4">
         <TextField
           id={`${id}-amount`}
           label="Dano ou cura"
@@ -1012,9 +1025,9 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
       <CardHeader
         icon={<Crosshair className="h-5 w-5" aria-hidden="true" />}
         title="Ataques"
-        description="No tiro, o alvo (DV) vem da distância: quanto mais longe, maior, pela tabela de alcance do livro. Corpo a corpo, o alvo é a Evasão de quem leva o golpe."
+        description="No tiro, o alvo (DV) vem da distância: quanto mais longe, maior, e a ficha já faz essa conta. Corpo a corpo, o alvo é a Evasão de quem leva o golpe."
       />
-      <div className="grid items-end gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4">
         <SelectField
           id={`${id}-weapon`}
           label="Arma"
@@ -1156,7 +1169,7 @@ function InjuriesCard({ api }: { api: CpSheetApi }) {
     <Card>
       <CardHeader
         title="Lesões críticas"
-        description="Quando os dados de dano tiram dois 6 ou mais, além do dano vem uma lesão: um efeito que fica (braço quebrado, olho perdido, costela trincada) até ser tratado. Role na tabela do seu livro ou escolha a que o mestre disser. Anotar uma lesão aqui já tira os 5 PV diretos dela."
+        description="Quando os dados de dano tiram dois 6 ou mais, além do dano vem uma lesão: um efeito que fica (braço quebrado, olho perdido, costela trincada) até ser tratado. Toque em Rolar para a ficha sortear a lesão, ou anote a que o mestre disser. Anotar uma lesão aqui já tira os 5 PV diretos dela."
       />
       <div className="flex flex-wrap items-end gap-2">
         <Button

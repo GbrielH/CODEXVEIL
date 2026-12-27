@@ -98,7 +98,9 @@ export function revealGroupsFor(systemId: string): RevealGroup[] {
   if (systemId === 'cyberpunk-red') return CYBERPUNK_REVEAL_GROUPS;
   if (systemId === 'ordem2') return ORDEM2_REVEAL_GROUPS;
   if (systemId === 'assimilacao') return ASSIMILACAO_REVEAL_GROUPS;
-  return systemId === 'tormenta20' ? T20_REVEAL_GROUPS : DND5E_REVEAL_GROUPS;
+  if (systemId === 'tormenta20') return T20_REVEAL_GROUPS;
+  // Som das Seis e Triangle não têm ficha de criatura liberável por partes.
+  return systemId === 'dnd5e' ? DND5E_REVEAL_GROUPS : [];
 }
 
 /**
@@ -148,6 +150,7 @@ export function RevealPanel({
     void save(next);
   };
 
+  if (!groups.length) return null;
   return (
     <Card>
       <CardHeader

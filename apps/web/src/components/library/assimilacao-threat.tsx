@@ -55,7 +55,7 @@ export function AssimilacaoThreatView({
   return (
     <Card ornate>
       <CardHeader title={stats.name || name} description={stats.kind || 'Ameaça de Conflito'} />
-      <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
         <dt className="text-fg-muted">Pilha de dados</dt>
         <dd className="text-fg sm:col-span-2">{expression || '—'}</dd>
         <dt className="text-fg-muted">Para neutralizar</dt>
@@ -166,7 +166,7 @@ export function AssimilacaoThreatEditor({
           Recuperamos o que você tinha preenchido e ainda não salvou. Confira e salve.
         </p>
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextField
           id="threat-name"
           label="Nome"
@@ -225,7 +225,7 @@ export function AssimilacaoThreatEditor({
         {stats.activations.map((activation, index) => (
           <div
             key={index}
-            className="grid gap-2 rounded-md border border-line p-2 sm:grid-cols-[8rem_1fr_auto]"
+            className="grid grid-cols-1 gap-2 rounded-md border border-line p-2 sm:grid-cols-[8rem_1fr_auto]"
           >
             <TextField
               id={`act-cost-${index}`}

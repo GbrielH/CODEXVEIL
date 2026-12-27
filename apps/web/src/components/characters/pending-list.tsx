@@ -5,7 +5,7 @@ import { ArrowUp } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 
 /** Rola até a etapa (`id="etapa-…"`) e põe o cursor no primeiro campo dela. */
-function goToStep(step: string) {
+export function goToStep(step: string) {
   const section = document.getElementById(`etapa-${step}`);
   if (!section) return;
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

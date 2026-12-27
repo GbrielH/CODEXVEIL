@@ -1,8 +1,9 @@
 import { getProfile, listMyCampaigns } from '@codexveil/database';
 import { campaignRoleLabels } from '@codexveil/domain';
-import { PlugZap, ScrollText, ShieldCheck, Trash2, UserRound } from 'lucide-react';
+import { PlugZap, ScrollText, ShieldCheck, UserRound } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { SpotifyConnect } from '@/components/call/spotify-connect';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
@@ -28,7 +29,7 @@ export default async function ProfilePage() {
 
   if (!profile) {
     return (
-      <ErrorState description="Não encontramos o seu perfil. Saia e entre novamente; se persistir, contate o suporte." />
+      <ErrorState description="Não encontramos o seu perfil. Saia da conta e entre de novo. Se continuar, espere alguns minutos e recarregue a página." />
     );
   }
 
@@ -37,13 +38,13 @@ export default async function ProfilePage() {
       <PageHeader
         eyebrow="Conta"
         title="Perfil"
-        description="Como você aparece para os outros participantes."
+        description="O seu nome, o seu retrato e as suas conexões."
       />
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Card ornate>
           <CardHeader
             icon={<UserRound className="h-5 w-5" aria-hidden="true" />}
-            title="Dados públicos"
+            title="Como os outros veem você"
           />
           <ProfileForm
             initial={{
@@ -72,31 +73,6 @@ export default async function ProfilePage() {
 
           <Card>
             <CardHeader
-              icon={<PlugZap className="h-5 w-5" aria-hidden="true" />}
-              title="Conectar o Muse"
-            />
-            <p className="mb-3 text-sm text-fg-muted">
-              Deixe o seu assistente de IA montar campanhas, sessões, NPCs e mapas na sua conta, com
-              uma chave só sua.
-            </p>
-            <Link
-              href={routes.muse}
-              className="text-sm font-medium text-fg-accent underline underline-offset-4"
-            >
-              Gerar ou revogar chaves
-            </Link>
-          </Card>
-
-          <Card>
-            <CardHeader
-              icon={<Trash2 className="h-5 w-5" aria-hidden="true" />}
-              title="Excluir conta"
-            />
-            <DeleteAccount />
-          </Card>
-
-          <Card>
-            <CardHeader
               icon={<ScrollText className="h-5 w-5" aria-hidden="true" />}
               title="Minhas campanhas"
             />
@@ -110,7 +86,7 @@ export default async function ProfilePage() {
                       href={`/campanhas/${campaign.id}`}
                       className="flex items-center justify-between gap-3 rounded-md px-2 py-2 hover:bg-hover"
                     >
-                      <span className="truncate text-sm">{campaign.name}</span>
+                      <span className="min-w-0 text-sm break-words">{campaign.name}</span>
                       <Badge tone={campaign.role === 'gm' ? 'brand' : 'neutral'}>
                         {campaignRoleLabels[campaign.role]}
                       </Badge>
@@ -120,8 +96,36 @@ export default async function ProfilePage() {
               </ul>
             )}
           </Card>
+
+          <Card>
+            <CardHeader
+              icon={<PlugZap className="h-5 w-5" aria-hidden="true" />}
+              title="Conectar o Muse"
+            />
+            <p className="mb-3 text-sm text-fg-muted">
+              O Muse é um assistente de IA de fora do Codexveil. Com uma chave, que funciona como
+              uma senha só dele, ele monta campanhas, sessões e mapas na sua conta.
+            </p>
+            <Link
+              href={routes.muse}
+              className="inline-flex min-h-11 items-center text-sm font-medium text-fg-accent underline underline-offset-4"
+            >
+              Abrir as chaves do Muse
+            </Link>
+          </Card>
+
+          <SpotifyConnect returnTo={routes.profile} />
         </div>
       </div>
+
+      <details className="rounded-lg border border-line px-5 py-1 sm:px-6">
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm text-fg-muted hover:text-fg">
+          Excluir conta
+        </summary>
+        <div className="pt-1 pb-4">
+          <DeleteAccount />
+        </div>
+      </details>
     </div>
   );
 }

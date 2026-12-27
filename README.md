@@ -147,17 +147,18 @@ Os aplicativos validam a configuração ao iniciar e rejeitam chaves secretas, c
 
 Execute os comandos na raiz do projeto.
 
-| Comando                                     | Descrição                                                                   |
-| ------------------------------------------- | --------------------------------------------------------------------------- |
-| `pnpm dev:web`                              | Inicia o site em <http://localhost:3000>                                    |
-| `pnpm dev:mobile`                           | Inicia o Expo para abrir o aplicativo no Expo Go ou em um development build |
-| `pnpm check`                                | Executa lint, verificação de tipos e testes dos pacotes                     |
-| `pnpm test`                                 | Executa os testes de domínio, regras de D&D, validação, RLS e web           |
-| `pnpm build`                                | Executa o build de produção da web e exporta o bundle Android do app        |
-| `pnpm format`                               | Formata os arquivos com Prettier                                            |
-| `pnpm db:types`                             | Regenera os tipos do banco a partir das migrações, sem Docker               |
-| `pnpm brand:assets`                         | Regenera ícones e splash a partir do emblema vetorial                       |
-| `pnpm --filter @codexveil/mobile build:apk` | Gera um APK de teste usando EAS Build                                       |
+| Comando                                     | Descrição                                                                                            |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `pnpm dev:web`                              | Inicia o site em <http://localhost:3000>                                                             |
+| `pnpm dev:mobile`                           | Inicia o Expo para abrir o aplicativo no Expo Go ou em um development build                          |
+| `pnpm test:mobile`                          | Testes do app. Para abrir o app no navegador: [`docs/APP_NO_NAVEGADOR.md`](docs/APP_NO_NAVEGADOR.md) |
+| `pnpm check`                                | Executa lint, verificação de tipos e testes dos pacotes                                              |
+| `pnpm test`                                 | Executa os testes de domínio, regras de D&D, validação, RLS e web                                    |
+| `pnpm build`                                | Executa o build de produção da web e exporta o bundle Android do app                                 |
+| `pnpm format`                               | Formata os arquivos com Prettier                                                                     |
+| `pnpm db:types`                             | Regenera os tipos do banco a partir das migrações, sem Docker                                        |
+| `pnpm brand:assets`                         | Regenera ícones e splash a partir do emblema vetorial                                                |
+| `pnpm --filter @codexveil/mobile build:apk` | Gera um APK de teste usando EAS Build                                                                |
 
 Consulte [`docs/DEPLOY.md`](docs/DEPLOY.md) para obter instruções de build, publicação e backups.
 

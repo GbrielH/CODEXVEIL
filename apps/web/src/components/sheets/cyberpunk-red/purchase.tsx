@@ -20,8 +20,8 @@ import type { CpSheetApi } from './api';
 import { ChromePromptCard } from './chrome-prompt';
 
 /**
- * Compra de qualquer item do livro, usada pela aba Equipamento e pela aba Cromo: confirma implantes
- * com o que vai acontecer, desconta o dinheiro, aplica a Humanidade e já deixa instalado.
+ * Compra de qualquer item do livro, usada pela aba Equipamento e pela aba Cromo: confere o dinheiro,
+ * mostra quanto vai sair e quanto sobra, e só depois do "sim" desconta, instala e aplica a Humanidade.
  */
 export function usePurchase(api: CpSheetApi): {
   buy: (
@@ -39,13 +39,33 @@ export function usePurchase(api: CpSheetApi): {
     buy: (line, item, check, { quality = 'padrao', free = false } = {}) =>
       api.run(async () => {
         const { sheet, book } = api;
-        const copy = chromeConfirmCopy(item.name, check);
+        const chrome = line.kind === 'cp_cyberware';
+        const cost = free ? 0 : purchaseCost(book, line, quality);
+        const eb = (value: number) => `${value.toLocaleString('pt-BR')}eb`;
+        if (cost > sheet.money) {
+          api.notify(
+            'warning',
+            'Dinheiro insuficiente',
+            `${item.name} custa ${eb(cost)} e você tem ${eb(sheet.money)}. Nada foi cobrado.`,
+          );
+          return;
+        }
+        const copy = chrome
+          ? chromeConfirmCopy(item.name, check)
+          : { title: `Comprar ${item.name}?`, warning: '', confirmLabel: 'Comprar' };
         if (
-          line.kind === 'cp_cyberware' &&
+          (chrome || cost > 0) &&
           !(await confirm({
             title: copy.title,
             description: (
               <div className="flex flex-col gap-2">
+                {cost > 0 ? (
+                  <p>
+                    Custa <strong className="text-fg">{eb(cost)}</strong>, que saem do seu dinheiro
+                    assim que você confirmar. Você tem {eb(sheet.money)} e fica com{' '}
+                    {eb(sheet.money - cost)}.
+                  </p>
+                ) : null}
                 {copy.warning ? <p className="font-medium text-fg-brand">{copy.warning}</p> : null}
                 {check?.lines.length ? (
                   <ul className="list-disc pl-5">
@@ -54,22 +74,13 @@ export function usePurchase(api: CpSheetApi): {
                     ))}
                   </ul>
                 ) : null}
-                {api.showHumanity || line.grade === 'medica' ? null : <p>{CP_CHROME_WARNING}</p>}
+                {!chrome || api.showHumanity || line.grade === 'medica' ? null : <p>{CP_CHROME_WARNING}</p>}
               </div>
             ),
-            confirmLabel: copy.confirmLabel,
+            confirmLabel: cost > 0 ? `${copy.confirmLabel} por ${eb(cost)}` : copy.confirmLabel,
           }))
         )
           return;
-        const cost = free ? 0 : purchaseCost(book, line, quality);
-        if (cost > sheet.money) {
-          api.notify(
-            'warning',
-            'Dinheiro insuficiente',
-            `${item.name} custa ${cost.toLocaleString('pt-BR')}eb.`,
-          );
-          return;
-        }
         const bought = await buyItem(
           line.kind === 'cp_cyberware' ? api.hiddenRoll : api.roll,
           sheet,

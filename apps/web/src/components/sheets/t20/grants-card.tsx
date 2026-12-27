@@ -142,7 +142,7 @@ function ListGrant({
       {grant.options.length === 0 ? (
         <p className="text-sm text-fg-muted">Nenhuma opção disponível nos livros desta ficha.</p>
       ) : (
-        <ul className="grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2">
+        <ul className="grid grid-cols-1 max-h-64 gap-1 overflow-y-auto sm:grid-cols-2">
           {options.map((option) => (
             <li key={option.id}>
               <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm text-fg hover:bg-hover">
@@ -217,7 +217,7 @@ function ItemGrant({ grant, characterId, onItems }: Props & { grant: T20ItemGran
     <section className="flex flex-col gap-2 rounded-md border border-line p-3">
       <h3 className="text-sm font-semibold text-fg">{grant.title}</h3>
       {grant.mode === 'superior' ? (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Select
             size="sm"
             aria-label="Item"
@@ -246,7 +246,7 @@ function ItemGrant({ grant, characterId, onItems }: Props & { grant: T20ItemGran
           </Select>
         </div>
       ) : (
-        <ul className="grid max-h-72 gap-1 overflow-y-auto sm:grid-cols-2">
+        <ul className="grid grid-cols-1 max-h-72 gap-1 overflow-y-auto sm:grid-cols-2">
           {grant.options.map((item) => (
             <li key={item.id} className="flex items-center gap-2 px-2 py-1 text-sm text-fg">
               <span className="min-w-0 flex-1 truncate">
@@ -381,7 +381,7 @@ function LabelGrant({
           ))}
         </Select>
       ) : (
-        <ul className="grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-3">
+        <ul className="grid grid-cols-1 max-h-64 gap-1 overflow-y-auto sm:grid-cols-3">
           {grant.options.map((option) => (
             <li key={option.id}>
               <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm text-fg hover:bg-hover">

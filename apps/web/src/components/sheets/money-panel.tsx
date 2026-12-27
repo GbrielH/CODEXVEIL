@@ -140,7 +140,7 @@ export function MoneyPanel({
                   {Math.abs(entry.amount).toLocaleString('pt-BR')} {labelOf(entry.resourceKey)}
                 </span>
                 <span className="min-w-0 flex-1 text-fg">{entry.description}</span>
-                <span className="text-xs text-fg-muted">
+                <span className="text-xs text-fg-muted" suppressHydrationWarning>
                   saldo {entry.balance.toLocaleString('pt-BR')} · {formatRelative(entry.createdAt)}
                 </span>
               </li>

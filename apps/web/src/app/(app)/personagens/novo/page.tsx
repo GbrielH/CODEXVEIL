@@ -127,9 +127,9 @@ export default async function NewCharacterPage({ searchParams }: PageProps<'/per
         actions={
           <Link
             href={routes.newCharacter}
-            className="text-sm text-fg-brand underline-offset-2 hover:underline"
+            className="inline-flex min-h-11 items-center text-sm text-fg-brand underline-offset-2 hover:underline"
           >
-            Trocar campanha
+            {campaign ? 'Trocar campanha' : 'Trocar sistema'}
           </Link>
         }
       />
@@ -290,7 +290,7 @@ function ChooseStart({
             pessoal.
           </p>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {campaigns.map((campaign) => (
               <li key={campaign.id}>
                 <Link
@@ -336,7 +336,7 @@ function ChooseStart({
           title="Ficha pessoal"
           description="Sem campanha: você escolhe o sistema, as regras de criação e os seus livros importados. Dá para vincular a uma campanha depois."
         />
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {SYSTEMS_WITH_WIZARD.map((id) => (
             <Link
               key={id}

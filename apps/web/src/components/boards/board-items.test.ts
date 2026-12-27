@@ -4,6 +4,7 @@ import {
   boardReleaseFields,
   edgePoint,
   musicCommand,
+  ownHandoutId,
   parseBoardItems,
   personIdOf,
   type BoxItem,
@@ -155,6 +156,18 @@ describe('quadro livre', () => {
     ]);
     expect(items).toMatchObject([{ id: 'v', videoId, name: 'Abertura' }]);
     expect(boardItemLabel(items[0] as BoxItem)).toBe('Vídeo: Abertura');
+  });
+
+  it('card copiado não reaproveita a Revelação do original', () => {
+    const handoutId = '77777777-2222-4333-8444-555555555555';
+    const note = { type: 'note', x: 0, y: 0, text: 'Pista', handoutId };
+    const alone = parseBoardItems([{ id: 'a', ...note }]);
+    expect(ownHandoutId(alone[0] as BoxItem, alone)).toBe(handoutId);
+    const copied = parseBoardItems([
+      { id: 'a', ...note },
+      { id: 'b', ...note },
+    ]);
+    expect(ownHandoutId(copied[1] as BoxItem, copied)).toBeUndefined();
   });
 
   it('a seta encosta na borda do bloco', () => {

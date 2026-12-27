@@ -158,19 +158,101 @@ describe('Humanidade fora da ficha do jogador', () => {
     expect(after.version).toBe(before.version + 1);
   });
 
-  it('app de versão anterior: vale a diferença sobre o que ele leu', async () => {
+  it('implante baixa o máximo e a Humanidade atual não fica acima dele', async () => {
+    // EMP 2: máximo 20. Quatro peças que tiraram 1 cada deixavam 16 de 12.
+    const { id } = await create(player, {
+      stats: { emp: 2 },
+      humanity: { current: 16, permanentLoss: 0, log: [] },
+      cyberware: ['a', 'b', 'c', 'd'].map((piece) => ({
+        id: piece,
+        key: piece,
+        group: 'fashionware',
+        humanityLost: 1,
+      })),
+    });
+    expect(await secret(id)).toMatchObject({ current: 12 });
+    // O ajuste do mestre também respeita o máximo da ficha dele.
+    const { sheet } = await read(gm, id);
+    const hidden = await secret(id);
+    await save(gm, id, {
+      ...sheet,
+      humanity: { ...hidden, current: 30, full: true },
+      cyberware: sheet.cyberware.map((piece) => ({ ...piece, humanityLost: 1 })),
+    });
+    expect((await secret(id)).current).toBe(12);
+  });
+
+  it('app de versão anterior: o implante novo entra e a perda é rolada no banco', async () => {
+    const { id } = await create(player);
+    const { sheet } = await read(player, id);
+    const bought = {
+      ...sheet,
+      humanity: { current: 36, permanentLoss: 0, log: [] },
+      cyberware: [...sheet.cyberware, { id: 'c2', key: 'x', name: 'Olho', humanityLost: 4 }],
+    };
+    await save(player, id, bought);
+    const hidden = await secret(id);
+    const loss = hidden.lost.c2!;
+    expect(loss).toBeGreaterThanOrEqual(1);
+    expect(loss).toBeLessThanOrEqual(6);
+    expect(hidden).toMatchObject({
+      current: 47 - loss,
+      permanentLoss: 3,
+      lost: { c1: 7, c2: loss },
+    });
+    expect(hidden.log[0]!.text).toContain('Implante Olho');
+    // Salvar de novo a mesma ficha não cobra outra vez.
+    await save(player, id, bought);
+    expect(await secret(id)).toEqual(hidden);
+    expect((await read(player, id)).sheet.cyberware).toHaveLength(2);
+  });
+
+  it('o formato antigo não deixa o jogador descobrir nem aumentar o número', async () => {
+    const { id } = await create(player);
+    const { sheet } = await read(player, id);
+    for (const current of [41, 41, 41, 90, 39, 39]) {
+      await save(player, id, { ...sheet, humanity: { current, permanentLoss: 0, log: [] } });
+      expect((await read(player, id)).sheet.humanity.current).toBe(40);
+    }
+    await save(player, id, {
+      ...sheet,
+      humanity: { current: 40, permanentLoss: 9, log: [{ at: 'x', text: 'inventado' }] },
+    });
+    expect(await secret(id)).toMatchObject({
+      current: 47,
+      permanentLoss: 3,
+      log: [{ text: 'trauma' }],
+    });
+  });
+
+  it('o jogador não escolhe o tamanho da perda pelo dado', async () => {
     const { id } = await create(player);
     const { sheet } = await read(player, id);
     await save(player, id, {
       ...sheet,
-      humanity: { current: 36, permanentLoss: 0, log: [] },
-      cyberware: [...sheet.cyberware, { id: 'c2', key: 'x', humanityLost: 4 }],
+      cyberware: [...sheet.cyberware, { id: 'c2', key: 'x', humanityLost: 0, humanityDice: '1d1' }],
     });
-    expect(await secret(id)).toMatchObject({
-      current: 43,
-      permanentLoss: 3,
-      lost: { c1: 7, c2: 4 },
+    expect((await secret(id)).log[0]!.text).toContain('(1d6)');
+  });
+
+  it('mestre no app anterior ainda ajusta pela diferença', async () => {
+    const { id } = await create(player);
+    const { sheet } = await read(gm, id);
+    await save(gm, id, { ...sheet, humanity: { current: 36, permanentLoss: 0, log: [] } });
+    expect((await secret(id)).current).toBe(43);
+  });
+
+  it('ficha parcial, sem os atributos, não corta a Humanidade', async () => {
+    const { id } = await create(player, {
+      stats: { emp: 8 },
+      humanity: { current: 80, permanentLoss: 0, log: [] },
+      cyberware: [],
     });
+    const { sheet } = await read(player, id);
+    await save(player, id, { cyberware: [] });
+    expect((await secret(id)).current).toBe(80);
+    await save(player, id, sheet);
+    expect((await secret(id)).current).toBe(80);
   });
 
   it('prótese médica nunca custa e peça trocada não herda o custo da antiga', async () => {

@@ -20,6 +20,8 @@ import { UpdateCheck } from '@/components/update-check';
 import { CutsceneHost } from '@/components/campaign/cutscene';
 import { TableMomentsHost } from '@/components/campaign/table-moments';
 import { BookUpdater } from '@/components/book-updater';
+import { OfflineBanner } from '@/components/offline-banner';
+import { TableRollEffectsHost } from '@/components/dice/table-roll-effects';
 import { PushBridge } from '@/components/push-bridge';
 import { TavernFloating, TavernHeaderButton } from '@/components/tavern/tavern';
 import { DialogProvider } from '@/components/ui/dialog';
@@ -71,6 +73,15 @@ function RootNavigator() {
           <Stack.Screen name="(app)/campanha/[id]/revelacoes" options={{ title: 'Revelações' }} />
           <Stack.Screen name="(app)/campanha/[id]/mapa" options={{ title: 'Mapa' }} />
           <Stack.Screen name="(app)/campanha/[id]/guia" options={{ title: 'Guia rápido' }} />
+          <Stack.Screen name="(app)/campanha/[id]/jogo" options={{ title: 'Jogo' }} />
+          <Stack.Screen name="(app)/campanha/[id]/quadro" options={{ title: 'Quadro' }} />
+          <Stack.Screen name="(app)/campanha/[id]/momentos" options={{ title: 'Momentos' }} />
+          <Stack.Screen name="(app)/campanha/[id]/convites" options={{ title: 'Convites' }} />
+          <Stack.Screen
+            name="(app)/campanha/[id]/configuracoes"
+            options={{ title: 'Configurações' }}
+          />
+          <Stack.Screen name="(app)/livros" options={{ title: 'Meus livros' }} />
           <Stack.Screen
             name="(app)/campanha/nova"
             options={{ title: 'Nova campanha', presentation: 'modal' }}
@@ -82,6 +93,7 @@ function RootNavigator() {
             options={{ title: 'Novo personagem', presentation: 'modal' }}
           />
           <Stack.Screen name="(app)/sessao/[id]/index" options={{ title: 'Sessão' }} />
+          <Stack.Screen name="spotify" options={{ title: 'Spotify' }} />
           <Stack.Screen name="(app)/festa/index" options={{ title: 'Modo Festa' }} />
           <Stack.Screen name="(app)/festa/[id]" options={{ title: 'Modo Festa' }} />
         </Stack.Protected>
@@ -91,9 +103,11 @@ function RootNavigator() {
           <Stack.Screen name="(auth)/recuperar-senha" options={{ title: 'Recuperar senha' }} />
         </Stack.Protected>
       </Stack>
+      <OfflineBanner />
       <ApkCheck />
       <UpdateCheck />
       {signedIn && userId ? <TableMomentsHost userId={userId} /> : null}
+      {signedIn && userId ? <TableRollEffectsHost userId={userId} /> : null}
       {signedIn && userId ? <CutsceneHost userId={userId} /> : null}
       {signedIn && userId ? <BookUpdater userId={userId} /> : null}
       {signedIn && userId ? <TavernFloating userId={userId} /> : null}

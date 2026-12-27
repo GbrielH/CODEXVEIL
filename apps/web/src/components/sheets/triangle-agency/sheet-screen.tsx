@@ -111,7 +111,7 @@ function TriangleSheetBody({ character, sheet: initial, permissions, deleteCard 
             .filter(Boolean)
             .join(' · ')}
         />
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Counter
             label="Méritos"
             value={sheet.merits}
@@ -152,7 +152,7 @@ function TriangleSheetBody({ character, sheet: initial, permissions, deleteCard 
               title="Solicite à Agência / Habilidade Anômala"
               description="Sempre 6d4. Cada 3 conta; GQs ajustam dados e Burnout elimina 3s e aumenta o Caos."
             />
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <SelectField
                 id="triangle-roll-quality"
                 label="Qualidade"
@@ -226,7 +226,7 @@ function TriangleSheetBody({ character, sheet: initial, permissions, deleteCard 
           </Card>
           <Card>
             <CardHeader title="Garantias de Qualidade" />
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {TRIANGLE_QUALITIES.map((key) => (
                 <div key={key} className="rounded-md border border-line p-3">
                   <p className="font-medium">{triangleQualityLabels[key]}</p>
@@ -322,7 +322,7 @@ function TriangleSheetBody({ character, sheet: initial, permissions, deleteCard 
             {sheet.relationships.map((relationship, index) => (
               <div
                 key={index}
-                className="grid gap-3 border-t border-line py-3 first:border-0 sm:grid-cols-2"
+                className="grid grid-cols-1 gap-3 border-t border-line py-3 first:border-0 sm:grid-cols-2"
               >
                 <TextField
                   id={`triangle-relationship-name-${index}`}
@@ -361,7 +361,7 @@ function TriangleSheetBody({ character, sheet: initial, permissions, deleteCard 
               title="Equilíbrio entre Vida Profissional e Pessoal"
               description="Cada Tempo marcado torna uma caixa dos outros dois medidores indisponível."
             />
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <p>
                 Anomalia: {sheet.time.anomaly} marcadas · {sheet.time.unavailableAnomaly}{' '}
                 indisponíveis
@@ -409,7 +409,7 @@ function TriangleSheetBody({ character, sheet: initial, permissions, deleteCard 
       {tab === 'missao' ? (
         <Card>
           <CardHeader title="Relatório de Missão" />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <TextField
               id="triangle-mission-codename"
               label="Codinome da Anomalia"

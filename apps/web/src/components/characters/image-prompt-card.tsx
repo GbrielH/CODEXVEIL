@@ -48,8 +48,8 @@ export function ImagePromptCard({
         <h3 id={headingId} className="eyebrow min-w-0 flex-1">
           {title ??
             (variant === 'token'
-              ? 'Prompt para criar o token (opcional)'
-              : 'Prompt para a imagem do personagem (opcional)')}
+              ? 'Texto pronto para criar o token (opcional)'
+              : 'Texto pronto para criar o retrato (opcional)')}
         </h3>
         <Button
           size="sm"
@@ -80,8 +80,8 @@ export function ImagePromptCard({
       <p className="text-xs text-fg-muted">
         {help ??
           (variant === 'token'
-          ? 'Numa IA de imagens (ChatGPT, Gemini…), anexe a imagem do personagem (o retrato) e cole este prompt. Depois envie o resultado como imagem do grid.'
-          : 'Cole numa IA de imagens (ChatGPT, Gemini, Midjourney…) e depois envie a imagem como retrato na ficha.')}
+          ? 'Token é a imagem redonda do personagem no mapa. O Codexveil não desenha: numa IA de imagens (ChatGPT, Gemini…), anexe o retrato e cole este texto, que descreve o seu personagem. Depois envie o resultado aqui como imagem do mapa.'
+          : 'O Codexveil não desenha. Este texto descreve o seu personagem a partir da ficha: copie, cole numa IA de imagens (ChatGPT, Gemini, Midjourney…) e depois envie a imagem como retrato. Se já tem uma imagem, pode ignorar.')}
       </p>
       {children}
       <textarea

@@ -38,7 +38,7 @@ export function CharacterCard({
           {name}
         </p>
         <p className="truncate text-sm text-fg-secondary">{subtitle}</p>
-        <p className="mt-1 truncate text-xs text-fg-muted">
+        <p className="mt-1 truncate text-xs text-fg-muted" suppressHydrationWarning>
           {meta}
           {meta && updatedAt ? ' · ' : null}
           {updatedAt ? `atualizado ${formatRelative(updatedAt)}` : null}

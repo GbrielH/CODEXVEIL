@@ -7,7 +7,7 @@ import {
   startCallPresence,
 } from '@codexveil/database';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { CallMusic } from '@/components/call/call-music';
 import { CallStage } from '@/components/call/call-stage';
@@ -25,8 +25,12 @@ import { colors } from '@/lib/theme';
 type Entry =
   | { state: 'loading' }
   | { state: 'waiting' }
-  | { state: 'ready'; token: string; url: string }
+  | { state: 'rejoining' }
+  | { state: 'ready'; token: string; url: string; microphone: boolean }
   | { state: 'error'; message: string };
+
+const REJOIN_ATTEMPTS = 3;
+const REJOIN_WAIT_MS = 3_000;
 
 /** Sala de call no app (também pelo link `codexveil://call/<slug>`). */
 export default function CallRoomScreen() {
@@ -35,6 +39,12 @@ export default function CallRoomScreen() {
   const toast = useToast();
   const [entry, setEntry] = useState<Entry>({ state: 'loading' });
   const [connectedAt, setConnectedAt] = useState<Date | null>(null);
+  const [connected, setConnected] = useState(false);
+  // O microfone da call agora (a transcrição só escuta com ele aberto) e a última escolha da pessoa.
+  const [speaking, setSpeaking] = useState(false);
+  const microphone = useRef(true);
+  const drops = useRef(0);
+  const left = useRef(false);
   const [usageNearLimit, setUsageNearLimit] = useState(false);
   const room = useAsyncData(() => findCallRoom(getSupabase(), slug), `sala:${slug}`);
   const roomId = room.data?.id ?? null;
@@ -43,8 +53,7 @@ export default function CallRoomScreen() {
     `participantes:${roomId ?? ''}`,
   );
 
-  const requestToken = useCallback(async () => {
-    if (!roomId) return;
+  const askEntry = useCallback(async (): Promise<Entry> => {
     try {
       const token = (await getSupabase().auth.getSession()).data.session?.access_token;
       const response = await fetch(`${siteUrl}/api/call/token`, {
@@ -61,15 +70,55 @@ export default function CallRoomScreen() {
         url?: string;
         error?: string;
       };
-      if (body.token && body.url) setEntry({ state: 'ready', token: body.token, url: body.url });
-      else if (body.status === 'waiting') setEntry({ state: 'waiting' });
-      else if (body.status === 'denied')
-        setEntry({ state: 'error', message: 'Quem criou a sala recusou a sua entrada.' });
-      else setEntry({ state: 'error', message: body.error ?? 'Não foi possível entrar na call.' });
+      if (body.token && body.url)
+        return {
+          state: 'ready',
+          token: body.token,
+          url: body.url,
+          microphone: microphone.current,
+        };
+      if (body.status === 'waiting') return { state: 'waiting' };
+      if (body.status === 'denied')
+        return { state: 'error', message: 'Quem criou a sala recusou a sua entrada.' };
+      return { state: 'error', message: body.error ?? 'Não foi possível entrar na call.' };
     } catch {
-      setEntry({ state: 'error', message: 'Sem conexão com o servidor. Tente de novo.' });
+      return { state: 'error', message: 'Sem conexão com o servidor. Tente de novo.' };
     }
   }, [roomId]);
+  const requestToken = useCallback(async () => {
+    const next = await askEntry();
+    if (!left.current) setEntry(next);
+  }, [askEntry]);
+
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
+
+  const onMicrophone = useCallback((on: boolean) => {
+    microphone.current = on;
+    setSpeaking(on);
+  }, []);
+
+  /** Queda (rede ruim, app em segundo plano): pede outra entrada e volta com o microfone como estava. */
+  const rejoin = async () => {
+    if (left.current) return;
+    setConnected(false);
+    setSpeaking(false);
+    drops.current += 1;
+    let next: Entry = { state: 'error', message: 'A conexão com a call caiu.' };
+    if (drops.current <= REJOIN_ATTEMPTS) {
+      setEntry({ state: 'rejoining' });
+      for (let attempt = 0; attempt < REJOIN_ATTEMPTS; attempt++) {
+        next = await askEntry();
+        if (left.current || next.state !== 'error') break;
+        await new Promise((resolve) => setTimeout(resolve, REJOIN_WAIT_MS));
+      }
+    }
+    if (!left.current) setEntry(next);
+  };
 
   useEffect(() => {
     if (!roomId) return;
@@ -87,7 +136,7 @@ export default function CallRoomScreen() {
   );
 
   useEffect(() => {
-    if (!roomId || !connectedAt) return;
+    if (!roomId || !connected) return;
     let active = true;
     let presenceId: string | null = null;
     let timer: ReturnType<typeof setInterval> | null = null;
@@ -109,10 +158,10 @@ export default function CallRoomScreen() {
       if (timer) clearInterval(timer);
       if (presenceId) void endCallPresence(getSupabase(), presenceId).catch(() => undefined);
     };
-  }, [connectedAt, roomId]);
+  }, [connected, roomId]);
 
   useEffect(() => {
-    if (!connectedAt) return;
+    if (!connected) return;
     const load = async () => {
       const token = (await getSupabase().auth.getSession()).data.session?.access_token;
       if (!token) return;
@@ -130,9 +179,11 @@ export default function CallRoomScreen() {
       active = false;
       clearInterval(timer);
     };
-  }, [connectedAt, roomId]);
+  }, [connected, roomId]);
 
   const leave = async () => {
+    if (left.current) return;
+    left.current = true;
     if (roomId) await leaveCallRoom(getSupabase(), roomId).catch(() => undefined);
     router.back();
   };
@@ -149,18 +200,26 @@ export default function CallRoomScreen() {
         <Stack.Screen options={{ title: room.data.title || 'Call' }} />
         <CallStage
           token={entry.token}
+          key={entry.token}
           url={entry.url}
+          microphone={entry.microphone}
           participants={participants.data ?? []}
           connectedAt={connectedAt}
           usageNearLimit={usageNearLimit}
-          onConnected={() => setConnectedAt(new Date())}
+          onConnected={() => {
+            drops.current = 0;
+            setConnected(true);
+            setConnectedAt((at) => at ?? new Date());
+          }}
+          onMicrophone={onMicrophone}
+          onDropped={() => void rejoin()}
           onLeave={() => void leave()}
           onError={(message) =>
             toast({ tone: 'danger', title: 'Problema na call', description: message })
           }
         />
-        {connectedAt ? <CallMusic roomId={room.data.id} /> : null}
-        <CallTranscript roomId={room.data.id} />
+        {connected ? <CallMusic roomId={room.data.id} /> : null}
+        <CallTranscript roomId={room.data.id} speaking={connected && speaking} />
       </>
     );
 
@@ -171,12 +230,24 @@ export default function CallRoomScreen() {
         <AppText>
           {entry.state === 'loading'
             ? 'Entrando…'
-            : entry.state === 'waiting'
-              ? 'Aguardando quem criou a sala aprovar a sua entrada. A tela entra sozinha.'
-              : entry.message}
+            : entry.state === 'rejoining'
+              ? 'A conexão caiu. Voltando para a call, com o microfone como estava…'
+              : entry.state === 'waiting'
+                ? 'Aguardando quem criou a sala aprovar a sua entrada. A tela entra sozinha.'
+                : entry.message}
         </AppText>
         {entry.state === 'error' ? (
-          <Button label="Voltar" variant="secondary" onPress={() => router.back()} />
+          <>
+            <Button
+              label="Tentar de novo"
+              onPress={() => {
+                drops.current = 0;
+                setEntry({ state: 'loading' });
+                void requestToken();
+              }}
+            />
+            <Button label="Voltar" variant="secondary" onPress={() => router.back()} />
+          </>
         ) : null}
         <AppText variant="small" style={{ color: colors.fgMuted }}>
           {room.data.campaignName ? `${room.data.campaignName} · ` : ''}Criada por{' '}

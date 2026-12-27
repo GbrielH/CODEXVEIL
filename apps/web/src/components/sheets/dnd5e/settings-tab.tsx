@@ -32,7 +32,7 @@ export function SettingsTab({
 }) {
   const { permissions, character, name, sheet } = useSheet();
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       {permissions.canEditSheet ? (
         <div className="flex flex-col gap-3">
           <DndPortraitCard />
@@ -48,25 +48,33 @@ export function SettingsTab({
       {permissions.isOwner ? (
         <CharacterDiceCard
           characterId={character.id}
-          characterSummary={[name, sheet.identity.species, sheet.identity.classes[0]?.name, sheet.details.appearance]
+          characterSummary={[
+            name,
+            sheet.identity.species,
+            sheet.identity.classes[0]?.name,
+            sheet.details.appearance,
+          ]
             .filter(Boolean)
             .join(' · ')}
         />
       ) : null}
-      {permissions.isOwner && !imagesOnly ? <CampaignCard campaigns={campaigns} initialCampaignId={initialCampaignId} /> : null}
+      {permissions.isOwner && !imagesOnly ? (
+        <CampaignCard campaigns={campaigns} initialCampaignId={initialCampaignId} />
+      ) : null}
       {permissions.isOwner && !imagesOnly ? <DangerCard /> : null}
     </div>
   );
 }
 
 function DndPortraitCard() {
-  const { character, name, adoptVersion } = useSheet();
+  const { character, name, version, adoptVersion } = useSheet();
   return (
     <PortraitCard
       characterId={character.id}
       name={name}
       portraitPath={character.portraitPath}
       portraitUrl={character.portraitUrl}
+      version={version}
       onVersion={adoptVersion}
     />
   );
@@ -112,7 +120,9 @@ function CampaignCard({
       campaigns={campaigns}
       initialCampaignId={initialCampaignId}
       // O que impede a entrada na campanha escolhida, com o que mudar na ficha.
-      issuesFor={(campaign) => dnd5eCampaignIssues({ name, sheet }, parseDnd5eCampaignRules(campaign.characterRules))}
+      issuesFor={(campaign) =>
+        dnd5eCampaignIssues({ name, sheet }, parseDnd5eCampaignRules(campaign.characterRules))
+      }
     />
   );
 }

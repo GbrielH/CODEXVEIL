@@ -17,52 +17,46 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field';
 import { useToast } from '@/components/ui/toast';
+import { cx } from '@/lib/cx';
 import { formatDateTime } from '@/lib/format';
+import { auditText } from './audit-text';
 
-/** O que cada permissão deixa o Muse fazer — e o que continua fora do alcance dele. */
-const SCOPES: { id: ApiScope; label: string; can: string; cannot: string }[] = [
+/** O que cada permissão deixa o Muse fazer, em uma linha. */
+const SCOPES: { id: ApiScope; label: string; can: string }[] = [
   {
     id: 'ler',
-    label: 'Ler (sempre ligado)',
-    can: 'Ver as suas campanhas, sessões, biblioteca, mapas, personagens e anotações.',
-    cannot: 'Não vê nada que você não veja na tela, e não muda nada.',
+    label: 'Ver (sempre ligado)',
+    can: 'Lê o que você já vê na tela. Não muda nada.',
   },
   {
     id: 'campanhas',
-    label: 'Criar e editar campanhas',
-    can: 'Criar, editar e apagar campanhas que você mestra; criar e revogar convites; mexer nas suas anotações.',
-    cannot: 'Não mexe em campanha alheia nem age como mestre onde você é jogador.',
+    label: 'Campanhas',
+    can: 'Cria, edita e apaga as campanhas que você mestra, os convites e as suas anotações.',
   },
   {
     id: 'sessoes',
-    label: 'Criar e editar sessões',
-    can: 'Sessões, roteiro em blocos, quadros, revelações, liberar ou ocultar trechos e conduzir o combate.',
-    cannot: 'Não libera trecho não marcado sem confirmar, como a tela.',
+    label: 'Sessões',
+    can: 'Prepara sessões, roteiros e quadros, conduz o combate e mostra ou esconde trechos dos jogadores.',
   },
   {
     id: 'biblioteca',
-    label: 'Criar e editar a biblioteca',
-    can: 'NPCs e monstros: criar, editar, apagar, liberar e ocultar para os jogadores.',
-    cannot: 'O segredo do mestre continua só com mestres.',
+    label: 'Biblioteca',
+    can: 'Cria, edita e apaga NPCs e inimigos, e escolhe quais os jogadores veem.',
   },
   {
     id: 'mapas',
-    label: 'Criar e editar mapas',
-    can: 'Mapas, grade, tokens, névoa de guerra e o mapa ativo da mesa.',
-    cannot: 'Não mexe em mapa de campanha onde você é jogador além do que a tela deixa.',
+    label: 'Mapas',
+    can: 'Cria e edita mapas, peças e a névoa que esconde partes do mapa.',
   },
   {
     id: 'personagens',
-    label: 'Criar e editar personagens',
-    can: 'Criar ficha completa com as mesmas regras do assistente, editar e apagar os seus personagens.',
-    cannot: 'Não cria personagem para outra pessoa.',
+    label: 'Personagens',
+    can: 'Cria, edita e apaga os seus personagens, com as mesmas regras da tela.',
   },
   {
     id: 'imagens',
-    label: 'Imagens (enviar)',
-    can: 'Capas, retratos, NPCs, tokens, fundos de mapa e imagens de quadro e roteiro (PNG, JPEG ou WebP, até 2 MB).',
-    cannot:
-      'Sem ela marcada, o Muse cria tudo sem figura nenhuma. Só põe imagem onde você poderia pôr, e cada uso pede também a permissão daquele conteúdo.',
+    label: 'Imagens',
+    can: 'Envia capas, retratos e fundos de mapa (até 2 MB cada). Sem ela, o Muse cria tudo sem figura.',
   },
 ];
 const SCOPE_LABEL = Object.fromEntries(SCOPES.map((scope) => [scope.id, scope.label])) as Record<
@@ -78,6 +72,26 @@ const CREATE_ALL: ApiScope[] = [
   'personagens',
   'imagens',
 ];
+
+const PRESETS: { id: string; title: string; text: string; scopes: ApiScope[] }[] = [
+  {
+    id: 'tudo',
+    title: 'Ver, criar e editar',
+    text: 'Para o Muse montar campanhas, sessões, mapas e personagens. Ele também pode apagar o que é seu.',
+    scopes: CREATE_ALL,
+  },
+  {
+    id: 'ler',
+    title: 'Só ver',
+    text: 'Para tirar dúvidas e dar ideias. Ele não muda nada.',
+    scopes: ['ler'],
+  },
+];
+const sameScopes = (left: readonly ApiScope[], right: readonly ApiScope[]) =>
+  left.length === right.length && left.every((scope) => right.includes(scope));
+
+/** Registros mostrados antes de "Ver mais". */
+const AUDIT_FIRST = 8;
 
 const EXPIRY_OPTIONS = [
   { value: '90', label: '90 dias (recomendado)' },
@@ -159,7 +173,7 @@ function AddScopes({
           {error ? <Alert tone="danger">{error}</Alert> : null}
           <div className="flex flex-wrap gap-2">
             <Button size="sm" loading={busy} disabled={!wanted.length} onClick={() => void save()}>
-              Somar à chave
+              Adicionar à chave
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
@@ -201,15 +215,29 @@ function ImagesAlert({
   return (
     <Alert tone="warning" title={`A chave “${item.name}” não envia imagens`}>
       <p>
-        O Muse conectado com ela não consegue mandar capa, retrato, token nem fundo de mapa.
-        Adicione a permissão aqui: a chave continua a mesma, sem revogar e sem reconectar, e vale na
-        próxima chamada.
+        O Muse não consegue mandar capa, retrato nem fundo de mapa com ela. Adicione a permissão
+        aqui: a chave continua a mesma e você não precisa conectar de novo.
       </p>
       {error ? <p className="mt-2 text-danger">{error}</p> : null}
       <Button className="mt-3" size="sm" loading={busy} onClick={() => void add()}>
         Adicionar a permissão de imagens
       </Button>
     </Alert>
+  );
+}
+
+function AuditList({ entries }: { entries: ApiAuditEntry[] }) {
+  return (
+    <ul className="flex flex-col gap-2 text-sm">
+      {entries.map((entry) => (
+        <li key={entry.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <span>{auditText(entry.action)}</span>
+          <span className="text-xs text-fg-muted">
+            {entry.keyName} · {formatDateTime(entry.createdAt)}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -370,7 +398,7 @@ export function MuseConnect({
   ].join('\n');
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_24rem]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="flex flex-col gap-6">
         {withoutImages.map((key) => (
           <ImagesAlert key={key.id} item={key} onAdded={(next) => changeScopes(key.id, next)} />
@@ -418,35 +446,57 @@ export function MuseConnect({
                   />
                   <fieldset className="flex flex-col gap-3">
                     <legend className="mb-1 text-sm font-medium">O que o Muse pode fazer</legend>
-                    <div className="flex flex-wrap gap-2">
-                      <Button size="sm" variant="secondary" onClick={() => setScopes(CREATE_ALL)}>
-                        Criar conteúdo (tudo)
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setScopes(['ler'])}>
-                        Só ler
-                      </Button>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {PRESETS.map((preset) => {
+                        const active = sameScopes(scopes, preset.scopes);
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setScopes(preset.scopes)}
+                            className={cx(
+                              'flex min-h-11 flex-col gap-1 rounded-lg border p-3 text-left text-sm',
+                              active
+                                ? 'border-wine-300 bg-wine-900/60 ring-1 ring-wine-300'
+                                : 'border-line-strong hover:bg-hover',
+                            )}
+                          >
+                            <span className="font-medium text-fg">{preset.title}</span>
+                            <span className="text-fg-secondary">{preset.text}</span>
+                          </button>
+                        );
+                      })}
                     </div>
-                    {SCOPES.map((scope) => (
-                      <CheckboxField
-                        key={scope.id}
-                        id={`muse-scope-${scope.id}`}
-                        label={scope.label}
-                        checked={scope.id === 'ler' || scopes.includes(scope.id)}
-                        disabled={scope.id === 'ler'}
-                        onChange={(event) => toggle(scope.id, event.target.checked)}
-                        description={
-                          <>
-                            {scope.can} <span className="text-fg-muted">{scope.cannot}</span>
-                          </>
-                        }
-                      />
-                    ))}
+                    <p className="text-sm text-fg-muted">
+                      Em qualquer escolha, o Muse nunca vê nem faz mais do que você conseguiria
+                      clicando, e não mexe na conta de outra pessoa.
+                    </p>
+                    <details className="rounded-lg border border-line px-3">
+                      <summary className="flex min-h-11 cursor-pointer items-center text-sm text-fg-secondary hover:text-fg">
+                        Escolher uma por uma ({new Set(['ler', ...scopes]).size} de {SCOPES.length}{' '}
+                        ligadas)
+                      </summary>
+                      <div className="flex flex-col gap-3 pt-1 pb-3">
+                        {SCOPES.map((scope) => (
+                          <CheckboxField
+                            key={scope.id}
+                            id={`muse-scope-${scope.id}`}
+                            label={scope.label}
+                            checked={scope.id === 'ler' || scopes.includes(scope.id)}
+                            disabled={scope.id === 'ler'}
+                            onChange={(event) => toggle(scope.id, event.target.checked)}
+                            description={scope.can}
+                          />
+                        ))}
+                      </div>
+                    </details>
                   </fieldset>
-                  {scopes.includes('imagens') ? null : (
+                  {scopes.includes('imagens') || sameScopes(scopes, ['ler']) ? null : (
                     <Alert tone="warning" title="Sem a permissão de imagens">
-                      O Muse não vai conseguir enviar capa, retrato, token nem fundo de mapa. Marque{' '}
-                      <strong>Imagens (enviar)</strong> se quiser isso. Dá para somar depois, na
-                      lista de chaves, sem reconectar.
+                      O Muse não vai conseguir enviar capa, retrato nem fundo de mapa. Marque{' '}
+                      <strong>Imagens</strong> se quiser isso. Dá para ligar depois, na lista de
+                      chaves, sem conectar de novo.
                     </Alert>
                   )}
                   <SelectField
@@ -474,11 +524,13 @@ export function MuseConnect({
                 </div>
               ) : null}
 
+              {error && (step === 1 || step === 2) ? <Alert tone="danger">{error}</Alert> : null}
+
               {step === 1 && created ? (
                 <div className="flex flex-col gap-4">
                   <Alert tone="warning" title="Copie agora: ela não aparece de novo">
-                    O Codexveil guarda só uma impressão da chave, não a chave. Se você fechar esta
-                    tela sem copiar, revogue e gere outra. Não mande a chave para ninguém.
+                    O Codexveil não guarda a chave. Se você sair desta tela sem copiar, será preciso
+                    gerar outra. Não mande a chave para ninguém.
                   </Alert>
                   <code className="block break-all rounded-lg border border-border bg-card p-3 text-sm">
                     {created.key}
@@ -519,12 +571,15 @@ export function MuseConnect({
               {step === 3 && created ? (
                 <div className="flex flex-col gap-4 text-sm">
                   <p>
-                    O teste faz a mesma chamada que o Muse faz primeiro (<code>GET /whoami</code>).
-                    Se der certo, a chave conta o primeiro uso agora.
+                    O teste confere se a chave que você acabou de gerar funciona. Ele não muda nada
+                    na sua conta.
                   </p>
-                  <div>
+                  <div className="flex flex-wrap gap-2">
                     <Button onClick={runTest} disabled={busy}>
                       {busy ? 'Testando…' : 'Testar conexão'}
+                    </Button>
+                    <Button variant="ghost" onClick={() => setStep(2)} disabled={busy}>
+                      Voltar
                     </Button>
                   </div>
                   {test?.ok ? (
@@ -553,8 +608,8 @@ export function MuseConnect({
                     apagar ou liberar aparece em <strong>O que o Muse fez</strong>, nesta página.
                   </p>
                   <p>
-                    Para cortar o acesso, use <strong>Revogar</strong> na lista de chaves: vale na
-                    hora, a próxima chamada já é recusada.
+                    Para cortar o acesso, use <strong>Revogar</strong> na lista de chaves: a chave
+                    para de funcionar na hora.
                   </p>
                   <div>
                     <Button onClick={finish}>Concluir</Button>
@@ -572,25 +627,21 @@ export function MuseConnect({
           />
           {audit.length === 0 ? (
             <p className="text-sm text-fg-muted">
-              Nada ainda. Cada criação, edição, exclusão ou liberação feita pela chave aparece aqui
-              (só a ação e o alvo, nunca o conteúdo).
+              Nada ainda. Tudo o que o Muse criar, mudar, apagar ou mostrar aos jogadores aparece
+              aqui.
             </p>
           ) : (
-            <ul className="flex flex-col gap-2 text-sm">
-              {audit.map((entry) => (
-                <li key={entry.id} className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span>
-                    <strong>{entry.action}</strong>{' '}
-                    <span className="text-fg-muted">
-                      {entry.targetType} {entry.targetId ? entry.targetId.slice(0, 8) : ''}
-                    </span>
-                  </span>
-                  <span className="text-xs text-fg-muted">
-                    {entry.keyName} · {formatDateTime(entry.createdAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <AuditList entries={audit.slice(0, AUDIT_FIRST)} />
+              {audit.length > AUDIT_FIRST ? (
+                <details className="mt-2">
+                  <summary className="flex min-h-11 cursor-pointer items-center text-sm text-fg-accent">
+                    Ver mais {audit.length - AUDIT_FIRST}
+                  </summary>
+                  <AuditList entries={audit.slice(AUDIT_FIRST)} />
+                </details>
+              ) : null}
+            </>
           )}
         </Card>
       </div>
@@ -601,7 +652,9 @@ export function MuseConnect({
           title="Suas chaves"
         />
         {shownKeys.length === 0 ? (
-          <p className="text-sm text-fg-muted">Nenhuma chave gerada.</p>
+          <p className="text-sm text-fg-muted">
+            Nenhuma chave ainda. Gere a primeira em “Nova conexão”.
+          </p>
         ) : (
           <ul className="flex flex-col gap-4">
             {shownKeys.map((key) => {
@@ -615,7 +668,6 @@ export function MuseConnect({
                     <strong>{key.name}</strong>
                     <Badge tone={status.tone}>{status.label}</Badge>
                   </div>
-                  <code className="text-xs text-fg-muted">{key.prefix}…</code>
                   <p className="text-xs text-fg-muted">
                     {key.scopes.map((scope) => SCOPE_LABEL[scope]).join(' · ')}
                   </p>
@@ -625,16 +677,27 @@ export function MuseConnect({
                     <dt className="text-fg-muted">Primeiro uso</dt>
                     <dd>{key.firstUsedAt ? formatDateTime(key.firstUsedAt) : 'Ainda não usada'}</dd>
                     <dt className="text-fg-muted">Último uso</dt>
-                    <dd>
-                      {key.lastUsedAt
-                        ? `${formatDateTime(key.lastUsedAt)}${key.lastUsedIp ? ` · IP ${key.lastUsedIp}` : ''}`
-                        : 'Nunca'}
-                    </dd>
-                    <dt className="text-fg-muted">Chamadas hoje</dt>
-                    <dd>{key.callsToday}</dd>
+                    <dd>{key.lastUsedAt ? formatDateTime(key.lastUsedAt) : 'Nunca'}</dd>
                     <dt className="text-fg-muted">Validade</dt>
                     <dd>{key.expiresAt ? formatDateTime(key.expiresAt) : 'Até revogar'}</dd>
                   </dl>
+                  <details className="text-xs">
+                    <summary className="flex min-h-11 cursor-pointer items-center text-fg-muted hover:text-fg">
+                      Detalhes técnicos
+                    </summary>
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 pb-2">
+                      <dt className="text-fg-muted">Começo da chave</dt>
+                      <dd className="break-all">{key.prefix}…</dd>
+                      <dt className="text-fg-muted">Pedidos hoje</dt>
+                      <dd>{key.callsToday}</dd>
+                      {key.lastUsedIp ? (
+                        <>
+                          <dt className="text-fg-muted">Endereço (IP) do último uso</dt>
+                          <dd className="break-all">{key.lastUsedIp}</dd>
+                        </>
+                      ) : null}
+                    </dl>
+                  </details>
                   {status.label === 'Ativa' ? (
                     <AddScopes
                       key={key.scopes.join()}
@@ -660,7 +723,8 @@ export function MuseConnect({
                         const result = await revokeMuseKeyAction(key.id);
                         if (!result.ok) throw new Error(result.message);
                         markRevoked(key.id);
-                        router.refresh();
+                        if (created?.id === key.id) finish();
+                        else router.refresh();
                       }}
                     />
                   ) : null}
@@ -669,11 +733,6 @@ export function MuseConnect({
             })}
           </ul>
         )}
-        <div className="mt-4">
-          <Button variant="secondary" size="sm" onClick={start}>
-            Gerar outra chave
-          </Button>
-        </div>
       </Card>
     </div>
   );

@@ -20,6 +20,7 @@ import {
   turnActionKindLabels,
   turnBudget,
   turnModeLabels,
+  withCritRange,
   type TurnActionKind,
 } from '@codexveil/domain';
 import {
@@ -59,6 +60,8 @@ interface Option {
   ability: CharacterAbility | null;
   /** Dano da arma, rolado só depois que o mestre diz que o ataque acertou. */
   damage?: string | null;
+  /** Menor número do d20 que é crítico com esta arma. */
+  critRange?: number;
 }
 
 /** Ação recém-chegada com rolagem: o número espera os dados pararem. */
@@ -176,14 +179,16 @@ export function TurnPlay() {
       if (ability.kind === 'attack') {
         if (!isAttackAvailable(ability.name, items)) continue;
         const data = parseAttack(ability.data);
+        const attack = resolveAttack(ability.name, data);
         list.push({
           key: ability.id,
           label: `Atacar: ${ability.name}`,
           kind: 'action',
           grantsAction: false,
-          roll: d20Expression(resolveAttack(ability.name, data).toHit),
+          roll: d20Expression(attack.toHit),
           ability,
-          damage: resolveAttack(ability.name, data).damage,
+          damage: attack.damage,
+          critRange: attack.critRange,
         });
       } else if (ability.kind === 'spell') {
         const parsed = dnd5eSpellDataSchema.safeParse(ability.data ?? {});
@@ -265,7 +270,8 @@ export function TurnPlay() {
       const done = await performTurnAction(getSupabaseBrowserClient(), {
         combatantId: me.id,
         kind,
-        label: option.label,
+        // A margem de crítico vai no nome: o efeito sai igual para a mesa toda.
+        label: withCritRange(option.label, option.critRange),
         targetCombatantId: null,
         grantsAction: option.grantsAction,
         // Dados presenciais: o app não rola; o jogador pode anotar o resultado do dado físico.

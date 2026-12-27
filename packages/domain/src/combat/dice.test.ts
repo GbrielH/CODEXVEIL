@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   clipRollLabel,
+  critRangeOf,
   d20Expression,
   describeDiceRoll,
   naturalCheck,
   parseDiceExpression,
   rollDiceLocally,
   withBonus,
+  withCritRange,
   withoutFumble,
 } from './dice';
 
@@ -79,6 +81,35 @@ describe('naturalCheck: o dado de acerto de cada sistema', () => {
     expect(naturalCheck(one(20, 19), 'dnd5e')).toBeNull();
     expect(naturalCheck(one(20, 19), 'dnd5e', 19)).toEqual({ kind: 'critical', face: 19 });
     expect(naturalCheck(one(10, 10), 'dnd5e')).toBeNull();
+  });
+
+  it('a margem 19–20 viaja no nome da rolagem e vale para quem só recebe a rolagem', () => {
+    const label = withCritRange('Ataque: Adaga', 19);
+    expect(label).toBe('Ataque: Adaga: crítico 19–20');
+    expect(critRangeOf(label)).toBe(19);
+    expect(naturalCheck(one(20, 19, label), 'dnd5e')).toEqual({ kind: 'critical', face: 19 });
+    expect(naturalCheck(one(20, 18, label), 'dnd5e')).toBeNull();
+    expect(naturalCheck(one(20, 19, 'Ataque: Adaga'), 'dnd5e')).toBeNull();
+    expect(withCritRange('Ataque: Maça', 20)).toBe('Ataque: Maça');
+    expect(withCritRange(label, 18)).toBe('Ataque: Adaga: crítico 18–20');
+  });
+
+  it('nome comprido e nome de NPC não perdem a margem', () => {
+    const label = clipRollLabel(withCritRange(`Capitão: Ataque: ${'Espada '.repeat(20)}`, 18));
+    expect(label.length).toBeLessThanOrEqual(80);
+    expect(critRangeOf(label)).toBe(18);
+  });
+
+  it('dano não dispara nem com d20 ou margem', () => {
+    for (const label of ['Dano: Lança', 'Dano crítico: Lança', 'Raio: dano elétrico'])
+      for (const system of ['dnd5e', 'tormenta20'])
+        for (const value of [1, 20]) {
+          expect(naturalCheck(one(20, value, withCritRange(label, 19)), system, 19)).toBeNull();
+        }
+  });
+
+  it('no Cyberpunk a margem não muda o d10', () => {
+    expect(naturalCheck(one(10, 9, withCritRange('Pistola', 9)), 'cyberpunk-red', 9)).toBeNull();
   });
 
   it('Cyberpunk RED: d10, 10 e 1; o d20 não conta', () => {

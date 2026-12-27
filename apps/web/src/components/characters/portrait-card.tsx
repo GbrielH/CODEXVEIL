@@ -1,6 +1,10 @@
 'use client';
 
-import { CAMPAIGN_MEDIA_BUCKET, characterPortraitPath, setCharacterPortrait } from '@codexveil/database';
+import {
+  CAMPAIGN_MEDIA_BUCKET,
+  characterPortraitPath,
+  setCharacterPortrait,
+} from '@codexveil/database';
 import { IMAGE_EXTENSIONS } from '@codexveil/validation';
 import { ImageUp, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -15,7 +19,8 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 /**
  * Retrato do personagem (a imagem da ficha, não a do grid). Comum às fichas de todos os sistemas;
- * `onVersion` recebe a nova versão da ficha depois de gravar. Com `save`, o mesmo cartão guarda
+ * `version` é a versão da ficha aberta na tela (se ela mudou em outro lugar, a troca avisa em vez de
+ * gravar) e `onVersion` recebe a nova depois de gravar. Com `save`, o mesmo cartão guarda
  * outra imagem da pasta do personagem (ex.: a foto da montaria, gravada na ficha).
  */
 export function PortraitCard({
@@ -23,6 +28,7 @@ export function PortraitCard({
   name,
   portraitPath,
   portraitUrl,
+  version,
   onVersion,
   save,
   title = 'Retrato',
@@ -34,6 +40,7 @@ export function PortraitCard({
   name: string;
   portraitPath: string | null;
   portraitUrl: string | null;
+  version?: number | (() => number);
   onVersion?: (version: number) => void;
   /** Grava o caminho (ou `null`) em outro lugar que não o retrato do personagem. */
   save?: (path: string | null) => Promise<void>;
@@ -51,8 +58,13 @@ export function PortraitCard({
   const [error, setError] = useState<string | null>(null);
   const store = async (path: string | null) => {
     if (save) return save(path);
-    const version = await setCharacterPortrait(getSupabaseBrowserClient(), characterId, path);
-    onVersion?.(version);
+    const saved = await setCharacterPortrait(
+      getSupabaseBrowserClient(),
+      characterId,
+      path,
+      typeof version === 'function' ? version() : version,
+    );
+    onVersion?.(saved);
   };
   const Noun = noun.charAt(0).toUpperCase() + noun.slice(1);
 
@@ -66,7 +78,10 @@ export function PortraitCard({
         setError(prepared.message);
         return;
       }
-      const path = characterPortraitPath(characterId, `${filePrefix}${crypto.randomUUID()}.${IMAGE_EXTENSIONS[prepared.mimeType]}`);
+      const path = characterPortraitPath(
+        characterId,
+        `${filePrefix}${crypto.randomUUID()}.${IMAGE_EXTENSIONS[prepared.mimeType]}`,
+      );
       const { error: uploadError } = await client.storage
         .from(CAMPAIGN_MEDIA_BUCKET)
         .upload(path, prepared.file, { contentType: prepared.mimeType, upsert: false });
@@ -131,7 +146,13 @@ export function PortraitCard({
             {portraitPath ? `Trocar ${noun}` : `Enviar ${noun}`}
           </Button>
           {portraitPath ? (
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove()} icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void remove()}
+              icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+            >
               Remover
             </Button>
           ) : null}

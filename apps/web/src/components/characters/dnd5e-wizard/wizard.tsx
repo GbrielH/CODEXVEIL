@@ -100,6 +100,8 @@ interface StoredDraft {
   draft: unknown;
   rolls: RollState;
   step: Dnd5eStep;
+  /** Respostas às perguntas do mestre (rascunhos antigos não têm). */
+  answerValues?: Record<number, string>;
 }
 
 /** Prefixos de escolhas que deixam de valer quando a classe, o antecedente ou a espécie mudam. */
@@ -167,7 +169,9 @@ export function Dnd5eCreationWizard({
   const campaign = campaigns.find((entry) => entry.id === campaignId);
   const context = useMemo(() => contextFor(campaign), [campaign]);
   const questions = campaign?.questions ?? [];
-  const [answerValues, setAnswerValues] = useState<Record<number, string>>({});
+  const [answerValues, setAnswerValues] = useState<Record<number, string>>(
+    () => readRemote(remoteDraft)?.answerValues ?? {},
+  );
   const answersOk = answersComplete(questions, answerValues);
   const [draftId, setDraftId] = useState<string | null>(remoteDraft?.id ?? null);
   const [draft, setDraft] = useState<Dnd5eDraft>(
@@ -244,9 +248,9 @@ export function Dnd5eCreationWizard({
 
   useEffect(() => {
     if (!dirty) return;
-    const stored: StoredDraft = { campaignId, draft, rolls, step };
+    const stored: StoredDraft = { campaignId, draft, rolls, step, answerValues };
     writeStorage(storageKey, JSON.stringify(stored));
-  }, [dirty, campaignId, draft, rolls, step, storageKey]);
+  }, [dirty, campaignId, draft, rolls, step, answerValues, storageKey]);
 
   const continueSaved = () => {
     try {
@@ -264,6 +268,7 @@ export function Dnd5eCreationWizard({
           : parsed.data,
       );
       setRolls(stored.rolls ?? EMPTY_ROLLS);
+      setAnswerValues(stored.answerValues ?? {});
       if ((DND5E_STEPS as readonly string[]).includes(stored.step)) setStep(stored.step);
       setDirty(true);
     } catch {
@@ -469,7 +474,7 @@ export function Dnd5eCreationWizard({
         </ol>
       </nav>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_17rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_17rem]">
         <section aria-labelledby="passo-atual" className="flex min-w-0 flex-col gap-5">
           <div className="flex flex-col gap-1">
             <h2 id="passo-atual" className="text-xl">
@@ -550,9 +555,9 @@ export function Dnd5eCreationWizard({
                 </div>
               )}
               <p className="text-sm text-fg-muted">
-                O passo a passo segue a criação de personagem do SRD 5.2: classe, origem
+                O passo a passo segue a criação de personagem do D&D 5e: classe, origem
                 (antecedente, espécie e idiomas), atributos, alinhamento e detalhes. Aparecem as
-                opções do SRD
+                opções das regras gratuitas do D&D
                 {bookSources.length > 0
                   ? ` e dos livros ${campaign ? 'liberados pelo mestre' : 'que você importou'}: ${bookSources.map((source) => source.book.name).join(', ')}`
                   : ''}
@@ -740,7 +745,9 @@ export function Dnd5eCreationWizard({
               name={draft.name}
               draftId={draftId}
               onSaved={setDraftId}
-              getPayload={() => ({ campaignId, draft, rolls, step }) satisfies StoredDraft}
+              getPayload={() =>
+                ({ campaignId, draft, rolls, step, answerValues }) satisfies StoredDraft
+              }
             />
             {step === 'review' ? (
               <Button

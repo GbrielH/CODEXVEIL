@@ -208,7 +208,21 @@ export async function releaseBoardItem(
 ): Promise<string> {
   if (item.handoutId) {
     try {
-      return (await setCampaignHandoutRevealed(client, item.handoutId, true)).id;
+      const { data, error } = await client
+        .from('campaign_handouts')
+        // O texto vai junto: o bloco pode ter mudado desde a última vez que foi liberado.
+        .update({
+          title: item.title.trim(),
+          body: item.body,
+          ...(item.speechColor === undefined ? {} : { speech_color: item.speechColor }),
+          is_revealed: true,
+        })
+        .eq('id', item.handoutId)
+        .eq('campaign_id', campaignId)
+        .select('id');
+      if (error) throw toAppError(error);
+      if (!data[0]) throw new AppError('forbidden');
+      return data[0].id;
     } catch (error) {
       // Revelação apagada pelo mestre: cria outra.
       if (!(error instanceof AppError) || error.code !== 'forbidden') throw error;

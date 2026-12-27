@@ -19,22 +19,29 @@ import { useToast } from '@/components/ui/toast';
 import { SpeakerBar } from '@/components/call/speaker-bar';
 import { CallUsageMeter, useCallUsage } from '@/components/call/call-usage';
 import { TranscriptPanel } from '@/components/call/transcript-panel';
+import {
+  CallPreview,
+  defaultCallMedia,
+  type CallMediaChoice,
+} from '@/components/call/call-preview';
+import { MusicFallback, SpotifyConnect } from '@/components/call/spotify-connect';
 import { VoiceEffectsCard } from '@/components/call/voice-effects-card';
 import { useConfirm } from '@/components/ui/use-confirm';
 import { cx } from '@/lib/cx';
 import { failureMessage } from '@/lib/client-errors';
-import { routes } from '@/lib/routes';
+import { callPath, routes } from '@/lib/routes';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
 
 type Entry =
+  | { state: 'preview' }
   | { state: 'loading' }
   | { state: 'waiting' }
   | { state: 'ready' }
   | { state: 'error'; message: string };
 
 /**
- * Sala de call: pede o token ao servidor (que confere as regras da sala), mostra a espera de
+ * Sala de call: mostra a prévia de som e imagem, pede o token ao servidor (que confere as regras da sala), mostra a espera de
  * aprovação e abre a chamada do LiveKit, com a lista de quem está na mesa e o personagem de cada um.
  */
 export function CallRoomView({
@@ -61,8 +68,9 @@ export function CallRoomView({
       ? { state: 'error', message: 'Esta call já foi encerrada.' }
       : inThisCall
         ? { state: 'ready' }
-        : { state: 'loading' },
+        : { state: 'preview' },
   );
+  const [media, setMedia] = useState<CallMediaChoice>(defaultCallMedia);
   const [participants, setParticipants] = useState<CallParticipant[]>([]);
   const [invited, setInvited] = useState<string[]>([]);
   const usage = useCallUsage(room.id, entry.state === 'ready' && inThisCall);
@@ -88,6 +96,8 @@ export function CallRoomView({
           token: body.token,
           url: body.url,
           transcriptionEnabled,
+          isOwner,
+          media,
         });
         setEntry({ state: 'ready' });
       } else if (body.status === 'waiting') setEntry({ state: 'waiting' });
@@ -97,7 +107,7 @@ export function CallRoomView({
     } catch {
       setEntry({ state: 'error', message: 'Sem conexão com o servidor. Tente de novo.' });
     }
-  }, [active, room.id, room.slug, room.title, transcriptionEnabled]);
+  }, [active, isOwner, media, room.id, room.slug, room.title, transcriptionEnabled]);
 
   const reloadParticipants = useCallback(() => {
     listCallParticipants(getSupabaseBrowserClient(), room.id)
@@ -117,8 +127,14 @@ export function CallRoomView({
     `call:${room.id}`,
     [{ table: 'call_participants', filter: `room_id=eq.${room.id}` }],
     () => {
-      reloadParticipants();
-      if (entry.state === 'waiting') void requestToken();
+      // Pedir a entrada também mexe nesta lista: só pede de novo quando a resposta já chegou.
+      listCallParticipants(getSupabaseBrowserClient(), room.id)
+        .then((people) => {
+          setParticipants(people);
+          const mine = people.find((person) => person.userId === userId);
+          if (entry.state === 'waiting' && mine && mine.status !== 'waiting') void requestToken();
+        })
+        .catch(() => undefined);
     },
   );
   useEffect(() => {
@@ -139,10 +155,19 @@ export function CallRoomView({
     if (!ok) return;
     try {
       await endCallRoom(getSupabaseBrowserClient(), room.id);
-      await active?.leave();
+      if (inThisCall) await active?.leave();
       router.push(routes.call);
     } catch (error) {
       toast({ tone: 'danger', title: failureMessage(error, 'A call não foi encerrada.') });
+    }
+  };
+
+  const decide = async (person: CallParticipant, approve: boolean) => {
+    try {
+      await decideCallParticipant(getSupabaseBrowserClient(), room.id, person.userId, approve);
+      reloadParticipants();
+    } catch (error) {
+      toast({ tone: 'danger', title: failureMessage(error, 'A resposta não foi enviada.') });
     }
   };
 
@@ -153,6 +178,9 @@ export function CallRoomView({
   const present = participants.filter(
     (entry) => entry.status === 'approved' && (live ? live.has(entry.userId) : !entry.leftAt),
   );
+  const canInvite =
+    isOwner ||
+    participants.some((person) => person.userId === userId && person.status === 'approved');
   const isMaster = participants.some(
     (person) => person.userId === userId && person.role === 'master',
   );
@@ -191,15 +219,67 @@ export function CallRoomView({
         ) : null}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="relative min-h-[60vh] overflow-hidden rounded-xl border border-line bg-black">
+      {isOwner && waiting.length ? (
+        <Card ornate>
+          <CardHeader
+            title="Sala de espera"
+            description="Estas pessoas pediram para entrar. Elas só ouvem a call depois que você aprovar."
+          />
+          <ul className="flex flex-col gap-2">
+            {waiting.map((person) => (
+              <li key={person.userId} className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="min-w-0 flex-1 basis-32 truncate">{person.displayName}</span>
+                <Button
+                  variant="secondary"
+                  icon={<Check className="h-4 w-4" aria-hidden="true" />}
+                  aria-label={`Aprovar ${person.displayName}`}
+                  onClick={() => void decide(person, true)}
+                >
+                  Aprovar
+                </Button>
+                <Button
+                  variant="ghost"
+                  icon={<X className="h-4 w-4" aria-hidden="true" />}
+                  aria-label={`Recusar ${person.displayName}`}
+                  onClick={() => void decide(person, false)}
+                >
+                  Recusar
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <div
+          className={cx(
+            'relative overflow-hidden rounded-xl border border-line',
+            entry.state === 'preview' ? 'bg-card' : 'bg-black',
+          )}
+        >
           {entry.state === 'ready' && inThisCall ? (
             <div ref={active?.setStage} style={{ height: '70vh' }} />
           ) : entry.state === 'ready' ? (
             <div className="flex h-[60vh] flex-col items-center justify-center gap-3 p-6 text-center">
               <p className="text-fg">Você saiu da call.</p>
-              <Button onClick={() => setEntry({ state: 'loading' })}>Entrar de novo</Button>
+              <Button onClick={() => setEntry({ state: 'preview' })}>Entrar de novo</Button>
             </div>
+          ) : entry.state === 'preview' ? (
+            <CallPreview
+              initial={media}
+              note={
+                active?.call && !inThisCall
+                  ? `Você está em outra call (${active.call.title}). Ao entrar aqui, você sai de lá.`
+                  : room.accessMode === 'lobby' && !isOwner
+                    ? 'Esta sala tem sala de espera: quem a criou aprova a sua entrada.'
+                    : undefined
+              }
+              onJoin={(choice) => {
+                setMedia(choice);
+                setEntry({ state: 'loading' });
+              }}
+            />
           ) : (
             <div className="flex h-[60vh] flex-col items-center justify-center gap-3 p-6 text-center">
               {entry.state === 'loading' ? (
@@ -224,53 +304,13 @@ export function CallRoomView({
 
         <div className="flex flex-col gap-4">
           <CallUsageMeter usage={usage} />
-          {isOwner && waiting.length ? (
-            <Card ornate>
-              <CardHeader title="Sala de espera" description="Quem quer entrar." />
-              <ul className="flex flex-col gap-2">
-                {waiting.map((person) => (
-                  <li key={person.userId} className="flex items-center gap-2 text-sm">
-                    <span className="flex-1 truncate">{person.displayName}</span>
-                    <Button
-                      size="icon"
-                      variant="secondary"
-                      aria-label={`Aprovar ${person.displayName}`}
-                      onClick={() =>
-                        void decideCallParticipant(
-                          getSupabaseBrowserClient(),
-                          room.id,
-                          person.userId,
-                          true,
-                        )
-                      }
-                    >
-                      <Check className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      aria-label={`Recusar ${person.displayName}`}
-                      onClick={() =>
-                        void decideCallParticipant(
-                          getSupabaseBrowserClient(),
-                          room.id,
-                          person.userId,
-                          false,
-                        )
-                      }
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          ) : null}
 
           <Card>
             <CardHeader title="Na mesa" description="Quem está na call e com qual personagem." />
             {present.length === 0 ? (
-              <p className="text-sm text-fg-muted">Ninguém ainda.</p>
+              <p className="text-sm text-fg-muted">
+                {inThisCall ? 'Ninguém ainda.' : 'A lista aparece quando você entrar.'}
+              </p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {present.map((person) => (
@@ -301,6 +341,14 @@ export function CallRoomView({
             )}
           </Card>
 
+          {inThisCall ? (
+            <Card>
+              <MusicFallback />
+            </Card>
+          ) : (
+            <SpotifyConnect returnTo={callPath(room.slug)} />
+          )}
+
           {entry.state === 'ready' && inThisCall && isMaster ? <VoiceEffectsCard /> : null}
 
           {entry.state === 'ready' && isMaster ? <SpeakerBar roomId={room.id} /> : null}
@@ -313,7 +361,7 @@ export function CallRoomView({
             header={{ campaign: room.campaignName, title: room.title || 'Call' }}
           />
 
-          {friends.length ? (
+          {friends.length && canInvite ? (
             <Card>
               <CardHeader
                 title="Convidar amigos"

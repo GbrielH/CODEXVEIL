@@ -57,9 +57,9 @@ export function CampaignAuraCard({
     <Card>
       <CardHeader
         title="Aura da campanha"
-        description="Efeito animado no cartão e no topo da campanha. Só o mestre escolhe; todos da mesa veem. Quem desligou os efeitos no Perfil vê tudo parado."
+        description="Aura é um efeito animado no cartão e no topo da campanha, visto por todos. Toque numa para trocar na hora. Quem desligou os efeitos no Perfil vê tudo parado."
       />
-      <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Aura da campanha">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Aura da campanha">
         {options.map((option) => {
           const active = chosen === option.id;
           return (

@@ -4,7 +4,9 @@ import { CAMPAIGN_MEDIA_BUCKET, deleteDice } from '@codexveil/database';
 import { Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useToast } from '@/components/ui/toast';
 import { useConfirm } from '@/components/ui/use-confirm';
+import { failureMessage } from '@/lib/client-errors';
 import { routes } from '@/lib/routes';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
@@ -19,6 +21,7 @@ export function DeleteDiceButton({
   image: string | null;
 }) {
   const router = useRouter();
+  const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
   return (
@@ -43,13 +46,15 @@ export function DeleteDiceButton({
             if (image) await client.storage.from(CAMPAIGN_MEDIA_BUCKET).remove([image]);
             router.replace(routes.myDice);
             router.refresh();
+          } catch (cause) {
+            toast({ tone: 'danger', title: failureMessage(cause, 'O dado não foi apagado.') });
           } finally {
             setBusy(false);
           }
         }}
-        className="rounded p-1 text-fg-muted hover:bg-hover hover:text-ember-300"
+        className="flex h-11 w-11 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-ember-300"
       >
-        <Trash2 className="h-4 w-4" aria-hidden="true" />
+        <Trash2 className="h-5 w-5" aria-hidden="true" />
       </button>
     </>
   );

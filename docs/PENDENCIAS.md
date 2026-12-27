@@ -1,11 +1,42 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-26 (auditoria) — Site inteiro revisto, app no nível do site e app no navegador
+
+Decisões do Gabriel. Nada muda até a resposta:
+
+- [ ] **Troca de placa:** fica em 100eb? É um valor da casa, porque o livro não traz o serviço.
+- [ ] **Veículo com quartos:** cobrar o mínimo do livro (Iate 4; Lancha com Cabine e Aerozep 2)? Hoje cobra 1, e a loja avisa.
+- [ ] **TECH na transferência de corpo:** fica com o jogador? Hoje fica.
+- [ ] **Humanidade na transferência de corpo:** volta cheia no corpo novo? Hoje volta.
+- [x] **Imagens dos veículos:** arte própria, decidido pelo Gabriel em 2026-12-22.
+
+Depende do Gabriel:
+
+- [ ] **APK novo:** instalar, os jogadores também.
+- [ ] **Spotify:** ler o aviso em [`DEPLOY.md`](DEPLOY.md#3-variáveis-de-ambiente) e testar com duas contas Premium de verdade.
+- [ ] **Roteiro de aparelho (uns 15 minutos):** os 6 passos da seção "2026-12-22 (tarde)", mais estes. Nada foi feito num Android
+      de verdade.
+  1. Como mestre: abrir o Jogo, atacar um inimigo, abrir Humanidade e trocar a cena.
+  2. Como mestre: abrir o Quadro, liberar uma nota e ver a confirmação. Com outra conta, ver a nota chegar em Revelações.
+  3. Como mestre: no Mapa, abrir e cobrir a névoa com o dedo e ligar a chuva.
+  4. Biblioteca: criar um NPC, enviar um PDF e um vídeo curto, e apagar os três.
+  5. Ligar e desligar o modo avião com o app aberto: o aviso aparece e some sozinho.
+  6. Call: silenciar o microfone, derrubar o Wi-Fi e voltar. O microfone precisa continuar mudo.
+
+Fica aberto no projeto:
+
+- [ ] **Status online em Amigos:** pede saber em tempo real quem está conectado; não foi feito.
+- [ ] **Custo de Humanidade por implante:** saiu da tela do jogador, mas ainda vem nos dados da loja que chegam ao navegador dele.
+- [ ] **Humanidade aproximada:** o jogador vê a dezena e a frase; quem edita EMP e implantes ainda consegue estimar o número.
+- [ ] **Revelação para personagens escolhidos:** quem recebe também recebe os códigos (não os nomes) dos outros destinatários.
+- [ ] **Só no site, de propósito:** no app, a tela explica o que fazer no site (mover e apagar cards do Quadro, ficha completa de
+      criatura, regras e papéis da campanha, importar e ler livros, gerar Momentos).
+
 ## 2026-12-23 (veículos) — Imagem, placa e visual do dono
 
 Perguntas ao Gabriel. Nada muda até a resposta:
 
-- [ ] **Imagens dos veículos:** ficar com a arte própria, no site e no app (como está, e é o recomendado), ou usar capturas
-      oficiais só no site, com aviso, nos 8 de 14 modelos que têm uma? As regras de uso estão em
+- [x] **Imagens dos veículos:** arte própria, no site e no app, decidido em 2026-12-22. As regras de uso estão em
       [`CYBERPUNK_RED.md`](CYBERPUNK_RED.md#veículos).
 - [ ] **Preço da troca de placa:** 100eb é um valor da casa, porque o livro não traz o serviço. Fica assim?
 - [ ] **Veículo com quartos:** o livro pede um mínimo (Iate 4; Lancha com Cabine e Aerozep 2), e a compra cobra 1 quarto. A
@@ -33,7 +64,7 @@ Depende do Gabriel:
 - [ ] **Ligar o Spotify:** os 4 passos em [`DEPLOY.md`](DEPLOY.md#3-variáveis-de-ambiente). Antes, ler lá o aviso sobre as regras do
       Spotify e o limite de 5 pessoas além do dono. Depois, com duas contas Premium na Call, tocar uma caixinha e ouvir se
       sai junto.
-- [ ] **Muse:** em Perfil → Conectar o Muse, tocar em "Adicionar a permissão de imagens" na chave atual. A chave não muda.
+- [x] **Muse:** a chave atual já tem a permissão de imagens (confirmado pelo Gabriel em 2026-12-26).
 - [ ] **Decidir TECH e Humanidade** na transferência de corpo: repetido na seção acima.
 - [ ] **Roteiro de aparelho (uns 10 minutos):**
   1. Android: instalar o APK novo, conferir o ícone e aceitar "Atualização pronta".
@@ -47,7 +78,7 @@ Depende do Gabriel:
 
 Fica aberto no projeto:
 
-- [ ] **Clima no app:** o mapa do app nunca desenhou neve, névoa ou cinzas. A mudança gradual vale só no site.
+- [x] **Clima no app:** feito em 2026-12-26, sem teste em aparelho.
 
 ## 2026-12-22 — PDF no Quadro, grupos com itens e paridade do app
 

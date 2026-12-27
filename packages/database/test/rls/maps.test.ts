@@ -141,43 +141,129 @@ describe('grade da sessão', () => {
 describe('ferramentas do mapa', () => {
   it('iluminação só é configurada pelo mestre e chega aos membros com mapa e token visíveis', async () => {
     const { gm, player, map, lyraToken } = await setupMap();
-    await db.as(gm, (s) => s.query(`update public.session_maps set illumination = 'dark', lights = '[{"id":"tocha-1","kind":"torch","x":2.5,"y":2.5,"brightRadius":4,"dimRadius":8}]' where id = $1`, [map]));
-    await db.as(gm, (s) => s.query(`update public.map_tokens set darkvision_radius = 8, light_bright_radius = 2, light_dim_radius = 4 where id = $1`, [lyraToken]));
-    expect(await db.as(player, (s) => s.one<{ illumination: string; lights: unknown[] }>(`select illumination, lights from public.session_maps where id = $1`, [map]))).toMatchObject({ illumination: 'dark', lights: [{ kind: 'torch' }] });
-    expect(await db.as(player, (s) => s.one<{ darkvision_radius: number; light_bright_radius: number; light_dim_radius: number }>(`select darkvision_radius, light_bright_radius, light_dim_radius from public.map_tokens where id = $1`, [lyraToken]))).toEqual({ darkvision_radius: 8, light_bright_radius: 2, light_dim_radius: 4 });
-    expect(await db.as(player, (s) => s.query(`update public.session_maps set illumination = 'bright' where id = $1 returning id`, [map]))).toEqual([]);
-    expect(await db.as(player, (s) => s.query(`update public.map_tokens set darkvision_radius = 200 where id = $1 returning id`, [lyraToken]))).toEqual([]);
+    await db.as(gm, (s) =>
+      s.query(
+        `update public.session_maps set illumination = 'dark', lights = '[{"id":"tocha-1","kind":"torch","x":2.5,"y":2.5,"brightRadius":4,"dimRadius":8}]' where id = $1`,
+        [map],
+      ),
+    );
+    await db.as(gm, (s) =>
+      s.query(
+        `update public.map_tokens set darkvision_radius = 8, light_bright_radius = 2, light_dim_radius = 4 where id = $1`,
+        [lyraToken],
+      ),
+    );
+    expect(
+      await db.as(player, (s) =>
+        s.one<{ illumination: string; lights: unknown[] }>(
+          `select illumination, lights from public.session_maps where id = $1`,
+          [map],
+        ),
+      ),
+    ).toMatchObject({ illumination: 'dark', lights: [{ kind: 'torch' }] });
+    expect(
+      await db.as(player, (s) =>
+        s.one<{ darkvision_radius: number; light_bright_radius: number; light_dim_radius: number }>(
+          `select darkvision_radius, light_bright_radius, light_dim_radius from public.map_tokens where id = $1`,
+          [lyraToken],
+        ),
+      ),
+    ).toEqual({ darkvision_radius: 8, light_bright_radius: 2, light_dim_radius: 4 });
+    expect(
+      await db.as(player, (s) =>
+        s.query(
+          `update public.session_maps set illumination = 'bright' where id = $1 returning id`,
+          [map],
+        ),
+      ),
+    ).toEqual([]);
+    expect(
+      await db.as(player, (s) =>
+        s.query(`update public.map_tokens set darkvision_radius = 200 where id = $1 returning id`, [
+          lyraToken,
+        ]),
+      ),
+    ).toEqual([]);
   });
 
   it('clima: o mestre escolhe, os jogadores veem e não alteram; valores fora da lista são recusados', async () => {
     const { gm, player, map } = await setupMap();
-    await db.as(gm, (s) => s.query(`update public.session_maps set weather = 'storm' where id = $1`, [map]));
-    expect(await db.as(player, (s) => s.one<{ weather: string }>(`select weather from public.session_maps where id = $1`, [map]))).toEqual({ weather: 'storm' });
-    expect(await db.as(player, (s) => s.query(`update public.session_maps set weather = 'none' where id = $1 returning id`, [map]))).toEqual([]);
-    await expectSqlError(db.as(gm, (s) => s.query(`update public.session_maps set weather = 'meteoros' where id = $1`, [map])), '23514');
+    await db.as(gm, (s) =>
+      s.query(`update public.session_maps set weather = 'storm' where id = $1`, [map]),
+    );
+    expect(
+      await db.as(player, (s) =>
+        s.one<{ weather: string }>(`select weather from public.session_maps where id = $1`, [map]),
+      ),
+    ).toEqual({ weather: 'storm' });
+    expect(
+      await db.as(player, (s) =>
+        s.query(`update public.session_maps set weather = 'none' where id = $1 returning id`, [
+          map,
+        ]),
+      ),
+    ).toEqual([]);
+    await expectSqlError(
+      db.as(gm, (s) =>
+        s.query(`update public.session_maps set weather = 'meteoros' where id = $1`, [map]),
+      ),
+      '23514',
+    );
   });
 
   it('condições dos tokens são visíveis com o token, só o mestre altera e a rodada reduz a duração', async () => {
     const { gm, player, campaign, session, lyraToken, goblinToken } = await setupMap();
     await db.as(gm, (s) =>
-      s.query(`update public.map_tokens set conditions = '[{"key":"poisoned","rounds":2}]' where id in ($1, $2)`, [lyraToken, goblinToken]),
+      s.query(
+        `update public.map_tokens set conditions = '[{"key":"poisoned","rounds":2}]' where id in ($1, $2)`,
+        [lyraToken, goblinToken],
+      ),
     );
 
     const visible = await db.as(player, (s) =>
-      s.query<{ id: string; conditions: { key: string; rounds: number }[] }>(`select id, conditions from public.map_tokens where conditions <> '[]' order by id`),
+      s.query<{ id: string; conditions: { key: string; rounds: number }[] }>(
+        `select id, conditions from public.map_tokens where conditions <> '[]' order by id`,
+      ),
     );
     expect(visible).toEqual([{ id: lyraToken, conditions: [{ key: 'poisoned', rounds: 2 }] }]);
-    expect(await db.as(player, (s) => s.query(`update public.map_tokens set conditions = '[]' where id = $1 returning id`, [lyraToken]))).toEqual([]);
+    expect(
+      await db.as(player, (s) =>
+        s.query(`update public.map_tokens set conditions = '[]' where id = $1 returning id`, [
+          lyraToken,
+        ]),
+      ),
+    ).toEqual([]);
 
     const encounter = await db.as(gm, (s) =>
-      s.one<{ id: string }>(`insert into public.encounters (session_id, campaign_id, name, status) values ($1, $2, 'Combate', 'preparing') returning id`, [session, campaign.id]),
+      s.one<{ id: string }>(
+        `insert into public.encounters (session_id, campaign_id, name, status) values ($1, $2, 'Combate', 'preparing') returning id`,
+        [session, campaign.id],
+      ),
     );
-    await db.as(gm, (s) => s.query(`update public.encounters set status = 'active', round = 1 where id = $1`, [encounter.id]));
-    await db.as(gm, (s) => s.query(`update public.encounters set round = 2 where id = $1`, [encounter.id]));
-    const after = await db.as(gm, (s) => s.query<{ conditions: { rounds: number }[] }>(`select conditions from public.map_tokens where id in ($1, $2) order by id`, [lyraToken, goblinToken]));
+    await db.as(gm, (s) =>
+      s.query(`update public.encounters set status = 'active', round = 1 where id = $1`, [
+        encounter.id,
+      ]),
+    );
+    await db.as(gm, (s) =>
+      s.query(`update public.encounters set round = 2 where id = $1`, [encounter.id]),
+    );
+    const after = await db.as(gm, (s) =>
+      s.query<{ conditions: { rounds: number }[] }>(
+        `select conditions from public.map_tokens where id in ($1, $2) order by id`,
+        [lyraToken, goblinToken],
+      ),
+    );
     expect(after.every((row) => row.conditions[0]?.rounds === 1)).toBe(true);
-    await db.as(gm, (s) => s.query(`update public.encounters set round = 3 where id = $1`, [encounter.id]));
-    const ended = await db.as(gm, (s) => s.query<{ conditions: unknown[] }>(`select conditions from public.map_tokens where id in ($1, $2)`, [lyraToken, goblinToken]));
+    await db.as(gm, (s) =>
+      s.query(`update public.encounters set round = 3 where id = $1`, [encounter.id]),
+    );
+    const ended = await db.as(gm, (s) =>
+      s.query<{ conditions: unknown[] }>(
+        `select conditions from public.map_tokens where id in ($1, $2)`,
+        [lyraToken, goblinToken],
+      ),
+    );
     expect(ended.every((row) => row.conditions.length === 0)).toBe(true);
   });
 
@@ -218,5 +304,49 @@ describe('ferramentas do mapa', () => {
       ),
       '42501',
     );
+  });
+});
+
+describe('névoa de guerra', () => {
+  it('o jogador não recebe o token coberto, só o próprio; aberta a névoa, ele chega', async () => {
+    const { gm, player, map } = await setupMap();
+    const seen = () =>
+      db.as(player, async (s) =>
+        (
+          await s.query<{ label: string }>(
+            `select label from public.map_tokens where map_id = $1 order by label`,
+            [map],
+          )
+        ).map((row) => row.label),
+      );
+    const fog = (enabled: boolean, revealed: number[][]) =>
+      db.as(gm, (s) =>
+        s.query(
+          `update public.session_maps set fog_enabled = $2, fog_revealed = $3 where id = $1`,
+          [map, enabled, JSON.stringify(revealed)],
+        ),
+      );
+    expect(await seen()).toEqual(['Baú', 'Bram', 'Lyra']);
+    await fog(true, []);
+    expect(await seen()).toEqual(['Lyra']);
+    // A borda do retângulo aberto não conta: o baú está na coluna 7.
+    await fog(true, [[5, 0, 2, 8]]);
+    expect(await seen()).toEqual(['Lyra']);
+    await fog(true, [[7, 2, 1, 1]]);
+    expect(await seen()).toEqual(['Baú', 'Lyra']);
+    // Criatura grande aparece quando qualquer quadrado dela está aberto.
+    await db.as(gm, (s) =>
+      s.query(
+        `update public.map_tokens set size = 'large', x = 6, y = 1 where map_id = $1 and label = 'Bram'`,
+        [map],
+      ),
+    );
+    expect(await seen()).toEqual(['Baú', 'Bram', 'Lyra']);
+    const all = await db.as(gm, (s) =>
+      s.query(`select id from public.map_tokens where map_id = $1`, [map]),
+    );
+    expect(all).toHaveLength(4);
+    await fog(false, []);
+    expect(await seen()).toEqual(['Baú', 'Bram', 'Lyra']);
   });
 });

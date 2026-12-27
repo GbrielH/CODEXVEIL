@@ -67,7 +67,7 @@ export default function PrivacyPage() {
 
             <h2>Apagar seus dados</h2>
             <p>
-              Em <strong>Perfil → Excluir minha conta</strong> você apaga a conta e tudo o que é só seu (fichas, campanhas em que é
+              Em <strong>Perfil → Excluir conta</strong>, no fim da página, você apaga a conta e tudo o que é só seu (fichas, campanhas em que é
               dono, imagens). Arquivos que ficarem sem uso são limpos automaticamente toda semana. Você também pode remover o
               acesso do Codexveil à sua conta Google em{' '}
               <a href="https://myaccount.google.com/permissions" className="underline underline-offset-4">
@@ -76,10 +76,10 @@ export default function PrivacyPage() {
               .
             </p>
 
-            <h2>Contato</h2>
+            <h2 id="contato">Contato</h2>
             <p>
-              Dúvidas sobre seus dados: escreva para o e-mail de contato do desenvolvedor exibido na tela de permissão do Google ao
-              entrar com Google.
+              Dúvidas sobre os seus dados: escreva para o e-mail do desenvolvedor. Para ver o endereço, abra o login, toque em
+              “Entrar com Google” e, na tela do Google, toque no nome Codexveil. Não é preciso terminar o login.
             </p>
             <p>
               Veja também os{' '}

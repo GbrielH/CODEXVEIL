@@ -97,7 +97,7 @@ export function AbilityScores({
           <li>{DND_TERMS.modifier}</li>
         </ul>
       </details>
-      <div role="radiogroup" aria-label="Método de geração" className="grid gap-2 sm:grid-cols-3">
+      <div role="radiogroup" aria-label="Método de geração" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {methods.map((entry) => (
           <button
             key={entry}

@@ -96,9 +96,9 @@ export function CampaignCoverCard({
     <Card>
       <CardHeader
         title="Capa da campanha"
-        description="Aparece no painel e na lista de campanhas de todos os participantes. PNG, JPEG ou WebP."
+        description="Aparece no painel e na lista de campanhas de todos os participantes. Ao escolher a imagem (PNG, JPEG ou WebP), ela já vale; não precisa salvar."
       />
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
         <CampaignCover
           url={coverUrl}
           name={name}
@@ -125,7 +125,7 @@ export function CampaignCoverCard({
             onClick={() => inputRef.current?.click()}
             icon={<ImageUp className="h-4 w-4" aria-hidden="true" />}
           >
-            {coverPath ? 'Trocar capa' : 'Enviar capa'}
+            {busy ? 'Aguarde…' : coverPath ? 'Escolher outra imagem' : 'Escolher imagem'}
           </Button>
           {coverPath ? (
             <Button
@@ -135,7 +135,7 @@ export function CampaignCoverCard({
               onClick={() => void remove()}
               icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
             >
-              Remover
+              Remover capa
             </Button>
           ) : null}
         </div>

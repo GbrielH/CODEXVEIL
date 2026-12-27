@@ -196,9 +196,12 @@ export function TranscriptPanel({
   const [enabled, setEnabled] = useState(initialEnabled);
   const [segments, setSegments] = useState<TranscriptSegment[]>([]);
   const active = useActiveCall();
+  // A pausa e o microfone são da call em que a pessoa está, que pode não ser a desta página.
+  const inThisCall = active?.call?.roomId === roomId;
+  const micOff = active?.audio.micState !== 'ok';
   const supported = active?.transcription.supported ?? false;
   const paused = active?.transcription.paused ?? false;
-  const problem = active?.transcription.problem ?? null;
+  const problem = inThisCall ? (active?.transcription.problem ?? null) : null;
   const setPaused = (next: boolean) => active?.transcription.setPaused(next);
   const list = useRef<HTMLDivElement>(null);
 
@@ -256,9 +259,13 @@ export function TranscriptPanel({
         <Alert tone="warning">
           Esta call está sendo transcrita.{' '}
           {supported
-            ? paused
-              ? 'A sua voz está pausada.'
-              : 'A sua voz está sendo transcrita.'
+            ? !inThisCall
+              ? 'A sua voz só entra depois que você entrar com o microfone ligado.'
+              : paused
+                ? 'A sua voz está pausada.'
+                : micOff
+                  ? 'O seu microfone está desligado, então a sua voz não é transcrita.'
+                  : 'A sua voz está sendo transcrita.'
             : 'Seu navegador não transcreve; use Chrome/Edge ou o app. As falas dos outros continuam chegando.'}
         </Alert>
       ) : null}
@@ -273,7 +280,7 @@ export function TranscriptPanel({
             {enabled ? 'Parar de gravar' : 'Gravar transcrição'}
           </Button>
         ) : null}
-        {enabled && supported ? (
+        {enabled && supported && inThisCall ? (
           <Button
             size="sm"
             variant="ghost"

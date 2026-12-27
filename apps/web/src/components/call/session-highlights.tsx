@@ -446,7 +446,7 @@ export function SessionHighlights({
         </p>
       ) : null}
       {highlights.length ? (
-        <div className="mt-3 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {highlights.map((highlight) => (
             <HighlightTile
               key={highlight.id}
@@ -480,7 +480,7 @@ export function CampaignHighlights({
   characters: HighlightCharacter[];
 }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
       {highlights.map((highlight) => (
         <HighlightTile
           key={highlight.id}

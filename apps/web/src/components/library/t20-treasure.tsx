@@ -33,7 +33,7 @@ export function T20TreasureRoller({
       <CardHeader
         icon={<Coins className="h-5 w-5" aria-hidden="true" />}
         title="Tesouro"
-        description="Tabela 8-1 do livro: dinheiro e itens pelo nível de desafio."
+        description="O que a ameaça deixa ao ser vencida. Escolha o ND (nível de desafio, a força dela) e role: o Codexveil sorteia o dinheiro e os itens."
       />
       <div className="flex flex-wrap items-center gap-2">
         <Select

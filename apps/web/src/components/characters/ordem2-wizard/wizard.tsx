@@ -25,6 +25,7 @@ import {
   Ordem2RelationsEditor,
   Ordem2StatsEditor,
 } from '@/components/sheets/ordem2/editor';
+import { CreationMap } from '@/components/characters/creation-map';
 import { PendingList } from '@/components/characters/pending-list';
 import { Ordem2Example } from '@/components/sheets/ordem2/example';
 import { Alert } from '@/components/ui/alert';
@@ -57,6 +58,12 @@ export function Ordem2CreationWizard({ campaign }: { campaign: CampaignInfo | nu
   const questions = campaign?.questions ?? [];
   const [vitalsConfirmed, setVitalsConfirmed] = useState(false);
   const issues = ordem2CreationIssues(sheet, { vitalsConfirmed });
+
+  const pending = pendingItems('ordem2', {
+    issues,
+    nameMissing: !name.trim() && 'Dê um nome ao agente.',
+    answersMissing: !answersComplete(questions, answers),
+  });
 
   const submit = async () => {
     setBusy(true);
@@ -103,7 +110,17 @@ export function Ordem2CreationWizard({ campaign }: { campaign: CampaignInfo | nu
         </details>
       </header>
       <Ordem2Example />
-      <div id="etapa-nome" className="scroll-mt-24">
+      <CreationMap
+        pending={pending}
+        steps={[
+          { label: 'Quem é o agente', ids: ['nome', 'identidade'] },
+          { label: 'Atributos, perícias, PV e PD', ids: ['numeros', 'vitais'] },
+          { label: 'Equipamento', ids: ['equipamento'] },
+          { label: 'Relações e histórico', ids: ['relacoes', 'perguntas'] },
+        ]}
+      />
+      <div id="etapa-nome" className="flex scroll-mt-24 flex-col gap-3">
+        <h3 className="font-display text-xl">1. Quem é o agente</h3>
         <TextField
           id="ordem2-name"
           label="Nome"
@@ -115,6 +132,13 @@ export function Ordem2CreationWizard({ campaign }: { campaign: CampaignInfo | nu
       </div>
       <div id="etapa-identidade" className="scroll-mt-24">
         <Ordem2IdentityEditor sheet={sheet} onChange={setSheet} lockSetting={Boolean(campaign)} />
+      </div>
+      <div id="etapa-numeros" className="scroll-mt-24 border-t border-line pt-5">
+        <h3 className="font-display text-xl">2. Atributos, perícias, PV e PD</h3>
+        <p className="text-sm text-fg-muted">
+          PV são os pontos de vida; PD, os de determinação. Cada atributo e perícia é um dado: quanto
+          maior o dado, melhor o agente é naquilo.
+        </p>
       </div>
       <div id="etapa-vitais" className="scroll-mt-24 empty:hidden">
         {ordem2VitalsAreDefaults(sheet) ? (
@@ -134,9 +158,16 @@ export function Ordem2CreationWizard({ campaign }: { campaign: CampaignInfo | nu
         ) : null}
       </div>
       <Ordem2StatsEditor sheet={sheet} onChange={setSheet} />
+      <div id="etapa-equipamento" className="scroll-mt-24 border-t border-line pt-5">
+        <h3 className="font-display text-xl">3. Equipamento</h3>
+        <p className="text-sm text-fg-muted">Habilidades, armas e itens que o agente carrega.</p>
+      </div>
       <Ordem2GearEditor sheet={sheet} onChange={setSheet} />
-      <section className="flex flex-col gap-3">
-        <h3 className="font-display text-lg">Relações</h3>
+      <section
+        id="etapa-relacoes"
+        className="flex scroll-mt-24 flex-col gap-3 border-t border-line pt-5"
+      >
+        <h3 className="font-display text-xl">4. Relações e histórico</h3>
         <Ordem2RelationsEditor sheet={sheet} onChange={setSheet} />
       </section>
       <TextareaField
@@ -156,11 +187,7 @@ export function Ordem2CreationWizard({ campaign }: { campaign: CampaignInfo | nu
       ) : null}
       <PendingList
         title="Falta pouco"
-        items={pendingItems('ordem2', {
-          issues,
-          nameMissing: !name.trim() && 'Dê um nome ao agente.',
-          answersMissing: !answersComplete(questions, answers),
-        })}
+        items={pending}
       />
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div className="flex justify-end">

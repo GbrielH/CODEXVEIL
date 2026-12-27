@@ -57,6 +57,15 @@ export default function TermsPage() {
               </Link>
               .
             </p>
+
+            <h2>Contato</h2>
+            <p>
+              O caminho para falar com quem cuida do Codexveil está em{' '}
+              <Link href={`${routes.privacy}#contato`} className="underline underline-offset-4">
+                Contato, na Política de Privacidade
+              </Link>
+              .
+            </p>
           </div>
         </Card>
       </main>

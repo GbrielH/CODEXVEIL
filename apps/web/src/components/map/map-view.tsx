@@ -3,8 +3,18 @@
 import { StageSlot } from '@/components/game/table-stage';
 import { CAMPAIGN_MEDIA_BUCKET, addMyMapArea, addMyQuickToken, clearMyMapAreas, moveMyToken, quickTokenImagePath, removeMyQuickToken, setMyQuickTokenImage } from '@codexveil/database';
 import { IMAGE_EXTENSIONS } from '@codexveil/validation';
-import { MAP_AREA_KINDS, activeTurnTokenId, type MapArea } from '@codexveil/domain';
-import { CircleDot, Expand, ImageUp, Map as MapIcon, MousePointer2, Plus, Ruler, Shrink, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
+import { MAP_AREA_KINDS, activeTurnTokenId, mapWords, type MapArea } from '@codexveil/domain';
+import {
+  CircleDot,
+  Expand,
+  ImageUp,
+  Map as MapIcon,
+  MousePointer2,
+  Plus,
+  Ruler,
+  Shrink,
+  Trash2,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useCampaignColors } from '@/components/dice/campaign-colors';
 import { Button } from '@/components/ui/button';
@@ -19,6 +29,7 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { MapBoard, type MapTool } from './map-board';
 import { useBoardViewport } from './use-board-viewport';
 import { useMapData } from './use-map-data';
+import { ZoomControls } from './zoom-controls';
 
 /** Mapa ativo da sessão para o jogador: vê a grade e arrasta só o próprio token. */
 export function MapView({ campaignId, systemId, myCharacterId }: { campaignId: string; systemId: string; myCharacterId: string | null }) {
@@ -43,15 +54,10 @@ export function MapView({ campaignId, systemId, myCharacterId }: { campaignId: s
       <CardHeader
         icon={<MapIcon className="h-5 w-5" aria-hidden="true" />}
         title={map.name}
-        description={`${mine ? 'Arraste o seu token para se mover.' : 'O mestre ainda não colocou o seu personagem no mapa.'}${map.showGrid ? ' Cada quadrado = 1,5 m.' : ''} Use a roda do mouse para aproximar ou afastar.`}
+        description={`${mine ? 'Arraste o seu token (a sua peça) para se mover.' : 'O mestre ainda não colocou o seu personagem no mapa.'}${map.showGrid ? ' Cada quadrado = 1,5 m.' : ''} Use a roda do mouse para aproximar ou afastar.`}
         action={
-          <div className="flex items-center gap-1">
-            <Button size="icon" variant="ghost" aria-label="Diminuir o zoom" onClick={() => setZoom((value) => Math.max(0.4, value - 0.2))}>
-              <ZoomOut className="h-4 w-4" aria-hidden="true" />
-            </Button>
-            <Button size="icon" variant="ghost" aria-label="Aumentar o zoom" onClick={() => setZoom((value) => Math.min(3, value + 0.2))}>
-              <ZoomIn className="h-4 w-4" aria-hidden="true" />
-            </Button>
+          <div className="flex flex-wrap items-center gap-1">
+            <ZoomControls zoom={zoom} setZoom={setZoom} />
             <LiveBadge status={live} />
           </div>
         }
@@ -59,18 +65,44 @@ export function MapView({ campaignId, systemId, myCharacterId }: { campaignId: s
       <div className="mb-2 flex flex-wrap items-center gap-1" role="toolbar" aria-label="Ferramentas do mapa">
         {(
           [
-            { tool: 'move', label: 'Mover', icon: <MousePointer2 className="h-4 w-4" aria-hidden="true" /> },
-            { tool: 'ruler', label: 'Régua', icon: <Ruler className="h-4 w-4" aria-hidden="true" /> },
-            { tool: 'area', label: 'Área de magia', icon: <CircleDot className="h-4 w-4" aria-hidden="true" /> },
+            {
+              tool: 'move',
+              label: 'Mover',
+              icon: <MousePointer2 className="h-4 w-4" aria-hidden="true" />,
+            },
+            {
+              tool: 'ruler',
+              label: 'Régua',
+              icon: <Ruler className="h-4 w-4" aria-hidden="true" />,
+            },
+            {
+              tool: 'area',
+              label: mapWords(systemId).area,
+              icon: <CircleDot className="h-4 w-4" aria-hidden="true" />,
+            },
           ] as const
         ).map((entry) => (
-          <Button key={entry.tool} size="sm" variant={tool === entry.tool ? 'primary' : 'secondary'} icon={entry.icon} aria-pressed={tool === entry.tool} onClick={() => setTool(entry.tool)}>
+          <Button
+            key={entry.tool}
+            size="sm"
+            className="min-h-11"
+            variant={tool === entry.tool ? 'primary' : 'secondary'}
+            icon={entry.icon}
+            aria-pressed={tool === entry.tool}
+            onClick={() => setTool(entry.tool)}
+          >
             {entry.label}
           </Button>
         ))}
         {tool === 'area'
           ? MAP_AREA_KINDS.map((entry) => (
-              <Button key={entry.kind} size="sm" variant={areaKind === entry.kind ? 'primary' : 'ghost'} onClick={() => setAreaKind(entry.kind)}>
+              <Button
+                key={entry.kind}
+                size="sm"
+                className="min-h-11"
+                variant={areaKind === entry.kind ? 'primary' : 'ghost'}
+                onClick={() => setAreaKind(entry.kind)}
+              >
                 {entry.label}
               </Button>
             ))

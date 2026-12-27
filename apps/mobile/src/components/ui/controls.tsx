@@ -35,7 +35,6 @@ export function Chip({
           ? { disabled }
           : { selected, checked: role === 'checkbox' ? selected : undefined, disabled }
       }
-      hitSlop={4}
       style={({ pressed }) => [
         styles.chip,
         selected && styles.chipSelected,
@@ -146,6 +145,8 @@ export function NumberField({
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
+    minHeight: minTouchTarget,
+    justifyContent: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: radii.full,

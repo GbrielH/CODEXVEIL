@@ -30,6 +30,9 @@ import {
   ChevronUp,
   ScrollText,
   Gamepad2,
+  LayoutGrid,
+  Settings,
+  Sparkles,
   Zap,
 } from 'lucide-react-native';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -157,7 +160,8 @@ export default function CampaignScreen() {
   };
 
   return (
-    <Screen theme={theme}
+    <Screen
+      theme={theme}
       eyebrow={campaign.isOwner ? 'Mestre responsável' : campaignRoleLabels[campaign.role]}
       title={campaign.name}
       subtitle={`${findSystem(campaign.systemId)?.shortName ?? campaign.systemId} · Mestre: ${campaign.ownerName}`}
@@ -316,13 +320,25 @@ export default function CampaignScreen() {
       />
 
       <NavGrid>
-        {!isGm ? (
+        <NavTile
+          icon={<Gamepad2 size={20} color={colors.fgAccent} />}
+          label="Jogo"
+          hint={
+            isGm
+              ? 'Combate, grupo, cena e dados da mesa'
+              : 'Mapa, personagem, iniciativa e dados durante a partida'
+          }
+          onPress={() =>
+            router.push({ pathname: '/campanha/[id]/jogo', params: { id: campaign.id } })
+          }
+        />
+        {isGm ? (
           <NavTile
-            icon={<Gamepad2 size={20} color={colors.fgAccent} />}
-            label="Jogo"
-            hint="Mapa, personagem, iniciativa e dados durante a partida"
+            icon={<LayoutGrid size={20} color={colors.fgAccent} />}
+            label="Quadro"
+            hint="Seu planejamento da sessão. Só você vê"
             onPress={() =>
-              router.push({ pathname: '/campanha/[id]/jogo', params: { id: campaign.id } })
+              router.push({ pathname: '/campanha/[id]/quadro', params: { id: campaign.id } })
             }
           />
         ) : null}
@@ -365,7 +381,11 @@ export default function CampaignScreen() {
         <NavTile
           icon={<BookOpen size={20} color={colors.fgAccent} />}
           label="Biblioteca"
-          hint="NPCs, monstros e itens revelados"
+          hint={
+            isGm
+              ? 'Criar, editar e liberar NPCs, inimigos e itens'
+              : 'NPCs, inimigos e itens revelados'
+          }
           onPress={() =>
             router.push({ pathname: '/campanha/[id]/biblioteca', params: { id: campaign.id } })
           }
@@ -387,12 +407,42 @@ export default function CampaignScreen() {
             router.push({ pathname: '/campanha/[id]/anotacoes', params: { id: campaign.id } })
           }
         />
+        <NavTile
+          icon={<Sparkles size={20} color={colors.fgAccent} />}
+          label="Momentos"
+          hint="As melhores falas e cenas das sessões"
+          onPress={() =>
+            router.push({ pathname: '/campanha/[id]/momentos', params: { id: campaign.id } })
+          }
+        />
+        {isGm ? (
+          <>
+            <NavTile
+              icon={<UserPlus size={20} color={colors.fgAccent} />}
+              label="Convites"
+              hint="Chamar jogadores para a campanha"
+              onPress={() =>
+                router.push({ pathname: '/campanha/[id]/convites', params: { id: campaign.id } })
+              }
+            />
+            <NavTile
+              icon={<Settings size={20} color={colors.fgAccent} />}
+              label="Configurações"
+              onPress={() =>
+                router.push({
+                  pathname: '/campanha/[id]/configuracoes',
+                  params: { id: campaign.id },
+                })
+              }
+            />
+          </>
+        ) : null}
       </NavGrid>
 
       {isGm ? (
         <Notice
           tone="info"
-          message="Ferramentas do mestre (mesa, sessões, convites e biblioteca) ficam no site; o app é para jogar."
+          message="Escrever o roteiro da sessão, criar mapas e mudar as regras da campanha ficam no site, em tela maior. O que você fizer lá aparece aqui na hora."
         />
       ) : null}
 

@@ -2,156 +2,255 @@ import {
   acceptFriend,
   getMyFriendCode,
   listFriends,
+  listKnownPeople,
   removeFriend,
   requestFriend,
   type Friend,
+  type KnownPerson,
 } from '@codexveil/database';
-import { Check, UserPlus, X } from 'lucide-react-native';
-import { useState } from 'react';
+import * as Clipboard from 'expo-clipboard';
+import { Copy, UserPlus } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Avatar } from '@/components/ui/avatar';
-import { Button, IconButton } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
-import { AppText, Badge, Card } from '@/components/ui/primitives';
+import { AppText, Card } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
 import { useAsyncData } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
-import { colors } from '@/lib/theme';
+import { colors, fonts, spacing } from '@/lib/theme';
 
-const statusLabels: Record<Friend['status'], string | null> = {
-  accepted: null,
-  incoming: 'Pediu amizade',
-  outgoing: 'Pedido enviado',
-};
+function PersonRow({
+  person,
+  children,
+}: {
+  person: Pick<KnownPerson, 'displayName' | 'avatarIcon'>;
+  children: ReactNode;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] }}>
+      <Avatar name={person.displayName} icon={person.avatarIcon} size={36} />
+      <AppText style={{ flexGrow: 1, flexShrink: 1, flexBasis: 110 }} numberOfLines={2}>
+        {person.displayName}
+      </AppText>
+      <View style={{ flexDirection: 'row', gap: spacing[2] }}>{children}</View>
+    </View>
+  );
+}
 
-/** Amigos no Perfil: o seu código, pedidos recebidos e a lista de amigos. */
+const Heading = ({ children }: { children: string }) => (
+  <AppText accessibilityRole="header" style={{ fontFamily: fonts.sansSemiBold }}>
+    {children}
+  </AppText>
+);
+
+const asked = (status: 'pending' | 'accepted') =>
+  status === 'accepted' ? 'Agora vocês são amigos!' : 'Pedido enviado.';
+
+/** Amigos no Perfil, com o mesmo que a página do site: código, pedidos, amigos e sugestões. */
 export function FriendsCard() {
   const userId = useUserId();
   const toast = useToast();
+  const confirm = useConfirm();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  const { data, reload } = useAsyncData(
-    async () => {
-      const client = getSupabase();
-      const [myCode, friends] = await Promise.all([
-        getMyFriendCode(client, userId),
-        listFriends(client, userId),
-      ]);
-      return { myCode, friends };
-    },
-    `amigos:${userId}`,
-  );
+  const { data, error, reload } = useAsyncData(async () => {
+    const client = getSupabase();
+    const [myCode, friends, known] = await Promise.all([
+      getMyFriendCode(client, userId),
+      listFriends(client, userId),
+      listKnownPeople(client, userId),
+    ]);
+    return { myCode, friends, known };
+  }, `amigos:${userId}`);
 
-  const run = async (key: string, action: () => Promise<unknown>, success: string) => {
+  const run = async (key: string, action: () => Promise<string>) => {
     setBusy(key);
     try {
-      await action();
-      toast({ tone: 'success', title: success });
+      toast({ tone: 'success', title: await action() });
       reload();
-    } catch (error) {
-      toast({ tone: 'danger', title: 'Não deu certo', description: failureMessage(error) });
+    } catch (cause) {
+      toast({ tone: 'danger', title: 'Não deu certo', description: failureMessage(cause) });
     } finally {
       setBusy(null);
     }
   };
+  const remove = (friend: Friend, success: string) =>
+    run(friend.friendshipId, async () => {
+      await removeFriend(getSupabase(), friend.friendshipId);
+      return success;
+    });
 
-  const friends = data?.friends ?? [];
-  // Pedidos recebidos primeiro: são os que pedem uma ação.
-  const ordered = [...friends].sort(
-    (a, b) => Number(b.status === 'incoming') - Number(a.status === 'incoming'),
+  const title = (
+    <AppText variant="heading" accessibilityRole="header">
+      Amigos
+    </AppText>
   );
+  if (!data)
+    return (
+      <Card>
+        {title}
+        <AppText variant="small">
+          {error ? 'Não deu para ver os seus amigos agora.' : 'Carregando os seus amigos…'}
+        </AppText>
+        {error ? <Button label="Tentar de novo" variant="secondary" onPress={reload} /> : null}
+      </Card>
+    );
+
+  const of = (status: Friend['status']) => data.friends.filter((item) => item.status === status);
+  const incoming = of('incoming');
+  const accepted = of('accepted');
+  const outgoing = of('outgoing');
+  const linked = new Set(data.friends.map((friend) => friend.userId));
+  const suggestions = data.known.filter((person) => !linked.has(person.userId));
 
   return (
     <Card>
-      <AppText variant="heading">Amigos</AppText>
-      {data ? (
-        <AppText variant="muted">
-          Seu código de amigo: <AppText style={{ color: colors.fgAccent }}>{data.myCode}</AppText>
-        </AppText>
+      {title}
+      {incoming.length ? (
+        <>
+          <Heading>Pedidos recebidos</Heading>
+          {incoming.map((friend) => (
+            <PersonRow key={friend.friendshipId} person={friend}>
+              <Button
+                label="Aceitar"
+                accessibilityLabel={`Aceitar ${friend.displayName}`}
+                compact
+                disabled={busy !== null}
+                loading={busy === friend.friendshipId}
+                onPress={() =>
+                  void run(friend.friendshipId, async () => {
+                    await acceptFriend(getSupabase(), friend.friendshipId);
+                    return 'Agora vocês são amigos!';
+                  })
+                }
+              />
+              <Button
+                label="Recusar"
+                accessibilityLabel={`Recusar ${friend.displayName}`}
+                compact
+                variant="ghost"
+                disabled={busy !== null}
+                onPress={() => void remove(friend, 'Pedido recusado.')}
+              />
+            </PersonRow>
+          ))}
+        </>
       ) : null}
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
         <View style={{ flex: 1 }}>
-          <Field
-            label="Adicionar pelo código"
-            value={code}
-            onChangeText={setCode}
-            autoCapitalize="characters"
-            maxLength={16}
-          />
+          <AppText variant="small">Seu código de amigo</AppText>
+          <AppText selectable style={{ color: colors.fgAccent, letterSpacing: 2 }}>
+            {data.myCode}
+          </AppText>
         </View>
         <Button
-          label="Pedir"
+          label="Copiar"
+          accessibilityLabel="Copiar o seu código de amigo"
           compact
-          icon={<UserPlus size={16} color={colors.primaryFg} />}
-          disabled={!code.trim()}
-          loading={busy === 'pedir'}
+          variant="secondary"
+          icon={<Copy size={16} color={colors.fg} />}
           onPress={() =>
-            void run(
-              'pedir',
-              async () => {
-                await requestFriend(getSupabase(), { code: code.trim() });
-                setCode('');
-              },
-              'Pedido de amizade enviado.',
+            void Clipboard.setStringAsync(data.myCode).then(() =>
+              toast({ tone: 'success', title: 'Código copiado.' }),
             )
           }
         />
       </View>
-      {ordered.length === 0 ? (
-        <AppText variant="small" style={{ color: colors.fgMuted }}>
-          Ninguém por aqui ainda. Passe o seu código para os amigos de mesa.
-        </AppText>
+      <Field
+        label="Adicionar pelo código da pessoa"
+        value={code}
+        onChangeText={setCode}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        maxLength={12}
+      />
+      <Button
+        label="Enviar pedido"
+        variant="secondary"
+        icon={<UserPlus size={16} color={colors.fg} />}
+        disabled={!code.trim() || busy !== null}
+        loading={busy === 'pedir'}
+        onPress={() =>
+          void run('pedir', async () => {
+            const status = await requestFriend(getSupabase(), { code: code.trim() });
+            setCode('');
+            return asked(status);
+          })
+        }
+      />
+      <Heading>{`Seus amigos (${accepted.length})`}</Heading>
+      {accepted.length ? (
+        accepted.map((friend) => (
+          <PersonRow key={friend.friendshipId} person={friend}>
+            <Button
+              label="Desfazer"
+              accessibilityLabel={`Desfazer amizade com ${friend.displayName}`}
+              compact
+              variant="ghost"
+              disabled={busy !== null}
+              onPress={() =>
+                void confirm({
+                  title: `Desfazer a amizade com ${friend.displayName}?`,
+                  message:
+                    'As fichas compartilhadas entre vocês deixam de aparecer. Convites já enviados continuam valendo.',
+                  confirmLabel: 'Desfazer',
+                  tone: 'danger',
+                }).then((yes) => {
+                  if (yes) void remove(friend, 'Amizade desfeita.');
+                })
+              }
+            />
+          </PersonRow>
+        ))
       ) : (
-        ordered.map((friend) => (
-          <View
-            key={friend.friendshipId}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
-          >
-            <Avatar name={friend.displayName} icon={friend.avatarIcon} size={36} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText numberOfLines={1}>{friend.displayName}</AppText>
-              {statusLabels[friend.status] ? (
-                <Badge
-                  label={statusLabels[friend.status]!}
-                  tone={friend.status === 'incoming' ? 'brand' : 'neutral'}
-                />
-              ) : null}
-            </View>
-            {friend.status === 'incoming' ? (
-              <IconButton
-                icon={<Check size={18} color={colors.fgAccent} />}
-                accessibilityLabel={`Aceitar ${friend.displayName}`}
+        <AppText variant="small">
+          Nenhum amigo ainda. Envie o seu código ou adicione quem joga com você.
+        </AppText>
+      )}
+      {outgoing.length ? (
+        <>
+          <Heading>Pedidos enviados</Heading>
+          {outgoing.map((friend) => (
+            <PersonRow key={friend.friendshipId} person={friend}>
+              <Button
+                label="Cancelar"
+                accessibilityLabel={`Cancelar o pedido para ${friend.displayName}`}
+                compact
+                variant="ghost"
                 disabled={busy !== null}
+                onPress={() => void remove(friend, 'Pedido cancelado.')}
+              />
+            </PersonRow>
+          ))}
+        </>
+      ) : null}
+      {suggestions.length ? (
+        <>
+          <Heading>Quem joga com você</Heading>
+          {suggestions.map((person) => (
+            <PersonRow key={person.userId} person={person}>
+              <Button
+                label="Adicionar"
+                accessibilityLabel={`Adicionar ${person.displayName}`}
+                compact
+                variant="secondary"
+                disabled={busy !== null}
+                loading={busy === person.userId}
                 onPress={() =>
-                  void run(
-                    friend.friendshipId,
-                    () => acceptFriend(getSupabase(), friend.friendshipId),
-                    'Amizade aceita.',
+                  void run(person.userId, async () =>
+                    asked(await requestFriend(getSupabase(), { userId: person.userId })),
                   )
                 }
               />
-            ) : null}
-            <IconButton
-              icon={<X size={18} color={colors.fgMuted} />}
-              accessibilityLabel={
-                friend.status === 'accepted'
-                  ? `Desfazer amizade com ${friend.displayName}`
-                  : `Recusar ou cancelar pedido de ${friend.displayName}`
-              }
-              disabled={busy !== null}
-              onPress={() =>
-                void run(
-                  friend.friendshipId,
-                  () => removeFriend(getSupabase(), friend.friendshipId),
-                  friend.status === 'accepted' ? 'Amizade desfeita.' : 'Pedido removido.',
-                )
-              }
-            />
-          </View>
-        ))
-      )}
+            </PersonRow>
+          ))}
+        </>
+      ) : null}
     </Card>
   );
 }

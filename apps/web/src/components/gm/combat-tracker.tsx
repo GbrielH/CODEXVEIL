@@ -58,6 +58,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { NumberInput } from '@/components/ui/number-input';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
+import { useConfirm } from '@/components/ui/use-confirm';
 import { cx } from '@/lib/cx';
 import { librarySheetPath } from '@/lib/routes';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
@@ -100,7 +101,7 @@ function TurnGuide({ mode }: { mode: TurnMode }) {
           <li key={line}>{line}</li>
         ))}
       </ul>
-      <dl className="mt-3 grid gap-x-3 gap-y-1.5 sm:grid-cols-[8rem_1fr]">
+      <dl className="mt-3 grid grid-cols-1 gap-x-3 gap-y-1.5 sm:grid-cols-[8rem_1fr]">
         {guide.actions.map((key) => (
           <div key={key} className="contents">
             <dt className="font-medium text-fg">{dnd5eActions[key].label}</dt>
@@ -108,7 +109,9 @@ function TurnGuide({ mode }: { mode: TurnMode }) {
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-xs text-fg-muted">Resumo das regras do SRD 5.2.1.</p>
+      <p className="mt-2 text-xs text-fg-muted">
+        Resumo das regras gratuitas do D&amp;D (SRD 5.2.1).
+      </p>
     </details>
   );
 }
@@ -137,6 +140,7 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
   const [busy, setBusy] = useState(false);
   const [newMode, setNewMode] = useState<TurnMode>(turnSettings.defaultMode);
   const { toast } = useToast();
+  const [confirm, confirmDialog] = useConfirm();
   const id = useId();
   const system = findSystem(systemId);
   const isDnd = systemId === 'dnd5e';
@@ -459,6 +463,7 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
 
   return (
     <Card ornate className={cx(active && 'border-wine-400/50')}>
+      {confirmDialog}
       <CardHeader
         icon={<Swords className="h-5 w-5" aria-hidden="true" />}
         title={encounter.name}
@@ -478,7 +483,7 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
 
       {canManage ? (
         <div className="mb-4 flex flex-col gap-3">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor={`${id}-encounter-mode`}
@@ -688,7 +693,7 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
               <div className="min-w-0 flex-1">
                 <p
                   className={cx(
-                    'truncate text-sm font-medium',
+                    'text-sm font-medium break-words',
                     isTurn ? 'text-fg-accent' : 'text-fg',
                     entry.isDefeated && 'line-through',
                   )}
@@ -706,8 +711,8 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
                     ? 'Personagem'
                     : entry.kind === 'npc'
                       ? 'NPC'
-                      : 'Monstro'}
-                  {entry.armorClass !== null ? ` · CA ${entry.armorClass}` : ''}
+                      : 'Inimigo'}
+                  {entry.armorClass !== null ? ` · Defesa ${entry.armorClass}` : ''}
                   {orderMode === 'initiative'
                     ? ` · desempate ${entry.tiebreaker >= 0 ? '+' : '−'}${Math.abs(entry.tiebreaker)}`
                     : ''}
@@ -758,13 +763,23 @@ export function CombatTracker({ context }: { context: GmTableContext }) {
                     title={
                       entry.source.isHidden ? 'Mostrar aos jogadores' : 'Ocultar dos jogadores'
                     }
-                    onClick={() =>
+                    onClick={async () => {
+                      if (
+                        entry.source.isHidden &&
+                        !(await confirm({
+                          title: `Mostrar “${entry.name}” aos jogadores?`,
+                          description: `O nome “${entry.name}” entra na ordem dos turnos deles agora. Vida, Defesa e ficha continuam só com você.`,
+                          confirmLabel: 'Mostrar na ordem',
+                          tone: 'primary',
+                        }))
+                      )
+                        return;
                       void run('Alteração não salva', () =>
                         updateCombatant(getSupabaseBrowserClient(), entry.id, {
                           isHidden: !entry.source.isHidden,
                         }),
-                      )
-                    }
+                      );
+                    }}
                   >
                     {entry.source.isHidden ? (
                       <EyeOff className="h-4 w-4 text-amber-300" aria-hidden="true" />

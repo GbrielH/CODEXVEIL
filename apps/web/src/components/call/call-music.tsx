@@ -1,9 +1,17 @@
 'use client';
 
-import { controlCampaignMusic, type CampaignMusic } from '@codexveil/database';
+import {
+  controlCampaignMusic,
+  listCallMusicPending,
+  listCallParticipants,
+  type CampaignMusic,
+} from '@codexveil/database';
+import { useLocalParticipant, useParticipants } from '@livekit/components-react';
 import { ChevronDown, Music, Pause, Play, RefreshCw, Square } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SpotifyConnectLink } from '@/components/call/spotify-connect';
 import { Button } from '@/components/ui/button';
+import { CopyButton } from '@/components/ui/copy-button';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/client-errors';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
@@ -17,13 +25,49 @@ import {
 } from '@/lib/table-music';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
 
-/** Avisos do retorno do Spotify (`?spotify=`). */
-const RETURN_NOTICE: Record<string, { tone: 'success' | 'warning'; title: string }> = {
-  conectado: { tone: 'success', title: 'Spotify conectado.' },
-  recusado: { tone: 'warning', title: 'O Spotify não foi conectado.' },
-  desligado: { tone: 'warning', title: 'O Spotify ainda não está ligado neste site.' },
-  erro: { tone: 'warning', title: 'O Spotify não confirmou a conexão. Tente de novo.' },
-};
+/** Só para o mestre: quem, dos que estão na call agora, ainda não conectou o Spotify. */
+function PendingConnections({ roomId }: { roomId: string }) {
+  const present = useParticipants()
+    .map((participant) => participant.identity)
+    .sort()
+    .join('|');
+  const me = useLocalParticipant().localParticipant.identity;
+  const [names, setNames] = useState<string[] | null>(null);
+  useEffect(() => {
+    let active = true;
+    const client = getSupabaseBrowserClient();
+    const live = new Set(present.split('|'));
+    Promise.all([listCallMusicPending(client, roomId), listCallParticipants(client, roomId)])
+      .then(([pending, people]) => {
+        if (!active) return;
+        const missing = new Set(pending);
+        setNames(
+          people
+            .filter(
+              (person) =>
+                person.userId !== me && live.has(person.userId) && missing.has(person.userId),
+            )
+            .map((person) => person.displayName),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [me, present, roomId]);
+  if (!names || present.split('|').length < 2) return null;
+  return (
+    <p className="text-xs break-words text-fg-secondary">
+      {names.length ? (
+        <>
+          <strong className="text-fg">Falta conectar o Spotify:</strong> {names.join(', ')}.
+        </>
+      ) : (
+        'Todos os outros na call já conectaram o Spotify.'
+      )}
+    </p>
+  );
+}
 
 /**
  * Música da mesa, na Call. O banco diz qual faixa e em que ponto; cada pessoa conectada toca na
@@ -134,15 +178,6 @@ export function CallMusic({ roomId, returnTo }: { roomId: string; returnTo: stri
     };
   }, [campaignId]);
 
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const notice = RETURN_NOTICE[url.searchParams.get('spotify') ?? ''];
-    if (!notice) return;
-    url.searchParams.delete('spotify');
-    window.history.replaceState(window.history.state, '', url);
-    toast(notice);
-  }, [toast]);
-
   if (!campaignId || !state) return null;
 
   const control = async (action: 'pausar' | 'retomar' | 'parar') => {
@@ -173,12 +208,14 @@ export function CallMusic({ roomId, returnTo }: { roomId: string; returnTo: stri
     }
   };
   const connect = (
-    <a
-      href={`/api/spotify/conectar?voltar=${encodeURIComponent(returnTo)}`}
-      className="inline-flex h-8 w-fit items-center rounded-full bg-[#1ed760] px-3 text-xs font-semibold text-black hover:bg-[#3be477]"
-    >
-      {status === 'reconectar' ? 'Conectar de novo' : 'Conectar o Spotify'}
-    </a>
+    <div className="flex flex-col gap-1">
+      <SpotifyConnectLink returnTo={returnTo}>
+        {status === 'reconectar' ? 'Conectar de novo' : 'Conectar Spotify Premium'}
+      </SpotifyConnectLink>
+      <span className="text-xs text-fg-muted">
+        Você sai da call por um instante e volta para a entrada da sala.
+      </span>
+    </div>
   );
 
   if (!open)
@@ -203,7 +240,7 @@ export function CallMusic({ roomId, returnTo }: { roomId: string; returnTo: stri
   return (
     <aside
       aria-label="Música da mesa"
-      className="fixed bottom-20 left-3 z-[84] flex w-[min(20rem,calc(100vw-1.5rem))] flex-col gap-3 rounded-lg border border-line-strong bg-raised/95 p-3 text-sm shadow-2xl backdrop-blur lg:bottom-4"
+      className="fixed bottom-20 left-3 z-[84] flex max-h-[70dvh] w-[min(20rem,calc(100vw-1.5rem))] flex-col gap-3 overflow-y-auto rounded-lg border border-line-strong bg-raised/95 p-3 text-sm shadow-2xl backdrop-blur lg:bottom-4"
     >
       <div className="flex items-center gap-2">
         <Music className="h-4 w-4 text-fg-brand" aria-hidden="true" />
@@ -212,7 +249,7 @@ export function CallMusic({ roomId, returnTo }: { roomId: string; returnTo: stri
           type="button"
           onClick={() => setOpen(false)}
           aria-label="Recolher a música"
-          className="rounded p-1 text-fg-muted hover:text-fg"
+          className="-m-2 inline-flex h-11 w-11 items-center justify-center rounded text-fg-muted hover:text-fg"
         >
           <ChevronDown className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -288,10 +325,23 @@ export function CallMusic({ roomId, returnTo }: { roomId: string; returnTo: stri
           </Button>
         ) : null}
       </div>
-      <p className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[11px] text-fg-muted">
+      {state.mestre ? <PendingConnections roomId={roomId} /> : null}
+      <div className="flex flex-col gap-2 border-t border-line pt-2 text-xs text-fg-secondary">
+        <p>
+          <strong className="text-fg">Sem o Spotify:</strong> no canal de voz do Discord com bot de
+          música, escreva <code className="font-mono text-fg">m!p</code> e o nome da música.
+        </p>
+        {music ? (
+          <CopyButton
+            value={`m!p https://open.spotify.com/track/${music.id}`}
+            label="Copiar para o bot do Discord"
+          />
+        ) : null}
+      </div>
+      <p className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs text-fg-muted">
         <span>Toca na sua conta do Spotify, fora da call e da transcrição.</span>
         {connected ? (
-          <button type="button" onClick={() => void disconnect()} className="underline">
+          <button type="button" onClick={() => void disconnect()} className="min-h-11 underline">
             Desconectar
           </button>
         ) : null}

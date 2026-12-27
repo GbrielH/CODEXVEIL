@@ -143,7 +143,7 @@ export function AssimilacaoEquipmentCard({
 
         {editable ? (
           <form
-            className="grid gap-2 sm:grid-cols-[1fr_auto_auto_auto_auto] sm:items-end"
+            className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto_auto_auto] sm:items-end"
             onSubmit={(event) => {
               event.preventDefault();
               if (!draft.name.trim()) return;

@@ -7,7 +7,14 @@ import type {
   CharacterResource,
 } from '@codexveil/database';
 import type { CampaignStatus, TrackOperation } from '@codexveil/domain';
-import type { Dnd5eActiveEffects, Dnd5eAttackData, Dnd5eConditionEffects, Dnd5eDerived, Dnd5eSheet, ResolvedDnd5eAttack } from '@codexveil/rpg-systems/dnd5e';
+import type {
+  Dnd5eActiveEffects,
+  Dnd5eAttackData,
+  Dnd5eConditionEffects,
+  Dnd5eDerived,
+  Dnd5eSheet,
+  ResolvedDnd5eAttack,
+} from '@codexveil/rpg-systems/dnd5e';
 import { createContext, useContext, type Dispatch, type SetStateAction } from 'react';
 
 export interface SheetCharacter {
@@ -66,6 +73,8 @@ export interface SheetContextValue {
   ) => Promise<T | undefined>;
   /** A gravação do retrato muda a versão da ficha sem conflitar com o rascunho local. */
   adoptVersion: (version: number) => void;
+  /** Versão da ficha que esta tela tem como gravada. */
+  version: number;
 
   /** Efeitos ligados no jogo (Fúria…), guardados neste navegador. */
   activeEffects: Dnd5eActiveEffects;

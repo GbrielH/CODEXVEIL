@@ -11,7 +11,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { AppText, Badge } from '@/components/ui/primitives';
-import { colors, fonts, palette, radii, spacing } from '@/lib/theme';
+import { colors, fonts, minTouchTarget, palette, radii, spacing } from '@/lib/theme';
 
 /** A partir de quantas opções a lista ganha um campo de busca. */
 const SEARCH_AT = 10;
@@ -678,7 +678,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
-    minHeight: 36,
+    minHeight: minTouchTarget,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,

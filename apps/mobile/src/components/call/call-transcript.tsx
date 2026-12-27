@@ -9,9 +9,10 @@ import { colors, radii, spacing } from '@/lib/theme';
 
 /**
  * Transcrição na call do app: aviso de gravação, pausa da própria voz e as últimas falas (com o
- * personagem) por cima da chamada. O mestre liga e desliga a gravação somente pelo site.
+ * personagem) por cima da chamada. O mestre liga e desliga a gravação somente pelo site. O
+ * aparelho escuta por fora da call: sem olhar o microfone dela, quem está mudo teria a fala gravada.
  */
-export function CallTranscript({ roomId }: { roomId: string }) {
+export function CallTranscript({ roomId, speaking }: { roomId: string; speaking: boolean }) {
   const [enabled, setEnabled] = useState(false);
   const [paused, setPaused] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -53,7 +54,7 @@ export function CallTranscript({ roomId }: { roomId: string }) {
   );
 
   useEffect(() => {
-    if (!enabled || paused || !provider.supported) return;
+    if (!enabled || !speaking || paused || !provider.supported) return;
     provider.start(
       (speech) => {
         setProblem(null);
@@ -64,7 +65,7 @@ export function CallTranscript({ roomId }: { roomId: string }) {
       (message) => setProblem(message),
     );
     return () => provider.stop();
-  }, [enabled, paused, provider, roomId]);
+  }, [enabled, speaking, paused, provider, roomId]);
 
   if (!enabled) return null;
   return (
@@ -72,7 +73,13 @@ export function CallTranscript({ roomId }: { roomId: string }) {
       {enabled ? (
         <AppText variant="small" style={{ color: '#e8c872' }}>
           ● Esta call está sendo transcrita
-          {provider.supported ? (paused ? ' · sua voz pausada' : '') : ' · este APK não transcreve'}
+          {!provider.supported
+            ? ' · este APK não transcreve'
+            : !speaking
+              ? ' · seu microfone está desligado: a sua fala fica de fora'
+              : paused
+                ? ' · sua voz pausada'
+                : ''}
         </AppText>
       ) : null}
       {problem ? (

@@ -136,7 +136,7 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
             />
           </div>
         ) : null}
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <BodyMap counts={counts} sides={sides} selected={region} onSelect={setRegion} />
           <section aria-live="polite" className="flex min-w-0 flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -240,8 +240,8 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
       {showHumanity ? (
         <Card>
           <CardHeader
-            title={`Sanidade (só o mestre vê): ${humanityGmLine(sheet)}`}
-            description="Vista do mestre: o jogador nunca vê estes números, só a frase no topo da ficha. O painel com o grupo inteiro fica na aba Jogo da campanha, no botão Sanidade."
+            title={`Humanidade (só o mestre vê): ${humanityGmLine(sheet)}`}
+            description="Vista do mestre: o jogador nunca vê estes números, só a frase no topo da ficha. O painel com o grupo inteiro fica na aba Jogo da campanha, no botão Humanidade."
           />
           <TextField
             id={`${id}-reason`}

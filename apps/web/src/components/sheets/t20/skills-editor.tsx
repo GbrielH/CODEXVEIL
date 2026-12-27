@@ -4,6 +4,7 @@ import {
   T20_ATTRIBUTES,
   T20_SKILLS,
   T20_SKILL_IDS,
+  applyT20SkillEdits,
   t20AttributeLabels,
   type T20Sheet,
   type T20Skill,
@@ -11,6 +12,7 @@ import {
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
+import { TextField } from '@/components/ui/field';
 import { NumberInput } from '@/components/ui/number-input';
 
 /**
@@ -26,24 +28,28 @@ export function T20SkillsEditor({
   onSave: (next: T20Sheet) => Promise<void>;
   onCancel: () => void;
 }) {
+  const [opened] = useState(sheet);
   const [attributes, setAttributes] = useState({ ...sheet.attributes });
   const [trained, setTrained] = useState(new Set<T20Skill>(sheet.skills.trained));
   const [bonuses, setBonuses] = useState<Record<string, number>>({ ...sheet.skills.bonuses });
+  const [crafts, setCrafts] = useState(sheet.skills.crafts.join(', '));
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
     setBusy(true);
     try {
-      await onSave({
-        ...sheet,
-        attributes,
-        skills: {
-          ...sheet.skills,
+      await onSave(
+        applyT20SkillEdits(sheet, opened, {
+          attributes,
+          bonuses,
           trained: T20_SKILL_IDS.filter((skill) => trained.has(skill)),
-          // Bônus zerado sai da ficha.
-          bonuses: Object.fromEntries(Object.entries(bonuses).filter(([, value]) => value !== 0)),
-        },
-      });
+          crafts: crafts
+            .split(',')
+            .map((craft) => craft.trim().slice(0, 60))
+            .filter(Boolean)
+            .slice(0, 10),
+        }),
+      );
     } catch {
       // O aviso de erro já apareceu; a edição continua aberta.
     } finally {
@@ -53,7 +59,7 @@ export function T20SkillsEditor({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[18rem_1fr]">
         <Card>
           <CardHeader title="Atributos" description="Valor final de cada atributo." />
           <ul className="grid grid-cols-2 gap-2">
@@ -78,7 +84,7 @@ export function T20SkillsEditor({
             title="Perícias"
             description="Marque as treinadas e ajuste o bônus fixo de cada uma (poderes, itens, mestre)."
           />
-          <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
             {T20_SKILL_IDS.map((skill) => (
               <li key={skill} className="flex items-center gap-2 py-0.5">
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm">
@@ -106,6 +112,17 @@ export function T20SkillsEditor({
               </li>
             ))}
           </ul>
+          <div className="mt-4">
+            <TextField
+              id="t20-crafts"
+              label="Especialidade do Ofício"
+              placeholder="Ex.: engenhoqueiro, alquimista"
+              maxLength={300}
+              value={crafts}
+              onChange={(event) => setCrafts(event.target.value)}
+              hint="O que o seu personagem sabe fabricar. Separe com vírgula se for mais de uma."
+            />
+          </div>
         </Card>
       </div>
       <div className="flex justify-end gap-2">

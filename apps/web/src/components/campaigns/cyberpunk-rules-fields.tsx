@@ -7,10 +7,9 @@ import {
   parseCyberpunkCampaignRules,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import type { FieldErrors } from '@codexveil/validation';
-import Link from 'next/link';
 import { useId, useState } from 'react';
 import { CheckboxField, SelectField } from '@/components/ui/field';
-import { routes } from '@/lib/routes';
+import { ReleasedBooks } from './released-books';
 import type { CampaignBookOption } from './sourcebook-picker';
 
 /** Cyberpunk RED: métodos de criação, pontos de STAT do Pacote Completo e o livro liberado. */
@@ -32,6 +31,9 @@ export function CyberpunkRulesFields({
       <legend className="eyebrow px-1">Regras da mesa · Cyberpunk RED</legend>
       <div className="flex flex-col gap-3">
         <p className="text-sm font-medium">Métodos de criação</p>
+        <p className="-mt-2 text-xs text-fg-muted">
+          Como os jogadores podem montar o personagem. Marque pelo menos um.
+        </p>
         {CP_METHODS.map((method) => (
           <CheckboxField
             key={method}
@@ -55,7 +57,8 @@ export function CyberpunkRulesFields({
       <SelectField
         id={`${id}-points`}
         name="rules.statPoints"
-        label="Pontos de STAT no Pacote Completo"
+        label="Pontos de atributo no método Pacote Completo"
+        hint="Atributos (STAT) são as capacidades básicas, como Reflexos e Inteligência. Mais pontos, personagem mais forte."
         value={String(rules.statPoints)}
         onChange={(event) => setRules({ ...rules, statPoints: Number(event.target.value) })}
         error={errors?.['rules.statPoints']}
@@ -66,36 +69,13 @@ export function CyberpunkRulesFields({
           </option>
         ))}
       </SelectField>
-      <div className="flex flex-col gap-3 border-t border-line pt-4">
-        <p className="text-sm font-medium">Livro liberado</p>
-        {books.length ? (
-          books.map((book) => (
-            <CheckboxField
-              key={book.bookKey}
-              id={`${id}-book-${book.bookKey}`}
-              name="rules.sourcebooks"
-              value={book.bookKey}
-              label={book.name}
-              description={book.edition}
-              checked={rules.sourcebooks.includes(book.bookKey)}
-              onChange={(event) =>
-                setRules({
-                  ...rules,
-                  sourcebooks: toggle(rules.sourcebooks, book.bookKey, event.target.checked),
-                })
-              }
-            />
-          ))
-        ) : (
-          <p className="text-sm text-fg-muted">
-            Importe o seu exemplar do Cyberpunk RED em{' '}
-            <Link href={routes.books} className="text-fg-brand underline-offset-2 hover:underline">
-              Meus livros
-            </Link>
-            . Sem o livro liberado, os jogadores não conseguem criar personagens nesta campanha.
-          </p>
-        )}
-      </div>
+      <ReleasedBooks
+        books={books}
+        selected={rules.sourcebooks}
+        onChange={(sourcebooks) => setRules({ ...rules, sourcebooks })}
+        empty="Sem ele, os jogadores não conseguem criar personagens: modelos, itens e preços vêm do livro."
+        unreleased="Sem o livro liberado, os jogadores não conseguem criar personagens nesta campanha."
+      />
     </fieldset>
   );
 }

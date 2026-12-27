@@ -184,7 +184,7 @@ export function RevealPanel({
       <CardHeader
         icon={<Megaphone className="h-5 w-5" aria-hidden="true" />}
         title="Lore da sessão"
-        description={`${released} de ${main.length} trechos marcados liberados. Os jogadores veem os liberados na aba Sessão. Botão direito num trecho também libera ou oculta.`}
+        description={`${released} de ${main.length} trechos marcados liberados. Os jogadores veem os liberados na aba Sessão.`}
       />
       {dialog}
       {menuElement}

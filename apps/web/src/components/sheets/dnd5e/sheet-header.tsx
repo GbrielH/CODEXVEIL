@@ -20,6 +20,7 @@ import { useState, type ReactNode } from 'react';
 import { ArcaneScene } from '@/components/brand/arcane-scene';
 import { Portrait } from '@/components/characters/portrait';
 import { RollButton } from '@/components/dice/dice-roller';
+import { TermHint } from '@/components/ui/term-hint';
 import { Badge } from '@/components/ui/badge';
 import { LiveBadge, SaveStatus } from '@/components/ui/save-status';
 import { campaignPath } from '@/lib/routes';
@@ -33,17 +34,21 @@ function StatTile({
   label,
   children,
   hint,
+  help,
 }: {
   icon: ReactNode;
   label: string;
   children: ReactNode;
   hint?: string;
+  /** Explicação num "?" ao lado do rótulo. */
+  help?: ReactNode;
 }) {
   return (
     <div className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-line bg-charcoal-950/60 px-3 py-2.5 text-center backdrop-blur">
       <span className="flex items-center gap-1 text-[10px] tracking-wider text-fg-muted uppercase">
         <span className="text-wine-300">{icon}</span>
         {label}
+        {help}
       </span>
       <span className="tabular font-display text-2xl leading-none text-fg-accent">{children}</span>
       {hint ? <span className="text-[10px] text-fg-subtle">{hint}</span> : null}
@@ -176,7 +181,26 @@ export function SheetHeader({
                 />
               </span>
             </div>
-            <StatTile icon={<Shield className="h-3.5 w-3.5" aria-hidden="true" />} label="CA">
+            <StatTile
+              icon={<Shield className="h-3.5 w-3.5" aria-hidden="true" />}
+              label="CA"
+              help={
+                <TermHint term={`Classe de Armadura ${derived.armorClass}`}>
+                  <p>É o número que o ataque de um inimigo precisa alcançar para acertar você.</p>
+                  {derived.armorClassBreakdown.length ? (
+                    <ul className="mt-1 list-disc pl-4">
+                      {derived.armorClassBreakdown.map((part) => (
+                        <li key={part}>{part}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <p className="mt-1">
+                    Armadura e escudo só entram na conta quando estão marcados como Equipado no
+                    Inventário.
+                  </p>
+                </TermHint>
+              }
+            >
               {derived.armorClass}
             </StatTile>
             <StatTile

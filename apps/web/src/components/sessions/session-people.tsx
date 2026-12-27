@@ -28,7 +28,7 @@ export function SessionPeople({
       <CardHeader
         icon={<Star className="h-5 w-5" aria-hidden="true" />}
         title="NPCs e inimigos desta sessão"
-        description="Só você vê esta lista. Entra quem você põe como card no Quadro, como bloco de personagem no roteiro ou com a estrela em Jogo → Mapa → NPCs e monstros."
+        description="Só você vê esta lista. Entra quem você põe como card no Quadro, como bloco de personagem no roteiro ou com a estrela em Jogo → Mapa → NPCs e inimigos."
       />
       {people.length === 0 ? (
         <p className="text-sm text-fg-muted">
@@ -39,7 +39,7 @@ export function SessionPeople({
           , toque em Personagem e escolha quem vai aparecer.
         </p>
       ) : (
-        <ul className={narrow ? 'grid gap-2' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'}>
+        <ul className={narrow ? 'grid gap-2' : 'grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3'}>
           {people.map((person) => (
             <li key={person.id}>
               <Link
@@ -48,8 +48,8 @@ export function SessionPeople({
               >
                 <Portrait name={person.name} url={person.portraitUrl} size="sm" />
                 <span className="flex min-w-0 flex-col">
-                  <strong className="truncate text-sm text-fg">{person.name}</strong>
-                  <span className="truncate text-xs text-fg-muted">{person.subtitle}</span>
+                  <strong className="text-sm break-words text-fg">{person.name}</strong>
+                  <span className="text-xs break-words text-fg-muted">{person.subtitle}</span>
                 </span>
               </Link>
             </li>

@@ -232,7 +232,7 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <SdsConsentNotice compact />
 
-      <section id="etapa-nome" className="grid scroll-mt-24 gap-5 sm:grid-cols-2">
+      <section id="etapa-nome" className="grid grid-cols-1 scroll-mt-24 gap-5 sm:grid-cols-2">
         <TextField
           id="sds-name"
           label="Nome da personagem"
@@ -299,7 +299,7 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
             {SDS_CREATION_ATTRIBUTE_POINTS}).
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {SDS_ATTRIBUTES.map((key) => (
             <div key={key} className="rounded-md border border-line bg-card p-3">
               <div className="flex items-center justify-between gap-3">
@@ -382,12 +382,12 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
             value={String(personalPoints)}
             onChange={(event) => setPersonalPoints(event.target.value === '5' ? 5 : 4)}
           >
-            <option value="4">4 pontos (texto do capítulo)</option>
-            <option value="5">5 pontos (resumo da p. 47)</option>
+            <option value="4">4 pontos (padrão)</option>
+            <option value="5">5 pontos (personagem um pouco mais experiente)</option>
           </SelectField>
         )}
         <HouseRule>{SDS_HOUSE_RULES.backgroundPoints}</HouseRule>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {SDS_BACKGROUNDS.map((key) => (
             <div key={key} className="rounded-md border border-line bg-card p-3">
               <div className="flex items-center justify-between gap-3">
@@ -415,7 +415,7 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
             Todas têm nome de música ({sheet.abilities.length}/{SDS_CREATION_ABILITIES}).
           </p>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {SDS_ABILITIES.map((ability) => {
             const chosen = sheet.abilities.find((entry) => entry.key === ability.key);
             return (
@@ -612,7 +612,7 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
             </Button>
           ))}
         </div>
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {SDS_SHOP.filter((item) => item.category === shopTab).map((item) => (
             <li
               key={item.name}
@@ -660,7 +660,7 @@ export function SomDasSeisCreationWizard({ campaign }: { campaign: CampaignInfo 
           </p>
         ) : null}
         {sheet.mount.has ? (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <TextField
               id="sds-mount-name"
               label="Nome (Fidelidade 1: ele sabe quando você fala com ele)"

@@ -21,7 +21,7 @@ class Query implements PromiseLike<Result> {
   private params: unknown[] = [];
   private where: string[] = [];
   private sort: string[] = [];
-  private action: 'select' | 'insert' | 'delete' = 'select';
+  private action: 'select' | 'insert' | 'update' | 'delete' = 'select';
   private columns: string | null = null;
   private tail = '';
   private expected: 'one' | 'maybe' | null = null;
@@ -40,10 +40,16 @@ class Query implements PromiseLike<Result> {
   }
 
   select(columns: string) {
-    this.columns = columns.replace(
-      'book_packs(name)',
-      `(select jsonb_build_object('name', p.name) from public.book_packs p where p.id = pack_id) as book_packs`,
-    );
+    this.columns = columns
+      .replace(
+        'book_packs(name)',
+        `(select jsonb_build_object('name', p.name) from public.book_packs p where p.id = pack_id) as book_packs`,
+      )
+      .replace(
+        'book_entry_counts(kind, total)',
+        `(select coalesce(jsonb_agg(jsonb_build_object('kind', c.kind, 'total', c.total)), '[]')
+            from public.book_entry_counts c where c.pack_id = book_packs.id) as book_entry_counts`,
+      );
     return this;
   }
   insert(value: Record<string, unknown> | Record<string, unknown>[]) {
@@ -51,12 +57,19 @@ class Query implements PromiseLike<Result> {
     this.rows = Array.isArray(value) ? value : [value];
     return this;
   }
+  update(value: Record<string, unknown>) {
+    this.action = 'update';
+    this.rows = [value];
+    return this;
+  }
   delete() {
     this.action = 'delete';
     return this;
   }
   eq(column: string, value: unknown) {
-    this.where.push(`${column} = ${this.bind(value)}`);
+    // `data->gadget->>uses` do PostgREST vira `data->'gadget'->>'uses'` no SQL.
+    const path = column.replace(/(->>?)(\w+)/g, "$1'$2'");
+    this.where.push(`${path} = ${this.bind(value)}`);
     return this;
   }
   is(column: string, _value: null) {
@@ -93,6 +106,11 @@ class Query implements PromiseLike<Result> {
     const filter = this.where.length ? ` where ${this.where.join(' and ')}` : '';
     const returning = this.columns ? ` returning ${this.columns}` : '';
     if (this.action === 'delete') return `delete from public.${this.table}${filter}${returning}`;
+    if (this.action === 'update') {
+      const changes = Object.entries(this.rows[0] ?? {}).filter(([, value]) => value !== undefined);
+      const list = changes.map(([key, value]) => `${key} = ${this.bind(value)}`).join(', ');
+      return `update public.${this.table} set ${list}${filter}${returning}`;
+    }
     if (this.action === 'insert') {
       const keys = Object.keys(this.rows[0] ?? {});
       const values = this.rows.map(

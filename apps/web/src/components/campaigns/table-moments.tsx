@@ -17,6 +17,7 @@ import { campaignPath } from '@/lib/routes';
 import { isHpCritical, chapterLabel, startedChapter, type Chapter } from '@/lib/table-moments';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
+import { loadTurnLive } from './turn-live';
 
 /** Lembrete de regra quando o personagem cai, por sistema. */
 const DOWN_HINT: Record<string, string> = {
@@ -72,8 +73,11 @@ export function TableMoments({
 
   const checkTurn = useCallback(async () => {
     const own = await loadCharacters();
-    const turn = await getCampaignTurn(getSupabaseBrowserClient(), campaignId).catch(() => null);
-    const active = turn?.status === 'active' ? (turn.activeCharacterId ?? null) : null;
+    const client = getSupabaseBrowserClient();
+    const turn = await getCampaignTurn(client, campaignId).catch(() => null);
+    // Combate montado fora da sessão (ou esquecido aberto) não chama o jogador.
+    const live = turn?.status === 'active' && (await loadTurnLive(client, turn).catch(() => false));
+    const active = turn && live ? (turn.activeCharacterId ?? null) : null;
     const previous = lastTurn.current;
     lastTurn.current = active;
     if (previous === undefined || active === previous || !active) return;
@@ -173,7 +177,10 @@ export function TableMoments({
   useRealtimeRefresh(
     `momentos-sessoes:${campaignId}`,
     [{ table: 'sessions', filter: `campaign_id=eq.${campaignId}` }],
-    () => void checkSessions(),
+    () => {
+      void checkSessions();
+      void checkTurn();
+    },
   );
   useRealtimeRefresh(
     `momentos-cena:${campaignId}`,

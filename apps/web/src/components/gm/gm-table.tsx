@@ -204,7 +204,7 @@ export function GmParty({
   return <PartyStatus context={useGmTable()} portraits={portraits} currentUserId={currentUserId} />;
 }
 
-/** Sanidade (Cyberpunk RED): o grupo e os NPCs, com quem está em cena no topo. */
+/** Humanidade (Cyberpunk RED): o grupo e os NPCs, com quem está em cena no topo. */
 export function GmSanity() {
   const { party, npcSheets, encounter, featured, canManage } = useGmTable();
   const fighting = new Set(encounter?.combatants.map((entry) => entry.characterId) ?? []);
@@ -225,7 +225,7 @@ export function GmSanity() {
   );
 }
 
-/** Cena: NPCs e monstros postos na cena desta sessão. */
+/** Cena: NPCs e inimigos postos na cena desta sessão. */
 export function GmScene({ library }: { library: LibraryOption[] }) {
   return <ScenePanel context={useGmTable()} library={library} />;
 }
@@ -251,7 +251,7 @@ export function GmScript({
         {session.scheduledAt ? (
           <span className="text-xs text-fg-muted">{formatDateTime(session.scheduledAt)}</span>
         ) : null}
-        <strong className="min-w-0 truncate">
+        <strong className="min-w-0 break-words">
           {sessionLabel(session)}: {session.title}
         </strong>
         <span className="ml-auto flex flex-wrap gap-2">

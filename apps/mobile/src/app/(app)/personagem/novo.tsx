@@ -90,7 +90,7 @@ import { failureMessage } from '@/lib/errors';
 import { useAsyncData } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
-import { colors, fonts, radii, spacing } from '@/lib/theme';
+import { colors, fonts, minTouchTarget, radii, spacing } from '@/lib/theme';
 
 interface PlayableCampaign {
   id: string;
@@ -297,25 +297,25 @@ export default function NewCharacterScreen() {
   const activeSystem = preCyberpunk
     ? 'cyberpunk-red'
     : preSds
-    ? 'som-das-seis'
-    : preOrdem
-    ? 'ordem2'
-    : preTriangle
-    ? 'triangle-agency'
-    : preT20
-      ? 'tormenta20'
-      : preAssim
-        ? 'assimilacao'
-        : (system ??
-          (params.campanha &&
-          !t20.loading &&
-          !assim.loading &&
-          !triangle.loading &&
-          !ordem.loading &&
-          !cyberpunk.loading &&
-          !sds.loading
-            ? 'dnd5e'
-            : null));
+      ? 'som-das-seis'
+      : preOrdem
+        ? 'ordem2'
+        : preTriangle
+          ? 'triangle-agency'
+          : preT20
+            ? 'tormenta20'
+            : preAssim
+              ? 'assimilacao'
+              : (system ??
+                (params.campanha &&
+                !t20.loading &&
+                !assim.loading &&
+                !triangle.loading &&
+                !ordem.loading &&
+                !cyberpunk.loading &&
+                !sds.loading
+                  ? 'dnd5e'
+                  : null));
   const systemOptions = [
     { value: 'dnd5e' as const, label: 'D&D 5e' },
     { value: 'tormenta20' as const, label: 'Tormenta20' },
@@ -374,7 +374,12 @@ export default function NewCharacterScreen() {
           style={{ flex: 1, backgroundColor: colors.canvas }}
           contentContainerStyle={styles.content}
         >
-          <Button label="Trocar o sistema" variant="ghost" compact onPress={() => setSystem(null)} />
+          <Button
+            label="Trocar o sistema"
+            variant="ghost"
+            compact
+            onPress={() => setSystem(null)}
+          />
           <AppText variant="title">Onde o edgerunner vai jogar?</AppText>
           {cyberpunk.data.campaigns.map((campaign) => (
             <OptionCard
@@ -411,7 +416,12 @@ export default function NewCharacterScreen() {
           style={{ flex: 1, backgroundColor: colors.canvas }}
           contentContainerStyle={styles.content}
         >
-          <Button label="Trocar o sistema" variant="ghost" compact onPress={() => setSystem(null)} />
+          <Button
+            label="Trocar o sistema"
+            variant="ghost"
+            compact
+            onPress={() => setSystem(null)}
+          />
           <AppText variant="title">Para qual campanha?</AppText>
           {sds.data.campaigns.map((campaign) => (
             <OptionCard
@@ -451,7 +461,12 @@ export default function NewCharacterScreen() {
           style={{ flex: 1, backgroundColor: colors.canvas }}
           contentContainerStyle={styles.content}
         >
-          <Button label="Trocar o sistema" variant="ghost" compact onPress={() => setSystem(null)} />
+          <Button
+            label="Trocar o sistema"
+            variant="ghost"
+            compact
+            onPress={() => setSystem(null)}
+          />
           <AppText variant="title">Para qual campanha?</AppText>
           {ordem.data.campaigns.map((campaign) => (
             <OptionCard
@@ -707,17 +722,20 @@ function CyberpunkCreation({
   userId: string;
   campaign: Awaited<ReturnType<typeof listMyCampaigns>>[number] | null;
 }) {
-  const { data, error, loading, reload } = useAsyncData(async () => {
-    const client = getSupabase();
-    const packs = campaign
-      ? await listCampaignBookPacks(
-          client,
-          campaign.ownerId,
-          campaignSourcebooks(campaign.characterRules),
-        )
-      : (await listMyBookPacks(client, userId)).filter((pack) => pack.isReady);
-    return loadCyberpunkBook(client, packs);
-  }, `cyberpunk-red-book:${campaign?.id ?? userId}`);
+  const { data, error, loading, reload } = useAsyncData(
+    async () => {
+      const client = getSupabase();
+      const packs = campaign
+        ? await listCampaignBookPacks(
+            client,
+            campaign.ownerId,
+            campaignSourcebooks(campaign.characterRules),
+          )
+        : (await listMyBookPacks(client, userId)).filter((pack) => pack.isReady);
+      return loadCyberpunkBook(client, packs);
+    },
+    `cyberpunk-red-book:${campaign?.id ?? userId}`,
+  );
   if (loading) return <LoadingState label="Carregando o livro…" />;
   if (!data)
     return <ErrorState message={error ?? 'Não foi possível abrir o livro.'} onRetry={reload} />;
@@ -1506,7 +1524,7 @@ function Review({
 const styles = StyleSheet.create({
   content: { padding: spacing[4], paddingBottom: spacing[12], gap: spacing[4] },
   stepChip: {
-    minHeight: 36,
+    minHeight: minTouchTarget,
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: colors.line,

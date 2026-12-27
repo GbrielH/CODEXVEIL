@@ -174,11 +174,11 @@ export function PartyStatus({
                   <div className="min-w-36 flex-1">
                     <Link
                       href={characterPath(character.id) as Route}
-                      className="block truncate font-medium text-fg-accent underline-offset-4 hover:underline"
+                      className="block font-medium break-words text-fg-accent underline-offset-4 hover:underline"
                     >
                       <ColoredName characterId={character.id}>{character.name}</ColoredName>
                     </Link>
-                    <p className="truncate text-xs text-fg-muted">
+                    <p className="text-xs break-words text-fg-muted">
                       {summary.subtitle} ·{' '}
                       {character.ownerId === currentUserId ? 'você' : character.ownerName}
                     </p>

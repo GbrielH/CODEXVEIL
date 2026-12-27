@@ -114,7 +114,7 @@ export function VehiclesTab({ api }: { api: CpSheetApi }) {
             A ficha já tem {CP_MAX_VEHICLES} veículos, o máximo. Passe ou remova um para abrir vaga.
           </p>
         ) : null}
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {vehicles.map((vehicle) => (
             <VehicleCard
               key={vehicle.id}

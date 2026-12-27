@@ -306,7 +306,7 @@ function Panel({
               <legend className="mb-1 text-sm font-medium">
                 Perícias ({skills.length}/{skillPick.count})
               </legend>
-              <div className="grid max-h-60 gap-1 overflow-y-auto sm:grid-cols-2">
+              <div className="grid grid-cols-1 max-h-60 gap-1 overflow-y-auto sm:grid-cols-2">
                 {T20_SKILL_IDS.map((skill) => {
                   const trained = sheet.skills.trained.includes(skill);
                   const blocked = skillPick.trains && trained;
@@ -357,7 +357,7 @@ function Panel({
           <legend className="mb-1 text-sm font-medium">
             Magias novas ({spellIds.length}/{plan.newSpells})
           </legend>
-          <div className="grid max-h-72 gap-1 overflow-y-auto sm:grid-cols-2">
+          <div className="grid grid-cols-1 max-h-72 gap-1 overflow-y-auto sm:grid-cols-2">
             {plan.spellOptions.map((spell) => (
               <CheckboxField
                 key={spell.id}

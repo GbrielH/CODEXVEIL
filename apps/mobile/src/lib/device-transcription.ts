@@ -54,6 +54,8 @@ export function createDeviceTranscription(): TranscriptionProvider {
   const module = loadModule();
   let recognition: InstanceType<RecognitionModule['ExpoWebSpeechRecognition']> | null = null;
   let running = false;
+  // Cada início tem o seu número: ligar e desligar rápido não deixa duas escutas abertas.
+  let round = 0;
   let speechStart = new Date();
   let restartAttempt = 0;
   let restartTimer: ReturnType<typeof setTimeout> | null = null;
@@ -62,10 +64,11 @@ export function createDeviceTranscription(): TranscriptionProvider {
     start(onFinal: (speech: TranscribedSpeech) => void, onError: (message: string) => void) {
       if (!module || running) return;
       running = true;
+      const turn = ++round;
       restartAttempt = 0;
       void module.ExpoSpeechRecognitionModule.requestPermissionsAsync()
         .then(({ granted }) => {
-          if (!running) return;
+          if (!running || turn !== round) return;
           if (!granted) {
             running = false;
             onError('Sem permissão de reconhecimento de fala.');
@@ -133,6 +136,7 @@ export function createDeviceTranscription(): TranscriptionProvider {
           listen();
         })
         .catch(() => {
+          if (turn !== round) return;
           running = false;
           onError('Não foi possível pedir acesso ao reconhecimento de fala.');
         });

@@ -55,7 +55,8 @@ export function normalizeDiceExpression(text: string): string {
 /** Termos da expressão, ou `null` quando ela é inválida ou passa dos limites. */
 export function parseDiceExpression(text: string): DiceTerm[] | null {
   const expression = normalizeDiceExpression(text);
-  if (expression.length < 1 || expression.length > 60 || !FULL_PATTERN.test(expression)) return null;
+  if (expression.length < 1 || expression.length > 60 || !FULL_PATTERN.test(expression))
+    return null;
   const terms: DiceTerm[] = [];
   let dice = 0;
   for (const match of expression.matchAll(TERM_PATTERN)) {
@@ -114,7 +115,13 @@ export function rollDiceLocally(
     }
     let values = Array.from({ length: term.count }, () => roll(term.sides ?? 2));
     let kept = values;
-    if (mode !== 'normal' && appliedMode === 'normal' && term.count === 1 && term.sides === 20 && term.sign === 1) {
+    if (
+      mode !== 'normal' &&
+      appliedMode === 'normal' &&
+      term.count === 1 &&
+      term.sides === 20 &&
+      term.sign === 1
+    ) {
       values = [values[0] ?? roll(20), roll(20)];
       kept = [mode === 'advantage' ? Math.max(...values) : Math.min(...values)];
       appliedMode = mode;
@@ -122,7 +129,13 @@ export function rollDiceLocally(
     total += term.sign * kept.reduce((sum, value) => sum + value, 0);
     dice.push({ sign: term.sign, count: term.count, sides: term.sides, values, kept });
   }
-  return { expression: normalizeDiceExpression(text), mode: appliedMode, dice, modifier, total: total + modifier };
+  return {
+    expression: normalizeDiceExpression(text),
+    mode: appliedMode,
+    dice,
+    modifier,
+    total: total + modifier,
+  };
 }
 
 /** Detalhe legível: "2d6 (3, 5) + 1d4 (2) + 3"; na vantagem, "1d20 (17, ~~4~~)". */
@@ -134,11 +147,14 @@ export function describeDiceRoll(roll: Pick<DiceRollResult, 'dice' | 'modifier'>
       const position = discarded.indexOf(value);
       if (position >= 0) discarded.splice(position, 1);
     }
-    const shown = group.kept.join(', ') + (discarded.length > 0 ? ` | descartado: ${discarded.join(', ')}` : '');
+    const shown =
+      group.kept.join(', ') +
+      (discarded.length > 0 ? ` | descartado: ${discarded.join(', ')}` : '');
     const sign = group.sign < 0 ? '− ' : index > 0 ? '+ ' : '';
     parts.push(`${sign}${group.count}d${group.sides} (${shown})`);
   });
-  if (roll.modifier !== 0) parts.push(`${roll.modifier > 0 ? '+' : '−'} ${Math.abs(roll.modifier)}`);
+  if (roll.modifier !== 0)
+    parts.push(`${roll.modifier > 0 ? '+' : '−'} ${Math.abs(roll.modifier)}`);
   return parts.join(' ');
 }
 
@@ -168,16 +184,37 @@ export function clipRollLabel(label: string, max = 80): string {
   return `${label.slice(0, max - tail.length - 1).trimEnd()}…${tail}`;
 }
 
+const CRIT_RANGE = /(?:^|: )crítico (\d{1,2})–20$/;
+const DAMAGE_ROLL = /(^|: )dano\b/i;
+
+/**
+ * Nome da rolagem de ataque com margem de crítico ("Ataque: Adaga: crítico 19–20"). A margem vai no
+ * nome, como a do Solo acima: é o que a mesa inteira recebe, então o efeito sai igual para todos.
+ */
+export function withCritRange(label: string, critRange = 20): string {
+  if (critRange >= 20 || critRange < 2 || DAMAGE_ROLL.test(label)) return label;
+  const base = label.replace(CRIT_RANGE, '');
+  return `${base}${base ? ': ' : ''}crítico ${Math.trunc(critRange)}–20`;
+}
+
+/** Margem escrita no nome da rolagem; 20 quando não há. */
+export function critRangeOf(label: string | null | undefined): number {
+  const value = Number(CRIT_RANGE.exec(label ?? '')?.[1] ?? 20);
+  return value >= 2 && value < 20 ? value : 20;
+}
+
 /**
  * Crítico ou falha crítica no dado de acerto do sistema: d20 (20 ou a margem da arma, e 1) no geral,
- * e d10 (10 e 1) no Cyberpunk RED. Dado de dano nunca conta. No Cyberpunk também ficam de fora o
- * segundo d10 do crítico (não repete), a Iniciativa e o Teste de Morte, em que o 10 é ruim.
+ * e d10 (10 e 1) no Cyberpunk RED. A margem vem no nome da rolagem (`withCritRange`), igual para
+ * quem rolou e para o resto da mesa. Dano nunca conta. No Cyberpunk também ficam de fora o segundo
+ * d10 do crítico (não repete), a Iniciativa e o Teste de Morte, em que o 10 é ruim.
  */
 export function naturalCheck(
   roll: Pick<DiceRollResult, 'dice'> & { label?: string | null },
   systemId?: string | null,
   critRange = 20,
 ): NaturalCheck | null {
+  if (DAMAGE_ROLL.test(roll.label ?? '')) return null;
   if (systemId === 'cyberpunk-red') {
     const [die, ...others] = roll.dice;
     if (!die || others.length > 0 || die.sides !== 10 || die.count !== 1 || die.sign < 0)
@@ -194,5 +231,5 @@ export function naturalCheck(
   const face = d20?.kept[0];
   if (face === undefined) return null;
   if (face === 1) return { kind: 'fumble', face };
-  return face >= critRange ? { kind: 'critical', face } : null;
+  return face >= Math.min(critRange, critRangeOf(roll.label)) ? { kind: 'critical', face } : null;
 }

@@ -276,7 +276,7 @@ function ConflictEditor({
         {conflict.objectives.length === 0 ? (
           <p className="text-xs text-fg-muted italic">Nenhum objetivo ativo.</p>
         ) : null}
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {conflict.objectives.map((objective) => {
             const percent = Math.min(100, (objective.current / objective.max) * 100);
             return (
@@ -370,7 +370,7 @@ function ConflictEditor({
         {conflict.threats.length === 0 ? (
           <p className="text-xs text-fg-muted italic">Nenhuma ameaça no campo de batalha.</p>
         ) : null}
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {conflict.threats.map((threat) => (
             <div
               key={threat.id}
@@ -615,7 +615,7 @@ export function AssimilacaoMasterPanel({
                 Nenhum conflito no acervo. Crie a primeira partitura de batalha.
               </p>
             ) : (
-              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {conflicts.map((conflict) => (
                   <li key={conflict.id} className="group relative">
                     <button
@@ -702,7 +702,7 @@ export function AssimilacaoMasterPanel({
             Nenhum refúgio ainda.
           </p>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {refuges.map((refuge) => (
               <RefugeCard
                 key={refuge.id}

@@ -1031,7 +1031,7 @@ function InjuriesCard({ api }: { api: CpMobileApi }) {
   return (
     <NeonCard
       title="Lesões críticas"
-      description="Quando os dados de dano tiram dois 6 ou mais, além do dano vem uma lesão: um efeito que fica (braço quebrado, olho perdido, costela trincada) até ser tratado. Role na tabela do seu livro ou escolha a que o mestre disser."
+      description="Quando os dados de dano tiram dois 6 ou mais, além do dano vem uma lesão: um efeito que fica (braço quebrado, olho perdido, costela trincada) até ser tratado. Toque em Rolar para a ficha sortear a lesão, ou anote a que o mestre disser."
     >
       <Row>
         <Button

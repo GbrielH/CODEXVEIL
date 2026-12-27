@@ -197,7 +197,7 @@ export function NetTab(props: TabProps) {
       </Card>
       <Card>
         <CardHeader title="Cyberdeck" description="Programas comprados entram aqui sozinhos." />
-        <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_10rem]">
           <SavedText
             id={`${id}-deck`}
             label="Deck"

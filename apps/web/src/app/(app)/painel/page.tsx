@@ -77,7 +77,7 @@ export default async function DashboardPage({ searchParams }: PageProps<'/painel
   const firstName = (profile?.displayName ?? 'aventureiro').split(' ')[0];
 
   return (
-    <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex min-w-0 flex-col gap-8">
         {/* Destaque: a campanha em andamento mais recente, com a capa (ou a paisagem dela). */}
         <section
@@ -119,7 +119,7 @@ export default async function DashboardPage({ searchParams }: PageProps<'/painel
             </h1>
             <p className="text-sm text-fg-secondary">
               {featured
-                ? `${findSystem(featured.systemId)?.name ?? featured.systemId} · ${pluralize(featured.memberCount, 'participante', 'participantes')} · ${featured.isOwner ? 'você mestra' : 'você joga'}`
+                ? `${findSystem(featured.systemId)?.name ?? featured.systemId} · ${pluralize(featured.memberCount, 'participante', 'participantes')} · ${featured.role === 'gm' ? 'você mestra' : 'você joga'}`
                 : 'Crie uma campanha para mestrar ou entre na mesa de um amigo com o código do convite.'}
             </p>
             {featured && nextSession?.campaignId === featured.id ? (
@@ -222,7 +222,7 @@ export default async function DashboardPage({ searchParams }: PageProps<'/painel
               }
             />
           ) : (
-            <ul className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
               {shownCampaigns.map((campaign) => (
                 <li key={campaign.id}>
                   <CampaignCard
@@ -327,7 +327,9 @@ export default async function DashboardPage({ searchParams }: PageProps<'/painel
                     portraitUrl={
                       character.portraitPath ? (media[character.portraitPath] ?? null) : null
                     }
-                    meta={character.campaignName}
+                    meta={[findSystem(character.systemId)?.name, character.campaignName]
+                      .filter(Boolean)
+                      .join(' · ')}
                     className="p-3"
                   />
                 </li>

@@ -87,6 +87,17 @@ export async function controlCampaignMusic(
   if (error) throw toAppError(error);
 }
 
+/** Quem está na Call e ainda precisa conectar o Spotify (só o mestre recebe; os demais, vazio). */
+export async function listCallMusicPending(
+  client: CodexveilClient,
+  roomId: string,
+): Promise<string[]> {
+  const { data, error } = await client.rpc('call_music_pending', { p_room_id: roomId });
+  if (error) throw toAppError(error);
+  // O gerador descreve a tabela de uma coluna como lista de textos; a API devolve `{ user_id }`.
+  return (data as unknown as { user_id: string }[]).map((row) => row.user_id);
+}
+
 /** Conexão da própria conta (o RLS só entrega a dela). */
 export async function getSpotifyAccount(
   client: CodexveilClient,

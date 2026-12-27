@@ -101,6 +101,7 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
     size: 'fit',
     id: 'mesa-de-dados',
     title: 'Mesa de dados',
+    shortcut: { href: campaignPath(campaign.id, '/dados') as Route, label: 'Abrir a aba Dados' },
     content: <DiceTable campaignId={campaign.id} compact />,
   };
   const call = callsEnabled() ? (
@@ -391,8 +392,8 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
     ...(cyberpunk
       ? [
           {
-            id: 'sanidade',
-            title: 'Sanidade',
+            id: 'humanidade',
+            title: 'Humanidade',
             content: <GmSanity />,
           },
         ]
@@ -400,6 +401,10 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
     {
       id: 'roteiro',
       title: 'Roteiro',
+      shortcut: {
+        href: campaignPath(campaign.id, '/sessao') as Route,
+        label: 'Escrever e mudar na aba Sessão',
+      },
       content: (
         <GmScript outline={outline} reveal={reveal} sessionPublished={session.isPublished} />
       ),
@@ -407,6 +412,10 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
     {
       id: 'anotacoes',
       title: 'Anotações',
+      shortcut: {
+        href: campaignPath(campaign.id, '/anotacoes') as Route,
+        label: 'Ver todas na aba Anotações',
+      },
       content: (
         <GmNotes
           campaignId={campaign.id}
@@ -436,7 +445,16 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
           },
         ]
       : []),
-    ...(call ? [{ id: 'call', title: 'Call', content: call }] : []),
+    ...(call
+      ? [
+          {
+            id: 'call',
+            title: 'Call',
+            shortcut: { href: '/call' as Route, label: 'Abrir a tela Call, a mesma do menu' },
+            content: call,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -473,11 +491,13 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
               sessionId={mapSession.id}
               systemId={campaign.systemId}
               characters={party.map((entry) => ({ id: entry.id, name: entry.name }))}
-              creatures={creatures.map((entry) => ({
-                id: entry.id,
-                name: entry.name,
-                size: entry.size,
-              }))}
+              creatures={creatures
+                .filter((entry) => !entry.archivedAt)
+                .map((entry) => ({
+                  id: entry.id,
+                  name: entry.name,
+                  size: entry.size,
+                }))}
               npcs={npcs
                 .filter((entry) => entry.npcCampaignId === campaign.id)
                 .map((entry) => ({

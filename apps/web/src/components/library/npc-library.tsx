@@ -15,7 +15,7 @@ export function NpcLibrary({
   empty,
   cards,
   ...shelf
-}: Omit<ComponentProps<typeof NpcShelf>, 'searching'> & {
+}: Omit<ComponentProps<typeof NpcShelf>, 'searching' | 'allCards'> & {
   initialSearch: string;
   searchLabel: string;
   /** Texto para a biblioteca ainda sem nenhum registro. */
@@ -65,7 +65,7 @@ export function NpcLibrary({
       ) : null}
       {/* Fica montada mesmo sem resultado: a seleção em andamento não se perde ao digitar. */}
       <div className={shown.length === 0 ? 'hidden' : undefined}>
-        <NpcShelf {...shelf} cards={shown} searching={term !== ''} />
+        <NpcShelf {...shelf} cards={shown} allCards={cards} searching={term !== ''} />
       </div>
     </>
   );

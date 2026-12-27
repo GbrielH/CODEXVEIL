@@ -1,6 +1,7 @@
 import {
   getCampaign,
   listCampaignHandouts,
+  setCampaignHandoutRevealed,
   signedFileUrls,
   signedMediaUrls,
 } from '@codexveil/database';
@@ -9,10 +10,14 @@ import { ScrollText } from 'lucide-react-native';
 import { Image, View } from 'react-native';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
 import { SpeechBalloon } from '@/components/campaign/speech-balloon';
+import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/dialog';
+import { useToast } from '@/components/ui/toast';
 import { FileLink } from '@/components/ui/file-link';
 import { Screen } from '@/components/ui/screen';
 import { useCampaignTheme } from '@/components/ui/system-theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { failureMessage } from '@/lib/errors';
 import { useAsyncData, useRealtimeRefresh } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
@@ -29,13 +34,15 @@ export default function HandoutsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useCampaignTheme(id);
   const userId = useUserId();
+  const confirm = useConfirm();
+  const toast = useToast();
   const { data, error, loading, refreshing, reload } = useAsyncData(async () => {
     const supabase = getSupabase();
     const campaign = await getCampaign(supabase, id, userId);
     if (!campaign) return null;
-    // O jogador só recebe o que já foi revelado para ele; o mestre vê também as preparadas.
+    // O banco só entrega ao jogador o que já foi revelado para ele; o mestre vê também as preparadas.
     const handouts = (await listCampaignHandouts(supabase, campaign.id)).filter(
-      (handout) => handout.isRevealed,
+      (handout) => handout.isRevealed || campaign.role === 'gm',
     );
     const [images, files] = await Promise.all([
       signedMediaUrls(
@@ -69,6 +76,28 @@ export default function HandoutsScreen() {
     );
   }
   const { campaign, handouts, images, files } = data;
+  const isGm = campaign.role === 'gm';
+  const canManage = isGm && campaign.status === 'active';
+  const setRevealed = async (handout: (typeof handouts)[number], revealed: boolean) => {
+    if (
+      revealed &&
+      !(await confirm({
+        title: `Liberar ${handout.title}?`,
+        message:
+          handout.audience === 'characters'
+            ? 'Só os jogadores escolhidos recebem, na hora.'
+            : 'Todos os jogadores recebem na hora.',
+        confirmLabel: 'Liberar',
+      }))
+    )
+      return;
+    try {
+      await setCampaignHandoutRevealed(getSupabase(), handout.id, revealed);
+    } catch (cause) {
+      toast({ tone: 'danger', title: 'Nada mudou', description: failureMessage(cause) });
+    }
+    reload();
+  };
 
   return (
     <Screen
@@ -83,9 +112,19 @@ export default function HandoutsScreen() {
         <EmptyState
           icon={<ScrollText size={28} color={colors.fgSecondary} />}
           title="Nada revelado ainda"
-          description="Quando o mestre revelar uma carta, pista, imagem ou documento, ela aparece aqui na hora."
+          description={
+            isGm
+              ? 'Libere um cartão do Quadro ou crie uma Revelação no site, na aba Sessão.'
+              : 'Quando o mestre revelar uma carta, pista, imagem ou documento, ela aparece aqui na hora.'
+          }
         />
-      ) : null}
+      ) : (
+        <AppText variant="muted">
+          {isGm
+            ? 'As mais novas primeiro. As ocultas só você vê.'
+            : 'As mais novas aparecem primeiro.'}
+        </AppText>
+      )}
       {handouts.map((handout) => {
         const imageUrl = handout.imagePath ? images[handout.imagePath] : undefined;
         return (
@@ -96,8 +135,9 @@ export default function HandoutsScreen() {
                 style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}
               >
                 {handout.audience === 'characters' ? (
-                  <Badge label="Só para você" tone="brand" />
+                  <Badge label={isGm ? 'Só para alguns' : 'Só para você'} tone="brand" />
                 ) : null}
+                {isGm && !handout.isRevealed ? <Badge label="Oculta" /> : null}
                 {handout.revealedAt ? (
                   <AppText variant="small">
                     {dateFormat.format(new Date(handout.revealedAt))}
@@ -127,6 +167,14 @@ export default function HandoutsScreen() {
               </SpeechBalloon>
             ) : handout.body ? (
               <AppText variant="serif">{handout.body}</AppText>
+            ) : null}
+            {canManage ? (
+              <Button
+                label={handout.isRevealed ? 'Ocultar' : 'Liberar'}
+                variant={handout.isRevealed ? 'secondary' : 'primary'}
+                accessibilityLabel={`${handout.isRevealed ? 'Ocultar' : 'Liberar'} ${handout.title}`}
+                onPress={() => void setRevealed(handout, !handout.isRevealed)}
+              />
             ) : null}
           </Card>
         );

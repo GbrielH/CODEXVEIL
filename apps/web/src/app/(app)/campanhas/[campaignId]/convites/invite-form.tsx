@@ -33,7 +33,7 @@ export function InviteForm({ campaignId }: { campaignId: string }) {
       ) : null}
       {state.status === 'error' && state.message ? <Alert tone="danger">{state.message}</Alert> : null}
 
-      <form action={action} noValidate className="grid gap-4 sm:grid-cols-2">
+      <form action={action} noValidate className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <SelectField
           id="expiresInDays"
           name="expiresInDays"

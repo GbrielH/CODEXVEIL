@@ -1,11 +1,12 @@
 import { GoogleGenAI } from '@google/genai';
-import { characterAccessInput, getCampaign, getCharacter, listCampaignCharacters, listSessions, type CampaignDetail, type CodexveilClient } from '@codexveil/database';
+import { characterAccessInput, getCampaign, getCharacter, listCampaignCharacters, listCharacterAbilities, listCharacterConditions, listCharacterItems, listSessions, type CampaignDetail, type CodexveilClient } from '@codexveil/database';
 import { canEditCharacterPlayState } from '@codexveil/domain';
 import { uuidSchema } from '@codexveil/validation';
 import { z } from 'zod';
 import { corsHeaders, sessionFrom } from '@/lib/api-session';
 import { assistantEnabled } from '@/lib/env';
 import { hideFromPlayers, playerFeeling } from '@/lib/api/character-view';
+import { contentsForTomo, sheetForTomo } from '@/lib/character-contents';
 import { tomoActionsPrompt } from '@/lib/tomo-actions';
 import { tomoBookPassages } from '@/lib/tomo-books';
 import { tomoKnowledge } from '@/lib/tomo-knowledge';
@@ -25,7 +26,7 @@ export const runtime = 'nodejs';
  */
 const MODELS = [process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest'];
 const MAX_QUESTION = 2000;
-const MAX_CONTEXT = 12000;
+const MAX_CONTEXT = 24000;
 
 const SYSTEM_PROMPT = `Você é Tomo, o Mestre do Codexveil: um grimório encantado e encapuzado, mestre de RPG de mesa veterano, sábio e bem-humorado, que acompanha cada mesa. Se perguntarem quem você é, apresente-se como Tomo. A plataforma roda os sistemas listados no contexto. Responda sempre em português do Brasil.
 
@@ -118,7 +119,15 @@ async function buildContext(
           };
       lines.push(
         `Personagem aberto: ${character.name} (sistema ${character.systemId}${character.viewer.isOwner ? ', da própria pessoa' : ''}).`,
-        `Ficha (JSON): ${clip(JSON.stringify(sheet), 8000)}`,
+      );
+      const [items, entries, conditions] = await Promise.all([
+        listCharacterItems(supabase, character.id),
+        listCharacterAbilities(supabase, character.id),
+        listCharacterConditions(supabase, character.id),
+      ]);
+      lines.push(
+        ...contentsForTomo(character.systemId, sheet, items, entries, conditions.map((condition) => condition.key)),
+        `Ficha (JSON): ${sheetForTomo(sheet)}`,
       );
       characterEditable = canEditCharacterPlayState(characterAccessInput(character));
     }

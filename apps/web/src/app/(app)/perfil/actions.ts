@@ -31,12 +31,18 @@ export async function updateProfileAction(
       avatar: readText(formData, 'avatar') || null,
     },
   };
+  const values = {
+    displayName: raw.displayName,
+    bio: raw.bio,
+    motion: raw.preferences.motion ?? '',
+    avatar: raw.preferences.avatar ?? '',
+  };
   const parsed = profileUpdateSchema.safeParse(raw);
   if (!parsed.success) {
     return {
       status: 'error',
       fieldErrors: fieldErrorsFrom(parsed.error),
-      values: { displayName: raw.displayName, bio: raw.bio },
+      values,
     };
   }
   // Foto: só a da própria conta Google.
@@ -44,7 +50,7 @@ export async function updateProfileAction(
     isAvatarPhoto(parsed.data.preferences.avatar) &&
     parsed.data.preferences.avatar !== googlePhotoFrom(user.user_metadata)
   ) {
-    return { status: 'error', message: 'Essa foto não é a da sua conta Google.' };
+    return { status: 'error', message: 'Essa foto não é a da sua conta Google.', values };
   }
   try {
     const supabase = await createSupabaseServerClient();
@@ -61,7 +67,7 @@ export async function updateProfileAction(
     );
     await updateProfile(supabase, user.id, { ...parsed.data, preferences });
   } catch (error) {
-    return { status: 'error', message: failureMessage(error) };
+    return { status: 'error', message: failureMessage(error), values };
   }
   revalidatePath('/', 'layout');
   return { status: 'success', message: 'Perfil atualizado.' };

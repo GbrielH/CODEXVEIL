@@ -12,6 +12,7 @@ import {
 } from '@codexveil/database';
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { AppState } from 'react-native';
+import { useOnReconnect } from './connection';
 import { failureMessage } from './errors';
 import { getSupabase } from './supabase';
 
@@ -59,6 +60,10 @@ export function useAsyncData<T>(load: () => Promise<T>, key: string) {
 
   const settled = state.settledKey === requestKey;
   const data = state.baseKey === key ? state.data : null;
+  // A conexão voltou: a tela que falhou por falta dela carrega sozinha.
+  useOnReconnect(() => {
+    if (state.error !== null) setAttempt((value) => value + 1);
+  });
   return {
     data,
     error: settled ? state.error : null,
@@ -108,6 +113,11 @@ export function useAutosave<T>(options: {
     };
   }, [saver]);
 
+  // Sem conexão o texto fica guardado na tela; quando ela volta, é enviado.
+  useOnReconnect(() => {
+    if (saver.hasUnsavedChanges) void saver.retry();
+  });
+
   return {
     value,
     state,
@@ -151,6 +161,8 @@ export function useRealtimeRefresh(
       subscription.remove();
     };
   }, [channelName, bindingsKey]);
+  // Mudanças feitas enquanto o aparelho estava sem rede não chegam depois: lê de novo.
+  useOnReconnect(onChange);
 
   return status;
 }

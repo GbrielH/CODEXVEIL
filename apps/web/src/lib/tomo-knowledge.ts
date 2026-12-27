@@ -66,7 +66,7 @@ export const TOMO_SYSTEMS = SYSTEM_IDS.map(
 ).join('\n');
 
 /** Mapa das telas. Mudou uma aba ou um botão? Atualize aqui também. */
-const SCREENS = `Menu: Painel, Campanhas, Personagens, Call, Modo Festa, Amigos, Meus livros, Meus dados, a Taverna e o Perfil.
+const SCREENS = `Menu: Painel, Campanhas, Personagens, Call, Modo Festa, Amigos, Meus livros, Meus dados (a aparência dos dados de rolar: cor, desenho e aura), a Taverna e o Perfil.
 Taverna (no pé do menu; no app, o botão da caneca): conversas que somem em 24 horas. Três lugares: Tomo (só a pessoa vê), Campanhas (toda a mesa lê) e Amigos (só os dois). Numa conversa, "Chamar o Tomo" põe @tomo na mensagem.
 Abas da campanha, nesta ordem: Visão geral, Jogo, Sessão, Mapa, Dados, Biblioteca, e depois Meu personagem (jogador), Livros, Anotações, Momentos, Links; o mestre tem também Convites e Configurações.
 - Visão geral: grupo e personagens. Jogador que já tem personagem do mesmo sistema usa "Adicionar personagem existente" e toca em Vincular; dá para desvincular depois sem apagar a ficha.
@@ -97,7 +97,7 @@ const cyberpunk = (isGm: boolean) =>
       .join(', ')}.`,
     'Mercado: antes de comprar cromo, a tela confere base, espaço, dinheiro e peça repetida. Braço, perna e olho pedem o lado do corpo (esquerdo ou direito); peça que não cabe explica o motivo. A busca aceita apelidos e sinônimos.',
     isGm
-      ? 'Humanidade: o mestre vê os números no Painel de Sanidade, na aba Jogo, e ajusta com motivo; o jogador só vê a frase "como você se sente".'
+      ? 'Humanidade: o mestre vê os números no Painel de Humanidade, na aba Jogo, e ajusta com motivo; o jogador só vê a frase "como você se sente".'
       : 'Humanidade: o número é segredo do mestre. NUNCA diga, calcule nem estime a Humanidade ou a perda de cada implante; fale só da frase "como você se sente" e da EMP que aparece na ficha.',
     'Guia rápido (aba da campanha com o mesmo nome; indique o cartão quando ajudar):',
     ...CP_QUICK_GUIDE.map(cpGuideText),

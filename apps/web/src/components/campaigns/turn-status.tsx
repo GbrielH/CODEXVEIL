@@ -10,15 +10,19 @@ import {
 import { turnModeLabels } from '@codexveil/domain';
 import { dnd5eActions, dnd5eTurnGuides } from '@codexveil/rpg-systems/dnd5e';
 import { Hourglass } from 'lucide-react';
+import type { Route } from 'next';
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { ColoredName } from '@/components/dice/campaign-colors';
 import { Ordem2Phases } from '@/components/gm/ordem2-phases';
 import { Badge } from '@/components/ui/badge';
+import { ButtonLink } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { LiveBadge } from '@/components/ui/save-status';
 import { cx } from '@/lib/cx';
+import { campaignPath, sessionPath } from '@/lib/routes';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
+import { loadTurnLive, turnClock, turnOwnerLabel, turnStart } from './turn-live';
 
 interface TurnStatusProps {
   campaignId: string;
@@ -27,20 +31,27 @@ interface TurnStatusProps {
   /** Personagem de quem está vendo (para avisar "é a sua vez"). */
   ownCharacterId?: string | null;
   systemId: string;
+  /** A sessão do combate está em andamento (carregado no servidor); sem isto, confere aqui. */
+  initialLive?: boolean;
+  /** O mestre vê que o combate ficou aberto fora da sessão; o jogador não vê nada. */
+  viewerIsGm?: boolean;
 }
 
 /**
  * Turno atual da campanha para os jogadores (e o mestre): modo, rodada, de quem é a vez e a
- * ordem, ao vivo. Some quando não há turnos em andamento.
+ * ordem, ao vivo. Some quando não há turnos ou quando a sessão do combate não está em andamento.
  */
 export function TurnStatus({
   campaignId,
   initialTurn,
   ownCharacterId = null,
   systemId,
+  initialLive,
+  viewerIsGm = false,
   compact = false,
 }: TurnStatusProps & { compact?: boolean }) {
   const [turn, setTurn] = useState<CampaignTurn | null>(initialTurn ?? null);
+  const [sessionLive, setSessionLive] = useState(initialLive ?? false);
   // Ordem 2: o Dado de Pavor de cada agente que o jogador pode ver (as fichas que o RLS libera).
   const [party, setParty] = useState<PartyCharacter[]>([]);
   const reloadParty = useCallback(async () => {
@@ -71,33 +82,61 @@ export function TurnStatus({
   );
 
   const reload = useCallback(async () => {
+    const client = getSupabaseBrowserClient();
     try {
-      setTurn(await getCampaignTurn(getSupabaseBrowserClient(), campaignId));
+      const loaded = await getCampaignTurn(client, campaignId);
+      setSessionLive(loaded ? await loadTurnLive(client, loaded) : false);
+      setTurn(loaded);
     } catch (error) {
       console.error('[codexveil] falha ao carregar o turno', error);
     }
   }, [campaignId]);
 
+  const loadedOnServer = initialTurn !== undefined && initialLive !== undefined;
   useEffect(() => {
-    if (initialTurn !== undefined) return;
-    let active = true;
-    getCampaignTurn(getSupabaseBrowserClient(), campaignId)
-      .then((loaded) => {
-        if (active) setTurn(loaded);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [campaignId, initialTurn]);
+    if (loadedOnServer) return;
+    const first = window.setTimeout(() => void reload(), 0);
+    return () => window.clearTimeout(first);
+  }, [loadedOnServer, reload]);
 
   const live = useRealtimeRefresh(
     `turno:${campaignId}`,
-    [{ table: 'campaign_turns', filter: `campaign_id=eq.${campaignId}` }],
+    [
+      { table: 'campaign_turns', filter: `campaign_id=eq.${campaignId}` },
+      { table: 'sessions', filter: `campaign_id=eq.${campaignId}` },
+    ],
     () => void reload(),
   );
 
   if (!turn) return null;
+  if (!sessionLive) {
+    if (!viewerIsGm || compact) return null;
+    return (
+      <Card>
+        <CardHeader
+          icon={<Hourglass className="h-5 w-5" aria-hidden="true" />}
+          title={
+            turn.status === 'active'
+              ? `${turnModeLabels[turn.mode]} aberto na rodada ${turn.round}`
+              : `${turnModeLabels[turn.mode]} em preparação`
+          }
+          description="A sessão dele não está em andamento, então os jogadores não veem estes turnos. Inicie a sessão para continuar ou encerre os turnos no painel Combate da aba Jogo."
+        />
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink
+            href={sessionPath(campaignId, turn.sessionId) as Route}
+            size="sm"
+            variant="secondary"
+          >
+            Abrir a sessão
+          </ButtonLink>
+          <ButtonLink href={campaignPath(campaignId, '/jogo') as Route} size="sm" variant="ghost">
+            Ir para o Jogo
+          </ButtonLink>
+        </div>
+      </Card>
+    );
+  }
   const mine = ownCharacterId !== null && turn.activeCharacterId === ownCharacterId;
   const guide = systemId === 'dnd5e' ? dnd5eTurnGuides[turn.mode] : null;
   const active = turn.status === 'active';
@@ -151,14 +190,18 @@ export function TurnStatus({
                 </li>
               );
             })}
+            {active && !turn.activeName ? (
+              <li
+                aria-current="step"
+                className="flex shrink-0 items-center rounded-md border border-parchment-300/80 bg-wine-900/70 px-2 py-1 text-xs text-fg-accent"
+              >
+                {turnOwnerLabel(null)}
+              </li>
+            ) : null}
           </ol>
         ) : (
           <span className="text-xs text-fg-muted">
-            {active
-              ? turn.activeName
-                ? `Vez de ${turn.activeName}`
-                : 'Vez do mestre'
-              : 'O mestre está montando a ordem.'}
+            {active ? turnOwnerLabel(turn.activeName) : 'O mestre está montando a ordem.'}
           </span>
         )}
       </div>
@@ -186,11 +229,14 @@ export function TurnStatus({
           className={cx('text-lg', mine ? 'font-display text-fg-accent' : 'text-fg')}
           aria-live="polite"
         >
-          {mine ? 'É a sua vez!' : turn.activeName ? `Vez de ${turn.activeName}` : 'Vez do mestre'}
+          {mine ? 'É a sua vez!' : turnOwnerLabel(turn.activeName)}
         </p>
       ) : null}
       {active ? (
-        <TurnHourglass key={`${turn.round}:${turn.activeCharacterId ?? turn.activeName ?? ''}`} />
+        <TurnHourglass
+          key={`${turn.round}:${turn.activeCharacterId ?? turn.activeName ?? ''}`}
+          updatedAt={turn.updatedAt}
+        />
       ) : null}
       {active && systemId === 'ordem2' ? (
         <div className="mt-3">
@@ -242,19 +288,17 @@ export function TurnStatus({
 const HOURGLASS_SECONDS = 60;
 
 /**
- * Ampulheta do turno: esvazia em um minuto desde que a vez mudou (contado no navegador de quem
- * vê) e mostra o tempo corrido. Só um lembrete visual; nada acontece quando o tempo passa.
+ * Ampulheta do turno: esvazia em um minuto e mostra o tempo corrido desde a última mudança que o
+ * banco registrou quando a vez começou aqui (ou quando a página abriu). Só um lembrete visual;
+ * nada acontece quando o tempo passa.
  */
-function TurnHourglass() {
-  const [started] = useState(() => Date.now());
-  const [now, setNow] = useState(started);
+function TurnHourglass({ updatedAt }: { updatedAt: string }) {
+  const [started] = useState(() => turnStart(updatedAt, Date.now()));
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
-  const elapsed = Math.max(0, Math.floor((now - started) / 1000));
-  const minutes = Math.floor(elapsed / 60);
-  const seconds = String(elapsed % 60).padStart(2, '0');
   return (
     <p className="mt-1 flex items-center gap-2 text-xs text-fg-muted">
       <Hourglass className="turn-hourglass-icon h-4 w-4 text-fg-accent" aria-hidden="true" />
@@ -265,8 +309,10 @@ function TurnHourglass() {
       >
         <span />
       </span>
-      <span aria-label="Tempo do turno">
-        {minutes}:{seconds} neste turno
+      <span>
+        {/* O servidor e o navegador podem cair em segundos diferentes na primeira pintura. */}
+        <span suppressHydrationWarning>{turnClock(now - started)}</span> neste turno (sem limite de
+        tempo)
       </span>
     </p>
   );

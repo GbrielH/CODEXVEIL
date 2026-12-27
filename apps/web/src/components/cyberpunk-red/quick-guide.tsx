@@ -182,7 +182,7 @@ export function QuickGuide({ initial }: { initial?: string }) {
         />
       </label>
       {cards.length ? (
-        <div className="grid gap-3 lg:grid-cols-2">{cards.map(card)}</div>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{cards.map(card)}</div>
       ) : (
         <p className="text-sm text-fg-muted">
           Nada no guia com “{query.trim()}”. Tente uma palavra só, ou pergunte ao Tomo na Taverna.

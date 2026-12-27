@@ -127,7 +127,7 @@ const sheets = (user: TestUser) =>
 
 async function expectNothing(user: TestUser) {
   for (const table of ['book_packs', 'book_entries', 'book_sources', 'book_revisions'])
-    expect(await db.as(user, (s) => s.query(`select * from public.${table}`))).toEqual([]);
+    expect(await db.as(user, (s) => s.query(`select 1 from public.${table}`))).toEqual([]);
   expect(
     await db.as(user, (s) =>
       s.query(`select name from storage.objects where bucket_id = 'book-sources'`),

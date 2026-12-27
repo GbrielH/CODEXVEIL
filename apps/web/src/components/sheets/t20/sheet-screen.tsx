@@ -7,7 +7,11 @@ import { MoneyPanel } from '../money-panel';
 import {
   adjustCharacterResource,
   applyCharacterCondition,
+  getCharacterSheetState,
+  listCharacterAbilities,
   listCharacterConditions,
+  listCharacterItems,
+  listCharacterResources,
   removeCharacterCondition,
   tickCharacterConditions,
   getCampaignTurn,
@@ -19,7 +23,13 @@ import {
   type CharacterItem,
   type CharacterResource,
 } from '@codexveil/database';
-import { characterImagePrompt, characterTokenPrompt, rollDiceLocally, type DiceRollMode, type TrackOperation } from '@codexveil/domain';
+import {
+  characterImagePrompt,
+  characterTokenPrompt,
+  rollDiceLocally,
+  type DiceRollMode,
+  type TrackOperation,
+} from '@codexveil/domain';
 import {
   T20_ATTRIBUTES,
   T20_SKILLS,
@@ -39,6 +49,7 @@ import {
   formatT20Bonus,
   t20AttributeLabels,
   t20Conditions,
+  t20HitPointsAfterConstitution,
   t20RestRecovery,
   t20SizeLabels,
   t20TierLabels,
@@ -49,17 +60,35 @@ import {
   t20AbilityChoiceNames,
   t20CampaignIssues,
   parseT20CampaignRules,
+  groupT20Abilities,
+  parseT20Sheet,
+  readT20Gadget,
+  t20BookName,
+  type T20AbilityGroup,
+  type T20SkillValue,
 } from '@codexveil/rpg-systems/tormenta20';
 import { Heart, Minus, Moon, Pencil, Plus, Shield, Sparkles, X, Zap } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { ArcaneScene } from '@/components/brand/arcane-scene';
-import { CampaignLinkCard, type LinkCampaignOption } from '@/components/characters/campaign-link-card';
+import {
+  CampaignLinkCard,
+  type LinkCampaignOption,
+} from '@/components/characters/campaign-link-card';
 import { ImagePromptCard } from '@/components/characters/image-prompt-card';
 import { PortraitCard } from '@/components/characters/portrait-card';
 import { TokenImageCard } from '@/components/characters/token-image-card';
 import { T20AbilityEditor, type T20AbilityEditing } from './ability-editor';
 import { T20AttacksCard } from './attacks-card';
+import { T20GadgetsCard } from './gadgets-card';
 import { T20SkillsEditor } from './skills-editor';
 import { T20StatsEditor } from './stats-editor';
 import { Alert } from '@/components/ui/alert';
@@ -69,6 +98,7 @@ import { ExpandTextButton } from '@/components/ui/expand-text';
 import { TextareaField, TextField } from '@/components/ui/field';
 import { Select } from '@/components/ui/select';
 import { Tabs } from '@/components/ui/tabs';
+import { TermHint } from '@/components/ui/term-hint';
 import { CharacterDiceCard } from '@/components/dice/character-dice-card';
 import { ZoomableImage } from '@/components/ui/zoomable-image';
 import { DiceProvider, useDice } from '@/components/dice/dice-roller';
@@ -79,6 +109,7 @@ import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/client-errors';
 import { cx } from '@/lib/cx';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { useRealtimeRefresh } from '@/lib/use-realtime';
 import { T20LevelUpButton } from './level-up';
 import { GhostAura, isDown } from '@/components/characters/ghost-aura';
 import { HpChangeFloats, HpFlash, useHpChanges } from '@/components/characters/hp-change';
@@ -175,13 +206,19 @@ function T20SheetBody(props: T20SheetScreenProps) {
       return;
     }
     try {
-      const saved = await saveCharacterSheet(getSupabaseBrowserClient(), character.id, version, { name: next });
+      const saved = await saveCharacterSheet(getSupabaseBrowserClient(), character.id, version, {
+        name: next,
+      });
       setVersion(saved.version);
       setSavedName(next);
       toast({ tone: 'success', title: 'Nome alterado.' });
     } catch (error) {
       setName(savedName);
-      toast({ tone: 'danger', title: 'O nome não foi salvo', description: failureMessage(error, 'Tente de novo.') });
+      toast({
+        tone: 'danger',
+        title: 'O nome não foi salvo',
+        description: failureMessage(error, 'Tente de novo.'),
+      });
     }
   };
   const [resources, setResources] = useState(props.resources);
@@ -192,6 +229,55 @@ function T20SheetBody(props: T20SheetScreenProps) {
   const [editing, setEditing] = useState<T20AbilityEditing>(null);
   const [statsOpen, setStatsOpen] = useState(false);
   const [editingSkills, setEditingSkills] = useState(false);
+  // A ficha pode mudar em outro aparelho, pela API ou pelo mestre: ao abrir, ao voltar para a aba e a
+  // cada aviso do banco, a tela relê tudo. Com um texto ou número sendo editado, a ficha espera.
+  const [storyDirty, setStoryDirty] = useState(false);
+  const editingSheet = editingSkills || statsOpen || storyDirty || tab === 'personagem';
+  // A releitura demora: o que vale é o estado da tela quando a resposta chega, não quando ela saiu.
+  const live = useRef({ editingSheet, version });
+  const missedUpdate = useRef(false);
+  useLayoutEffect(() => {
+    live.current = { editingSheet, version };
+  }, [editingSheet, version]);
+  const reload = () => {
+    const client = getSupabaseBrowserClient();
+    void Promise.all([
+      getCharacterSheetState(client, character.id),
+      listCharacterResources(client, character.id),
+      listCharacterConditions(client, character.id),
+      listCharacterItems(client, character.id),
+      listCharacterAbilities(client, character.id),
+    ])
+      .then(([state, freshResources, freshConditions, freshItems, freshAbilities]) => {
+        setResources(freshResources);
+        setConditions(freshConditions);
+        setItems(freshItems);
+        setAbilities(freshAbilities);
+        if (!state || state.version <= live.current.version) return;
+        missedUpdate.current = live.current.editingSheet;
+        if (live.current.editingSheet) return;
+        setSheet(parseT20Sheet(state.sheet));
+        setVersion(state.version);
+        setName((current) => (current === savedName ? state.name : current));
+        setSavedName(state.name);
+      })
+      .catch((error: unknown) => console.error(error));
+  };
+  const reloadMissed = useEffectEvent(() => {
+    if (missedUpdate.current) reload();
+  });
+  useEffect(() => {
+    if (!editingSheet) reloadMissed();
+  }, [editingSheet]);
+  useRealtimeRefresh(
+    `ficha:${character.id}`,
+    [
+      { table: 'characters', filter: `id=eq.${character.id}` },
+      { table: 'character_resources', filter: `character_id=eq.${character.id}` },
+      { table: 'character_conditions', filter: `character_id=eq.${character.id}` },
+    ],
+    reload,
+  );
   const content = useMemo(() => buildT20Content(props.sources ?? []), [props.sources]);
   // Habilidades do nível que faltam na ficha (livro corrigido depois da criação…).
   const pendingUpdates = useMemo(
@@ -205,7 +291,10 @@ function T20SheetBody(props: T20SheetScreenProps) {
   );
 
   // Escolhas concedidas pela raça, por poderes e pelo Protótipo que a ficha ainda não tem.
-  const grants = useMemo(() => (content.spells.length || content.powers.length ? listT20Grants(content, sheet) : []), [content, sheet]);
+  const grants = useMemo(
+    () => (content.spells.length || content.powers.length ? listT20Grants(content, sheet) : []),
+    [content, sheet],
+  );
   const labelGrants = useMemo(
     () => (content.classes.length ? listT20LabelGrants(content, sheet, abilities) : []),
     [content, sheet, abilities],
@@ -250,15 +339,19 @@ function T20SheetBody(props: T20SheetScreenProps) {
   useEffect(() => {
     try {
       const saved = JSON.parse(window.localStorage.getItem(situationKey) ?? '[]') as unknown;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- lê o que ficou ligado neste navegador, só depois de montar.
-      if (Array.isArray(saved)) setActiveSituations(saved.filter((entry): entry is string => typeof entry === 'string'));
+      if (Array.isArray(saved)) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- lê o que ficou ligado neste navegador, só depois de montar.
+        setActiveSituations(saved.filter((entry): entry is string => typeof entry === 'string'));
+      }
     } catch {
       // Sem armazenamento: começa tudo desligado.
     }
   }, [situationKey]);
   const toggleSituation = (id: string) =>
     setActiveSituations((current) => {
-      const next = current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id];
+      const next = current.includes(id)
+        ? current.filter((entry) => entry !== id)
+        : [...current, id];
       try {
         window.localStorage.setItem(situationKey, JSON.stringify(next));
       } catch {
@@ -267,7 +360,10 @@ function T20SheetBody(props: T20SheetScreenProps) {
       return next;
     });
   const situationalEffects = useMemo(
-    () => situational.filter((bonus) => activeSituations.includes(bonus.id)).map((bonus) => bonus.effect),
+    () =>
+      situational
+        .filter((bonus) => activeSituations.includes(bonus.id))
+        .map((bonus) => bonus.effect),
     [situational, activeSituations],
   );
   const derived = useMemo(
@@ -303,13 +399,28 @@ function T20SheetBody(props: T20SheetScreenProps) {
         for (const [key, delta] of deltas) {
           const track = resources.find((entry) => entry.key === key);
           if (!track || delta === 0) continue;
-          await adjustCharacterResource(client, track.id, 'set_max', Math.max(0, (track.max ?? 0) + delta));
-          updated.push(await adjustCharacterResource(client, track.id, delta > 0 ? 'heal' : 'damage', Math.abs(delta)));
+          await adjustCharacterResource(
+            client,
+            track.id,
+            'set_max',
+            Math.max(0, (track.max ?? 0) + delta),
+          );
+          updated.push(
+            await adjustCharacterResource(
+              client,
+              track.id,
+              delta > 0 ? 'heal' : 'damage',
+              Math.abs(delta),
+            ),
+          );
         }
         const saved = await saveCharacterSheet(client, character.id, version, { sheet: next });
         setSheet(next);
         setVersion(saved.version);
-        if (updated.length) setResources((current) => current.map((entry) => updated.find((item) => item.id === entry.id) ?? entry));
+        if (updated.length)
+          setResources((current) =>
+            current.map((entry) => updated.find((item) => item.id === entry.id) ?? entry),
+          );
       } catch {
         // Tenta de novo na próxima abertura da ficha.
       }
@@ -330,16 +441,31 @@ function T20SheetBody(props: T20SheetScreenProps) {
     }
   };
 
-  const adjust = async (key: string, operation: TrackOperation, amount: number) => {
+  /** `false` quando nada foi gravado. */
+  const changeTrack = async (
+    key: string,
+    operation: TrackOperation,
+    amount: number,
+  ): Promise<boolean> => {
     const track = resource(key);
     // `set_temp` aceita 0 (tira os temporários); as demais operações precisam de valor positivo.
-    if (!track || !permissions.canEditPlay || amount < 0 || (amount === 0 && operation !== 'set_temp')) return;
+    if (
+      !track ||
+      !permissions.canEditPlay ||
+      amount < 0 ||
+      (amount === 0 && operation !== 'set_temp')
+    )
+      return false;
     const saved = await run(
       () => adjustCharacterResource(getSupabaseBrowserClient(), track.id, operation, amount),
       'Não foi possível atualizar',
     );
     if (saved)
       setResources((current) => current.map((entry) => (entry.id === saved.id ? saved : entry)));
+    return saved !== null;
+  };
+  const adjust = async (key: string, operation: TrackOperation, amount: number) => {
+    await changeTrack(key, operation, amount);
   };
 
   const roll = (label: string, bonus: number) => {
@@ -369,13 +495,18 @@ function T20SheetBody(props: T20SheetScreenProps) {
   // Habilidade de classe com escolha que entrou sem ela (fichas antigas, ex.: Protótipo do
   // Inventor): as opções do livro aparecem na ficha; escolher grava "Protótipo (item superior)".
   const plain = (text: string) =>
-    text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+    text
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .toLowerCase()
+      .trim();
   const pendingChoices = (ability: CharacterAbility): string[] => {
     if (ability.name.includes('(')) return [];
     for (const klass of content.classes) {
       const source = klass.abilities.find((entry) => plain(entry.name) === plain(ability.name));
       const options = source ? t20AbilityChoiceNames(source) : [];
-      if (options.length > 1) return options.map((option) => option.charAt(0).toUpperCase() + option.slice(1));
+      if (options.length > 1)
+        return options.map((option) => option.charAt(0).toUpperCase() + option.slice(1));
     }
     return [];
   };
@@ -392,18 +523,20 @@ function T20SheetBody(props: T20SheetScreenProps) {
           }),
         'A escolha não foi salva',
       );
-      if (saved) setAbilities((current) => current.map((entry) => (entry.id === saved.id ? saved : entry)));
+      if (saved)
+        setAbilities((current) => current.map((entry) => (entry.id === saved.id ? saved : entry)));
     })();
   };
 
-  const activateAbility = (ability: CharacterAbility) => {
+  const activateAbility = async (ability: CharacterAbility): Promise<boolean> => {
     const cost = t20AbilityCost(ability);
     const pmTrack = resource(T20_RESOURCE_KEYS.manaPoints);
     if (cost > 0 && pmTrack && pmTrack.current < cost) {
       toast({ tone: 'warning', title: `PM insuficientes para ${ability.name} (${cost} PM).` });
-      return;
+      return false;
     }
-    if (cost > 0) void adjust(T20_RESOURCE_KEYS.manaPoints, 'spend', cost);
+    if (cost > 0 && pmTrack && !(await changeTrack(T20_RESOURCE_KEYS.manaPoints, 'spend', cost)))
+      return false;
     const label = `${ability.kind === 'spell' ? 'Lançou' : 'Usou'}: ${ability.name}`;
     // Mural da mesa: com dado no texto (ex.: "2d8"), a rolagem vai para o mural; na vez do
     // personagem, o uso também entra nas ações do turno.
@@ -414,6 +547,7 @@ function T20SheetBody(props: T20SheetScreenProps) {
     else
       toast({ tone: 'success', title: label, description: cost > 0 ? `−${cost} PM` : undefined });
     if (character.campaign) void logTurnUse(character.campaign.id, character.id, label);
+    return true;
   };
 
   const hp = resource(T20_RESOURCE_KEYS.hitPoints);
@@ -430,12 +564,33 @@ function T20SheetBody(props: T20SheetScreenProps) {
     species: [sheet.identity.race, sheet.identity.raceVariant].filter(Boolean).join(' '),
     className: sheet.identity.classes.map((entry) => entry.name).join(' / '),
     level: sheet.identity.classes.reduce((total, entry) => total + entry.level, 0),
-    background: [sheet.identity.origin, sheet.identity.deity ? `devoto de ${sheet.identity.deity}` : ''].filter(Boolean).join(', '),
+    background: [
+      sheet.identity.origin,
+      sheet.identity.deity ? `devoto de ${sheet.identity.deity}` : '',
+    ]
+      .filter(Boolean)
+      .join(', '),
     age: sheet.identity.age,
     appearance: sheet.identity.appearance,
     personality: sheet.identity.personality,
     backstory: sheet.identity.history,
   };
+
+  const moneyPanel = money ? (
+    <MoneyPanel
+      title="Dinheiro (T$, tibares)"
+      characterId={character.id}
+      currencies={[{ key: T20_RESOURCE_KEYS.money, label: 'T$', amount: money.current }]}
+      canEdit={permissions.canEditPlay}
+      onChanged={(saved) =>
+        setResources((current) => current.map((entry) => (entry.id === saved.id ? saved : entry)))
+      }
+    />
+  ) : null;
+  // O mesmo poder escolhido no nível e cadastrado à mão aparece uma vez só.
+  const abilityGroups = groupT20Abilities(
+    abilities.filter((ability) => ability.kind !== 'spell' && !readT20Gadget(ability.data)),
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -454,7 +609,11 @@ function T20SheetBody(props: T20SheetScreenProps) {
           itemGrants={itemGrants}
           labelGrants={labelGrants}
           abilities={abilities}
-          onAbilityUpdated={(updated) => setAbilities((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)))}
+          onAbilityUpdated={(updated) =>
+            setAbilities((current) =>
+              current.map((entry) => (entry.id === updated.id ? updated : entry)),
+            )
+          }
           onSheet={(next, nextVersion) => {
             setSheet(next);
             setVersion(nextVersion);
@@ -486,153 +645,194 @@ function T20SheetBody(props: T20SheetScreenProps) {
       ) : null}
       {/* Cabeçalho (redesign "Grimório Arcano"): paisagem do personagem, retrato, PV/PM e atributos. */}
       <GhostAura active={isDown(resources)}>
-      <header className="relative isolate overflow-hidden rounded-2xl border border-line p-5 shadow-[0_24px_60px_-36px_rgb(107_59_198/0.9)] sm:p-6">
-        <ArcaneScene seed={character.name || character.id} className="absolute inset-0 -z-10 opacity-60" options={{ noMoon: true }} />
-        <span className="absolute inset-0 -z-10 bg-gradient-to-r from-charcoal-950 via-charcoal-950/85 to-charcoal-950/60" aria-hidden="true" />
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          {character.portraitUrl ? (
-            // Clicar abre o retrato em tela cheia.
-            <ZoomableImage
-              src={character.portraitUrl}
-              alt={`Retrato de ${character.name}`}
-              wrapperClassName="inline-block shrink-0 self-start"
-              className="h-28 w-28 rounded-t-[999px] rounded-b-md object-cover ring-2 ring-wine-400/60 ring-offset-2 ring-offset-charcoal-950"
-            />
-          ) : (
-            // Sem retrato: a mesma moldura com a inicial (o retrato é enviado na aba de imagens).
-            <span
-              aria-hidden="true"
-              className="flex h-28 w-28 shrink-0 items-center justify-center self-start rounded-t-[999px] rounded-b-md bg-wine-900/70 font-display text-5xl text-fg-accent ring-2 ring-wine-400/60 ring-offset-2 ring-offset-charcoal-950"
-            >
-              {character.name.trim().charAt(0).toUpperCase() || '?'}
-            </span>
-          )}
-          <div className="flex flex-1 flex-col gap-1">
-            <p className="eyebrow text-wine-300">Tormenta20 · Nível {derived.level} · {t20TierLabels[derived.tier]}</p>
-            <h1 className="sr-only">{name}</h1>
-            <input
-              aria-label="Nome do personagem"
-              value={name}
-              maxLength={80}
-              readOnly={!permissions.canEditSheet}
-              onChange={(event) => setName(event.target.value)}
-              onBlur={() => void saveName()}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') event.currentTarget.blur();
-              }}
-              className="-mx-1 w-full rounded-md border border-transparent bg-transparent px-1 font-display text-3xl leading-tight text-fg [text-shadow:0_2px_16px_rgb(0_0_0/0.8)] hover:border-line read-only:hover:border-transparent focus-visible:border-parchment-300 focus-visible:outline-none sm:text-4xl"
-            />
-            <p className="text-fg-secondary">
-              {[
-                sheet.identity.race,
-                klass,
-                sheet.identity.origin,
-                sheet.identity.deity ? `devoto de ${sheet.identity.deity}` : '',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-            <p className="text-xs text-fg-muted">
-              Jogador: {character.ownerName}
-              {character.campaign ? ` · Campanha: ${character.campaign.name}` : ' · Ficha pessoal'}
-            </p>
-          </div>
-          {permissions.canEditSheet ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              className="self-start sm:ml-auto"
-              icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
-              onClick={() => setStatsOpen(true)}
-            >
-              Ajustar números
-            </Button>
-          ) : null}
-        </div>
-        <T20StatsEditor
-          open={statsOpen}
-          sheet={sheet}
-          hitPointsMax={hp?.max ?? sheet.hitPoints.max}
-          manaPointsMax={pm?.max ?? sheet.manaPoints.max}
-          onClose={() => setStatsOpen(false)}
-          onSave={async (change) => {
-            const saved = await run(
-              () => saveCharacterSheet(getSupabaseBrowserClient(), character.id, version, { sheet: change.sheet }),
-              'Não foi possível salvar',
-            );
-            if (!saved) throw new Error('não salvo');
-            setSheet(change.sheet);
-            setVersion(saved.version);
-            // As trilhas de PV/PM guardam o máximo usado na tela e nos combates.
-            if (hp && change.hitPointsMax !== hp.max) await adjust(T20_RESOURCE_KEYS.hitPoints, 'set_max', change.hitPointsMax);
-            if (pm && change.manaPointsMax !== pm.max) await adjust(T20_RESOURCE_KEYS.manaPoints, 'set_max', change.manaPointsMax);
-            toast({ tone: 'success', title: 'Números da ficha salvos.' });
-          }}
-        />
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-          <Stat
-            icon={<Shield className="h-4 w-4" aria-hidden="true" />}
-            label="Defesa"
-            value={String(derived.defense)}
-            hint={derived.defenseParts.join(' · ')}
+        <header className="relative isolate overflow-hidden rounded-2xl border border-line p-5 shadow-[0_24px_60px_-36px_rgb(107_59_198/0.9)] sm:p-6">
+          <ArcaneScene
+            seed={character.name || character.id}
+            className="absolute inset-0 -z-10 opacity-60"
+            options={{ noMoon: true }}
           />
-          <Stat
-            label="Iniciativa"
-            value={formatT20Bonus(derived.initiative)}
-            onClick={() => roll('Iniciativa', derived.initiative)}
+          <span
+            className="absolute inset-0 -z-10 bg-gradient-to-r from-charcoal-950 via-charcoal-950/85 to-charcoal-950/60"
+            aria-hidden="true"
           />
-          <Stat label="Deslocamento" value={`${String(derived.speed).replace('.', ',')} m`} />
-          <Stat label="Tamanho" value={t20SizeLabels[sheet.identity.size]} />
-          <Stat
-            label="CD de magias"
-            value={derived.spellDc === null ? '—' : String(derived.spellDc)}
-          />
-          <Stat label="Limite de PM" value={String(derived.manaLimit)} />
-        </div>
-        {/* PV e PM em barras */}
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {[
-            { label: 'Pontos de vida', track: hp, color: 'bg-verdigris-400', low: 'bg-ember-400' },
-            { label: 'Pontos de mana', track: pm, color: 'bg-arcane-400', low: 'bg-arcane-400' },
-          ].map(({ label, track, color, low }) => {
-            const max = track?.max ?? 0;
-            const percent = max > 0 ? Math.max(0, Math.min(100, Math.round(((track?.current ?? 0) / max) * 100))) : 0;
-            return (
-              <div key={label} className="relative flex flex-col gap-1.5 rounded-xl border border-line bg-charcoal-950/60 px-4 py-2.5 backdrop-blur">
-                {track === hp ? <HpChangeFloats items={hpChanges.items} dismiss={hpChanges.dismiss} /> : null}
-                <span className="flex justify-between text-[10px] tracking-wider text-fg-muted uppercase">
-                  {label}
-                  {track?.temp ? <span className="text-arcane-300">+{track.temp} temporários</span> : null}
-                </span>
-                <span className="tabular font-display text-2xl leading-none text-fg-accent">
-                  {track?.current ?? '—'}
-                  <span className="text-base text-fg-muted"> / {max || '—'}</span>
-                </span>
-                <span className="relative h-1.5 overflow-hidden rounded-full bg-charcoal-700" aria-hidden="true">
-                  <span className={`block h-full rounded-full transition-[width] duration-500 ${percent > 25 ? color : low}`} style={{ width: `${percent}%` }} />
-                  {track === hp ? <HpFlash change={hpChanges.items.at(-1)} /> : null}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-        {/* Atributos: clicar rola o teste */}
-        <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6" aria-label="Atributos">
-          {T20_ATTRIBUTES.map((key) => (
-            <li key={key}>
-              <button
-                type="button"
-                onClick={() => roll(t20AttributeLabels[key].name, derived.attributes[key])}
-                title={`Rolar ${t20AttributeLabels[key].name}`}
-                className="flex w-full flex-col items-center rounded-xl border border-wine-400/25 bg-wine-950/70 px-2 py-2 backdrop-blur transition-colors hover:border-wine-400/60"
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            {character.portraitUrl ? (
+              // Clicar abre o retrato em tela cheia.
+              <ZoomableImage
+                src={character.portraitUrl}
+                alt={`Retrato de ${character.name}`}
+                wrapperClassName="inline-block shrink-0 self-start"
+                className="h-28 w-28 rounded-t-[999px] rounded-b-md object-cover ring-2 ring-wine-400/60 ring-offset-2 ring-offset-charcoal-950"
+              />
+            ) : (
+              // Sem retrato: a mesma moldura com a inicial (o retrato é enviado na aba de imagens).
+              <span
+                aria-hidden="true"
+                className="flex h-28 w-28 shrink-0 items-center justify-center self-start rounded-t-[999px] rounded-b-md bg-wine-900/70 font-display text-5xl text-fg-accent ring-2 ring-wine-400/60 ring-offset-2 ring-offset-charcoal-950"
               >
-                <span className="text-[10px] tracking-[0.2em] text-wine-300 uppercase">{t20AttributeLabels[key].abbreviation}</span>
-                <span className="tabular font-display text-2xl leading-tight text-fg-accent">{formatT20Bonus(derived.attributes[key])}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </header>
+                {character.name.trim().charAt(0).toUpperCase() || '?'}
+              </span>
+            )}
+            <div className="flex flex-1 flex-col gap-1">
+              <p className="eyebrow text-wine-300">
+                Tormenta20 · Nível {derived.level} · {t20TierLabels[derived.tier]}
+              </p>
+              <h1 className="sr-only">{name}</h1>
+              <input
+                aria-label="Nome do personagem"
+                value={name}
+                maxLength={80}
+                readOnly={!permissions.canEditSheet}
+                onChange={(event) => setName(event.target.value)}
+                onBlur={() => void saveName()}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') event.currentTarget.blur();
+                }}
+                className="-mx-1 w-full rounded-md border border-transparent bg-transparent px-1 font-display text-3xl leading-tight text-fg [text-shadow:0_2px_16px_rgb(0_0_0/0.8)] hover:border-line read-only:hover:border-transparent focus-visible:border-parchment-300 focus-visible:outline-none sm:text-4xl"
+              />
+              <p className="text-fg-secondary">
+                {[
+                  sheet.identity.race,
+                  klass,
+                  sheet.identity.origin,
+                  sheet.identity.deity ? `devoto de ${sheet.identity.deity}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              <p className="text-xs text-fg-muted">
+                Jogador: {character.ownerName}
+                {character.campaign
+                  ? ` · Campanha: ${character.campaign.name}`
+                  : ' · Ficha pessoal'}
+              </p>
+            </div>
+            {permissions.canEditSheet ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="self-start sm:ml-auto"
+                icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                onClick={() => setStatsOpen(true)}
+              >
+                Ajustar números
+              </Button>
+            ) : null}
+          </div>
+          <T20StatsEditor
+            open={statsOpen}
+            sheet={sheet}
+            hitPointsMax={hp?.max ?? sheet.hitPoints.max}
+            manaPointsMax={pm?.max ?? sheet.manaPoints.max}
+            onClose={() => setStatsOpen(false)}
+            onSave={async (change) => {
+              const saved = await run(
+                () =>
+                  saveCharacterSheet(getSupabaseBrowserClient(), character.id, version, {
+                    sheet: change.sheet,
+                  }),
+                'Não foi possível salvar',
+              );
+              if (!saved) throw new Error('não salvo');
+              setSheet(change.sheet);
+              setVersion(saved.version);
+              // As trilhas de PV/PM guardam o máximo usado na tela e nos combates.
+              if (hp && change.hitPointsMax !== hp.max)
+                await adjust(T20_RESOURCE_KEYS.hitPoints, 'set_max', change.hitPointsMax);
+              if (pm && change.manaPointsMax !== pm.max)
+                await adjust(T20_RESOURCE_KEYS.manaPoints, 'set_max', change.manaPointsMax);
+              toast({ tone: 'success', title: 'Números da ficha salvos.' });
+            }}
+          />
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+            <Stat
+              icon={<Shield className="h-4 w-4" aria-hidden="true" />}
+              label="Defesa"
+              value={String(derived.defense)}
+              hint={derived.defenseParts.join(' · ')}
+            />
+            <Stat
+              label="Iniciativa"
+              value={formatT20Bonus(derived.initiative)}
+              onClick={() => roll('Iniciativa', derived.initiative)}
+            />
+            <Stat label="Deslocamento" value={`${String(derived.speed).replace('.', ',')} m`} />
+            <Stat label="Tamanho" value={t20SizeLabels[sheet.identity.size]} />
+            <Stat
+              label="CD de magias"
+              value={derived.spellDc === null ? '—' : String(derived.spellDc)}
+            />
+            <Stat label="Limite de PM" value={String(derived.manaLimit)} />
+          </div>
+          {/* PV e PM em barras */}
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {[
+              {
+                label: 'Pontos de vida',
+                track: hp,
+                color: 'bg-verdigris-400',
+                low: 'bg-ember-400',
+              },
+              { label: 'Pontos de mana', track: pm, color: 'bg-arcane-400', low: 'bg-arcane-400' },
+            ].map(({ label, track, color, low }) => {
+              const max = track?.max ?? 0;
+              const percent =
+                max > 0
+                  ? Math.max(0, Math.min(100, Math.round(((track?.current ?? 0) / max) * 100)))
+                  : 0;
+              return (
+                <div
+                  key={label}
+                  className="relative flex flex-col gap-1.5 rounded-xl border border-line bg-charcoal-950/60 px-4 py-2.5 backdrop-blur"
+                >
+                  {track === hp ? (
+                    <HpChangeFloats items={hpChanges.items} dismiss={hpChanges.dismiss} />
+                  ) : null}
+                  <span className="flex justify-between text-[10px] tracking-wider text-fg-muted uppercase">
+                    {label}
+                    {track?.temp ? (
+                      <span className="text-arcane-300">+{track.temp} temporários</span>
+                    ) : null}
+                  </span>
+                  <span className="tabular font-display text-2xl leading-none text-fg-accent">
+                    {track?.current ?? '—'}
+                    <span className="text-base text-fg-muted"> / {max || '—'}</span>
+                  </span>
+                  <span
+                    className="relative h-1.5 overflow-hidden rounded-full bg-charcoal-700"
+                    aria-hidden="true"
+                  >
+                    <span
+                      className={`block h-full rounded-full transition-[width] duration-500 ${percent > 25 ? color : low}`}
+                      style={{ width: `${percent}%` }}
+                    />
+                    {track === hp ? <HpFlash change={hpChanges.items.at(-1)} /> : null}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          {/* Atributos: clicar rola o teste */}
+          <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6" aria-label="Atributos">
+            {T20_ATTRIBUTES.map((key) => (
+              <li key={key}>
+                <button
+                  type="button"
+                  onClick={() => roll(t20AttributeLabels[key].name, derived.attributes[key])}
+                  title={`Rolar ${t20AttributeLabels[key].name}`}
+                  className="flex w-full flex-col items-center rounded-xl border border-wine-400/25 bg-wine-950/70 px-2 py-2 backdrop-blur transition-colors hover:border-wine-400/60"
+                >
+                  <span className="text-[10px] tracking-[0.2em] text-wine-300 uppercase">
+                    {t20AttributeLabels[key].abbreviation}
+                  </span>
+                  <span className="tabular font-display text-2xl leading-tight text-fg-accent">
+                    {formatT20Bonus(derived.attributes[key])}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </header>
       </GhostAura>
 
       <Tabs
@@ -684,7 +884,7 @@ function T20SheetBody(props: T20SheetScreenProps) {
       ) : null}
 
       {tab === 'jogo' ? (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <TrackCard
             title="Pontos de Vida"
             icon={<Heart className="h-5 w-5" aria-hidden="true" />}
@@ -772,15 +972,7 @@ function T20SheetBody(props: T20SheetScreenProps) {
                 setConditions((current) => current.filter((entry) => entry.id !== condition.id));
             }}
           />
-          {money ? (
-            <MoneyPanel
-              title="Tibares"
-              characterId={character.id}
-              currencies={[{ key: T20_RESOURCE_KEYS.money, label: 'T$', amount: money.current }]}
-              canEdit={permissions.canEditPlay}
-              onChanged={(saved) => setResources((current) => current.map((entry) => (entry.id === saved.id ? saved : entry)))}
-            />
-          ) : null}
+          {moneyPanel}
         </div>
       ) : null}
 
@@ -821,29 +1013,53 @@ function T20SheetBody(props: T20SheetScreenProps) {
             Rola 2d20 e fica com o maior (vantagem) ou o menor (desvantagem).
           </span>
           {permissions.canEditSheet && !editingSkills ? (
-            <Button size="sm" variant="secondary" className="ml-auto" icon={<Pencil className="h-4 w-4" aria-hidden="true" />} onClick={() => setEditingSkills(true)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="ml-auto"
+              icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => setEditingSkills(true)}
+            >
               Editar atributos e perícias
             </Button>
           ) : null}
         </div>
       ) : null}
 
-      {tab === 'pericias' && editingSkills ? (
-        <T20SkillsEditor
-          sheet={sheet}
-          onCancel={() => setEditingSkills(false)}
-          onSave={async (next) => {
-            const saved = await run(
-              () => saveCharacterSheet(getSupabaseBrowserClient(), character.id, version, { sheet: next }),
-              'Não foi possível salvar',
-            );
-            if (!saved) throw new Error('não salvo');
-            setSheet(next);
-            setVersion(saved.version);
-            setEditingSkills(false);
-            toast({ tone: 'success', title: 'Atributos e perícias salvos.' });
-          }}
-        />
+      {editingSkills ? (
+        <div hidden={tab !== 'pericias'}>
+          <T20SkillsEditor
+            sheet={sheet}
+            onCancel={() => setEditingSkills(false)}
+            onSave={async (edited) => {
+              // Como em "Ajustar números": a Constituição entra no PV de cada nível.
+              const max = t20HitPointsAfterConstitution(
+                hp?.max ?? sheet.hitPoints.max,
+                sheet.attributes.con,
+                edited.attributes.con,
+                derived.level,
+              );
+              const next =
+                edited.attributes.con === sheet.attributes.con
+                  ? edited
+                  : { ...edited, hitPoints: { ...edited.hitPoints, max } };
+              const saved = await run(
+                () =>
+                  saveCharacterSheet(getSupabaseBrowserClient(), character.id, version, {
+                    sheet: next,
+                  }),
+                'Não foi possível salvar',
+              );
+              if (!saved) throw new Error('não salvo');
+              setSheet(next);
+              setVersion(saved.version);
+              setEditingSkills(false);
+              if (hp && next !== edited && max !== hp.max)
+                await adjust(T20_RESOURCE_KEYS.hitPoints, 'set_max', max);
+              toast({ tone: 'success', title: 'Atributos e perícias salvos.' });
+            }}
+          />
+        </div>
       ) : null}
 
       {tab === 'pericias' && !editingSkills && derived.automaticBonuses.length ? (
@@ -898,7 +1114,7 @@ function T20SheetBody(props: T20SheetScreenProps) {
         </Card>
       ) : null}
       {tab === 'pericias' && !editingSkills ? (
-        <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[18rem_1fr]">
           <Card>
             <CardHeader title="Atributos" />
             <ul className="grid grid-cols-2 gap-2">
@@ -927,23 +1143,26 @@ function T20SheetBody(props: T20SheetScreenProps) {
           <Card>
             <CardHeader
               title="Perícias"
-              description="Clique para rolar. Perícias marcadas com * só podem ser usadas por quem é treinado."
+              description="Clique no nome para rolar e no “?” para ver de onde vem o número. ● é treinada, ○ não é. Perícias com * só podem ser usadas por quem é treinado."
             />
-            <ul className="grid gap-1 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
               {Object.values(derived.skills).map((skill) => (
-                <li key={skill.skill}>
+                <li key={skill.skill} className="flex items-center gap-2 pr-3">
                   <button
                     type="button"
                     disabled={!skill.usable}
                     onClick={() => roll(skill.label, skill.total)}
                     className={cx(
-                      'flex w-full items-center justify-between rounded-md px-3 py-1.5 text-sm hover:bg-hover disabled:opacity-50',
+                      'flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-hover disabled:opacity-50',
                       skill.trained && 'text-fg-accent',
                     )}
                   >
                     <span>
                       {skill.trained ? '● ' : '○ '}
                       {skill.label}
+                      {skill.skill === 'oficio' && sheet.skills.crafts.length
+                        ? ` (${sheet.skills.crafts.join(', ')})`
+                        : ''}
                       {skill.usable ? '' : ' *'}{' '}
                       <span className="text-xs text-fg-subtle">
                         ({t20AttributeLabels[skill.attribute].abbreviation})
@@ -951,6 +1170,7 @@ function T20SheetBody(props: T20SheetScreenProps) {
                     </span>
                     <span className="tabular">{formatT20Bonus(skill.total)}</span>
                   </button>
+                  <SkillParts skill={skill} />
                 </li>
               ))}
             </ul>
@@ -962,7 +1182,12 @@ function T20SheetBody(props: T20SheetScreenProps) {
         <div className="flex flex-col gap-6">
           {permissions.canEditSheet ? (
             <div className="flex justify-end">
-              <Button size="sm" variant="secondary" icon={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={() => setEditing({ entry: null, kind: 'feat' })}>
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                onClick={() => setEditing({ entry: null, kind: 'feat' })}
+              >
                 Adicionar habilidade, poder ou magia
               </Button>
             </div>
@@ -971,40 +1196,81 @@ function T20SheetBody(props: T20SheetScreenProps) {
             characterId={character.id}
             state={editing}
             onClose={() => setEditing(null)}
-            onSaved={(saved, isNew) => setAbilities((current) => (isNew ? [...current, saved] : current.map((entry) => (entry.id === saved.id ? saved : entry))))}
-            onDeleted={(abilityId) => setAbilities((current) => current.filter((entry) => entry.id !== abilityId))}
+            onSaved={(saved, isNew) =>
+              setAbilities((current) =>
+                isNew
+                  ? [...current, saved]
+                  : current.map((entry) => (entry.id === saved.id ? saved : entry)),
+              )
+            }
+            onDeleted={(abilityId) =>
+              setAbilities((current) => current.filter((entry) => entry.id !== abilityId))
+            }
           />
           {ABILITY_GROUPS.map((group) => {
-            const list = abilities.filter((ability) => ability.kind === group.kind);
+            const list = abilityGroups.filter((ability) => ability.entries[0]!.kind === group.kind);
             return list.length ? (
               <AbilityList
                 key={group.kind}
                 title={group.title}
-                abilities={list}
+                groups={list}
                 useLabel="Usar"
-                onUse={permissions.canEditPlay ? activateAbility : undefined}
-                onEdit={permissions.canEditSheet ? (ability) => setEditing({ entry: ability, kind: ability.kind }) : undefined}
+                onUse={
+                  permissions.canEditPlay ? (ability) => void activateAbility(ability) : undefined
+                }
+                onEdit={
+                  permissions.canEditSheet
+                    ? (ability) => setEditing({ entry: ability, kind: ability.kind })
+                    : undefined
+                }
                 choicesFor={group.kind === 'class_feature' ? pendingChoices : undefined}
                 onChoose={permissions.canEditSheet ? chooseOption : undefined}
               />
             ) : null;
           })}
+          <T20GadgetsCard
+            characterId={character.id}
+            abilities={abilities}
+            content={content}
+            canEdit={permissions.canEditSheet}
+            canPlay={permissions.canEditPlay}
+            mana={pm?.current ?? null}
+            onStale={reload}
+            onSaved={(saved, isNew) =>
+              setAbilities((current) =>
+                isNew
+                  ? [...current, saved]
+                  : current.map((entry) => (entry.id === saved.id ? saved : entry)),
+              )
+            }
+            onDeleted={(abilityId) =>
+              setAbilities((current) => current.filter((entry) => entry.id !== abilityId))
+            }
+            onUse={activateAbility}
+          />
           {abilities.some((ability) => ability.kind === 'spell') ? (
             <AbilityList
               title={`Magias${derived.spellDc === null ? '' : ` (CD ${derived.spellDc})`}`}
-              abilities={abilities.filter((ability) => ability.kind === 'spell')}
-              onEdit={permissions.canEditSheet ? (ability) => setEditing({ entry: ability, kind: 'spell' }) : undefined}
+              groups={groupT20Abilities(abilities.filter((ability) => ability.kind === 'spell'))}
+              onEdit={
+                permissions.canEditSheet
+                  ? (ability) => setEditing({ entry: ability, kind: 'spell' })
+                  : undefined
+              }
               extra={(ability) => {
                 const data = ability.data as { circle?: number; cost?: number };
                 return data.circle ? `${data.circle}º círculo · ${data.cost ?? 1} PM` : '';
               }}
               useLabel="Lançar"
-              onUse={permissions.canEditPlay ? activateAbility : undefined}
+              onUse={
+                permissions.canEditPlay ? (ability) => void activateAbility(ability) : undefined
+              }
             />
           ) : null}
         </div>
       ) : null}
 
+      {tab === 'inventario' ? moneyPanel : null}
       {tab === 'inventario' ? (
         <T20Inventory
           characterId={character.id}
@@ -1052,13 +1318,14 @@ function T20SheetBody(props: T20SheetScreenProps) {
       ) : null}
 
       {tab === 'personagem' && permissions.canEditSheet ? (
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <div className="flex flex-col gap-3">
             <PortraitCard
               characterId={character.id}
               name={character.name}
               portraitPath={character.portraitPath}
               portraitUrl={character.portraitUrl}
+              version={version}
               onVersion={setVersion}
             />
             <ImagePromptCard prompt={characterImagePrompt(imageInput)} />
@@ -1072,7 +1339,9 @@ function T20SheetBody(props: T20SheetScreenProps) {
       {tab === 'personagem' && permissions.isOwner ? (
         <CharacterDiceCard
           characterId={character.id}
-          characterSummary={[imageInput.name, imageInput.className, imageInput.appearance].filter(Boolean).join(' · ')}
+          characterSummary={[imageInput.name, imageInput.className, imageInput.appearance]
+            .filter(Boolean)
+            .join(' · ')}
         />
       ) : null}
 
@@ -1085,7 +1354,10 @@ function T20SheetBody(props: T20SheetScreenProps) {
           campaigns={props.campaigns}
           initialCampaignId={linkTo}
           issuesFor={(campaign) =>
-            t20CampaignIssues({ name: character.name, sheet }, parseT20CampaignRules(campaign.characterRules))
+            t20CampaignIssues(
+              { name: character.name, sheet },
+              parseT20CampaignRules(campaign.characterRules),
+            )
           }
         />
       ) : null}
@@ -1097,26 +1369,31 @@ function T20SheetBody(props: T20SheetScreenProps) {
         />
       ) : null}
 
-      {tab === 'personagem' ? (
-        <StoryCard
-          sheet={sheet}
-          canEdit={permissions.canEditSheet}
-          onSave={async (identity) => {
-            const next = { ...sheet, identity: { ...sheet.identity, ...identity } };
-            const saved = await run(
-              () =>
-                saveCharacterSheet(getSupabaseBrowserClient(), character.id, version, {
-                  sheet: next,
-                }),
-              'Não foi possível salvar',
-            );
-            if (saved) {
-              setSheet(next);
-              setVersion(saved.version);
-              toast({ tone: 'success', title: 'Ficha salva.' });
-            }
-          }}
-        />
+      {tab === 'personagem' || storyDirty ? (
+        <div hidden={tab !== 'personagem'}>
+          <StoryCard
+            sheet={sheet}
+            onDirty={setStoryDirty}
+            books={sheet.identity.sourcebooks.map((key) => t20BookName(key, props.sources))}
+            canEdit={permissions.canEditSheet}
+            onSave={async (identity) => {
+              const next = { ...sheet, identity: { ...sheet.identity, ...identity } };
+              const saved = await run(
+                () =>
+                  saveCharacterSheet(getSupabaseBrowserClient(), character.id, version, {
+                    sheet: next,
+                  }),
+                'Não foi possível salvar',
+              );
+              if (saved) {
+                setSheet(next);
+                setVersion(saved.version);
+                toast({ tone: 'success', title: 'Ficha salva.' });
+              }
+              return saved !== null;
+            }}
+          />
+        </div>
       ) : null}
     </div>
   );
@@ -1225,7 +1502,10 @@ function TrackCard({
       {showBar ? (
         <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-sunken ring-1 ring-line">
           <div
-            className={cx('h-full transition-[width]', lowBarClass && percent <= 25 ? lowBarClass : barClass)}
+            className={cx(
+              'h-full transition-[width]',
+              lowBarClass && percent <= 25 ? lowBarClass : barClass,
+            )}
             style={{ width: `${percent}%` }}
           />
         </div>
@@ -1272,7 +1552,14 @@ function TrackCard({
             aria-label={`${title} temporários`}
             className="h-8 w-20 rounded-md border border-line bg-sunken px-2 text-sm text-fg"
           />
-          <Button size="sm" variant="ghost" onClick={() => { void onSetTemp(Math.max(0, Math.min(999, Number(temp) || 0))); setTemp(''); }}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              void onSetTemp(Math.max(0, Math.min(999, Number(temp) || 0)));
+              setTemp('');
+            }}
+          >
             Definir
           </Button>
         </div>
@@ -1436,7 +1723,7 @@ function ConditionsCard({
 
 function AbilityList({
   title,
-  abilities,
+  groups,
   extra,
   onUse,
   useLabel = 'Usar',
@@ -1445,7 +1732,7 @@ function AbilityList({
   onEdit,
 }: {
   title: string;
-  abilities: CharacterAbility[];
+  groups: T20AbilityGroup<CharacterAbility>[];
   extra?: (ability: CharacterAbility) => string;
   onUse?: (ability: CharacterAbility) => void;
   useLabel?: string;
@@ -1459,27 +1746,61 @@ function AbilityList({
     <Card>
       <CardHeader title={title} />
       <ul className="flex flex-col gap-1">
-        {abilities.map((ability) => (
-          <li key={ability.id} className="flex items-start gap-2">
-            <details className="min-w-0 flex-1 rounded-md border border-line px-3 py-2 text-sm open:bg-raised/40">
+        {groups.map(({ main: ability, entries }) => (
+          <li key={ability.id} className="flex flex-wrap items-start justify-end gap-2">
+            <details className="min-w-[12rem] flex-1 rounded-md border border-line px-3 py-2 text-sm open:bg-raised/40">
               <summary className="cursor-pointer">
                 <span className="text-fg">{ability.name}</span>
                 <span className="ml-2 text-xs text-fg-muted">
-                  {[extra?.(ability), ability.source].filter(Boolean).join(' · ')}
+                  {[extra?.(ability), ...new Set(entries.map((entry) => entry.source))]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </span>
               </summary>
               <p className="mt-2 leading-relaxed whitespace-pre-line text-fg-secondary">
                 {ability.description}
               </p>
+              {entries.length > 1 ? (
+                <div className="mt-3 border-t border-line pt-2 text-xs text-fg-muted">
+                  <p>
+                    Está anotado {entries.length} vezes na ficha. Se você não pegou o poder mais de
+                    uma vez, abra a cópia e exclua.
+                  </p>
+                  {onEdit
+                    ? entries
+                        .filter((entry) => entry.id !== ability.id)
+                        .map((entry) => (
+                          <Button
+                            key={entry.id}
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => onEdit(entry)}
+                          >
+                            Abrir a cópia{entry.source ? ` (${entry.source})` : ''}
+                          </Button>
+                        ))
+                    : null}
+                </div>
+              ) : null}
             </details>
             {(() => {
               const options = choicesFor?.(ability) ?? [];
               if (!options.length) return null;
               return (
-                <div className="mt-1 flex shrink-0 flex-wrap items-center gap-1" role="group" aria-label={`Escolha de ${ability.name}`}>
+                <div
+                  className="mt-1 flex shrink-0 flex-wrap items-center gap-1"
+                  role="group"
+                  aria-label={`Escolha de ${ability.name}`}
+                >
                   <span className="text-xs text-amber-300">Escolha:</span>
                   {options.map((option) => (
-                    <Button key={option} size="sm" variant="secondary" disabled={!onChoose} onClick={() => onChoose?.(ability, option)}>
+                    <Button
+                      key={option}
+                      size="sm"
+                      variant="secondary"
+                      disabled={!onChoose}
+                      onClick={() => onChoose?.(ability, option)}
+                    >
                       {option}
                     </Button>
                   ))}
@@ -1487,7 +1808,13 @@ function AbilityList({
               );
             })()}
             {onEdit ? (
-              <Button size="icon" variant="ghost" className="mt-1 shrink-0" aria-label={`Editar ${ability.name}`} onClick={() => onEdit(ability)}>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="mt-1 shrink-0"
+                aria-label={`Editar ${ability.name}`}
+                onClick={() => onEdit(ability)}
+              >
                 <Pencil className="h-4 w-4" aria-hidden="true" />
               </Button>
             ) : null}
@@ -1510,16 +1837,43 @@ function AbilityList({
   );
 }
 
+/** De onde vem o total da perícia, num "?" ao lado do botão de rolar. */
+function SkillParts({ skill }: { skill: T20SkillValue }) {
+  return (
+    <TermHint term={`${skill.label} ${formatT20Bonus(skill.total)}`}>
+      <ul>
+        {skill.parts.map((part, index) => (
+          <li key={index} className="flex justify-between gap-3">
+            <span>{part.label}</span>
+            <span className="tabular">{formatT20Bonus(part.value)}</span>
+          </li>
+        ))}
+      </ul>
+      {skill.parts.some((part) => part.label === 'Bônus anotado na ficha') ? (
+        <p className="mt-2 text-xs">
+          O bônus anotado foi escrito à mão em &quot;Editar atributos e perícias&quot;.
+        </p>
+      ) : null}
+    </TermHint>
+  );
+}
+
 function StoryCard({
   sheet,
+  books,
   canEdit,
+  onDirty,
   onSave,
 }: {
   sheet: T20Sheet;
+  /** Nomes dos livros usados para montar a ficha. */
+  books: string[];
   canEdit: boolean;
-  onSave: (identity: Partial<T20Sheet['identity']>) => Promise<void>;
+  /** Há texto sem salvar: a ficha mantém este cartão aberto (escondido) nas outras abas. */
+  onDirty: (dirty: boolean) => void;
+  onSave: (identity: Partial<T20Sheet['identity']>) => Promise<boolean>;
 }) {
-  const [form, setForm] = useState({
+  const [form, changeForm] = useState({
     height: sheet.identity.height,
     age: sheet.identity.age,
     languages: sheet.identity.languages,
@@ -1528,16 +1882,24 @@ function StoryCard({
     history: sheet.identity.history,
     notes: sheet.identity.notes,
   });
+  const setForm = (next: typeof form) => {
+    changeForm(next);
+    onDirty(true);
+  };
   const [busy, setBusy] = useState(false);
   return (
     <Card>
       <CardHeader
         title="Personagem"
-        description={`Livros: ${sheet.identity.sourcebooks.join(', ') || '—'}`}
+        description={
+          books.length
+            ? `Livros usados nesta ficha: ${books.join(', ')}`
+            : 'Quem é o seu personagem.'
+        }
       />
       {!canEdit ? <Alert tone="info">Somente leitura.</Alert> : null}
       <div className="flex flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField
             id="t20-sheet-height"
             label="Altura"
@@ -1629,7 +1991,7 @@ function StoryCard({
               loading={busy}
               onClick={async () => {
                 setBusy(true);
-                await onSave(form);
+                if (await onSave(form)) onDirty(false);
                 setBusy(false);
               }}
             >
@@ -1647,12 +2009,17 @@ function describeBonus(effect: T20BonusEffect): string {
   const parts = [
     ...Object.entries(effect.skills ?? {})
       .filter(([, value]) => value)
-      .map(([skill, value]) => `${value > 0 ? '+' : ''}${value} em ${T20_SKILLS[skill as T20Skill].label}`),
+      .map(
+        ([skill, value]) =>
+          `${value > 0 ? '+' : ''}${value} em ${T20_SKILLS[skill as T20Skill].label}`,
+      ),
     effect.defense ? `+${effect.defense} na Defesa` : '',
     effect.speed ? `+${effect.speed}m de deslocamento` : '',
     effect.hitPoints ? `+${effect.hitPoints} PV` : '',
     effect.manaPoints ? `+${effect.manaPoints} PM` : '',
-    'armorPenalty' in effect && effect.armorPenalty ? `penalidade de armadura ${effect.armorPenalty}` : '',
+    'armorPenalty' in effect && effect.armorPenalty
+      ? `penalidade de armadura ${effect.armorPenalty}`
+      : '',
   ];
   return parts.filter(Boolean).join(', ');
 }

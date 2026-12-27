@@ -34,25 +34,39 @@ import { useConfirm } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
 import { getSupabase } from '@/lib/supabase';
-import { colors, radii, spacing } from '@/lib/theme';
+import { colors, minTouchTarget, radii, spacing } from '@/lib/theme';
 import { useSheet } from './context';
 
 function Coins() {
   const { resources, canEditPlay, characterId, setResources } = useSheet();
-  const amountOf = (coin: Currency) => resources.find((resource) => resource.key === currencyResourceKey(coin))?.current ?? 0;
-  const amounts = Object.fromEntries(CURRENCIES.map((coin) => [coin, amountOf(coin)])) as Record<Currency, number>;
+  const amountOf = (coin: Currency) =>
+    resources.find((resource) => resource.key === currencyResourceKey(coin))?.current ?? 0;
+  const amounts = Object.fromEntries(CURRENCIES.map((coin) => [coin, amountOf(coin)])) as Record<
+    Currency,
+    number
+  >;
   return (
     <MoneyPanel
       characterId={characterId}
       title={`Moedas · ≈ ${totalInGold(amounts).toLocaleString('pt-BR')} PO`}
-      currencies={CURRENCIES.map((coin) => ({ key: currencyResourceKey(coin), label: currencyLabels[coin].abbreviation, amount: amounts[coin] }))}
+      currencies={CURRENCIES.map((coin) => ({
+        key: currencyResourceKey(coin),
+        label: currencyLabels[coin].abbreviation,
+        amount: amounts[coin],
+      }))}
       canEdit={canEditPlay}
-      onChanged={(saved) => setResources((current) => current.map((entry) => (entry.id === saved.id ? saved : entry)))}
+      onChanged={(saved) =>
+        setResources((current) => current.map((entry) => (entry.id === saved.id ? saved : entry)))
+      }
       ensure={async (key) => {
         // Fichas antigas podem não ter a trilha da moeda: ela é criada antes do primeiro registro.
         const coin = CURRENCIES.find((entry) => currencyResourceKey(entry) === key);
         if (!coin || resources.some((resource) => resource.key === key)) return;
-        const created = await createCharacterResource(getSupabase(), characterId, currencyResource(coin, 0));
+        const created = await createCharacterResource(
+          getSupabase(),
+          characterId,
+          currencyResource(coin, 0),
+        );
         setResources((current) => [...current, created]);
       }}
     />
@@ -300,7 +314,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sunken,
   },
   chip: {
-    minHeight: 36,
+    minHeight: minTouchTarget,
     justifyContent: 'center',
     paddingHorizontal: 12,
     borderRadius: radii.full,

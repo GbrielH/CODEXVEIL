@@ -190,7 +190,7 @@ export function ConditionsPanel() {
     <Card>
       <CardHeader
         title="Condições"
-        description="Regras do SRD 5.2.1. A duração diminui no fim de cada turno do personagem; no combate, a contagem acompanha os turnos do mestre."
+        description="Efeitos que atrapalham ou ajudam o personagem (caído, envenenado…). A duração diminui no fim de cada turno do personagem; no combate, a contagem acompanha os turnos do mestre."
         action={
           permissions.canEditPlay && timed ? (
             <Button
@@ -323,7 +323,7 @@ export function ConditionsPanel() {
             {effectLines.map((line) => (
               <div
                 key={`${line.label}-${line.detail}`}
-                className="grid gap-x-3 sm:grid-cols-[10rem_1fr]"
+                className="grid grid-cols-1 gap-x-3 sm:grid-cols-[10rem_1fr]"
               >
                 <dt className={cx('font-medium', line.severe ? 'text-ember-300' : 'text-fg')}>
                   {line.label}
@@ -347,7 +347,7 @@ export function ConditionsPanel() {
             void apply();
           }}
         >
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <label htmlFor={`${id}-condition`} className="text-sm font-medium">
                 Aplicar condição

@@ -5,7 +5,6 @@ import {
   Dices,
   LayoutDashboard,
   PartyPopper,
-  Puzzle,
   ScrollText,
   Swords,
   Users,
@@ -20,8 +19,10 @@ import { Avatar } from '@/components/ui/avatar';
 import { callsEnabled } from '@/lib/env';
 import { routes } from '@/lib/routes';
 import { TavernCard, TavernHost } from '@/components/tavern/tavern';
+import { BottomNavMore } from './bottom-nav-more';
 import { CallInviteListener } from './call-invite-listener';
 import { NavLink } from './nav-link';
+import { NavigationProgress } from './navigation-progress';
 import { ShellFrame, SidebarToggle } from './shell-frame';
 
 interface NavItem {
@@ -71,11 +72,6 @@ const navItems: NavItem[] = [
     label: 'Meus dados',
     icon: <Dices className="h-5 w-5" aria-hidden="true" />,
   },
-  {
-    href: routes.community,
-    label: 'Comunidade (em breve)',
-    icon: <Puzzle className="h-5 w-5" aria-hidden="true" />,
-  },
 ];
 
 import type { MotionPreference } from '@codexveil/validation';
@@ -109,6 +105,7 @@ export function AppShell({
   return (
     <ShellFrame motion={motion} initialCollapsed={sidebarCollapsed}>
       <EmberField />
+      <NavigationProgress />
       {/*
         Encolhido, o menu mostra só os ícones, que não saem do lugar: a largura fechada (4,25rem) é
         o dobro da distância deles até a borda. Os nomes apagam e o vão corta o que sobrar.
@@ -195,9 +192,10 @@ export function AppShell({
           aria-label="Navegação principal"
           className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-raised/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
         >
-          {items.map((item) => (
+          {items.slice(0, 4).map((item) => (
             <NavLink key={item.href} {...item} variant="bottom" />
           ))}
+          <BottomNavMore items={items.slice(4)} />
         </nav>
       </div>
     </ShellFrame>

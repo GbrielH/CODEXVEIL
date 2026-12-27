@@ -7,6 +7,7 @@ const sizes = { sm: 'h-8 w-8 text-xs', md: 'h-10 w-10 text-sm', lg: 'h-16 w-16 t
 export function initialsOf(name: string): string {
   const parts = name
     .replace(/\[[^\]]*\]/g, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, '')
     .trim()
     .split(/\s+/)
     .filter(Boolean);
