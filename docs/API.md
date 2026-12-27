@@ -449,8 +449,10 @@ As duas devolvem `cromo`, `humanidade`, `stats` e `pv_maximo` já recalculados. 
 
 - `GET /personagens/:id/veiculos` → `{ versao, dinheiro, veiculos }`. Cada veículo traz `id`, `chave`, `nome`, `apelido`,
   `custo`, `notas`, `imagem`, `placa`, `placas` (as que ele já teve) e `visual` (`cor`, `emblema`, `descaracterizado`).
-- `POST /personagens/:id/veiculos` com `{ "chave": "<do livro>", "notas"?, "cobrar"?: true }` compra pelo preço do livro, com
+- `POST /personagens/:id/veiculos` com `{ "chave": "<do livro>", "quartos"?, "notas"?, "cobrar"?: true }` compra pelo preço do livro, com
   o nome do modelo. Sem `chave`, `{ "nome", "notas"? }` cria um veículo da história. Os dois já saem com placa sorteada.
+  Iate, Lancha com Cabine e Aerozep são vendidos por quarto: `quartos` diz quantos (até 20). Sem ele, vale o mínimo do livro
+  (4, 2 e 2), e abaixo disso a resposta é `422`.
 - `PATCH /personagens/:id/veiculos/:veiculo` com `{ "notas"?, "apelido"?, "visual"? }`. O que não vier fica como está, também
   dentro de `visual`. `DELETE` no mesmo caminho tira o veículo da ficha.
 - `POST /personagens/:id/veiculos/:veiculo/transferir` com `{ "para": "<ficha>" }`, sem mexer em dinheiro. O jogador passa

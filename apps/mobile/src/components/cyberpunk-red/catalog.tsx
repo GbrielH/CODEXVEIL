@@ -11,6 +11,7 @@ import {
   chromePurchaseCheck,
   catalogGroupHelp,
   detailForHost,
+  lineCost,
   purchaseDetail,
   searchCatalog,
   suggestedDetail,
@@ -200,9 +201,16 @@ export function CyberpunkCatalog({
                 { gm },
               )
             : null;
-        const tooExpensive =
-          !asMedical &&
-          item.cost * (item.kind === 'cp_cyberware' && detail === 'par' ? 2 : 1) > money;
+        const total =
+          item.group === 'vehicle'
+            ? lineCost(book, {
+                kind: item.kind,
+                key: item.key,
+                quantity: 1,
+                ...(detail ? { detail } : {}),
+              })
+            : item.cost * (item.kind === 'cp_cyberware' && detail === 'par' ? 2 : 1);
+        const tooExpensive = !asMedical && total > money;
         const isVehicle = item.group === 'vehicle';
         const vehicle = isVehicle && book.gear.find((entry) => entry.key === item.key);
         const facts = [
@@ -226,7 +234,8 @@ export function CyberpunkCatalog({
                 <CatalogChromeImage itemKey={item.key.replace(/^gear-/, '')} group="neuralware" />
               ) : null}
               <AppText style={{ flex: 1 }}>
-                {item.name} · {asMedical ? 'incluída no tratamento' : eb(item.cost)}
+                {item.name} ·{' '}
+                {asMedical ? 'incluída no tratamento' : eb(isVehicle ? total : item.cost)}
               </AppText>
             </View>
             <AppText

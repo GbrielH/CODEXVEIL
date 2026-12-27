@@ -59,6 +59,7 @@ import {
   removeCyberware,
   removeVehicle,
   updateVehicle,
+  vehicleRoomRule,
   type CpVehicle,
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
@@ -717,6 +718,8 @@ route({
           /** Só sem `chave`: o nome do veículo da história, dito uma vez. */
           nome: z.string().trim().min(1).max(160).optional(),
           notas: z.string().trim().max(2000).optional(),
+          /** Só nos vendidos por quarto (Iate, Lancha com Cabine, Aerozep); sem ele, o mínimo do livro. */
+          quartos: z.number().int().min(1).max(20).optional(),
           cobrar: z.boolean().default(true),
         })
         .strict(),
@@ -740,11 +743,22 @@ route({
       (entry) => entry.key === input.chave && entry.data.type === 'vehicle',
     );
     if (!item) throw invalid('Não achamos este veículo no livro da campanha.', 'chave');
+    if (input.quartos !== undefined) {
+      const rule = vehicleRoomRule(item.data.text);
+      if (!rule) throw invalid('Este veículo não é vendido por quarto.', 'quartos');
+      if (input.quartos < rule.min)
+        throw invalid(`O livro pede pelo menos ${rule.min} quartos neste veículo.`, 'quartos');
+    }
     const bought = await buyItem(
       () => Promise.resolve(null),
       sheet,
       book,
-      { kind: 'cp_gear', key: item.key, quantity: 1 },
+      {
+        kind: 'cp_gear',
+        key: item.key,
+        quantity: 1,
+        ...(input.quartos ? { detail: `quartos:${input.quartos}` } : {}),
+      },
       'padrao',
       !input.cobrar,
     );

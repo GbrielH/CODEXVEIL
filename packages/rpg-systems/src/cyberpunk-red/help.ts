@@ -630,12 +630,67 @@ export const CP_VEHICLE_TERMS = [
   'MOVE em combate: quanto ele anda por turno numa luta. Cada ponto vale 2 metros: 20 MOVE são 40 metros.',
   'Velocidade na história: o máximo fora de combate, em viagem ou perseguição contada pelo mestre.',
   'CHOOH²: o combustível à base de álcool que quase tudo usa em Night City. O "exótico" é uma mistura especial, para motores muito rápidos.',
-  'Por quarto: em barco com cabine, iate e Aerozep, o preço e os lugares são de cada quarto, e a compra aqui paga 1. Combine com o mestre quantos quartos ele tem.',
+  'Por quarto: em barco com cabine, iate e Aerozep, o preço e os lugares são de cada quarto. O livro pede um mínimo (Iate 4; Lancha com Cabine e Aerozep 2), e você escolhe quantos quer na compra.',
   'Super Luxuoso: a faixa de preço mais alta. "eb" é eurodólar, o dinheiro do jogo.',
 ] as const;
 
+/** Mais quartos que isto a loja não oferece de uma vez. */
+const MAX_VEHICLE_ROOMS = 20;
+const ROOM_NUMBERS: Record<string, number> = {
+  um: 1,
+  uma: 1,
+  dois: 2,
+  duas: 2,
+  tres: 3,
+  quatro: 4,
+  cinco: 5,
+  seis: 6,
+  oito: 8,
+  dez: 10,
+};
+
+/** Veículo vendido por quarto: o mínimo do livro e os lugares de cada um. `null` nos demais. */
+export function vehicleRoomRule(text: string): { min: number; seats: number } | null {
+  if (!/custo:[^.]*por quarto/i.test(text)) return null;
+  const plain = text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  const word = /minimo\s+(?:de\s+)?(\w+)\s+(?:quarto|sala|cabine)/.exec(plain)?.[1] ?? '';
+  const min = Number(word) || ROOM_NUMBERS[word] || 1;
+  return {
+    min: Math.min(min, MAX_VEHICLE_ROOMS),
+    seats: Number(/assentos:\s*(\d+)\s+por\s/.exec(plain)?.[1] ?? 0),
+  };
+}
+
+/** Quantos quartos a compra leva: o pedido (`quartos:4`), nunca abaixo do mínimo do livro. */
+export function vehicleRooms(text: string, detail?: string): number {
+  const rule = vehicleRoomRule(text);
+  if (!rule) return 1;
+  const asked = Number(/^quartos:(\d{1,2})$/.exec(detail ?? '')?.[1] ?? 0);
+  return Math.min(Math.max(rule.min, asked), MAX_VEHICLE_ROOMS);
+}
+
+/** "4 quartos (16 lugares)". */
+export function vehicleRoomsLabel(text: string, rooms: number): string {
+  const seats = (vehicleRoomRule(text)?.seats ?? 0) * rooms;
+  return `${rooms} ${rooms === 1 ? 'quarto' : 'quartos'}${seats ? ` (${seats} lugares)` : ''}`;
+}
+
+/** As quantidades de quartos à venda, do mínimo do livro em diante. */
+export function vehicleRoomOptions(text: string): { value: string; label: string }[] {
+  const rule = vehicleRoomRule(text);
+  if (!rule) return [];
+  return Array.from({ length: MAX_VEHICLE_ROOMS - rule.min + 1 }, (_, index) => ({
+    value: `quartos:${rule.min + index}`,
+    label: vehicleRoomsLabel(text, rule.min + index),
+  }));
+}
+
 /** Números do veículo por extenso, tirados do livro da mesa: "SDP 35 (aguenta 35 de dano)"… */
 export function vehicleShopFacts(data: { sdp?: number | undefined; text: string }): string[] {
+  const rooms = vehicleRoomRule(data.text);
   const seats = /assentos:\s*(\d+)(\s+por\s+[a-zà-ú]+)?/i.exec(data.text);
   const move = Number(/(\d+)\s*MOVE/i.exec(data.text)?.[1] ?? 0);
   const speed = /([\d.,]+)\s*KPH/i.exec(data.text)?.[1];
@@ -646,7 +701,7 @@ export function vehicleShopFacts(data: { sdp?: number | undefined; text: string 
       : '',
     move ? `${move} MOVE em combate (até ${move * 2} m por turno)` : '',
     speed ? `até ${speed} km/h na história` : '',
-    /custo:[^.]*por quarto/i.test(data.text) ? 'preço de 1 quarto' : '',
+    rooms ? `preço por quarto, mínimo de ${rooms.min}` : '',
   ].filter(Boolean);
 }
 

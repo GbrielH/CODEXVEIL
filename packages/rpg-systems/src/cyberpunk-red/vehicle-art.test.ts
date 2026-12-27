@@ -190,7 +190,7 @@ describe('números do veículo na loja', () => {
       '4 lugares por cabine',
       '10 MOVE em combate (até 20 m por turno)',
       'até 24 km/h na história',
-      'preço de 1 quarto',
+      'preço por quarto, mínimo de 4',
     ]);
     expect(vehicleShopFacts({ text: '' })).toEqual([]);
   });

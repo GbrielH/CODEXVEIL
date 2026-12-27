@@ -5,9 +5,9 @@
 Decisões do Gabriel. Nada muda até a resposta:
 
 - [ ] **Troca de placa:** fica em 100eb? É um valor da casa, porque o livro não traz o serviço.
-- [ ] **Veículo com quartos:** cobrar o mínimo do livro (Iate 4; Lancha com Cabine e Aerozep 2)? Hoje cobra 1, e a loja avisa.
-- [ ] **TECH na transferência de corpo:** fica com o jogador? Hoje fica.
-- [ ] **Humanidade na transferência de corpo:** volta cheia no corpo novo? Hoje volta.
+- [x] **Veículo com quartos:** igual ao livro, decidido em 2026-12-27. A compra cobra o mínimo (Iate 4; Lancha com Cabine e Aerozep 2) e deixa escolher mais.
+- [x] **TECH na transferência de corpo:** fica com o jogador, decidido em 2026-12-27. Já era assim.
+- [x] **Humanidade na transferência de corpo:** volta cheia no corpo novo, decidido em 2026-12-27. Já era assim.
 - [x] **Imagens dos veículos:** arte própria, decidido pelo Gabriel em 2026-12-22.
 
 Depende do Gabriel:
@@ -39,10 +39,9 @@ Perguntas ao Gabriel. Nada muda até a resposta:
 - [x] **Imagens dos veículos:** arte própria, no site e no app, decidido em 2026-12-22. As regras de uso estão em
       [`CYBERPUNK_RED.md`](CYBERPUNK_RED.md#veículos).
 - [ ] **Preço da troca de placa:** 100eb é um valor da casa, porque o livro não traz o serviço. Fica assim?
-- [ ] **Veículo com quartos:** o livro pede um mínimo (Iate 4; Lancha com Cabine e Aerozep 2), e a compra cobra 1 quarto. A
-      loja avisa. Cobrar o mínimo?
-- [ ] **TECH na transferência de corpo:** fica com o jogador? Hoje fica.
-- [ ] **Humanidade na transferência de corpo:** volta cheia no corpo novo? Hoje volta.
+- [x] **Veículo com quartos:** igual ao livro (decidido em 2026-12-27).
+- [x] **TECH na transferência de corpo:** fica com o jogador (decidido em 2026-12-27).
+- [x] **Humanidade na transferência de corpo:** volta cheia (decidido em 2026-12-27).
 
 Depende de um aparelho:
 
@@ -65,7 +64,7 @@ Depende do Gabriel:
       Spotify e o limite de 5 pessoas além do dono. Depois, com duas contas Premium na Call, tocar uma caixinha e ouvir se
       sai junto.
 - [x] **Muse:** a chave atual já tem a permissão de imagens (confirmado pelo Gabriel em 2026-12-26).
-- [ ] **Decidir TECH e Humanidade** na transferência de corpo: repetido na seção acima.
+- [x] (Decidido em 2026-12-27: TECH fica, Humanidade volta cheia.) **Decidir TECH e Humanidade** na transferência de corpo: repetido na seção acima.
 - [ ] **Roteiro de aparelho (uns 10 minutos):**
   1. Android: instalar o APK novo, conferir o ícone e aceitar "Atualização pronta".
   2. Android: aba Veículos (foto e "Passar para"), abrir um PDF liberado, criar uma lore do mestre e ver a prévia da
@@ -88,8 +87,8 @@ Só faltam passos do Gabriel:
       para todos e apagar.
 - [ ] **APK novo e roteiro de aparelho:** os 5 passos da seção abaixo. Some ao passo 2: abrir um PDF liberado, criar uma
       lore do mestre e, como mestre, ver a prévia da transferência de corpo. Android, Safari e microfone seguem sem prova.
-- [ ] **Decidir:** na transferência de corpo, TECH fica com o jogador?
-- [ ] **Decidir:** na transferência de corpo, a Humanidade volta cheia no corpo novo?
+- [x] (Decidido em 2026-12-27: TECH fica, Humanidade volta cheia.) **Decidir:** na transferência de corpo, TECH fica com o jogador?
+- [x] (Decidido em 2026-12-27: TECH fica, Humanidade volta cheia.) **Decidir:** na transferência de corpo, a Humanidade volta cheia no corpo novo?
 
 ## 2026-12-21 (madrugada) — Transferência de corpo, veículos, lore e subgrupos
 
@@ -103,7 +102,7 @@ Só faltam passos do Gabriel:
   5. Call com um segundo participante e microfone: ligar um efeito de voz e perguntar o que o outro ouve.
 - [x] **Transferência de corpo no app:** feita em 2026-12-22 (sem teste em aparelho).
 - [x] **Lore do mestre no app:** criar também pelo app desde 2026-12-22 (sem teste em aparelho).
-- [ ] **Decisão do Gabriel (repetida acima):** TECH fica com o jogador (o prompt não citava) e a Humanidade volta cheia no corpo
+- [x] (Decidido em 2026-12-27: TECH fica, Humanidade volta cheia.) **Decisão do Gabriel (repetida acima):** TECH fica com o jogador (o prompt não citava) e a Humanidade volta cheia no corpo
       novo. As duas escolhas estão em `CYBERPUNK_RED.md`.
 
 ## 2026-12-21 (noite) — Quadro para narrar, Biblioteca, permissão na chave e ícone do app

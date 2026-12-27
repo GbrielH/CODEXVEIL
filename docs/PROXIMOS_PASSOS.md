@@ -4,10 +4,10 @@
 
 1. [x] Itens 1 a 7 do prompt da auditoria, com as exceções listadas em `PENDENCIAS.md`. Resumo e testes em `PROGRESS.md`.
 2. [ ] Gabriel: seguir o roteiro de aparelho em `PENDENCIAS.md`, agora com o Jogo do mestre, o Quadro e a Biblioteca no app.
-3. [ ] Gabriel: responder às quatro decisões em `PENDENCIAS.md`. Nada muda antes da resposta.
+3. [x] Decisões de 2026-12-27: veículos por quarto iguais ao livro; TECH fica com o jogador; Humanidade volta cheia. Falta só o preço
+       da troca de placa.
 4. [ ] Gabriel: ler o aviso do Spotify em `DEPLOY.md` e testar com duas contas Premium.
-5. [ ] Próximas: status online em Amigos; custo de Humanidade dos implantes fora dos dados que chegam ao navegador do jogador;
-       área preta que sobra embaixo do vídeo na Call, no computador (já existia antes desta rodada).
+5. [ ] Próximas: status online em Amigos; custo de Humanidade dos implantes fora dos dados que chegam ao navegador do jogador.
 
 ## 2026-12-23 (veículos) — Imagem, placa e visual do dono
 
@@ -15,7 +15,7 @@
        Resumo e testes em `PROGRESS.md`.
 2. [x] Imagens dos veículos: arte própria, decidido em 2026-12-22.
 3. [ ] Gabriel: confirmar o preço da troca de placa, hoje 100eb.
-4. [ ] Gabriel: decidir TECH e Humanidade na transferência de corpo. Nada muda antes da resposta.
+4. [x] TECH fica com o jogador e a Humanidade volta cheia (decidido em 2026-12-27).
 5. [ ] Gabriel: instalar o APK novo e seguir o roteiro de aparelho em `PENDENCIAS.md`.
 
 ## 2026-12-22 (tarde) — Música na Call, Quadro ao vivo, vídeo no Quadro e crítico por sistema
@@ -32,14 +32,14 @@
 1. [x] Itens 4 a 11 do prompt "21-12-madrugada". Resumo e testes em `PROGRESS.md`.
 2. [x] (Resolvido em 2026-12-22.) Gabriel: colar o CORS no bucket `codexveil-videos` e enviar um vídeo curto.
 3. [ ] Gabriel: instalar o APK novo e seguir o roteiro de aparelho em `PENDENCIAS.md`.
-4. [ ] Gabriel: decidir TECH e Humanidade na transferência de corpo. Nada muda antes da resposta.
+4. [x] TECH fica com o jogador e a Humanidade volta cheia (decidido em 2026-12-27).
 
 ## 2026-12-21 (madrugada) — Transferência de corpo, veículos, lore e subgrupos
 
 1. [x] Itens 1 e 4 a 13 do prompt "21-12-noite". Resumo e testes em `PROGRESS.md`.
 2. [x] (Resolvido em 2026-12-22.) Gabriel: colar o CORS no bucket `codexveil-videos` e enviar um vídeo curto.
 3. [ ] Gabriel: seguir o roteiro de aparelho (Android, Safari, microfone) em `PENDENCIAS.md`.
-4. [ ] Gabriel: dizer se TECH fica mesmo com o jogador na transferência de corpo.
+4. [x] TECH fica com o jogador na transferência de corpo (decidido em 2026-12-27).
 
 ## 2026-12-21 (noite) — Quadro para narrar, Biblioteca, permissão na chave e ícone do app
 

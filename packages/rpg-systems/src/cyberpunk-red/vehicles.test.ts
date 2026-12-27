@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultCyberpunkSheet, parseCyberpunkSheet } from './sheet';
+import { lineCost, purchaseDetail } from './creation';
+import { vehicleRoomRule, vehicleRooms } from './help';
+import { buyItem } from './play';
+import type { CpBook } from './books/pack';
 import { CP_PLATE } from './vehicle-plate';
 import { CP_PLATE_COST, changePlate, newVehicle, updateVehicle } from './vehicles';
 
@@ -67,5 +71,63 @@ describe('placa do veículo', () => {
     }).vehicles;
     expect(car).toMatchObject({ name: 'Van', look: { color: '', emblem: '', plain: false } });
     expect(car!.plate).toMatch(CP_PLATE);
+  });
+});
+
+describe('veículo vendido por quarto', () => {
+  const text = {
+    iate: 'Assentos: 4 por Cabine. Custo: 50,000eb (Super Luxuoso) por quarto abaixo ou acima do convés (mínimo quatro quartos).',
+    cabine:
+      'Assentos: 2 por Cabine. Custo: 30,000eb (Super Luxuoso) por quarto abaixo do convés (mínimo de duas salas).',
+    aerozep:
+      'Assentos: 2 por quarto. Custo: 30,000eb (Super Luxuoso) por quarto abaixo do deck (minimo 2 quartos).',
+    lancha: 'Assentos: 4. Custo: 30,000eb (Super Luxuoso).',
+  };
+  const gear = Object.entries(text).map(([key, body]) => ({
+    key,
+    name: key,
+    data: { type: 'vehicle', cost: key === 'iate' ? 50000 : 30000, text: body },
+  }));
+  const book = { gear, cyberware: [], programs: [] } as unknown as CpBook;
+  const line = (key: string, detail?: string) => ({
+    kind: 'cp_gear' as const,
+    key,
+    quantity: 1,
+    ...(detail ? { detail } : {}),
+  });
+  const none = () => Promise.resolve(null);
+
+  it('lê o mínimo do livro nas três formas em que ele escreve', () => {
+    expect(vehicleRoomRule(text.iate)).toEqual({ min: 4, seats: 4 });
+    expect(vehicleRoomRule(text.cabine)).toEqual({ min: 2, seats: 2 });
+    expect(vehicleRoomRule(text.aerozep)).toEqual({ min: 2, seats: 2 });
+    expect(vehicleRoomRule(text.lancha)).toBeNull();
+  });
+
+  it('cobra o mínimo quando nada foi escolhido, e nunca menos que ele', () => {
+    expect(lineCost(book, line('iate'))).toBe(200_000);
+    expect(lineCost(book, line('iate', 'quartos:1'))).toBe(200_000);
+    expect(lineCost(book, line('iate', 'quartos:6'))).toBe(300_000);
+    expect(lineCost(book, line('cabine'))).toBe(60_000);
+    expect(lineCost(book, line('aerozep'))).toBe(60_000);
+    expect(lineCost(book, line('lancha', 'quartos:6'))).toBe(30_000);
+    expect(vehicleRooms(text.iate, 'quartos:99')).toBe(20);
+  });
+
+  it('a loja oferece do mínimo em diante, com os lugares', () => {
+    const offer = purchaseDetail(book, line('iate'));
+    expect(offer?.label).toBe('Quartos');
+    expect(offer?.options[0]).toEqual({ value: 'quartos:4', label: '4 quartos (16 lugares)' });
+    expect(purchaseDetail(book, line('lancha'))).toBeNull();
+  });
+
+  it('a compra desconta o total e anota os quartos; sem dinheiro, nada muda', async () => {
+    const rich = { ...createDefaultCyberpunkSheet(), money: 250_000 };
+    const bought = await buyItem(none, rich, book, line('iate'));
+    expect(bought).toMatchObject({ cost: 200_000 });
+    expect(bought!.sheet.money).toBe(50_000);
+    expect(bought!.sheet.vehicles[0]).toMatchObject({ cost: 200_000 });
+    expect(bought!.sheet.vehicles[0]!.notes).toMatch(/^Tem 4 quartos \(16 lugares\)\./);
+    expect(await buyItem(none, { ...rich, money: 199_999 }, book, line('iate'))).toBeNull();
   });
 });

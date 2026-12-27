@@ -37,15 +37,30 @@ export function usePurchase(api: CpMobileApi): {
     buy: (line, item, check, { quality = 'padrao', free = false } = {}) =>
       api.run(async () => {
         const { sheet, book } = api;
-        const copy = chromeConfirmCopy(item.name, check);
+        const chrome = line.kind === 'cp_cyberware';
+        const cost = free ? 0 : purchaseCost(book, line, quality);
+        if (cost > sheet.money) {
+          api.notify(
+            'warning',
+            'Dinheiro insuficiente',
+            `${item.name} custa ${eb(cost)} e você tem ${eb(sheet.money)}. Nada foi cobrado.`,
+          );
+          return;
+        }
+        const copy = chrome
+          ? chromeConfirmCopy(item.name, check)
+          : { title: `Comprar ${item.name}?`, warning: '', confirmLabel: 'Comprar' };
         if (
-          line.kind === 'cp_cyberware' &&
+          (chrome || cost > 0) &&
           !(await confirm({
             title: copy.title,
             message: [
+              cost > 0
+                ? `Custa ${eb(cost)}, que saem do seu dinheiro assim que você confirmar. Você tem ${eb(sheet.money)} e fica com ${eb(sheet.money - cost)}.`
+                : '',
               copy.warning,
               ...(check?.lines ?? []).map((text) => `• ${text}`),
-              api.showHumanity || line.grade === 'medica' ? '' : CP_CHROME_WARNING,
+              !chrome || api.showHumanity || line.grade === 'medica' ? '' : CP_CHROME_WARNING,
             ]
               .filter(Boolean)
               .join('\n'),
@@ -53,11 +68,6 @@ export function usePurchase(api: CpMobileApi): {
           }))
         )
           return;
-        const cost = free ? 0 : purchaseCost(book, line, quality);
-        if (cost > sheet.money) {
-          api.notify('warning', 'Dinheiro insuficiente', `${item.name} custa ${eb(cost)}.`);
-          return;
-        }
         const bought = await buyItem(
           line.kind === 'cp_cyberware' ? api.hiddenRoll : api.roll,
           sheet,

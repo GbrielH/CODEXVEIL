@@ -251,7 +251,7 @@ export function CallRoomView({
         </Card>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start">
         <div
           className={cx(
             'relative overflow-hidden rounded-xl border border-line',

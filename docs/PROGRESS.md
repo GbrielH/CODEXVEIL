@@ -1,5 +1,23 @@
 # Progresso do Codexveil
 
+## 2026-12-27 — Veículos por quarto iguais ao livro
+
+- **Compra por quarto:** o Iate cobra no mínimo 4 quartos (200.000eb), e a Lancha com Cabine e o Aerozep, 2 (60.000eb). A loja deixa
+  escolher mais, com preço e lugares ao lado, e anota os quartos no veículo. Site, app, criação de ficha e API. Quem já tem um desses
+  veículos fica como está.
+- **App:** toda compra com preço pede confirmação, com o que você tem e o que sobra, como no site.
+- **Call no computador:** saiu a área preta que sobrava embaixo do vídeo.
+- **Decisões registradas:** na transferência de corpo, TECH fica com o jogador e a Humanidade volta cheia. Já era assim.
+
+### Verificações
+
+- Lint, tipos e build do site sem erro. 961 testes fora do banco: 548 de regras, 205 do site, 133 de domínio, 39 de interface, 19 de
+  validação e 17 do app. O banco não mudou, e o CI repete os 375 testes dele. O fingerprint nativo é o mesmo: não precisa de APK.
+- **Cliques no site compilado, com conta descartável:** Iate a 200.000eb e desligado com 199.999eb; compra com 5 quartos por 250.000eb,
+  com confirmação, desconto e anotação certos; Lancha com Cabine e Aerozep a 60.000eb; Lancha comum igual a antes. A API cobra o
+  mínimo e recusa menos.
+- **Não verificado:** a loja num Android de verdade.
+
 ## 2026-12-26 (auditoria) — Site inteiro revisto, app no nível do site e app no navegador
 
 Prompt "Auditoria completa do site + mobile/localhost + Habblaud". O que depende do Gabriel está em `PENDENCIAS.md`.

@@ -13,6 +13,7 @@ import {
   chromePurchaseCheck,
   catalogGroupHelp,
   detailForHost,
+  lineCost,
   purchaseDetail,
   searchCatalog,
   suggestedDetail,
@@ -208,8 +209,16 @@ export function CyberpunkCatalog({
                   { gm },
                 )
               : null;
-          const pairCost = item.kind === 'cp_cyberware' && detail === 'par' ? 2 : 1;
-          const tooExpensive = !asMedical && item.cost * pairCost > money;
+          const total =
+            item.group === 'vehicle'
+              ? lineCost(book, {
+                  kind: item.kind,
+                  key: item.key,
+                  quantity: 1,
+                  ...(detail ? { detail } : {}),
+                })
+              : item.cost * (item.kind === 'cp_cyberware' && detail === 'par' ? 2 : 1);
+          const tooExpensive = !asMedical && total > money;
           const costsMind =
             item.kind === 'cp_cyberware' &&
             Boolean(book.cyberware.find((entry) => entry.key === item.key)?.data.humanity);
@@ -251,7 +260,7 @@ export function CyberpunkCatalog({
                   <span className="tabular font-normal text-fg-accent">
                     {asMedical
                       ? 'incluída no tratamento'
-                      : `${item.cost.toLocaleString('pt-BR')}eb`}
+                      : `${(isVehicle ? total : item.cost).toLocaleString('pt-BR')}eb`}
                   </span>
                 </p>
                 <div className="mt-0.5 flex flex-wrap gap-1">

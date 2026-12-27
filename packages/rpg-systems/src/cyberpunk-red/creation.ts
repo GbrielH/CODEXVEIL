@@ -41,6 +41,10 @@ import {
   lifepathLabel,
   roleNotesText,
   splitCulture,
+  vehicleRoomOptions,
+  vehicleRoomRule,
+  vehicleRooms,
+  vehicleRoomsLabel,
 } from './help';
 import { CP_MAX_VEHICLES, createDefaultCyberpunkSheet, type CyberpunkSheet } from './sheet';
 import { newVehicle } from './vehicles';
@@ -273,7 +277,10 @@ export function lineCost(book: CpBook, line: CpCartLine): number {
   const chip = line.kind === 'cp_cyberware' && findCpSkill(line.detail ?? '')?.double;
   const max = chip ? book.cyberware.find((item) => item.key === line.key)?.data.costMax : 0;
   const pair = line.kind === 'cp_cyberware' && line.detail === 'par' ? 2 : 1;
-  return Math.max(offer.cost, max ?? 0) * line.quantity * pair;
+  const gear = line.kind === 'cp_gear' && book.gear.find((item) => item.key === line.key);
+  const rooms =
+    gear && gear.data.type === 'vehicle' ? vehicleRooms(gear.data.text, line.detail) : 1;
+  return Math.max(offer.cost, max ?? 0) * line.quantity * pair * rooms;
 }
 
 export interface CpBudget {
@@ -407,13 +414,17 @@ export function acquireItem(
   }
   if (data.type === 'vehicle') {
     const room = Math.min(line.quantity, CP_MAX_VEHICLES - sheet.vehicles.length);
-    const cost = Math.max(0, Math.trunc(item.data.cost || 0));
+    const rooms = vehicleRooms(data.text, line.detail);
+    const cost = Math.max(0, Math.trunc(data.cost || 0)) * rooms;
+    const notes = vehicleRoomRule(data.text)
+      ? `Tem ${vehicleRoomsLabel(data.text, rooms)}. ${data.text}`
+      : data.text;
     return {
       ...sheet,
       vehicles: [
         ...sheet.vehicles,
         ...Array.from({ length: Math.max(0, room) }, () =>
-          newVehicle({ key: item.key, name: item.name, cost, notes: item.data.text }),
+          newVehicle({ key: item.key, name: item.name, cost, notes }),
         ),
       ],
     };
@@ -1012,6 +1023,8 @@ export function purchaseDetail(
       options: CP_SKILLS.map((item) => ({ value: item.key, label: item.label })),
     };
   const gear = line.kind === 'cp_gear' ? book.gear.find((item) => item.key === line.key) : null;
+  const rooms = gear?.data.type === 'vehicle' ? vehicleRoomOptions(gear.data.text) : [];
+  if (rooms.length) return { label: 'Quartos', options: rooms };
   if (gear?.data.type === 'ammo')
     return {
       label: 'Calibre',

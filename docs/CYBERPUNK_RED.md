@@ -457,6 +457,7 @@ O livro é omisso ou a ficha simplifica nestes pontos. Cada escolha está aqui p
 - Armas exóticas usam os números do tipo em que se baseiam.
 - Cyberware em par custa duas vezes e tira 2 do máximo por peça. A perda de Humanidade atual é **uma
   rolagem só** para o par, e o resultado vale para cada peça (mesma regra de "Peças em par e contagem").
+- Iate, Lancha com Cabine e Aerozep custam por quarto, com o mínimo do livro (4, 2 e 2). Os lugares também são por quarto.
 - Trocar a placa de um veículo custa 100eb (`CP_PLATE_COST`). O livro não traz esse serviço: o valor é da casa e o Gabriel
   ainda precisa confirmar.
 - Os PV não passam de 0 na trilha: 0 é o estado mortalmente ferido.
