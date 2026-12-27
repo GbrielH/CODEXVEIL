@@ -42,6 +42,12 @@ Prompt "Auditoria completa do site + mobile/localhost + Habblaud". O que depende
   em duas abas; "Dados do mestre" sem apagar o inimigo. Em 390 px, 32 telas por conta, sem conteúdo cortado.
 - **Revisão final:** barrou a publicação porque liberar a cópia de um card trocava o texto da Revelação original. Corrigido no site,
   na API e no app, com teste.
+- **Publicação (2026-12-27):** commit `f4aeaca`. O CI repetiu o `pnpm check` inteiro e passou, a Vercel publicou e a atualização do app
+  saiu no runtime `1c5d1f3e` (grupo `e01d2cf5`). As cinco migrações estão aplicadas; `20261229061000` entrou depois do site novo, e as
+  222 contagens dos 38 livros conferem com as de antes.
+- **Cliques em produção:** token sob a névoa, "Dados do mestre", barra de baixo do celular e Call com duas contas: a prévia aparece, os
+  dois entram, e o microfone desligado continua desligado depois de uma queda da internet. Contas de teste apagadas; os dados
+  reais ficaram idênticos.
 - **Não verificado:** Android de verdade, Safari, microfone físico e Spotify com duas contas Premium.
 
 ## 2026-12-23 (veículos) — Imagem, placa e visual do dono

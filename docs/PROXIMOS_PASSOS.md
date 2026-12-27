@@ -6,7 +6,8 @@
 2. [ ] Gabriel: seguir o roteiro de aparelho em `PENDENCIAS.md`, agora com o Jogo do mestre, o Quadro e a Biblioteca no app.
 3. [ ] Gabriel: responder às quatro decisões em `PENDENCIAS.md`. Nada muda antes da resposta.
 4. [ ] Gabriel: ler o aviso do Spotify em `DEPLOY.md` e testar com duas contas Premium.
-5. [ ] Próximas: status online em Amigos; custo de Humanidade dos implantes fora dos dados que chegam ao navegador do jogador.
+5. [ ] Próximas: status online em Amigos; custo de Humanidade dos implantes fora dos dados que chegam ao navegador do jogador;
+       área preta que sobra embaixo do vídeo na Call, no computador (já existia antes desta rodada).
 
 ## 2026-12-23 (veículos) — Imagem, placa e visual do dono
 
