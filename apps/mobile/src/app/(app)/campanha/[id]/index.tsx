@@ -169,7 +169,10 @@ export default function CampaignScreen() {
           campaignSourcebooks(campaign.characterRules),
         )
       : (system?.officialLinks ?? []);
-  const go = (key: DestinationKey) => router.push(destinationHref(key, campaign.id, info) as Href);
+  const go = (key: DestinationKey) => {
+    const href = destinationHref(key, campaign.id, info) as Href;
+    router.push(href);
+  };
   const openSession = (sessionId: string) =>
     router.push({ pathname: '/sessao/[id]', params: { id: sessionId, campanha: campaign.id } });
 

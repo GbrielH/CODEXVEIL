@@ -348,7 +348,10 @@ export default function NewCharacterScreen() {
           compact
           variant="secondary"
           label="Conhecer as regras antes"
-          onPress={() => appRouter.push('/guia' as Href)}
+          onPress={() => {
+            const guide = '/guia' as Href;
+            appRouter.push(guide);
+          }}
         />
         {systemOptions.map((option) => (
           <OptionCard

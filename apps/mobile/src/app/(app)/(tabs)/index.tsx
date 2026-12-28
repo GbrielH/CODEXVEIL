@@ -485,7 +485,10 @@ function Shortcuts() {
           icon={<BookOpen size={20} color={colors.fgBrand} />}
           label="Aprender a jogar"
           hint="As regras de cada sistema, explicadas"
-          onPress={() => router.push('/guia' as Href)}
+          onPress={() => {
+            const guide = '/guia' as Href;
+            router.push(guide);
+          }}
         />
         <Shortcut
           icon={<BookMarked size={20} color={colors.fgBrand} />}

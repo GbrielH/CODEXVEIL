@@ -63,7 +63,10 @@ export function CampaignHeader({
                     accessibilityLabel={
                       up === '/campanhas' ? 'Ir para as campanhas' : 'Ir para o Início'
                     }
-                    onPress={() => router.replace(up as Href)}
+                    onPress={() => {
+                      const href = up as Href;
+                      router.replace(href);
+                    }}
                   />
                 </View>
               ),

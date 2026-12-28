@@ -66,6 +66,9 @@ Cinco prompts do Gabriel, mais a verificação do app em localhost, numa publica
   sistemas como jogador: busca por defesa, teste e turno, também em 390 px.
 - **App em localhost:** subir de nível, golem, guia dos sete sistemas, foto da Biblioteca, revelação que some quando o mestre oculta
   (8 s), aviso de sem conexão, anotação de NPC e passos do Spotify.
+- **Publicação:** o site subiu no primeiro envio (`bd7293c`), mas o lint do GitHub recusou quatro conversões de tipo que só o
+  computador local exige (`.expo/types/router.d.ts` não existe lá), e o app esperou a correção. Para conferir como no GitHub, rode o
+  lint do app sem esse arquivo.
 - **"Mostrar aos jogadores", clicando:** no site, como mestre e como jogador: foto, mapa, criatura e NPC começam escondidos, um toque
   mostra, o jogador vê a foto sem o título nem a nota do mestre, esconder some, e "Mostrar todas" e "Esconder todas" funcionam. No
   app em localhost, mostrar e esconder como mestre.
