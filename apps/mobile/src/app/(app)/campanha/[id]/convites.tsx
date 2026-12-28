@@ -7,10 +7,12 @@ import {
 } from '@codexveil/database';
 import { INVITE_MAX_TTL_DAYS, formatInviteCode, inviteStatusLabels } from '@codexveil/domain';
 import { inviteCreateSchema } from '@codexveil/validation';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Share2 } from 'lucide-react-native';
 import { useState } from 'react';
+import { useUnsavedDraft, useUnsavedWork } from '@/lib/campaign-nav';
 import { Share, View } from 'react-native';
+import { CampaignHeader } from '@/components/campaign/campaign-header';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
@@ -44,6 +46,8 @@ export default function InvitesScreen() {
   const [days, setDays] = useState('7');
   const [uses, setUses] = useState('1');
   const [email, setEmail] = useState('');
+  const markSaved = useUnsavedDraft({ days, uses });
+  useUnsavedWork(email.trim() !== '');
   const [problem, setProblem] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const { data, error, loading, refreshing, reload } = useAsyncData(async () => {
@@ -54,7 +58,12 @@ export default function InvitesScreen() {
   }, `${id}:${userId}`);
 
   if (loading) return <LoadingState />;
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (error && !data)
+    return (
+      <Screen theme={theme}>
+        <ErrorState message={error} onRetry={reload} />
+      </Screen>
+    );
   if (!data) return <ForbiddenState message="Só o mestre da campanha vê os convites." />;
   const { campaign, invites } = data;
 
@@ -77,7 +86,8 @@ export default function InvitesScreen() {
     setBusy(true);
     try {
       const { code } = await createCampaignInvite(getSupabase(), id, parsed.data);
-      setEmail('');
+      markSaved();
+      setEmail((current) => (current === email ? '' : current));
       reload();
       await send(code);
     } catch (cause) {
@@ -113,14 +123,8 @@ export default function InvitesScreen() {
   };
 
   return (
-    <Screen
-      theme={theme}
-      eyebrow={campaign.name}
-      title="Convites"
-      refreshing={refreshing}
-      onRefresh={reload}
-    >
-      <Stack.Screen options={{ title: 'Convites' }} />
+    <Screen theme={theme} refreshing={refreshing} onRefresh={reload}>
+      <CampaignHeader title="Convites" campaign={campaign.name} theme={theme} />
       {campaign.status === 'active' ? (
         <Card>
           <AppText variant="heading">Chamar alguém</AppText>

@@ -19,7 +19,7 @@ import {
   type SdsSheet,
   type SdsWeaponEntry,
 } from '@codexveil/rpg-systems/som-das-seis';
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/lib/storage';
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { TokenImageCard } from '@/components/characters/token-image-card';
@@ -29,6 +29,7 @@ import { Field } from '@/components/ui/field';
 import { ImageUploadButtons } from '@/components/ui/image-upload';
 import { AppText, Card } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { getSupabase } from '@/lib/supabase';
 import { colors, spacing } from '@/lib/theme';
 
@@ -504,6 +505,8 @@ export function CharacterTab({
     draft.appearance !== sheet.appearance ||
     draft.history !== sheet.history ||
     draft.notes !== sheet.notes;
+  const [savingTexts, setSavingTexts] = useState(false);
+  useUnsavedWork(canEditSheet && (dirty || savingTexts));
   return (
     <>
       <Card>
@@ -557,12 +560,15 @@ export function CharacterTab({
           <Button
             label="Salvar textos"
             compact
-            disabled={!dirty}
-            onPress={() =>
-              void save({ ...sheet, ...draft }).then((saved) => {
-                if (saved) toast({ tone: 'success', title: 'Textos salvos' });
-              })
-            }
+            disabled={!dirty || savingTexts}
+            onPress={() => {
+              setSavingTexts(true);
+              void save({ ...sheet, ...draft })
+                .then((saved) => {
+                  if (saved) toast({ tone: 'success', title: 'Textos salvos' });
+                })
+                .finally(() => setSavingTexts(false));
+            }}
           />
         ) : null}
       </Card>

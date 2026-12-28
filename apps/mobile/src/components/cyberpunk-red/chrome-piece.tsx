@@ -65,6 +65,7 @@ export function ChromePiece(props: ChromePieceProps) {
   const slots = slotsOf(sheet, piece);
   const used = slotsUsed(sheet, piece.id);
   const options = chromeOptionsIn(sheet, piece.id);
+  const extras = options.filter(({ uses }) => uses === 0);
   const side = pieceSideLabel(sheet, piece);
   const remove = async () => {
     const yes = await confirm({
@@ -206,9 +207,11 @@ export function ChromePiece(props: ChromePieceProps) {
                 borderLeftColor: neon.line,
               }}
             >
-              {options.map((option) => (
-                <ChromePiece key={option.id} {...props} piece={option} where={undefined} />
-              ))}
+              {options
+                .filter(({ uses }) => uses > 0)
+                .map((option) => (
+                  <ChromePiece key={option.id} {...props} piece={option} where={undefined} />
+                ))}
               {Array.from({ length: Math.max(0, slots - used) }, (_, index) => (
                 <Pressable
                   key={`vazio-${index}`}
@@ -230,6 +233,12 @@ export function ChromePiece(props: ChromePieceProps) {
                     + Espaço vazio: escolher uma opção que cabe aqui
                   </AppText>
                 </Pressable>
+              ))}
+              {extras.length ? (
+                <AppText variant="small">Também nesta peça, sem ocupar espaço</AppText>
+              ) : null}
+              {extras.map((option) => (
+                <ChromePiece key={option.id} {...props} piece={option} where={undefined} />
               ))}
             </View>
           ) : null}

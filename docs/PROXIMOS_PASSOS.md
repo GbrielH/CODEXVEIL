@@ -1,11 +1,20 @@
 # Próximos passos
 
+## 2026-12-27 (noite) — Defesa, engenhocas, guia do sistema, pré-requisitos e livros na API
+
+1. [x] Os cinco prompts de 2026-12-27 e a foto ampliável na Biblioteca. Resumo e testes em `PROGRESS.md`.
+2. [x] Botão "Mostrar aos jogadores" na Biblioteca, efeito de capa por sistema, app redesenhado e aviso de texto não salvo.
+3. [x] Tormenta20 reimportado pelo Gabriel (2026-12-27); quem já tinha importado recebe a versão nova sozinho.
+4. [ ] Gabriel e jogadores: conectar o Spotify em Perfil e testar com duas contas Premium.
+5. [ ] Gabriel: seguir o roteiro de aparelho em `PENDENCIAS.md`.
+6. [ ] Próximas: reimportar livro sem apagar a cópia antiga antes; recuperar os poderes que a importação do Tormenta20 perdeu e guardar a especialidade de Ofício na ficha.
+
 ## 2026-12-26 (auditoria) — Site inteiro revisto, app no nível do site e app no navegador
 
 1. [x] Itens 1 a 7 do prompt da auditoria, com as exceções listadas em `PENDENCIAS.md`. Resumo e testes em `PROGRESS.md`.
 2. [ ] Gabriel: seguir o roteiro de aparelho em `PENDENCIAS.md`, agora com o Jogo do mestre, o Quadro e a Biblioteca no app.
-3. [x] Decisões de 2026-12-27: veículos por quarto iguais ao livro; TECH fica com o jogador; Humanidade volta cheia. Falta só o preço
-       da troca de placa.
+3. [x] Decisões de 2026-12-27: veículos por quarto iguais ao livro; TECH fica com o jogador; Humanidade volta cheia; troca de placa em
+       100eb.
 4. [ ] Gabriel: ler o aviso do Spotify em `DEPLOY.md` e testar com duas contas Premium.
 5. [ ] Próximas: status online em Amigos; custo de Humanidade dos implantes fora dos dados que chegam ao navegador do jogador.
 
@@ -14,7 +23,7 @@
 1. [x] Itens 1 a 5 e 8 do prompt "Veículos com imagem, placa e ficha", com arte própria no lugar das imagens oficiais.
        Resumo e testes em `PROGRESS.md`.
 2. [x] Imagens dos veículos: arte própria, decidido em 2026-12-22.
-3. [ ] Gabriel: confirmar o preço da troca de placa, hoje 100eb.
+3. [x] Troca de placa em 100eb (decidido em 2026-12-27).
 4. [x] TECH fica com o jogador e a Humanidade volta cheia (decidido em 2026-12-27).
 5. [ ] Gabriel: instalar o APK novo e seguir o roteiro de aparelho em `PENDENCIAS.md`.
 

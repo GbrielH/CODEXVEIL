@@ -2,12 +2,13 @@ import { getMyCampaignDice, signedMediaUrls } from '@codexveil/database';
 import { naturalCheck } from '@codexveil/domain';
 import { diceLookSchema, preferencesSchema, type DiceLook } from '@codexveil/validation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { AppText } from '@/components/ui/primitives';
 import { getSupabase } from '@/lib/supabase';
 import { colors, fonts } from '@/lib/theme';
+import { CritGlow, CritText, critColor } from './crit-banner';
 import type { ShownRoll } from './dice';
 
 /** Dados que a biblioteca 3D desenha (o resto entra só no total). */
@@ -164,6 +165,8 @@ export function Dice3DThrow({
   onLanded: () => void;
   onDone: () => void;
 }) {
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const notation = useMemo(() => diceNotation(roll), [roll]);
   const html = useMemo(() => (notation ? sceneHtml(notation, look) : null), [notation, look]);
   const [stopped, setStopped] = useState(false);
@@ -189,7 +192,6 @@ export function Dice3DThrow({
 
   if (!html) return null;
   const natural = naturalCheck(roll, systemId, roll.critRange);
-  const tone = natural?.kind === 'critical' ? colors.success : colors.danger;
   const onMessage = (event: WebViewMessageEvent) => {
     if (event.nativeEvent.data === 'parou') {
       setStopped(true);
@@ -199,7 +201,11 @@ export function Dice3DThrow({
   };
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onDone} statusBarTranslucent>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onDone} accessibilityLabel="Fechar os dados">
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onDone}
+        accessibilityLabel="Fechar os dados"
+      >
         <WebView
           source={{ html, baseUrl: 'https://codexveil.vercel.app' }}
           originWhitelist={['*']}
@@ -210,19 +216,23 @@ export function Dice3DThrow({
           scrollEnabled={false}
           javaScriptEnabled
         />
+        {stopped && natural ? <CritGlow kind={natural.kind} /> : null}
         {stopped ? (
-          <View style={styles.total} pointerEvents="none">
-            {natural ? (
-              <Animated.View entering={ZoomIn.springify().damping(9)}>
-                <AppText style={[styles.critText, { color: tone }]}>
-                  {natural.kind === 'critical' ? 'Crítico!' : 'Falha crítica'}
-                </AppText>
-              </Animated.View>
-            ) : null}
-            <AppText style={[styles.totalText, natural ? { color: tone } : null]}>
+          <View
+            style={[styles.total, { bottom: insets.bottom + height * 0.13 }]}
+            pointerEvents="none"
+          >
+            {natural ? <CritText kind={natural.kind} /> : null}
+            <AppText
+              style={[styles.totalText, natural ? { color: critColor(natural.kind) } : null]}
+            >
               {roll.total}
             </AppText>
-            {roll.label ? <AppText variant="small">{roll.label}</AppText> : null}
+            {roll.label ? (
+              <AppText variant="muted" numberOfLines={2} style={styles.label}>
+                {roll.label}
+              </AppText>
+            ) : null}
           </View>
         ) : null}
       </Pressable>
@@ -233,16 +243,22 @@ export function Dice3DThrow({
 const styles = StyleSheet.create({
   total: {
     position: 'absolute',
-    bottom: 120,
     alignSelf: 'center',
     alignItems: 'center',
-    paddingHorizontal: 24,
+    maxWidth: '94%',
+    paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 16,
-    backgroundColor: 'rgba(11, 11, 15, 0.85)',
+    backgroundColor: 'rgba(11, 11, 15, 0.97)',
     borderWidth: 1,
     borderColor: colors.line,
   },
-  critText: { fontFamily: fonts.displayBold, fontSize: 30 },
-  totalText: { fontFamily: fonts.displayBold, fontSize: 40, color: colors.fgAccent },
+  // Sem a altura de linha, a letra grande herdava a do texto comum e o Android cortava o topo.
+  totalText: {
+    fontFamily: fonts.displayBold,
+    fontSize: 40,
+    lineHeight: 50,
+    color: colors.fgAccent,
+  },
+  label: { textAlign: 'center', color: colors.fgSecondary },
 });

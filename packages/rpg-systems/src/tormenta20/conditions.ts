@@ -347,7 +347,8 @@ export function t20ConditionEffects(keys: readonly string[]): Required<
     skills: worst(active.map((entry) => entry.skills)),
     physical: worst(active.map((entry) => entry.physical)),
     mental: worst(active.map((entry) => entry.mental)),
-    defense: active.reduce((sum, entry) => sum + (entry.defense ?? 0), 0),
+    // Livro: desprevenido (–5) e vulnerável (–2) juntos dão –5, não –7.
+    defense: worst(active.map((entry) => entry.defense)),
     reflexes: worst(active.map((entry) => entry.reflexes)),
     attacks: worst(active.map((entry) => entry.attacks)),
     perception: worst(active.map((entry) => entry.perception)),

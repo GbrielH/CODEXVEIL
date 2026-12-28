@@ -102,7 +102,13 @@ export function GlitchDoll({ source, band }: { source: ImageSourcePropType; band
   if (!strength || level === 'off') return body;
   return (
     <>
-      <Animated.View style={moving ? { transform: [{ translateX: shift }] } : undefined}>
+      <Animated.View
+        style={[
+          // Sem tamanho próprio, a imagem em porcentagem ficava com altura zero e o corpo sumia.
+          { width: '100%', height: '100%' },
+          moving ? { transform: [{ translateX: shift }] } : undefined,
+        ]}
+      >
         {body}
       </Animated.View>
       {CAN_BLEND

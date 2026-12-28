@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyAbilityImprovement,
   applyDnd5eLevelUp,
+  dnd5eInvocationOptions,
   dnd5eMulticlassOptions,
   findClassByName,
   hitPointsGained,
@@ -67,6 +68,36 @@ describe('subida de nível', () => {
     expect(
       plan.resources.find((resource) => resource.key === spellSlotResourceKey(2)),
     ).toMatchObject({ max: 2 });
+  });
+
+  it('confere o pacto escolhido nesta subida e mostra o nível futuro', () => {
+    const plan = planDnd5eLevelUp(sheetFor('Bruxo', 4, 'Patrono Ínfero'), 0);
+    const options = (invocations: string[]) =>
+      dnd5eInvocationOptions(plan, { invocations, cantrips: [] });
+    const blade = (invocations: string[]) =>
+      options(invocations).find((item) => item.id === 'thirsting_blade');
+    expect(blade([])?.disabledReason).toBe('Exige Pacto da Lâmina.');
+    expect(blade(['pact_of_the_blade'])?.disabledReason).toBe('');
+    const future = options(['thirsting_blade']).find((item) => item.id === 'devouring_blade');
+    expect(future?.disabledReason).toBe('Exige 12º nível de bruxo.');
+    const known = planDnd5eLevelUp(sheetFor('Bruxo', 4), 0, ['Pacto da Lâmina']);
+    expect(known.invocationOptions.some((item) => item.id === 'pact_of_the_blade')).toBe(false);
+    expect(known.invocationOptions.some((item) => item.id === 'thirsting_blade')).toBe(true);
+  });
+
+  it('diferencia truque de ataque, dano e alcance da Lança Mística', () => {
+    const plan = planDnd5eLevelUp(sheetFor('Bruxo', 4), 0);
+    const options = (cantrips: string[]) =>
+      dnd5eInvocationOptions(plan, { invocations: [], cantrips });
+    expect(
+      options(['Mage Hand']).find((item) => item.id === 'agonizing_blast')?.disabledReason,
+    ).toContain('cause dano');
+    expect(
+      options(['Chill Touch']).find((item) => item.id === 'eldritch_spear')?.disabledReason,
+    ).toContain('3 m');
+    expect(
+      options(['Eldritch Blast']).find((item) => item.id === 'repelling_blast')?.disabledReason,
+    ).toBe('');
   });
 
   it('bruxo ganha invocações e espaços de pacto do novo nível', () => {
@@ -144,6 +175,29 @@ describe('talentos no aumento de atributo', () => {
     invocations: [],
     metamagic: [],
   };
+
+  it('distingue talento bloqueado, futuro, adquirido e repetível', () => {
+    const sheet = sheetFor('Ladino', 3, 'Ladrão');
+    const plan = planDnd5eLevelUp(sheet, 0, ['Alerta', 'Iniciado em Magia (Mago)']);
+    const option = (id: string) => plan.featOptions.find((feat) => feat.id === id);
+    expect(option('grappler')?.disabledReason).toBe('Exige Força ou Destreza 13+.');
+    expect(option('boon_of_fate')?.disabledReason).toBe('Exige 19º nível.');
+    expect(option('archery')?.disabledReason).toContain('Estilo de Luta');
+    expect(option('alert')).toBeUndefined();
+    expect(option('magic_initiate')?.disabledReason).toBe('');
+    expect(plan.initiateLists).toEqual(['cleric', 'druid']);
+    const invalid = applyDnd5eLevelUp(sheet, plan, {
+      ...base,
+      improvement: { kind: 'feat', featId: 'grappler', ability: 'str' },
+    });
+    expect(invalid.issues.join(' ')).toContain('Força ou Destreza 13+');
+    const all = planDnd5eLevelUp(sheet, 0, [
+      'Iniciado em Magia (Mago)',
+      'Iniciado em Magia (Druida)',
+      'Iniciado em Magia (Clérigo)',
+    ]);
+    expect(all.featOptions.some((feat) => feat.id === 'magic_initiate')).toBe(false);
+  });
 
   it('oferece os talentos gerais, de origem e, para quem tem Estilo de Luta, os de estilo', () => {
     const rogue = planDnd5eLevelUp(sheetFor('Ladino', 3, 'Ladrão', { dex: 16 }), 0, ['Alerta']);

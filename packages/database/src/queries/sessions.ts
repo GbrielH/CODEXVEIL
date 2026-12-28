@@ -96,6 +96,21 @@ function toSessionDetail(row: SessionRow): SessionDetail {
   };
 }
 
+/** Sessões em andamento das campanhas do Painel, em uma única consulta. */
+export async function listInProgressSessions(
+  client: CodexveilClient,
+  campaignIds: readonly string[],
+): Promise<SessionSummary[]> {
+  if (!campaignIds.length) return [];
+  const { data, error } = await client
+    .from('sessions')
+    .select(SESSION_COLUMNS)
+    .in('campaign_id', [...campaignIds])
+    .eq('status', 'in_progress');
+  if (error) throw toAppError(error);
+  return data.map(toSessionDetail);
+}
+
 /** Sessões da campanha, da mais recente para a mais antiga (jogadores veem só as publicadas). */
 export async function listSessions(
   client: CodexveilClient,
@@ -359,7 +374,11 @@ export async function createSessionBlocks(
     sessionId: string;
     campaignId: string;
     startPosition: number;
-    blocks: readonly { visibility: SharedVisibility; content: SessionBlockContent; revealable?: boolean }[];
+    blocks: readonly {
+      visibility: SharedVisibility;
+      content: SessionBlockContent;
+      revealable?: boolean;
+    }[];
   },
 ): Promise<number> {
   const rows = params.blocks.map((block, index) => ({
@@ -609,7 +628,10 @@ export async function listSessionsReferencingCreature(
     .eq('data->>creatureId', creatureId)
     .eq('sessions.campaign_id', campaignId);
   if (error) throw toAppError(error);
-  const seen = new Map<string, { id: string; number: number | null; title: string; status: string }>();
+  const seen = new Map<
+    string,
+    { id: string; number: number | null; title: string; status: string }
+  >();
   for (const row of data as unknown as {
     sessions: { id: string; number: number | null; title: string; status: string };
   }[]) {

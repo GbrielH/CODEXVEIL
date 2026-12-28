@@ -63,6 +63,7 @@ export default async function ItemsPage({
           groups={groups}
           monsterLabel={terms.monster}
           canManage={canManage}
+          player={!isGm}
           initialSearch={typeof query.busca === 'string' ? query.busca.trim() : ''}
           searchLabel="Buscar itens"
           empty={{

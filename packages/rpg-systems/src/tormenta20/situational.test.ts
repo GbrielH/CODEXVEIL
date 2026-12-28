@@ -28,7 +28,9 @@ describe('bônus de situação (T20)', () => {
 
   it('a Fúria cresce com o nível do bárbaro', () => {
     const at = (level: number) =>
-      t20SituationalBonuses(parseT20Sheet({ identity: { classes: [{ key: 'barbaro', name: 'Bárbaro', level }] } }))[0]?.effect.note;
+      t20SituationalBonuses(
+        parseT20Sheet({ identity: { classes: [{ key: 'barbaro', name: 'Bárbaro', level }] } }),
+      )[0]?.effect.note;
     expect(at(1)).toContain('até +2');
     expect(at(10)).toContain('até +4');
   });

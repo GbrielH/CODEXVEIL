@@ -443,7 +443,7 @@ function MomentView({
                 <SpeechBalloon speaker={moment.handout.title} color={moment.handout.speechColor}>
                   {moment.handout.body}
                 </SpeechBalloon>
-              ) : moment.handout.body ? (
+              ) : moment.handout.body && moment.handout.body !== moment.handout.title ? (
                 <AppText variant="muted" numberOfLines={8}>
                   {moment.handout.body}
                 </AppText>
@@ -489,6 +489,7 @@ const styles = StyleSheet.create({
   },
   banner: {
     alignItems: 'center',
+    marginHorizontal: spacing[4],
     gap: 4,
     paddingHorizontal: spacing[6],
     paddingVertical: spacing[4],
@@ -497,7 +498,13 @@ const styles = StyleSheet.create({
     borderColor: colors.fgAccent,
     backgroundColor: colors.raised,
   },
-  bannerTitle: { fontFamily: fonts.display, fontSize: 30, color: colors.fgAccent },
+  bannerTitle: {
+    fontFamily: fonts.display,
+    fontSize: 28,
+    lineHeight: 36,
+    textAlign: 'center',
+    color: colors.fgAccent,
+  },
   backdrop: {
     position: 'absolute',
     top: 0,

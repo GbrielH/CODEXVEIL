@@ -125,8 +125,10 @@ export function NumberField({
         accessibilityLabel={label}
         keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
         defaultValue={value === null ? '' : String(value).replace('.', ',')}
-        onEndEditing={(event) => {
-          const text = event.nativeEvent.text.trim().replace(',', '.');
+        // A cada tecla, e não ao sair do campo: tocar em "Salvar" com o teclado aberto não tira o
+        // foco, e o número digitado se perdia.
+        onChangeText={(typed) => {
+          const text = typed.trim().replace(',', '.');
           if (text === '') {
             onChange(allowEmpty ? null : 0);
             return;
@@ -152,6 +154,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.full,
     borderWidth: 1,
     borderColor: colors.lineStrong,
+    maxWidth: '100%',
   },
   chipSelected: {
     borderColor: 'rgba(206, 191, 157, 0.7)',

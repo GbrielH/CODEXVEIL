@@ -1,8 +1,10 @@
 'use client';
 
 import { BookOpen, Search } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState, type ComponentProps } from 'react';
 import { EmptyState } from '@/components/ui/states';
+import { useHiddenRows } from '@/lib/use-realtime';
 import { NpcShelf } from './npc-shelf';
 
 const plain = (text: string) =>
@@ -14,14 +16,27 @@ export function NpcLibrary({
   searchLabel,
   empty,
   cards,
+  player,
   ...shelf
 }: Omit<ComponentProps<typeof NpcShelf>, 'searching' | 'allCards'> & {
   initialSearch: string;
+  player: boolean;
   searchLabel: string;
   /** Texto para a biblioteca ainda sem nenhum registro. */
   empty: { title: string; description: string };
 }) {
   const [query, setQuery] = useState(initialSearch);
+  const router = useRouter();
+  useHiddenRows(
+    { table: 'creatures', column: 'campaign_id', value: shelf.campaignId },
+    () => router.refresh(),
+    player,
+  );
+  useHiddenRows(
+    { table: 'campaign_items', column: 'campaign_id', value: shelf.campaignId },
+    () => router.refresh(),
+    player,
+  );
   const term = plain(query);
   const shown = term
     ? cards.filter((card) => plain(`${card.name} ${card.subtitle}`).includes(term))

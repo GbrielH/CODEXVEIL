@@ -16,7 +16,7 @@ import {
   DND5E_RESOURCE_KEYS,
   abilityLabels,
   applyDnd5eLevelUp,
-  MAGIC_INITIATE_LISTS,
+  dnd5eInvocationOptions,
   dnd5eMulticlassOptions,
   featAbilityIncrease,
   featCategoryLabels,
@@ -176,7 +176,9 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
   const [expertise, setExpertise] = useState<Skill[]>([]);
   const [busy, setBusy] = useState(false);
 
-  const featOptions = plan.feats.filter((feat) => feat.id !== 'ability_score_improvement');
+  const [featDamage, setFeatDamage] = useState('');
+  const featOptions = plan.featOptions.filter((feat) => feat.id !== 'ability_score_improvement');
+  const damageTypes = featOptions.find((feat) => feat.id === featId)?.damageTypes;
   const featIncrease = featId ? featAbilityIncrease(featId) : null;
   let improvement: AbilityImprovement | null = null;
   if (plan.abilityScoreImprovement) {
@@ -201,6 +203,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
     ...(multiclassInstrument ? { multiclassInstrument } : {}),
     featSkills: featSkills.filter((skill): skill is Skill => Boolean(skill)),
     magicInitiate: initiate,
+    featDamage,
     ...(subclassId ? { subclassId } : {}),
     ...(landId ? { landId } : {}),
     optionalFeatures: optionalIds,
@@ -208,7 +211,11 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
   };
   const result = applyDnd5eLevelUp(sheet, plan, choices, knownNames);
   const blockedOptions = multiclassOptions.filter((option) => option.blocked.length > 0);
-  const chosenSubclass = plan.subclassOptions.find((option) => option.id === subclassId);
+  const chosenSubclass =
+    plan.subclass ?? plan.subclassOptions.find((option) => option.id === subclassId);
+  const needsLand = Boolean(
+    chosenSubclass && chosenSubclass.id !== 'land' && chosenSubclass.landOptions?.length,
+  );
 
   const resetChoices = (value: string) => {
     setTarget(value);
@@ -219,6 +226,10 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
     setMulticlassSkill('');
     setMulticlassInstrument('');
     setSubclassId('');
+    setLandId('');
+    setOptionalIds([]);
+    setFeatId('');
+    setFeatDamage('');
     setExpertise([]);
   };
 
@@ -259,7 +270,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
         const existingNames = new Set(abilities.map((entry) => `${entry.kind}:${entry.name}`));
         const saved: CharacterAbility[] = [];
         for (const entry of result.abilities) {
-          if (existingNames.has(`${entry.kind}:${entry.name}`)) continue;
+          if (entry.kind !== 'feat' && existingNames.has(`${entry.kind}:${entry.name}`)) continue;
           saved.push(
             await createCharacterAbility(supabase, character.id, {
               kind: entry.kind,
@@ -339,8 +350,8 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
           </optgroup>
         </Select>
         <p className="text-xs text-fg-muted">
-          Multiclasse (ter mais de uma classe): 13 ou mais no atributo principal da classe nova e das que você já
-          tem.
+          Multiclasse (ter mais de uma classe): 13 ou mais no atributo principal da classe nova e
+          das que você já tem.
         </p>
         {blockedOptions.length > 0 ? (
           <details className="text-xs text-fg-muted">
@@ -449,25 +460,28 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
           </ul>
         </Section>
       ) : null}
-      {plan.subclassOptions.length > 0 ? (
+      {plan.subclassOptions.length > 0 || needsLand ? (
         <Section title="Subclasse">
-          <Select
-            aria-label="Subclasse"
-            value={subclassId}
-            placeholder="Escolha a subclasse"
-            onChange={(event) => setSubclassId(event.target.value)}
-          >
-            <option value="">Escolha a subclasse</option>
-            {plan.subclassOptions.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-                {option.book ? ` (${option.book})` : ' (regras gratuitas)'}
-              </option>
-            ))}
-          </Select>
-          {chosenSubclass &&
-          chosenSubclass.id !== 'land' &&
-          (chosenSubclass.landOptions ?? []).length > 0 ? (
+          {plan.subclassOptions.length > 0 ? (
+            <Select
+              aria-label="Subclasse"
+              value={subclassId}
+              placeholder="Escolha a subclasse"
+              onChange={(event) => {
+                setSubclassId(event.target.value);
+                setLandId('');
+              }}
+            >
+              <option value="">Escolha a subclasse</option>
+              {plan.subclassOptions.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.name}
+                  {option.book ? ` (${option.book})` : ' (regras gratuitas)'}
+                </option>
+              ))}
+            </Select>
+          ) : null}
+          {chosenSubclass && needsLand ? (
             <Select
               aria-label="Terreno do círculo"
               value={landId}
@@ -653,6 +667,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
                 placeholder="Escolha o talento"
                 onChange={(event) => {
                   setFeatId(event.target.value);
+                  setFeatDamage('');
                   setFeatAbility('');
                   setFeatSkills(['', '', '']);
                   setInitiate({ list: '', cantrips: [], spell: '', ability: '' });
@@ -665,8 +680,13 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
                       {featOptions
                         .filter((feat) => feat.category === category)
                         .map((feat) => (
-                          <option key={feat.id} value={feat.id}>
+                          <option
+                            key={feat.id}
+                            value={feat.id}
+                            disabled={Boolean(feat.disabledReason)}
+                          >
                             {feat.name}
+                            {feat.disabledReason ? ` — ${feat.disabledReason}` : ''}
                           </option>
                         ))}
                     </optgroup>
@@ -699,6 +719,20 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
             <p className="mt-2 text-sm text-fg-muted">
               Nenhum talento disponível para este personagem.
             </p>
+          ) : null}
+          {mode === 'feat' && damageTypes ? (
+            <Select
+              aria-label="Tipo de dano do Adepto Elemental"
+              value={featDamage}
+              onChange={(event) => setFeatDamage(event.target.value)}
+            >
+              <option value="">Escolha o tipo de dano</option>
+              {damageTypes.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </Select>
           ) : null}
           {mode === 'feat' && featId === 'skilled' ? (
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -745,7 +779,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
                   }
                 >
                   <option value="">Lista de magias</option>
-                  {MAGIC_INITIATE_LISTS.map((list) => (
+                  {plan.initiateLists.map((list) => (
                     <option key={list} value={list}>
                       {magicInitiateListLabels[list]}
                     </option>
@@ -824,11 +858,7 @@ function LevelUpPanel({ onClose }: { onClose: () => void }) {
         <OptionPicker
           title="Invocações Místicas"
           count={plan.newInvocations}
-          options={plan.invocationOptions.map((option) => ({
-            id: option.id,
-            name: option.name,
-            description: option.description,
-          }))}
+          options={dnd5eInvocationOptions(plan, choices)}
           value={invocations}
           onChange={setInvocations}
         />
@@ -1035,7 +1065,7 @@ function OptionPicker({
 }: {
   title: string;
   count: number;
-  options: { id: string; name: string; description: string }[];
+  options: { id: string; name: string; description: string; disabledReason?: string }[];
   value: string[];
   onChange: (next: string[]) => void;
 }) {
@@ -1050,12 +1080,15 @@ function OptionPicker({
                 <input
                   type="checkbox"
                   checked={checked}
-                  disabled={!checked && value.length >= count}
+                  disabled={!checked && (Boolean(option.disabledReason) || value.length >= count)}
                   onChange={() => onChange(toggle(value, option.id, count))}
                   className="mt-1 accent-wine-500"
                 />
                 <span>
                   <span className="font-medium text-fg">{option.name}</span>
+                  {option.disabledReason ? (
+                    <span className="block text-xs text-ember-300">{option.disabledReason}</span>
+                  ) : null}
                   <span className="block text-xs text-fg-muted">{option.description}</span>
                 </span>
               </label>

@@ -1,8 +1,8 @@
 import { setSessionStatus } from '@codexveil/database';
 import { sessionLabel } from '@codexveil/domain';
 import { useRouter } from 'expo-router';
-import { Map as MapIcon, Play, ScrollText, Square } from 'lucide-react-native';
-import { useState } from 'react';
+import { Play, ScrollText, Square } from 'lucide-react-native';
+import { useContext, useState } from 'react';
 import { View } from 'react-native';
 import { DicePanel } from '@/components/dice/dice';
 import { RollFeed } from '@/components/dice/roll-feed';
@@ -11,6 +11,7 @@ import { useConfirm } from '@/components/ui/dialog';
 import { AppText, Badge, Card, CardTitle } from '@/components/ui/primitives';
 import { Segmented } from '@/components/ui/segmented';
 import { EmptyState, Notice } from '@/components/ui/states';
+import { UnsavedTabContext, UnsavedWorkContext } from '@/lib/campaign-nav';
 import { getSupabase } from '@/lib/supabase';
 import { colors, spacing } from '@/lib/theme';
 import { Combat } from './combat';
@@ -25,6 +26,15 @@ type Tab = 'combate' | 'grupo' | 'cena' | 'humanidade' | 'dados';
 export function GmGame() {
   const { campaign, session, systemId, canManage, stale, live, refresh } = useGmTable();
   const [tab, setTab] = useState<Tab>('combate');
+  const work = useContext(UnsavedWorkContext);
+  const confirm = useConfirm();
+
+  const changeTab = async (next: Tab) => {
+    if (next === tab) return;
+    if (work && !(await work.canLeave(confirm, tab))) return;
+    setTab(next);
+  };
+
   return (
     <>
       <SessionCard />
@@ -45,7 +55,8 @@ export function GmGame() {
       ) : null}
       <Segmented<Tab>
         value={tab}
-        onChange={setTab}
+        onChange={(next) => void changeTab(next)}
+        wrap
         accessibilityLabel="Partes do jogo"
         options={[
           { value: 'combate', label: 'Combate' },
@@ -58,12 +69,16 @@ export function GmGame() {
         ]}
       />
       {/* O combate continua montado: a iniciativa digitada não se perde ao olhar outra aba. */}
-      <View style={{ display: tab === 'combate' ? 'flex' : 'none' }}>
-        {session ? <Combat /> : <NoSession />}
-      </View>
-      {tab === 'grupo' ? <Party /> : null}
-      {tab === 'cena' ? session ? <Scene /> : <NoSession /> : null}
-      {tab === 'humanidade' ? <Humanity /> : null}
+      <UnsavedTabContext.Provider value="combate">
+        <View style={{ display: tab === 'combate' ? 'flex' : 'none' }}>
+          {session ? <Combat /> : <NoSession />}
+        </View>
+      </UnsavedTabContext.Provider>
+      <UnsavedTabContext.Provider value={tab}>
+        {tab === 'grupo' ? <Party /> : null}
+        {tab === 'cena' ? session ? <Scene /> : <NoSession /> : null}
+        {tab === 'humanidade' ? <Humanity /> : null}
+      </UnsavedTabContext.Provider>
       {tab === 'dados' ? (
         <>
           {canManage ? (
@@ -163,20 +178,12 @@ function SessionCard() {
             onPress={() => void change()}
           />
         ) : null}
-        <Button
-          label="Mapa"
-          variant="secondary"
-          icon={<MapIcon size={16} color={colors.fg} />}
-          onPress={() =>
-            router.push({ pathname: '/campanha/[id]/mapa', params: { id: campaign.id } })
-          }
-        />
         {session ? (
           <Button
             label="Roteiro"
             variant="secondary"
             icon={<ScrollText size={16} color={colors.fg} />}
-            onPress={() => router.push(`/sessao/${session.id}`)}
+            onPress={() => router.push(`/sessao/${session.id}?campanha=${campaign.id}`)}
           />
         ) : null}
       </View>

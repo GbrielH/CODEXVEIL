@@ -10,7 +10,7 @@ import {
   type Database,
 } from '@codexveil/database';
 import { createClient, processLock } from '@supabase/supabase-js';
-import Storage from 'expo-sqlite/kv-store';
+import Storage from './storage';
 import { AppState, type AppStateStatus } from 'react-native';
 import { trackedFetch } from './connection';
 

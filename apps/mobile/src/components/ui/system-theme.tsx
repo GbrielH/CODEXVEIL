@@ -1,4 +1,4 @@
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/lib/storage';
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { TextStyle, ViewStyle } from 'react-native';
 import { getSupabase } from '@/lib/supabase';
@@ -70,7 +70,7 @@ export const rememberCampaignSystem = (campaignId: string, systemId: string) => 
 };
 
 /** Tema da campanha: usa o que já se sabe e, se faltar, pergunta ao banco uma vez. */
-export function useCampaignTheme(campaignId: string | undefined): SystemTheme {
+export function useCampaignSystem(campaignId: string | undefined): string | undefined {
   const [systemId, setSystemId] = useState(() =>
     campaignId ? knownSystem(campaignId) : undefined,
   );
@@ -91,5 +91,10 @@ export function useCampaignTheme(campaignId: string | undefined): SystemTheme {
       alive = false;
     };
   }, [campaignId]);
-  return themeForSystem(campaignId ? (knownSystem(campaignId) ?? systemId) : null);
+  return campaignId ? (knownSystem(campaignId) ?? systemId) : undefined;
+}
+
+/** Tema da campanha, pelo sistema dela. */
+export function useCampaignTheme(campaignId: string | undefined): SystemTheme {
+  return themeForSystem(useCampaignSystem(campaignId) ?? null);
 }

@@ -8,13 +8,12 @@ import {
 import {
   CP_GLOSSARY,
   CP_NO_LEVEL,
-  CP_QUICK_GUIDE,
   CP_SP_RULE,
   CP_THERAPY_HELP,
-  cpGuideText,
   cpRoleHelp,
   cpSheetTabs,
 } from '@codexveil/rpg-systems/cyberpunk-red';
+import { SYSTEM_QUICK_GUIDES, guideCardText } from '@codexveil/rpg-systems/guides';
 import { ORDEM2_GUIDE, ORDEM2_TERMS } from '@codexveil/rpg-systems/ordem2';
 import {
   SDS_ABILITIES,
@@ -71,7 +70,7 @@ Taverna (no pé do menu; no app, o botão da caneca): conversas que somem em 24 
 Abas da campanha, nesta ordem: Visão geral, Jogo, Sessão, Mapa, Dados, Biblioteca, e depois Meu personagem (jogador), Livros, Anotações, Momentos, Links; o mestre tem também Convites e Configurações.
 - Visão geral: grupo e personagens. Jogador que já tem personagem do mesmo sistema usa "Adicionar personagem existente" e toca em Vincular; dá para desvincular depois sem apagar a ficha.
 - Jogo: mapa ativo, combate, iniciativa e, para o mestre, a Mesa do mestre. Não existe mais uma aba "Mesa do mestre" separada.
-- Guia rápido (só nas campanhas de Cyberpunk RED): nove cartões de consulta das regras, com busca, para mestre e jogadores.
+- Guia rápido: duas abas. "Guia do sistema" tem as regras do jogo em cartões de consulta (testes, combate, recursos e o que é só do sistema), com índice e busca, igual para mestre e jogadores. "Como usar o Codexveil" explica as telas. Fora da campanha, o mesmo guia abre em Personagens, botão "Guia dos sistemas".
 - Sessão: roteiro, lista de sessões, revelações e anexos juntos; o mestre também envia ali vídeos que abrem em tela cheia para todos (cutscene). O mestre libera cada trecho para os jogadores; antes de liberar, só ele vê. Não existe mais uma aba "Revelações".
 - Mapa: mapas, névoa e tokens. Dados: rolador e mural (o mestre pode rolar em segredo). Biblioteca: NPCs, criaturas e itens; o jogador só vê o que foi liberado. O mestre organiza em grupos, marca mortos e arquivados e tem as abas Personalizada (pastas livres) e Vídeos.
 - Configurações (mestre): capa, aura animada do card, regras da campanha e arquivar.
@@ -99,8 +98,6 @@ const cyberpunk = (isGm: boolean) =>
     isGm
       ? 'Humanidade: o mestre vê os números no Painel de Humanidade, na aba Jogo, e ajusta com motivo; o jogador só vê a frase "como você se sente".'
       : 'Humanidade: o número é segredo do mestre. NUNCA diga, calcule nem estime a Humanidade ou a perda de cada implante; fale só da frase "como você se sente" e da EMP que aparece na ficha.',
-    'Guia rápido (aba da campanha com o mesmo nome; indique o cartão quando ajudar):',
-    ...CP_QUICK_GUIDE.map(cpGuideText),
     'Os textos do livro vêm do pacote que cada pessoa importou. Se não souber um número, diga em que tela ele aparece em vez de inventar.',
   ].join('\n');
 
@@ -170,9 +167,16 @@ export function tomoKnowledge(scope: { systemId?: string | null; isGm?: boolean 
     scope.systemId && isSystemId(scope.systemId)
       ? RULES[scope.systemId]?.(scope.isGm ?? false)
       : '';
+  const guide =
+    scope.systemId && isSystemId(scope.systemId) ? SYSTEM_QUICK_GUIDES[scope.systemId] : null;
   return [
     `Sistemas do Codexveil:\n${TOMO_SYSTEMS}`,
     `Onde fica cada coisa:\n${SCREENS}`,
     ...(rules ? [rules] : []),
+    ...(guide
+      ? [
+          `Guia do sistema (aba Guia rápido da campanha; indique o cartão quando ajudar):\n${guide.cards.map(guideCardText).join('\n')}`,
+        ]
+      : []),
   ].join('\n\n');
 }

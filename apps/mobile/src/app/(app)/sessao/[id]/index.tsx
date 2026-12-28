@@ -14,17 +14,19 @@ import {
   type StoredSessionBlock,
 } from '@codexveil/database';
 import { parseBranchTarget, type BranchButton, sessionLabel } from '@codexveil/domain';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CornerDownRight, Eye, EyeOff, Lock } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Image, Linking, Pressable, type ScrollView, View } from 'react-native';
+import { CampaignHeader } from '@/components/campaign/campaign-header';
 import { SpeechBalloon } from '@/components/campaign/speech-balloon';
 import { AttendanceCard } from '@/components/sessions/attendance';
 import { Button } from '@/components/ui/button';
 import { AppText, Badge, Card, Divider } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
-import { useAsyncData, useRealtimeRefresh } from '@/lib/hooks';
+import { useCampaignTheme } from '@/components/ui/system-theme';
+import { useAsyncData, useHiddenRows, useRealtimeRefresh } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
 import { getSupabase, siteUrl } from '@/lib/supabase';
 import { colors, palette, radii } from '@/lib/theme';
@@ -81,9 +83,23 @@ function BlockView({
       );
     case 'check': {
       // Achado de um teste, liberado pelo mestre.
-      const test = [content.data.skill || 'Teste', content.data.dc !== null ? `DT ${content.data.dc}` : null].filter(Boolean).join(' · ');
+      const test = [
+        content.data.skill || 'Teste',
+        content.data.dc !== null ? `DT ${content.data.dc}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
       return (
-        <View style={{ backgroundColor: colors.raised, borderRadius: radii.md, padding: 14, gap: 4, borderWidth: 1, borderColor: colors.parchmentEdge }}>
+        <View
+          style={{
+            backgroundColor: colors.raised,
+            borderRadius: radii.md,
+            padding: 14,
+            gap: 4,
+            borderWidth: 1,
+            borderColor: colors.parchmentEdge,
+          }}
+        >
           <AppText variant="eyebrow">Achado · {test}</AppText>
           <AppText variant="serif">{content.data.result || 'Sem texto do achado.'}</AppText>
         </View>
@@ -241,7 +257,8 @@ function confirmUnmarked(): Promise<boolean> {
  * cada trecho pelo botão do bloco ou com um toque longo nele.
  */
 export default function SessionScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, campanha } = useLocalSearchParams<{ id: string; campanha?: string }>();
+  const router = useRouter();
   const userId = useUserId();
   const { data, error, loading, refreshing, reload } = useAsyncData(async () => {
     const supabase = getSupabase();
@@ -260,13 +277,30 @@ export default function SessionScreen() {
       ),
       // Botões de ramificação: só o mestre tem.
       isGm
-        ? listBlockBranches(supabase, blocks.map((block) => block.id)).catch(
-            (): Record<string, BranchButton[]> => ({}),
-          )
+        ? listBlockBranches(
+            supabase,
+            blocks.map((block) => block.id),
+          ).catch((): Record<string, BranchButton[]> => ({}))
         : Promise.resolve<Record<string, BranchButton[]>>({}),
     ]);
-    return { session, blocks, references, imageUrls, branches, campaignName: campaign?.name ?? null, isPlayer: campaign?.role === 'player', isGm, active: campaign?.status === 'active' };
+    return {
+      session,
+      blocks,
+      references,
+      imageUrls,
+      branches,
+      campaignName: campaign?.name ?? null,
+      isPlayer: campaign?.role === 'player',
+      isGm,
+      active: campaign?.status === 'active',
+    };
   }, `${id}:${userId}`);
+  const theme = useCampaignTheme(data?.session.campaignId ?? campanha);
+  // Aberta por um aviso ou link: diz de que campanha é, para a barra dela aparecer.
+  const campaignId = data?.session.campaignId;
+  useEffect(() => {
+    if (campaignId && !campanha) router.setParams({ campanha: campaignId });
+  }, [campaignId, campanha, router]);
   const scroll = useRef<ScrollView>(null);
   /** Altura de cada bloco na tela, para a ramificação rolar até ele. */
   const positions = useRef<Record<string, number>>({});
@@ -276,12 +310,22 @@ export default function SessionScreen() {
     [{ table: 'session_blocks', filter: `session_id=eq.${id}` }],
     () => void reload(),
   );
+  useHiddenRows(
+    { table: 'session_blocks', column: 'session_id', value: id },
+    () => void reload(),
+    data?.isPlayer === true,
+  );
 
   if (loading) return <LoadingState />;
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (error && !data)
+    return (
+      <Screen theme={theme}>
+        <ErrorState message={error} onRetry={reload} />
+      </Screen>
+    );
   if (!data) {
     return (
-      <Screen>
+      <Screen theme={theme}>
         <EmptyState
           title="Sessão indisponível"
           description="Ela não existe, não foi publicada ou você não participa da campanha."
@@ -290,26 +334,31 @@ export default function SessionScreen() {
     );
   }
 
-  const { session, blocks, references, imageUrls, branches, campaignName, isPlayer, isGm, active } = data;
+  const { session, blocks, references, imageUrls, branches, campaignName, isPlayer, isGm, active } =
+    data;
   const shown = isPlayer ? inRevealOrder(blocks) : blocks;
   return (
     <Screen
-      eyebrow={
-        campaignName ? `${campaignName} · ${sessionLabel(session)}` : sessionLabel(session)
-      }
+      theme={theme}
       title={session.title}
       refreshing={refreshing}
       onRefresh={reload}
       scrollRef={scroll}
     >
-      <Stack.Screen options={{ title: sessionLabel(session) }} />
+      <CampaignHeader
+        title={sessionLabel(session)}
+        campaign={campaignName ?? undefined}
+        theme={theme}
+      />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Badge
           label={sessionStatusLabels[session.status]}
           tone={session.status === 'in_progress' ? 'brand' : 'neutral'}
         />
       </View>
-      {isPlayer && session.status === 'planned' && session.scheduledAt ? <AttendanceCard sessionId={session.id} campaignId={session.campaignId} /> : null}
+      {isPlayer && session.status === 'planned' && session.scheduledAt ? (
+        <AttendanceCard sessionId={session.id} campaignId={session.campaignId} />
+      ) : null}
       {session.recap ? (
         <View
           style={{ backgroundColor: colors.parchment, borderRadius: radii.lg, padding: 16, gap: 6 }}
@@ -369,7 +418,10 @@ export default function SessionScreen() {
                     `${siteUrl}/campanhas/${session.campaignId}/sessoes/${session.id}/editar?aba=quadro&quadro=${to.boardId}&cartao=${encodeURIComponent(to.itemId)}`,
                   ).catch(() => undefined);
                 else
-                  Alert.alert('Esse cartão não existe mais', 'Ajuste o botão em Editar roteiro, no site.');
+                  Alert.alert(
+                    'Esse cartão não existe mais',
+                    'Ajuste o botão em Editar roteiro, no site.',
+                  );
               }}
               onChanged={() => void reload()}
             />
@@ -436,12 +488,20 @@ function GmBlock({
       onLongPress={canRelease && !privateOnly ? () => void toggle() : undefined}
       delayLongPress={450}
       accessibilityHint={
-        privateOnly ? undefined : open ? 'Toque longo oculta dos jogadores' : 'Toque longo libera para os jogadores'
+        privateOnly
+          ? undefined
+          : open
+            ? 'Toque longo oculta dos jogadores'
+            : 'Toque longo libera para os jogadores'
       }
       style={{
         gap: 8,
         borderLeftWidth: 2,
-        borderLeftColor: privateOnly ? colors.line : open ? palette.verdigris[400] : palette.wine[400],
+        borderLeftColor: privateOnly
+          ? colors.line
+          : open
+            ? palette.verdigris[400]
+            : palette.wine[400],
         paddingLeft: 10,
       }}
     >
@@ -450,7 +510,9 @@ function GmBlock({
           label={privateOnly ? 'Só você' : open ? 'Liberado' : 'Oculto'}
           tone={privateOnly ? 'neutral' : open ? 'success' : 'neutral'}
         />
-        {!privateOnly && block.revealable ? <Badge label="Marcado para a mesa" tone="parchment" /> : null}
+        {!privateOnly && block.revealable ? (
+          <Badge label="Marcado para a mesa" tone="parchment" />
+        ) : null}
         {!privateOnly && canRelease ? (
           <Button
             compact

@@ -391,8 +391,7 @@ export async function addParticipant(context: ApiContext, sessionId: string, bod
   } else {
     // NPC, monstro ou avulso entra primeiro na cena (é ela que guarda a vida), como na tela.
     const creature = creatureId ? await getCreature(client, creatureId, false) : null;
-    if (creatureId && creature?.campaignId !== campaign.id)
-      throw notFound('o NPC nesta campanha');
+    if (creatureId && creature?.campaignId !== campaign.id) throw notFound('o NPC nesta campanha');
     const defaults = creature
       ? sceneDefaults(
           campaign.systemId,

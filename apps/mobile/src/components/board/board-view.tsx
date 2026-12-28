@@ -126,7 +126,7 @@ export function BoardView({
 
   const setReleased = async (item: BoxItem, visible: boolean) => {
     if (!live) return;
-    if (visible && !(await confirm(releaseConfirm(item, context)))) return;
+    if (visible && !(await confirm(releaseConfirm(item, context, live.items)))) return;
     await run(item, visible ? 'Não foi possível liberar' : 'Não foi possível ocultar', async () => {
       const client = getSupabase();
       const person = personOf(item, context.people);
@@ -152,7 +152,10 @@ export function BoardView({
     else if (action === 'openPerson') {
       const person = personOf(item, context.people);
       if (person?.kind === 'character')
-        router.push({ pathname: '/personagem/[id]', params: { id: person.id } });
+        router.push({
+          pathname: '/personagem/[id]',
+          params: { id: person.id, campanha: campaign.id },
+        });
       else if (person)
         router.push({
           pathname: '/campanha/[id]/criatura/[creatureId]',

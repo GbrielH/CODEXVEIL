@@ -228,18 +228,49 @@ const APTITUDE_BY_NAME: Record<string, Aptitude> = Object.fromEntries(
  * "Assimilação 2+"). Partes que não reconhece não bloqueiam (o mestre arbitra).
  */
 export function requirementMet(sheet: AssimilacaoSheet, requirement: string): boolean {
-  const text = requirement.trim();
-  if (!text) return true;
-  return text.split(/\s+e\s+/i).every((clause) => {
+  return missingRequirements(sheet, requirement).length === 0;
+}
+
+/** Cada alternativa satisfeita libera o grupo inteiro. */
+export function missingRequirements(sheet: AssimilacaoSheet, requirement: string): string[] {
+  const missing: string[] = [];
+  const text = requirement
+    .replace(/\{E\}/g, 'Assimilação')
+    .replace(/\{D\}/g, 'Determinação')
+    .trim();
+  if (!text) return missing;
+  for (const clause of text.split(/\s+e\s+/i)) {
     const match = /^(.*?)\s*(\d+)\+?$/.exec(clause.trim());
-    if (!match) return true;
+    if (!match) continue;
     const minimum = Number(match[2]);
     const options = match[1]!.split(/\s+ou\s+/i).map(plainName);
-    return options.some((name) => {
+    const met = options.some((name) => {
       if (name === 'assimilacao') return tugOfWar(sheet).assimilationLevel >= minimum;
       if (name === 'determinacao') return sheet.tugOfWar.determinationLevel >= minimum;
       const key = APTITUDE_BY_NAME[name];
       return key ? aptitudeValue(sheet, key) >= minimum : true;
     });
-  });
+    if (!met) missing.push(clause.trim());
+  }
+  return missing;
+}
+
+export function characteristicPurchaseIssues(
+  sheet: AssimilacaoSheet,
+  item: { name: string; cost: number; requirement: string },
+): string[] {
+  if (plainName(item.name) === 'estagio avancado') return ['Somente na criação da ficha.'];
+  const missing = missingRequirements(sheet, item.requirement);
+  const available = Math.max(0, sheet.experience.total - sheet.experience.spent);
+  if (item.cost > available) missing.push(`${item.cost - available} XP`);
+  return missing;
+}
+
+/** Uma queda de Assimilação não tira mutações já adquiridas. */
+export function nextMutationRequirement(
+  sheet: AssimilacaoSheet,
+  levels: readonly { requirement: string }[],
+  acquired: number,
+): string {
+  return missingRequirements(sheet, levels[acquired]?.requirement ?? '').join(' e ');
 }

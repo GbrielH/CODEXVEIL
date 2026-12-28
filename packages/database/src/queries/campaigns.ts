@@ -256,7 +256,10 @@ export async function setCampaignCover(
   if (data.length === 0) throw new AppError('forbidden');
 }
 
-/** Escolhe a aura do cartão (só mestres da campanha ativa, pelo RLS); `null` tira. */
+/**
+ * Escolhe a aura da campanha (só mestres da campanha ativa, pelo RLS): `nenhuma` desliga e `null`
+ * volta para a do sistema.
+ */
 export async function setCampaignAura(
   client: CodexveilClient,
   campaignId: string,

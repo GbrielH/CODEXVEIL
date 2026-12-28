@@ -19,6 +19,7 @@ import {
   type CpCyberware,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useMemo, useState, type ComponentProps } from 'react';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { CheckRow, Chip, ChipRow } from '@/components/ui/controls';
@@ -65,6 +66,7 @@ export function CromoTab({ api, band = 0 }: { api: CpMobileApi; band?: number })
   const { sheet, derived, book, canPlay, busy, showHumanity } = api;
   const [amount, setAmount] = useState(1);
   const [reason, setReason] = useState('');
+  useUnsavedWork(reason.trim() !== '');
   const [region, setRegion] = useState<CpBodyRegion | 'all'>('all');
   const [photo, setPhoto] = useState<{ piece: CpCyberware; mode: 'add' | 'remove' } | null>(null);
   /** Loja aberta: a região escolhida (ou tudo), ou um espaço de uma peça. */

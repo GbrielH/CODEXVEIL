@@ -45,10 +45,13 @@ import {
   listT20ItemGrants,
   listT20LabelGrants,
   t20SituationalBonuses,
+  t20ConjuredMonster,
+  readT20Gadget,
   t20DefenseFromItems,
   findT20Condition,
   formatT20Bonus,
   planT20LevelUp,
+  t20PowerNotice,
   t20AbilityCost,
   t20AttributeLabels,
   t20Conditions,
@@ -57,7 +60,7 @@ import {
   type T20RestQuality,
   type T20Sheet,
 } from '@codexveil/rpg-systems/tormenta20';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { CheckRow } from '@/components/ui/controls';
@@ -71,8 +74,16 @@ import { sheetTabs, type SheetTab } from '@codexveil/rpg-systems';
 import { DeleteCharacterCard } from '@/components/sheet/delete-character';
 import { T20Attacks } from './attacks';
 import { CharacterName } from '@/components/sheet/rename-character';
+import { T20GadgetsCard } from './gadgets-card';
+import { LongText } from '@/components/ui/long-text';
 import { MoneyPanel } from '@/components/sheet/money-panel';
-import { T20AbilityForm, T20SkillsEditor, T20StatsEditor, T20StoryEditor, T20TempHitPoints } from './editors';
+import {
+  T20AbilityForm,
+  T20SkillsEditor,
+  T20StatsEditor,
+  T20StoryEditor,
+  T20TempHitPoints,
+} from './editors';
 import { ImageUploadButtons } from '@/components/ui/image-upload';
 import { T20AutomaticBonusesCard, T20GrantsCard, T20SituationalCard } from './automation';
 import { T20RaceChoicesCard } from './race-choices-card';
@@ -206,8 +217,14 @@ function T20SheetBody(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- grava só quando o equipamento muda a Defesa.
   }, [defenseKey]);
   // Escolhas concedidas (magias, poderes, Protótipo, perícias e marcações no nome).
-  const grants = useMemo(() => (content.spells.length || content.powers.length ? listT20Grants(content, sheet) : []), [content, sheet]);
-  const labelGrants = useMemo(() => (content.classes.length ? listT20LabelGrants(content, sheet, abilities) : []), [content, sheet, abilities]);
+  const grants = useMemo(
+    () => (content.spells.length || content.powers.length ? listT20Grants(content, sheet) : []),
+    [content, sheet],
+  );
+  const labelGrants = useMemo(
+    () => (content.classes.length ? listT20LabelGrants(content, sheet, abilities) : []),
+    [content, sheet, abilities],
+  );
   const itemGrants = useMemo(
     () =>
       listT20ItemGrants(
@@ -221,7 +238,10 @@ function T20SheetBody(props: Props) {
   const situational = useMemo(() => t20SituationalBonuses(sheet), [sheet]);
   const [activeSituations, setActiveSituations] = useState<string[]>([]);
   const situationalEffects = useMemo(
-    () => situational.filter((bonus) => activeSituations.includes(bonus.id)).map((bonus) => bonus.effect),
+    () =>
+      situational
+        .filter((bonus) => activeSituations.includes(bonus.id))
+        .map((bonus) => bonus.effect),
     [situational, activeSituations],
   );
   const derived = useMemo(
@@ -254,13 +274,30 @@ function T20SheetBody(props: Props) {
         for (const [key, delta] of deltas) {
           const entry = resources.find((resource) => resource.key === key);
           if (!entry || delta === 0) continue;
-          await adjustCharacterResource(client, entry.id, 'set_max', Math.max(0, (entry.max ?? 0) + delta));
-          updated.push(await adjustCharacterResource(client, entry.id, delta > 0 ? 'heal' : 'damage', Math.abs(delta)));
+          await adjustCharacterResource(
+            client,
+            entry.id,
+            'set_max',
+            Math.max(0, (entry.max ?? 0) + delta),
+          );
+          updated.push(
+            await adjustCharacterResource(
+              client,
+              entry.id,
+              delta > 0 ? 'heal' : 'damage',
+              Math.abs(delta),
+            ),
+          );
         }
-        const saved = await saveCharacterSheet(client, props.character.id, version, { sheet: next });
+        const saved = await saveCharacterSheet(client, props.character.id, version, {
+          sheet: next,
+        });
         setSheet(next);
         setVersion(saved.version);
-        if (updated.length) setResources((current) => current.map((entry) => updated.find((item) => item.id === entry.id) ?? entry));
+        if (updated.length)
+          setResources((current) =>
+            current.map((entry) => updated.find((item) => item.id === entry.id) ?? entry),
+          );
       } catch {
         // Tenta de novo na próxima abertura da ficha.
       }
@@ -275,16 +312,18 @@ function T20SheetBody(props: Props) {
   const adjust = async (key: string, operation: TrackOperation, quantity: number) => {
     const target = track(key);
     // `set_temp` aceita 0 (tira os temporários); as demais operações precisam de valor positivo.
-    if (!target || quantity < 0 || (quantity === 0 && operation !== 'set_temp')) return;
+    if (!target || quantity < 0 || (quantity === 0 && operation !== 'set_temp')) return false;
     try {
       const saved = await adjustCharacterResource(getSupabase(), target.id, operation, quantity);
       setResources((current) => current.map((entry) => (entry.id === saved.id ? saved : entry)));
+      return true;
     } catch (error) {
       toast({
         tone: 'danger',
         title: 'Não foi possível atualizar',
         description: failureMessage(error),
       });
+      return false;
     }
   };
   const roll = (label: string, bonus: number) => {
@@ -302,15 +341,52 @@ function T20SheetBody(props: Props) {
       });
   };
 
+  // Um toque por vez: dois toques rápidos gastavam os PM duas vezes.
+  const usingRef = useRef(false);
+  const [using, setUsing] = useState(false);
+  /** Gasta os PM, rola o dado do texto e avisa a mesa; `false` quando nada foi gasto. */
+  const activate = async (ability: CharacterAbility, cost: number): Promise<boolean> => {
+    if (usingRef.current) return false;
+    if (cost > 0 && (track(T20_RESOURCE_KEYS.manaPoints)?.current ?? 0) < cost) {
+      toast({ tone: 'warning', title: `PM insuficientes para ${ability.name} (${cost} PM).` });
+      return false;
+    }
+    usingRef.current = true;
+    setUsing(true);
+    try {
+      if (cost > 0 && !(await adjust(T20_RESOURCE_KEYS.manaPoints, 'spend', cost))) return false;
+      const label = `${ability.kind === 'spell' ? 'Lançou' : 'Usou'}: ${ability.name}`;
+      const diceText = /\b\d{0,2}d\d{1,3}(?:\s*[+-]\s*\d+)?\b/i
+        .exec(ability.description ?? '')?.[0]
+        ?.replace(/\s+/g, '');
+      if (diceText && dice) void dice.roll({ expression: diceText, label });
+      else
+        toast({
+          tone: 'success',
+          title: label,
+          description: cost > 0 ? `−${cost} PM` : undefined,
+        });
+      if (props.campaignId) void logT20TurnUse(props.campaignId, props.character.id, label);
+      return true;
+    } finally {
+      usingRef.current = false;
+      setUsing(false);
+    }
+  };
+  /** O monstro do Conjurar Monstro usa a Defesa e os Reflexos do personagem de agora. */
+  const conjured = (ability: CharacterAbility) =>
+    t20ConjuredMonster([ability.name, readT20Gadget(ability.data)?.spell], derived)?.label;
+
   const hp = track(T20_RESOURCE_KEYS.hitPoints);
   const pm = track(T20_RESOURCE_KEYS.manaPoints);
   const money = track(T20_RESOURCE_KEYS.money);
 
-
   /** Grava a ficha inteira (edições à mão). */
   const saveSheet = async (next: typeof sheet) => {
     try {
-      const saved = await saveCharacterSheet(getSupabase(), props.character.id, version, { sheet: next });
+      const saved = await saveCharacterSheet(getSupabase(), props.character.id, version, {
+        sheet: next,
+      });
       setSheet(next);
       setVersion(saved.version);
       toast({ tone: 'success', title: 'Ficha salva.' });
@@ -322,13 +398,21 @@ function T20SheetBody(props: Props) {
 
   // Habilidade com escolha que entrou sem ela (ex.: Protótipo do Inventor): as opções do livro
   // aparecem na própria habilidade; escolher grava "Protótipo (Item superior)".
-  const plainName = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+  const plainName = (text: string) =>
+    text
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .toLowerCase()
+      .trim();
   const pendingChoices = (ability: CharacterAbility): string[] => {
     if (ability.kind !== 'class_feature' || ability.name.includes('(')) return [];
     for (const klass of content.classes) {
-      const source = klass.abilities.find((entry) => plainName(entry.name) === plainName(ability.name));
+      const source = klass.abilities.find(
+        (entry) => plainName(entry.name) === plainName(ability.name),
+      );
       const options = source ? t20AbilityChoiceNames(source) : [];
-      if (options.length > 1) return options.map((option) => option.charAt(0).toUpperCase() + option.slice(1));
+      if (options.length > 1)
+        return options.map((option) => option.charAt(0).toUpperCase() + option.slice(1));
     }
     return [];
   };
@@ -372,7 +456,11 @@ function T20SheetBody(props: Props) {
             setVersion(nextVersion);
           }}
           onAbilities={(created) => setAbilities((current) => [...current, ...created])}
-          onAbilityUpdated={(updated) => setAbilities((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)))}
+          onAbilityUpdated={(updated) =>
+            setAbilities((current) =>
+              current.map((entry) => (entry.id === updated.id ? updated : entry)),
+            )
+          }
           onItems={(created) => setItems((current) => [...current, ...created])}
         />
       ) : null}
@@ -401,8 +489,15 @@ function T20SheetBody(props: Props) {
         {props.portraitUrl || props.canEditSheet ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {props.portraitUrl ? (
-              <Pressable onPress={() => setPortraitOpen(true)} accessibilityRole="imagebutton" accessibilityLabel={`Retrato de ${props.character.name} (tela cheia)`}>
-                <Image source={{ uri: props.portraitUrl }} style={{ width: 72, height: 72, borderRadius: 36 }} />
+              <Pressable
+                onPress={() => setPortraitOpen(true)}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`Retrato de ${props.character.name} (tela cheia)`}
+              >
+                <Image
+                  source={{ uri: props.portraitUrl }}
+                  style={{ width: 72, height: 72, borderRadius: 36 }}
+                />
               </Pressable>
             ) : null}
             {props.canEditSheet ? (
@@ -413,7 +508,9 @@ function T20SheetBody(props: Props) {
                   currentPath={props.portraitPath}
                   pathFor={(fileName) => characterPortraitPath(props.character.id, fileName)}
                   apply={async (path) => {
-                    setVersion(await setCharacterPortrait(getSupabase(), props.character.id, path, version));
+                    setVersion(
+                      await setCharacterPortrait(getSupabase(), props.character.id, path, version),
+                    );
                   }}
                   onDone={() => {
                     toast({ tone: 'success', title: 'Retrato atualizado.' });
@@ -424,9 +521,24 @@ function T20SheetBody(props: Props) {
             ) : null}
           </View>
         ) : null}
-        <Modal visible={portraitOpen} transparent animationType="fade" onRequestClose={() => setPortraitOpen(false)}>
-          <Pressable style={styles.fullscreen} onPress={() => setPortraitOpen(false)} accessibilityLabel="Fechar o retrato">
-            {props.portraitUrl ? <Image source={{ uri: props.portraitUrl }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : null}
+        <Modal
+          visible={portraitOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setPortraitOpen(false)}
+        >
+          <Pressable
+            style={styles.fullscreen}
+            onPress={() => setPortraitOpen(false)}
+            accessibilityLabel="Fechar o retrato"
+          >
+            {props.portraitUrl ? (
+              <Image
+                source={{ uri: props.portraitUrl }}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="contain"
+              />
+            ) : null}
           </Pressable>
         </Modal>
         <AppText variant="eyebrow">Tormenta20 · nível {derived.level}</AppText>
@@ -457,6 +569,7 @@ function T20SheetBody(props: Props) {
             <Badge label={`CD ${derived.spellDc}`} tone="parchment" />
           ) : null}
         </View>
+        <AppText variant="small">Como somou a Defesa: {derived.defenseParts.join(' · ')}</AppText>
       </Card>
 
       <Segmented
@@ -499,7 +612,11 @@ function T20SheetBody(props: Props) {
         />
       ) : null}
       {tab === 'evolucao' && props.canEditSheet && !editingStats ? (
-        <Button variant="secondary" label="Ajustar números da ficha" onPress={() => setEditingStats(true)} />
+        <Button
+          variant="secondary"
+          label="Ajustar números da ficha"
+          onPress={() => setEditingStats(true)}
+        />
       ) : null}
       {tab === 'evolucao' && editingStats ? (
         <T20StatsEditor
@@ -509,8 +626,10 @@ function T20SheetBody(props: Props) {
           onCancel={() => setEditingStats(false)}
           onSave={async (change) => {
             await saveSheet(change.sheet);
-            if (hp && change.hitPointsMax !== hp.max) await adjust(T20_RESOURCE_KEYS.hitPoints, 'set_max', change.hitPointsMax);
-            if (pm && change.manaPointsMax !== pm.max) await adjust(T20_RESOURCE_KEYS.manaPoints, 'set_max', change.manaPointsMax);
+            if (hp && change.hitPointsMax !== hp.max)
+              await adjust(T20_RESOURCE_KEYS.hitPoints, 'set_max', change.hitPointsMax);
+            if (pm && change.manaPointsMax !== pm.max)
+              await adjust(T20_RESOURCE_KEYS.manaPoints, 'set_max', change.manaPointsMax);
             setEditingStats(false);
           }}
         />
@@ -607,7 +726,12 @@ function T20SheetBody(props: Props) {
                   </View>
                 ) : null}
                 {props.canEditPlay && entry.key === T20_RESOURCE_KEYS.hitPoints ? (
-                  <T20TempHitPoints current={entry.data.temp ?? 0} onSet={(n) => adjust(T20_RESOURCE_KEYS.hitPoints, 'set_temp', n)} />
+                  <T20TempHitPoints
+                    current={entry.data.temp ?? 0}
+                    onSet={async (n) => {
+                      await adjust(T20_RESOURCE_KEYS.hitPoints, 'set_temp', n);
+                    }}
+                  />
                 ) : null}
               </Card>
             ) : null,
@@ -742,15 +866,6 @@ function T20SheetBody(props: Props) {
               />
             ) : null}
           </Card>
-          {money ? (
-            <MoneyPanel
-              title="Tibares"
-              characterId={props.character.id}
-              currencies={[{ key: T20_RESOURCE_KEYS.money, label: 'T$', amount: money.current }]}
-              canEdit={props.canEditPlay}
-              onChanged={(saved) => setResources((current) => current.map((entry) => (entry.id === saved.id ? saved : entry)))}
-            />
-          ) : null}
         </>
       ) : null}
 
@@ -768,7 +883,11 @@ function T20SheetBody(props: Props) {
       ) : null}
 
       {tab === 'pericias' && props.canEditSheet && !editingSkills ? (
-        <Button variant="secondary" label="Editar atributos e perícias" onPress={() => setEditingSkills(true)} />
+        <Button
+          variant="secondary"
+          label="Editar atributos e perícias"
+          onPress={() => setEditingSkills(true)}
+        />
       ) : null}
       {tab === 'pericias' && editingSkills ? (
         <T20SkillsEditor
@@ -778,7 +897,12 @@ function T20SheetBody(props: Props) {
             await saveSheet(next);
             // A CON mudou o PV máximo da ficha: a trilha de PV acompanha a mesma diferença.
             const hpDiff = next.hitPoints.max - sheet.hitPoints.max;
-            if (hp && hpDiff !== 0) await adjust(T20_RESOURCE_KEYS.hitPoints, 'set_max', Math.max(1, (hp.max ?? sheet.hitPoints.max) + hpDiff));
+            if (hp && hpDiff !== 0)
+              await adjust(
+                T20_RESOURCE_KEYS.hitPoints,
+                'set_max',
+                Math.max(1, (hp.max ?? sheet.hitPoints.max) + hpDiff),
+              );
             setEditingSkills(false);
           }}
         />
@@ -789,7 +913,9 @@ function T20SheetBody(props: Props) {
           list={situational}
           active={activeSituations}
           onToggle={(id) =>
-            setActiveSituations((current) => (current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id]))
+            setActiveSituations((current) =>
+              current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id],
+            )
           }
         />
       ) : null}
@@ -826,7 +952,11 @@ function T20SheetBody(props: Props) {
       ) : null}
 
       {tab === 'poderes' && props.canEditSheet && editingAbility === null ? (
-        <Button variant="secondary" label="Adicionar habilidade, poder ou magia" onPress={() => setEditingAbility('new')} />
+        <Button
+          variant="secondary"
+          label="Adicionar habilidade, poder ou magia"
+          onPress={() => setEditingAbility('new')}
+        />
       ) : null}
       {tab === 'poderes' && editingAbility !== null ? (
         <T20AbilityForm
@@ -834,7 +964,11 @@ function T20SheetBody(props: Props) {
           entry={editingAbility === 'new' ? null : editingAbility}
           onCancel={() => setEditingAbility(null)}
           onSaved={(saved, isNew) => {
-            setAbilities((current) => (isNew ? [...current, saved] : current.map((entry) => (entry.id === saved.id ? saved : entry))));
+            setAbilities((current) =>
+              isNew
+                ? [...current, saved]
+                : current.map((entry) => (entry.id === saved.id ? saved : entry)),
+            );
             setEditingAbility(null);
           }}
           onDeleted={(abilityId) => {
@@ -845,66 +979,96 @@ function T20SheetBody(props: Props) {
       ) : null}
       {tab === 'poderes' ? (
         <>
-          {abilities.map((ability) => (
-            <Card key={ability.id}>
-              <AppText style={{ fontFamily: fonts.sansMedium }}>{ability.name}</AppText>
-              <AppText variant="small">{ability.source}</AppText>
-              {props.canEditSheet && pendingChoices(ability).length ? (
-                <View style={{ gap: 6 }}>
-                  <AppText variant="small" style={{ color: colors.fgAccent }}>
-                    Escolha uma opção:
-                  </AppText>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                    {pendingChoices(ability).map((option) => (
-                      <Button key={option} compact variant="secondary" label={option} onPress={() => void chooseOption(ability, option)} />
-                    ))}
+          <T20GadgetsCard
+            characterId={props.character.id}
+            abilities={abilities}
+            content={content}
+            canEdit={props.canEditSheet}
+            canPlay={props.canEditPlay}
+            mana={pm?.current ?? null}
+            sheet={effectiveSheet}
+            derived={derived}
+            onStale={props.onReload}
+            onSaved={(saved, isNew) =>
+              setAbilities((current) =>
+                isNew
+                  ? [...current, saved]
+                  : current.map((entry) => (entry.id === saved.id ? saved : entry)),
+              )
+            }
+            onDeleted={(abilityId) =>
+              setAbilities((current) => current.filter((entry) => entry.id !== abilityId))
+            }
+            onUse={(ability) => activate(ability, readT20Gadget(ability.data)?.cost ?? 0)}
+          />
+          {abilities
+            .filter((ability) => !readT20Gadget(ability.data))
+            .map((ability) => (
+              <Card key={ability.id}>
+                <AppText style={{ fontFamily: fonts.sansMedium }}>{ability.name}</AppText>
+                <AppText variant="small">{ability.source}</AppText>
+                {props.canEditSheet && pendingChoices(ability).length ? (
+                  <View style={{ gap: 6 }}>
+                    <AppText variant="small" style={{ color: colors.fgAccent }}>
+                      Escolha uma opção:
+                    </AppText>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      {pendingChoices(ability).map((option) => (
+                        <Button
+                          key={option}
+                          compact
+                          variant="secondary"
+                          label={option}
+                          onPress={() => void chooseOption(ability, option)}
+                        />
+                      ))}
+                    </View>
                   </View>
-                </View>
-              ) : null}
-              {props.canEditSheet ? (
-                <Button compact variant="ghost" label="Editar" onPress={() => setEditingAbility(ability)} />
-              ) : null}
-              <AppText variant="serif" numberOfLines={8}>
-                {ability.description}
-              </AppText>
-              {props.canEditPlay ? (
-                <Button
-                  label={`${ability.kind === 'spell' ? 'Lançar' : 'Usar'}${t20AbilityCost(ability) > 0 ? ` (${t20AbilityCost(ability)} PM)` : ''}`}
-                  variant="secondary"
-                  compact
-                  onPress={() => {
-                    const cost = t20AbilityCost(ability);
-                    if (cost > 0 && (track(T20_RESOURCE_KEYS.manaPoints)?.current ?? 0) < cost) {
-                      toast({
-                        tone: 'warning',
-                        title: `PM insuficientes para ${ability.name} (${cost} PM).`,
-                      });
-                      return;
-                    }
-                    if (cost > 0) void adjust(T20_RESOURCE_KEYS.manaPoints, 'spend', cost);
-                    const label = `${ability.kind === 'spell' ? 'Lançou' : 'Usou'}: ${ability.name}`;
-                    const diceText = /\b\d{0,2}d\d{1,3}(?:\s*[+-]\s*\d+)?\b/i
-                      .exec(ability.description ?? '')?.[0]
-                      ?.replace(/\s+/g, '');
-                    if (diceText && dice) void dice.roll({ expression: diceText, label });
-                    else
-                      toast({
-                        tone: 'success',
-                        title: label,
-                        description: cost > 0 ? `−${cost} PM` : undefined,
-                      });
-                    if (props.campaignId)
-                      void logT20TurnUse(props.campaignId, props.character.id, label);
-                  }}
-                />
-              ) : null}
-            </Card>
-          ))}
+                ) : null}
+                {props.canEditSheet ? (
+                  <Button
+                    compact
+                    variant="ghost"
+                    label="Editar"
+                    onPress={() => setEditingAbility(ability)}
+                  />
+                ) : null}
+                {conjured(ability) ? (
+                  <AppText variant="small" style={{ color: colors.fgAccent }}>
+                    {conjured(ability)}
+                  </AppText>
+                ) : null}
+                <LongText text={ability.description} />
+                {props.canEditPlay ? (
+                  <Button
+                    label={`${ability.kind === 'spell' ? 'Lançar' : 'Usar'}${t20AbilityCost(ability) > 0 ? ` (${t20AbilityCost(ability)} PM)` : ''}`}
+                    variant="secondary"
+                    compact
+                    disabled={using}
+                    onPress={() => void activate(ability, t20AbilityCost(ability))}
+                  />
+                ) : null}
+              </Card>
+            ))}
         </>
       ) : null}
 
       {tab === 'inventario' ? (
         <>
+          {/* O dinheiro fica com os itens, como no site. */}
+          {money ? (
+            <MoneyPanel
+              title="Tibares"
+              characterId={props.character.id}
+              currencies={[{ key: T20_RESOURCE_KEYS.money, label: 'T$', amount: money.current }]}
+              canEdit={props.canEditPlay}
+              onChanged={(saved) =>
+                setResources((current) =>
+                  current.map((entry) => (entry.id === saved.id ? saved : entry)),
+                )
+              }
+            />
+          ) : null}
           <Card>
             <AppText variant="heading">Carga</AppText>
             <AppText
@@ -983,7 +1147,12 @@ function T20SheetBody(props: Props) {
                   </View>
                   {props.canEditPlay ? (
                     <View
-                      style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}
+                      style={{
+                        flexDirection: 'row',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
                     >
                       <Button
                         label={item.isEquipped ? 'Tirar' : 'Equipar'}
@@ -1193,13 +1362,16 @@ function LevelUpModal({
             options={plan.powerOptions.map((power) => ({
               value: power.id,
               label: power.name,
-              description: power.problems.length
-                ? `Falta ${power.problems.join(', ')}`
-                : power.text.slice(0, 140),
+              description: t20PowerNotice(power) || power.text.slice(0, 140),
               disabled: power.problems.length > 0,
             }))}
           />
         ) : null}
+        {chosenPower?.confirm.map((warning) => (
+          <AppText key={warning} variant="small">
+            Aviso: {warning}
+          </AppText>
+        ))}
         {skillPick ? (
           <View style={{ gap: 4 }}>
             <AppText variant="small">
@@ -1275,7 +1447,13 @@ function LevelUpModal({
 }
 
 const styles = StyleSheet.create({
-  fullscreen: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.92)', alignItems: 'center', justifyContent: 'center', padding: 12 },
+  fullscreen: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+  },
   content: { padding: spacing[4], gap: spacing[4], paddingBottom: spacing[8] },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginVertical: spacing[2] },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },

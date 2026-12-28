@@ -6,15 +6,15 @@ import {
 } from '@codexveil/database';
 import {
   FORTUNATE_SON_USE,
-  SDS_ABILITIES,
   SDS_ATTRIBUTES,
+  SDS_MAX_SCORE,
   SDS_BACKGROUNDS,
   SDS_CRITICAL_FAIL,
   SDS_CRITICAL_HIT,
   SDS_DEFAULT_TARGET,
   SDS_HOUSE_RULES,
   SDS_LOYALTY,
-  SDS_MANEUVERS,
+  sdsAvailableManeuvers,
   SDS_XP_QUESTIONS,
   addAbility,
   advanceDuel,
@@ -59,7 +59,8 @@ import {
   resolveAttributeTest,
   resolveTest,
   restHealing,
-  sdsAbilityByKey,
+  sdsAvailableAbilities,
+  sdsLevelRequirement,
   sdsAttributeLabels,
   sdsBackgroundLabels,
   sdsWeaponByKey,
@@ -93,6 +94,7 @@ import { ImageUploadButtons } from '@/components/ui/image-upload';
 import { AppText, Card } from '@/components/ui/primitives';
 import { Segmented } from '@/components/ui/segmented';
 import { useToast } from '@/components/ui/toast';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
 import { colors, spacing } from '@/lib/theme';
@@ -1083,10 +1085,9 @@ function GrowthTab({
   const [answers, setAnswers] = useState<boolean[]>(() => questions.map(() => false));
   const [abilityKey, setAbilityKey] = useState('');
   const [maneuver, setManeuver] = useState('');
-  const chosen = sdsAbilityByKey.get(abilityKey);
-  const available = SDS_ABILITIES.filter(
-    (ability) => ability.repeatable || !sheet.abilities.some((entry) => entry.key === ability.key),
-  );
+  const available = sdsAvailableAbilities(sheet);
+  const maneuvers = sdsAvailableManeuvers(sheet);
+  const chosen = available.find((item) => item.key === abilityKey);
 
   return (
     <Card>
@@ -1113,7 +1114,7 @@ function GrowthTab({
           }}
         />
         <Button
-          label="Subir de nível"
+          label={sdsLevelRequirement(sheet, xpPerLevel) || 'Subir de nível'}
           variant="secondary"
           disabled={!canEditPlay || !canLevelUp(sheet, xpPerLevel)}
           onPress={() => tryAction(() => levelUp(sheet, xpPerLevel))}
@@ -1132,8 +1133,12 @@ function GrowthTab({
                 key={key}
                 compact
                 variant="secondary"
-                label={`+1 ${sdsAttributeLabels[key]}`}
-                disabled={!canEditPlay}
+                label={
+                  sheet.attributes[key] >= SDS_MAX_SCORE
+                    ? `${sdsAttributeLabels[key]} no máximo`
+                    : `+1 ${sdsAttributeLabels[key]}`
+                }
+                disabled={!canEditPlay || sheet.attributes[key] >= SDS_MAX_SCORE}
                 onPress={async () => {
                   if (key !== 'fisico') return tryAction(() => spendAttributePoint(sheet, key));
                   const value = (await rollDice('PV do novo ponto de Físico (1d6+2)'))?.[0];
@@ -1166,7 +1171,7 @@ function GrowthTab({
           {chosen ? <AppText variant="small">{chosen.text}</AppText> : null}
           {chosen?.repeatable ? (
             <View style={row}>
-              {SDS_MANEUVERS.map((item) => (
+              {maneuvers.map((item) => (
                 <Chip
                   key={item.key}
                   label={item.name}
@@ -1178,7 +1183,11 @@ function GrowthTab({
           ) : null}
           <Button
             label="Aprender"
-            disabled={!canEditPlay || !abilityKey || Boolean(chosen?.repeatable && !maneuver)}
+            disabled={
+              !canEditPlay ||
+              !chosen ||
+              Boolean(chosen.repeatable && !maneuvers.some((item) => item.key === maneuver))
+            }
             onPress={() => {
               tryAction(() => addAbility(sheet, abilityKey, maneuver));
               setAbilityKey('');
@@ -1378,6 +1387,10 @@ function MountTab({
   const [search, setSearch] = useState('');
   const [mountName, setMountName] = useState(mount.name);
   const [mountKind, setMountKind] = useState(mount.kind);
+  const [savingMount, setSavingMount] = useState(false);
+  const mountDirty = mountName.trim() !== mount.name || mountKind.trim() !== mount.kind;
+  useUnsavedWork(canEditPlay && mount.has && (mountDirty || savingMount));
+  useUnsavedWork(item.trim().length > 0);
   const query = search.trim().toLowerCase();
   const shop = query
     ? sdsShopItems()
@@ -1494,8 +1507,14 @@ function MountTab({
             label="Salvar nome e tipo"
             compact
             variant="secondary"
-            disabled={!canEditPlay || (mountName === mount.name && mountKind === mount.kind)}
-            onPress={() => setMount({ name: mountName.trim(), kind: mountKind.trim() })}
+            disabled={!canEditPlay || !mountDirty || savingMount}
+            onPress={() => {
+              setSavingMount(true);
+              void save({
+                ...sheet,
+                mount: { ...mount, name: mountName.trim(), kind: mountKind.trim() },
+              }).finally(() => setSavingMount(false));
+            }}
           />
           <AppText>
             Distribua {SDS_MOUNT_POINTS} pontos ({mount.potencia + mount.vigor}/{SDS_MOUNT_POINTS})

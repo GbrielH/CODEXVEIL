@@ -477,6 +477,7 @@ servidor não entrega conteúdo a quem não importou.
 | Reprocessamento        | `updateMyBooks` (`packages/database/src/queries/book-updates.ts`), com a sessão do dono          |
 | Quem dispara           | `BookUpdater`, no layout do site e no app, ao abrir com a conta conectada                        |
 | Errata                 | `book_patches`, aplicada só pelo banco; `scripts/books/patch.mjs` gera, confere e publica        |
+| Edição do livro        | `private.book_editions`, o conteúdo mais novo; o banco copia para quem já importou               |
 | Histórico e volta      | `book_revisions` e a página Meus livros (o app avisa e aponta para o site)                       |
 
 **O arquivo guardado é o pacote `.json`, não o PDF.** O extrator (Python e OCR do Windows) roda fora
@@ -487,8 +488,29 @@ do Codexveil. Daí os caminhos de correção:
    jogadores da mesa veem a correção depois disso.
 2. **Dado errado dentro do `.json`:** gere o pacote novo, rode `patch.mjs diff`, revise e publique a
    errata. Ela entra em todos os exemplares na hora.
-3. **Texto corrido errado ou entrada nova que só existe no `.json` novo:** não há atalho. A pessoa
-   importa o arquivo novo, porque a errata não carrega texto do livro.
+3. **Texto corrido errado ou entrada nova que só existe no `.json` novo:** o Gabriel importa o
+   arquivo novo em Meus livros. Como a conta dele é de criador, o livro vira a **edição** e chega a
+   quem já tinha importado uma cópia, na próxima visita de cada um. Para aplicar em todos na hora,
+   ou publicar a partir de outra conta: `patch.mjs edition <id do livro importado> "<resumo>"`.
+
+**Regra da edição (2026-12-27, definida pelo Gabriel):** quem já enviou o livro, mesmo num arquivo
+antigo, provou que o tem e recebe toda versão nova sozinho. Quem nunca enviou precisa enviar a
+primeira vez. Detalhes que mantêm isso seguro:
+
+- Saber o id do livro não basta. O banco confere (`private.proves_book_ownership`) se 80% das
+  entradas da pessoa existem na edição e se pelo menos metade delas tem o mesmo texto. Se o livro
+  tem parte do mestre, ela precisa ter metade dessa parte igual e 10% do livro todo; se não tem,
+  20% do livro todo. Texto do mestre que se repete numa entrada de jogador não conta. Assim, copiar o que o jogador lê na mesa não rende o livro inteiro. Sem isso,
+  o livro dela fica como está. Caso real: a cópia antiga do Tasha tem outras chaves
+  em mais da metade das entradas e não passa; essa pessoa ainda precisa importar o arquivo novo.
+- Só `service_role` e a conta de criador publicam. O arquivo de outra pessoa nunca vira edição.
+- Um arquivo do criador em que falte algo da edição atual, lido por um leitor mais velho ou com
+  menos de 98% do texto dela não a substitui.
+- Cada visita aplica no máximo uma edição por chamada, e o site repete até acabar. O erro de um
+  livro não impede os outros.
+- Um arquivo mais completo que a edição, de quem nunca seguiu uma, fica como foi enviado.
+- Quem segue uma edição não perde o que veio dela quando o leitor novo relê o arquivo antigo. Por
+  isso, ao aumentar `BOOK_PARSER_VERSIONS`, publique também a edição relida com o leitor novo.
 
 **Estabilidade.** A atualização mantém o id do livro e as chaves das entradas, que são o que a ficha
 guarda (`livro:chave`), nunca remove entradas e não altera fichas. Entradas que o leitor novo não

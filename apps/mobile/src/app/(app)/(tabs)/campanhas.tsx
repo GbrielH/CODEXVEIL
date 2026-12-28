@@ -1,9 +1,10 @@
 import { listMyCampaigns, signedMediaUrls } from '@codexveil/database';
 import { useRouter } from 'expo-router';
-import { KeyRound, Plus, ScrollText } from 'lucide-react-native';
+import { ScrollText } from 'lucide-react-native';
 import { View } from 'react-native';
 import { CampaignCoverCard } from '@/components/campaign-cover-card';
 import { Button } from '@/components/ui/button';
+import { CardGrid } from '@/components/ui/card-grid';
 import { AppText } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
@@ -33,27 +34,21 @@ export default function CampaignsScreen() {
   if (loading) return <LoadingState />;
 
   return (
-    <Screen
-      title="Campanhas"
-      subtitle="Mesas em que você é mestre ou jogador."
-      refreshing={refreshing}
-      onRefresh={reload}
-    >
+    <Screen width="wide" refreshing={refreshing} onRefresh={reload}>
+      <AppText variant="muted">Mesas em que você é mestre ou jogador.</AppText>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button
           label="Nova campanha"
           compact
-          icon={<Plus size={16} color={colors.primaryFg} />}
           onPress={() => router.push('/campanha/nova')}
-          style={{ flex: 1 }}
+          style={{ flexGrow: 1 }}
         />
         <Button
           label="Entrar com código"
           compact
           variant="secondary"
-          icon={<KeyRound size={16} color={colors.fg} />}
           onPress={() => router.push('/convite')}
-          style={{ flex: 1 }}
+          style={{ flexGrow: 1 }}
         />
       </View>
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
@@ -64,18 +59,20 @@ export default function CampaignsScreen() {
           description="Crie a sua para mestrar ou peça ao seu mestre um código de convite."
         />
       ) : null}
-      {data?.map(({ campaign, coverUrl }) => (
-        <CampaignCoverCard
-          key={campaign.id}
-          campaign={campaign}
-          coverUrl={coverUrl}
-          onPress={() => router.push({ pathname: '/campanha/[id]', params: { id: campaign.id } })}
-        />
-      ))}
+      <CardGrid>
+        {data?.map(({ campaign, coverUrl }) => (
+          <CampaignCoverCard
+            key={campaign.id}
+            campaign={campaign}
+            coverUrl={coverUrl}
+            onPress={() => router.push({ pathname: '/campanha/[id]', params: { id: campaign.id } })}
+          />
+        ))}
+      </CardGrid>
       {data && data.length > 0 ? (
         <AppText variant="small" style={{ color: colors.fgMuted, textAlign: 'center' }}>
-          O app é para jogar: ficha, turno, dados e anotações. As ferramentas do mestre ficam no
-          site.
+          Abra uma campanha para jogar ou mestrar. O que só existe no site aparece explicado na
+          própria tela.
         </AppText>
       ) : null}
     </Screen>

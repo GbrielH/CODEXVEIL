@@ -1,3 +1,4 @@
+import { SPOTIFY_CONNECT_STEPS } from '@codexveil/domain';
 import { Music } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
@@ -17,8 +18,6 @@ import {
 import { colors, spacing } from '@/lib/theme';
 
 const RULES = [
-  'Precisa de conta Premium. O Spotify não deixa contas gratuitas tocarem por aqui.',
-  'Poucas vagas: o Spotify libera só o dono do cadastro e mais 5 pessoas. Antes de conectar, peça a quem cuida do site para incluir o e-mail que você usa no Spotify.',
   'A conexão vale por 180 dias. Depois, é só conectar de novo.',
   'O mestre vê apenas se falta você conectar. Ninguém vê a sua senha nem o que você ouve.',
 ];
@@ -130,6 +129,17 @@ export function SpotifyConnect() {
               onPress={() => void disconnect()}
             />
           ) : null}
+          <View style={{ gap: spacing[1] }}>
+            <AppText variant="heading">Passo a passo</AppText>
+            <AppText variant="small">
+              Cada pessoa da mesa conecta a própria conta, uma vez só.
+            </AppText>
+            {SPOTIFY_CONNECT_STEPS.map((step, index) => (
+              <AppText key={step} variant="small">
+                {index + 1}. {step}
+              </AppText>
+            ))}
+          </View>
           <View style={{ gap: spacing[1] }}>
             {RULES.map((rule) => (
               <AppText key={rule} variant="small">

@@ -17,6 +17,7 @@ import {
 } from '@codexveil/rpg-systems/dnd5e';
 import { ChevronDown, ChevronUp, Hourglass, Minus, Plus, X } from 'lucide-react-native';
 import { useState } from 'react';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Button, IconButton } from '@/components/ui/button';
 import { PickerSheet, type PickerOption } from '@/components/ui/picker';
@@ -99,6 +100,9 @@ export function ConditionsSection() {
   const [level, setLevel] = useState(1);
   const [duration, setDuration] = useState<Duration>(null);
   const [customRounds, setCustomRounds] = useState('');
+  useUnsavedWork(
+    chosen !== null && (customName.trim() !== '' || (duration === 'custom' && customRounds !== '')),
+  );
   const [busy, setBusy] = useState(false);
 
   const byKey = new Map(conditions.map((condition) => [condition.key, condition]));

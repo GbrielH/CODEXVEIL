@@ -1,5 +1,7 @@
 import {
   getCampaign,
+  campaignCoverPath,
+  setCampaignCover,
   updateCampaign,
   updateCampaignTurnSettings,
   type CampaignDetail,
@@ -13,19 +15,22 @@ import {
   type TurnOrderMode,
 } from '@codexveil/domain';
 import { campaignUpdateSchema, fieldErrorsFrom, type FieldErrors } from '@codexveil/validation';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking } from 'react-native';
+import { CampaignHeader } from '@/components/campaign/campaign-header';
 import { Button } from '@/components/ui/button';
 import { CheckRow } from '@/components/ui/controls';
 import { useConfirm } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
+import { ImageUploadButtons } from '@/components/ui/image-upload';
 import { PickerField } from '@/components/ui/picker';
 import { AppText, Card } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
 import { ErrorState, ForbiddenState, LoadingState, Notice } from '@/components/ui/states';
 import { useCampaignTheme } from '@/components/ui/system-theme';
 import { useToast } from '@/components/ui/toast';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { failureMessage } from '@/lib/errors';
 import { useAsyncData } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
@@ -36,29 +41,50 @@ export default function CampaignSettingsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useCampaignTheme(id);
   const userId = useUserId();
+  const toast = useToast();
   const { data, error, loading, refreshing, reload } = useAsyncData(async () => {
     const campaign = await getCampaign(getSupabase(), id, userId);
     return campaign?.role === 'gm' ? campaign : null;
   }, `${id}:${userId}`);
 
   if (loading) return <LoadingState />;
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (error && !data)
+    return (
+      <Screen theme={theme}>
+        <ErrorState message={error} onRetry={reload} />
+      </Screen>
+    );
   if (!data) return <ForbiddenState message="Só o mestre muda as configurações da campanha." />;
   return (
-    <Screen
-      theme={theme}
-      eyebrow={data.name}
-      title="Configurações"
-      refreshing={refreshing}
-      onRefresh={reload}
-    >
-      <Stack.Screen options={{ title: 'Configurações' }} />
+    <Screen theme={theme} refreshing={refreshing} onRefresh={reload}>
+      <CampaignHeader title="Configurações" campaign={data.name} theme={theme} />
       {data.status === 'active' ? (
-        <SettingsForm
-          key={JSON.stringify([data.name, data.description, data.settings, data.turnSettings])}
-          campaign={data}
-          onSaved={reload}
-        />
+        <>
+          <SettingsForm
+            key={JSON.stringify([data.name, data.description, data.settings, data.turnSettings])}
+            campaign={data}
+            onSaved={reload}
+          />
+          {/* Só o mestre troca a capa (o Storage confere); ela vai na hora, sem o botão de salvar. */}
+          <Card>
+            <AppText variant="heading">Capa da campanha</AppText>
+            <AppText variant="muted">
+              A imagem no topo da campanha e na lista de campanhas de todos os participantes. A
+              troca vale na hora.
+            </AppText>
+            <ImageUploadButtons
+              preset="scene"
+              label="Enviar capa"
+              currentPath={data.coverPath}
+              pathFor={(fileName) => campaignCoverPath(data.id, fileName)}
+              apply={(path) => setCampaignCover(getSupabase(), data.id, path)}
+              onDone={() => {
+                toast({ tone: 'success', title: 'Capa atualizada.' });
+                reload();
+              }}
+            />
+          </Card>
+        </>
       ) : (
         <Notice
           tone="warning"
@@ -71,8 +97,7 @@ export default function CampaignSettingsScreen() {
         <AppText variant="muted">
           Regras de criação de personagem, livros liberados, ações de combate próprias, papéis dos
           participantes, arquivar, transferir e excluir a campanha. Elas mudam a ficha ou o acesso
-          de todo mundo e pedem uma tela maior para conferir antes. A capa você troca aqui, na tela
-          da campanha.
+          de todo mundo e pedem uma tela maior para conferir antes.
         </AppText>
         <Button
           label="Abrir no site"
@@ -96,6 +121,13 @@ function SettingsForm({ campaign, onSaved }: { campaign: CampaignDetail; onSaved
     ...campaign.settings,
   });
   const [turns, setTurns] = useState(campaign.turnSettings);
+  useUnsavedWork(
+    form.name !== campaign.name ||
+      form.description !== campaign.description ||
+      form.partySheetsVisible !== campaign.settings.partySheetsVisible ||
+      form.playersCanEditSheets !== campaign.settings.playersCanEditSheets ||
+      JSON.stringify(turns) !== JSON.stringify(campaign.turnSettings),
+  );
 
   const save = async () => {
     const parsed = campaignUpdateSchema.safeParse({

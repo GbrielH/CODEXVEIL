@@ -154,11 +154,12 @@ Antes e depois de mexer, rode `npx @expo/fingerprint fingerprint:generate` em `a
 **Spotify da mesa (só web, opcional):** `SPOTIFY_CLIENT_ID` e `SPOTIFY_CLIENT_SECRET`. Sem elas, a música da mesa não aparece
 na Call e "Copiar" continua servindo ao bot do Discord. Passos do responsável:
 
-1. Entrar em developer.spotify.com/dashboard com uma conta **Premium** e criar um app com a "Web API" marcada.
-2. Em "Redirect URIs", colar exatamente `https://codexveil.vercel.app/api/spotify/retorno`.
-3. Em "User Management", adicionar o nome e o e-mail do Spotify de cada pessoa da mesa. Neste modo o Spotify aceita o dono e
-   **até 5 pessoas**.
-4. Na Vercel, projeto `codexveil`, cadastrar as duas variáveis em Production, como sensíveis, e publicar de novo.
+1. Entrar em developer.spotify.com/dashboard com uma conta **Premium** e clicar em "Create app". Nome e descrição são livres; "Website"
+   pode ficar vazio. Conferido em 2026-12-27: a tela não pede mais para marcar a "Web API".
+2. Em "Redirect URI", colar exatamente `https://codexveil.vercel.app/api/spotify/retorno`, clicar em "Add", aceitar os termos e salvar.
+3. Na aba "User Management" do app, adicionar o nome e o e-mail do Spotify de cada pessoa da mesa. No nível "Personal" (antigo
+   "Development Mode") o Spotify aceita o dono e **até 5 pessoas**. Tocar exige Premium de cada uma.
+4. Copiar o "Client ID" e o "View client secret". Na Vercel, projeto `codexveil`, cadastrar as duas variáveis em Production, como sensíveis, e publicar de novo.
 
 A conexão de cada pessoa vence em 180 dias; depois é só conectar de novo. **Atenção às regras do Spotify:** os termos para
 desenvolvedores que valem a partir de 2027-01-07 proíbem tocar de uma fonte só para vários ouvintes ao mesmo tempo e

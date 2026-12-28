@@ -6,13 +6,15 @@
 import {
   Autosaver,
   subscribeToChanges,
+  watchHiddenRows,
   type AutosaveState,
   type RealtimeBinding,
   type RealtimeStatus,
+  type HiddenRowsWatch,
 } from '@codexveil/database';
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { AppState } from 'react-native';
-import { useOnReconnect } from './connection';
+import { connection, useOnReconnect } from './connection';
 import { failureMessage } from './errors';
 import { getSupabase } from './supabase';
 
@@ -137,6 +139,23 @@ export function useAutosave<T>(options: {
   };
 }
 
+/** Para o jogador: recarrega quando algo que ele via foi ocultado (o tempo real não avisa isso). */
+export function useHiddenRows(
+  target: HiddenRowsWatch,
+  onHidden: () => void,
+  enabled: boolean,
+): void {
+  const handle = useEffectEvent(onHidden);
+  const key = JSON.stringify(target);
+  useEffect(() => {
+    if (!enabled) return;
+    return watchHiddenRows(getSupabase(), JSON.parse(key) as HiddenRowsWatch, {
+      onHidden: () => handle(),
+      isActive: () => AppState.currentState === 'active',
+    });
+  }, [key, enabled]);
+}
+
 export function useRealtimeRefresh(
   channelName: string,
   bindings: readonly RealtimeBinding[],
@@ -150,7 +169,11 @@ export function useRealtimeRefresh(
     const parsed = JSON.parse(bindingsKey) as RealtimeBinding[];
     const unsubscribe = subscribeToChanges(getSupabase(), channelName, parsed, {
       onChange: () => handle(),
-      onStatus: setStatus,
+      onStatus: (next) => {
+        setStatus(next);
+        // Tela parada não faz pedidos: sem isto, o aviso de sem conexão não aparecia.
+        if (next === 'offline') void connection.check();
+      },
     });
     // Ao voltar para o app, recarrega: eventos podem ter sido perdidos em segundo plano.
     const subscription = AppState.addEventListener('change', (next) => {

@@ -45,7 +45,7 @@ export function CampaignCoverCard({
         )}
         {/* Escurece de baixo para cima para o título ficar legível sobre a arte. */}
         <View style={styles.shade} />
-        <CampaignAura aura={campaign.aura} />
+        <CampaignAura aura={campaign.aura} systemId={campaign.systemId} coverUrl={coverUrl} />
         <View
           style={{
             flexDirection: 'row',

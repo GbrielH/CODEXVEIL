@@ -8,6 +8,10 @@
 //     Aplica a errata numa cópia em memória e valida com o leitor do Codexveil.
 //   SUPABASE_URL=... SERVICE_KEY=... node scripts/books/patch.mjs publish <errata.json> <antigo.book.json> "<resumo>"
 //     Faz o check, publica e aplica nos livros importados. Altera dados de produção.
+//   SUPABASE_URL=... SERVICE_KEY=... node scripts/books/patch.mjs edition <id do livro importado> "<resumo>"
+//     O livro importado naquela conta vira a edição (com texto e entradas novas) e chega a quem já
+//     tinha importado uma cópia dele. Quem nunca importou não recebe. Altera dados de produção.
+//     A conta de criador não precisa disto: ao importar o arquivo novo no site, ele já vira edição.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -130,12 +134,39 @@ async function check(patch, pack) {
   });
 }
 
-async function publish(patch, note) {
+function connect(note) {
   const { SUPABASE_URL: url, SERVICE_KEY: key } = process.env;
   if (!note || !url || !key) throw new Error('Informe o resumo, SUPABASE_URL e SERVICE_KEY.');
   const require = createRequire(new URL('../../packages/database/package.json', import.meta.url));
   const { createClient } = require('@supabase/supabase-js');
-  const admin = createClient(url, key, { auth: { persistSession: false } });
+  return createClient(url, key, { auth: { persistSession: false } });
+}
+
+/** Aplica livro a livro: um erro não para os outros. */
+async function applyTo(admin, packs, rpc) {
+  let changed = 0;
+  for (const pack of packs) {
+    const { data, error } = await admin.rpc(rpc, { p_pack_id: pack });
+    if (error)
+      console.error(`livro ${pack}: ${error.message} (tenta de novo na próxima visita do dono)`);
+    else if (data) changed += 1;
+  }
+  return changed;
+}
+
+async function publishEdition(packId, note) {
+  const admin = connect(note);
+  const { data: packs, error } = await admin.rpc('publish_book_edition', {
+    p_pack_id: packId,
+    p_note: note,
+  });
+  if (error) throw error;
+  const changed = await applyTo(admin, packs, 'apply_book_edition_to');
+  console.log(`Edição publicada: ${changed} de ${packs.length} livro(s) atualizado(s).`);
+}
+
+async function publish(patch, note) {
+  const admin = connect(note);
   const { data: packs, error } = await admin.rpc('publish_book_patch', {
     p_system_id: patch.systemId,
     p_book_key: patch.bookId,
@@ -143,13 +174,7 @@ async function publish(patch, note) {
     p_ops: patch.ops,
   });
   if (error) throw error;
-  let changed = 0;
-  for (const pack of packs) {
-    const { data, error: failure } = await admin.rpc('apply_book_patches_to', { p_pack_id: pack });
-    if (failure)
-      console.error(`livro ${pack}: ${failure.message} (tenta de novo na próxima visita do dono)`);
-    else if (data) changed += 1;
-  }
+  const changed = await applyTo(admin, packs, 'apply_book_patches_to');
   console.log(`Errata publicada: ${changed} de ${packs.length} livro(s) corrigido(s).`);
 }
 
@@ -172,9 +197,11 @@ if (command === 'diff' && second) {
   await check(patch, readJson(second));
   console.error('Errata válida.');
   if (command === 'publish') await publish(patch, note);
+} else if (command === 'edition' && second) {
+  await publishEdition(first, second);
 } else {
   console.error(
-    'Uso: patch.mjs diff <antigo> <novo> | check <errata> <antigo> | publish <errata> <antigo> "<resumo>"',
+    'Uso: patch.mjs diff <antigo> <novo> | check <errata> <antigo> | publish <errata> <antigo> "<resumo>" | edition <livro> "<resumo>"',
   );
   process.exitCode = 1;
 }

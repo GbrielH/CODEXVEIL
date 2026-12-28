@@ -1,4 +1,9 @@
-import { listCharactersSharedWithMe, listMyCharacterDrafts, listMyCharacters, signedMediaUrls } from '@codexveil/database';
+import {
+  listCharactersSharedWithMe,
+  listMyCharacterDrafts,
+  listMyCharacters,
+  signedMediaUrls,
+} from '@codexveil/database';
 import { findSystem, summarizeSheet } from '@codexveil/rpg-systems';
 import { findClassByName, parseDnd5eSheet } from '@codexveil/rpg-systems/dnd5e';
 import { Plus, Swords, Users } from 'lucide-react';
@@ -47,12 +52,17 @@ export default async function CharactersPage({ searchParams }: PageProps<'/perso
         title="Personagens"
         description="Suas fichas, com ou sem campanha. Vincule um personagem a uma campanha para jogar com o grupo."
         actions={
-          <ButtonLink
-            href={routes.newCharacter}
-            icon={<Plus className="h-4 w-4" aria-hidden="true" />}
-          >
-            Novo personagem
-          </ButtonLink>
+          <>
+            <ButtonLink href={routes.guides} variant="secondary">
+              Guia dos sistemas
+            </ButtonLink>
+            <ButtonLink
+              href={routes.newCharacter}
+              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            >
+              Novo personagem
+            </ButtonLink>
+          </>
         }
       />
       <Notice value={params.aviso} />
@@ -74,7 +84,9 @@ export default async function CharactersPage({ searchParams }: PageProps<'/perso
             systemId: character.systemId,
             systemName: findSystem(character.systemId)?.name ?? character.systemId,
             campaignName: character.campaignName,
-            portraitUrl: character.portraitPath ? (portraits[character.portraitPath] ?? null) : null,
+            portraitUrl: character.portraitPath
+              ? (portraits[character.portraitPath] ?? null)
+              : null,
             classId: mainClassId(character.systemId, character.sheet),
             updatedAt: character.updatedAt,
           }))}
@@ -94,7 +106,8 @@ export default async function CharactersPage({ searchParams }: PageProps<'/perso
                 >
                   <span className="font-display text-lg text-fg">{character.name}</span>
                   <span className="text-xs text-fg-muted">
-                    De {character.ownerName} · {findSystem(character.systemId)?.name ?? character.systemId} · só leitura
+                    De {character.ownerName} ·{' '}
+                    {findSystem(character.systemId)?.name ?? character.systemId} · só leitura
                   </span>
                 </Link>
               </li>

@@ -57,7 +57,10 @@ function campaignPath(campaignId: string, section = ''): Route {
   return `/campanhas/${campaignId}${section}` as Route;
 }
 
-export async function createCampaignAction(_previous: FormState, formData: FormData): Promise<FormState> {
+export async function createCampaignAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   await requireSessionUser(routes.newCampaign);
   const raw = {
     name: readText(formData, 'name'),
@@ -73,7 +76,10 @@ export async function createCampaignAction(_previous: FormState, formData: FormD
   if (!parsed.success || !rules.ok) {
     return {
       status: 'error',
-      fieldErrors: { ...(parsed.success ? {} : fieldErrorsFrom(parsed.error)), ...(rules.ok ? {} : rules.fieldErrors) },
+      fieldErrors: {
+        ...(parsed.success ? {} : fieldErrorsFrom(parsed.error)),
+        ...(rules.ok ? {} : rules.fieldErrors),
+      },
       values: raw,
     };
   }
@@ -81,20 +87,24 @@ export async function createCampaignAction(_previous: FormState, formData: FormD
   const coverField = formData.get('cover');
   const cover = coverField instanceof File && coverField.size > 0 ? coverField : null;
   const coverCheck = cover ? validateImageFile(cover, 'media') : null;
-  if (coverCheck && !coverCheck.ok) return { status: 'error', message: coverCheck.message, values: raw };
+  if (coverCheck && !coverCheck.ok)
+    return { status: 'error', message: coverCheck.message, values: raw };
 
   let campaignId: string;
   let coverSaved = true;
   try {
     const supabase = await createSupabaseServerClient();
     campaignId = await createCampaign(supabase, parsed.data);
-    if (cover && coverCheck?.ok) coverSaved = await uploadCampaignCover(supabase, campaignId, cover, coverCheck.mimeType);
+    if (cover && coverCheck?.ok)
+      coverSaved = await uploadCampaignCover(supabase, campaignId, cover, coverCheck.mimeType);
   } catch (error) {
     return { status: 'error', message: failureMessage(error), values: raw };
   }
 
   revalidatePath(routes.dashboard);
-  redirect(`${campaignPath(campaignId)}?aviso=${coverSaved ? 'campanha-criada' : 'campanha-criada-sem-capa'}` as Route);
+  redirect(
+    `${campaignPath(campaignId)}?aviso=${coverSaved ? 'campanha-criada' : 'campanha-criada-sem-capa'}` as Route,
+  );
 }
 
 /** Envia a capa e grava o caminho na campanha; a campanha continua criada se a capa falhar. */
@@ -104,7 +114,10 @@ async function uploadCampaignCover(
   file: File,
   mimeType: keyof typeof IMAGE_EXTENSIONS,
 ): Promise<boolean> {
-  const path = campaignCoverPath(campaignId, `${crypto.randomUUID()}.${IMAGE_EXTENSIONS[mimeType]}`);
+  const path = campaignCoverPath(
+    campaignId,
+    `${crypto.randomUUID()}.${IMAGE_EXTENSIONS[mimeType]}`,
+  );
   const bucket = supabase.storage.from(CAMPAIGN_MEDIA_BUCKET);
   const { error } = await bucket.upload(path, file, { contentType: mimeType, upsert: false });
   if (error) {
@@ -143,7 +156,10 @@ export async function updateCampaignAction(
   if (!parsed.success || !rules.ok) {
     return {
       status: 'error',
-      fieldErrors: { ...(parsed.success ? {} : fieldErrorsFrom(parsed.error)), ...(rules.ok ? {} : rules.fieldErrors) },
+      fieldErrors: {
+        ...(parsed.success ? {} : fieldErrorsFrom(parsed.error)),
+        ...(rules.ok ? {} : rules.fieldErrors),
+      },
       values: { name: raw.name, description: raw.description },
     };
   }
@@ -234,7 +250,10 @@ export async function createInviteAction(
   }
 }
 
-export async function revokeInviteAction(campaignId: string, inviteId: string): Promise<ActionResult> {
+export async function revokeInviteAction(
+  campaignId: string,
+  inviteId: string,
+): Promise<ActionResult> {
   if (!ids(campaignId, inviteId)) return invalidRequest;
   try {
     const supabase = await createSupabaseServerClient();
@@ -243,10 +262,13 @@ export async function revokeInviteAction(campaignId: string, inviteId: string): 
     return { ok: false, message: failureMessage(error) };
   }
   revalidatePath(campaignPath(campaignId, '/convites'));
-  return { ok: true, message: 'Convite revogado.' };
+  return { ok: true, message: 'Convite cancelado.' };
 }
 
-export async function removeMemberAction(campaignId: string, userId: string): Promise<ActionResult> {
+export async function removeMemberAction(
+  campaignId: string,
+  userId: string,
+): Promise<ActionResult> {
   if (!ids(campaignId, userId)) return invalidRequest;
   try {
     const supabase = await createSupabaseServerClient();
@@ -275,7 +297,10 @@ export async function setMemberRoleAction(
   return { ok: true, message: parsedRole.data === 'gm' ? 'Agora é mestre.' : 'Agora é jogador.' };
 }
 
-export async function transferOwnershipAction(campaignId: string, userId: string): Promise<ActionResult> {
+export async function transferOwnershipAction(
+  campaignId: string,
+  userId: string,
+): Promise<ActionResult> {
   if (!ids(campaignId, userId)) return invalidRequest;
   try {
     const supabase = await createSupabaseServerClient();

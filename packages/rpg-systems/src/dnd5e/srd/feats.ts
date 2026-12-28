@@ -1,8 +1,9 @@
 /**
  * Talentos do SRD 5.2.1: de origem, gerais, de estilo de luta e dádivas épicas.
  */
+import { abilityLabels, type Ability } from '../abilities';
 import { activeDnd5eBookContent } from '../books/active';
-import type { FeatCategory, FeatDefinition } from './types';
+import type { FeatCategory, FeatDefinition, FeatureDefinition } from './types';
 import { mergeWithoutRepeats } from '../books/dedupe';
 
 export const featCategoryLabels: Record<FeatCategory, string> = {
@@ -152,6 +153,54 @@ export function findFeat(id: string): FeatDefinition | undefined {
     SRD_FEATS.find((feat) => feat.id === id) ??
     activeDnd5eBookContent().feats.find((feat) => feat.id === id)
   );
+}
+
+export interface FeatContext {
+  level: number;
+  scores: Record<Ability, number> | null;
+  armor: string;
+  canCast: boolean;
+  knownNames: readonly string[];
+  features: readonly FeatureDefinition[];
+}
+
+/** Só descreve exigências que ainda não foram cumpridas. */
+export function featRequirement(feat: FeatDefinition, context: FeatContext): string {
+  const missing: string[] = [];
+  if (feat.minLevel && context.level < feat.minLevel) missing.push(`${feat.minLevel}º nível`);
+  const { minScore, requiredArmor } = feat;
+  const { scores } = context;
+  if (minScore && scores && !minScore.abilities.some((key) => scores[key] >= minScore.value)) {
+    const names = minScore.abilities.map((key) => abilityLabels[key].name).join(' ou ');
+    missing.push(`${names} ${minScore.value}+`);
+  }
+  const names = context.knownNames.map((name) => name.trim().toLowerCase());
+  if (requiredArmor) {
+    const grantedBy = {
+      leve: 'proteção leve',
+      média: 'proteção moderada',
+      pesada: 'proteção pesada',
+    } as const;
+    const armor = new RegExp(`\\b${requiredArmor}s?\\b`, 'i');
+    const trained =
+      /todas as armaduras/i.test(context.armor) ||
+      armor.test(context.armor) ||
+      names.includes(grantedBy[requiredArmor]) ||
+      context.features.some(
+        (feature) =>
+          /proficiência/i.test(feature.description) &&
+          new RegExp(`armaduras? ${requiredArmor}s?\\b`, 'i').test(feature.description),
+      );
+    if (!trained) missing.push(`proficiência em armadura ${requiredArmor}`);
+  }
+  if (
+    feat.requiresSpell &&
+    !context.canCast &&
+    !names.some((name) => /^(iniciado em magia|conjurador de ritual|conjuração)\b/i.test(name)) &&
+    !context.features.some((feature) => feature.name === 'Conjuração')
+  )
+    missing.push('capacidade de conjurar pelo menos uma magia');
+  return missing.length ? `Exige ${missing.join(' e ')}.` : '';
 }
 
 /** Talentos do SRD e dos livros liberados. */

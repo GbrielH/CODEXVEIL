@@ -14,6 +14,8 @@
     "./cyberpunk-red": "./src/cyberpunk-red/index.ts",
     "./som-das-seis": "./src/som-das-seis/index.ts",
     "./book-reader": "./src/book-reader.ts",
+    "./quick-guide": "./src/quick-guide.ts",
+    "./guides": "./src/guides.ts",
     "./book-versions": "./src/book-versions.ts"
   },
   "scripts": {

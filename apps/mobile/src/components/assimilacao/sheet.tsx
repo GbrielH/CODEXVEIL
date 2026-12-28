@@ -14,10 +14,12 @@ import {
   PRACTICES,
   aptitudeLabels,
   assimilationKindLabels,
+  characteristicPurchaseIssues,
   diceFromGroups,
   healthPerLevel,
   healthState,
   loseDetermination,
+  nextMutationRequirement,
   planTest,
   poolExpression,
   safeAssimilacaoBookEntryData,
@@ -31,6 +33,7 @@ import {
   type RolledDie,
 } from '@codexveil/rpg-systems/assimilacao';
 import { useMemo, useState, type ReactNode } from 'react';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { Droplet } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -94,6 +97,22 @@ function Symbols({ result }: { result: { sucesso: number; adaptacao: number; pre
   );
 }
 
+/** Uma gravação por vez: cada uma usa a versão confirmada pela anterior. */
+function createSheetQueue(characterId: string, version: number) {
+  let last = Promise.resolve(version);
+  return (sheet: AssimilacaoSheet) => {
+    const base = last;
+    const request = base.then((current) =>
+      saveCharacterSheet(getSupabase(), characterId, current, { sheet }),
+    );
+    last = request.then(
+      (saved) => saved.version,
+      () => base,
+    );
+    return request;
+  };
+}
+
 function Body({
   character,
   campaignId,
@@ -108,7 +127,13 @@ function Body({
   const dice = useDice();
   const [tab, setTab] = useState<Tab>('jogo');
   const [sheet, setSheet] = useState(initial);
-  const [version, setVersion] = useState(character.version);
+  const [sendSheet] = useState(() => createSheetQueue(character.id, character.version));
+  const [savedTexts, setSavedTexts] = useState(() =>
+    JSON.stringify([initial.identity, initial.notes]),
+  );
+  const [savingTexts, setSavingTexts] = useState(0);
+  const textsChanged = JSON.stringify([sheet.identity, sheet.notes]) !== savedTexts;
+  useUnsavedWork(canEditSheet && (textsChanged || savingTexts > 0));
   const [resources, setResources] = useState(initialResources);
   const track = (key: string) => resources.find((entry) => entry.key === key) ?? null;
   const health = track(ASSIMILACAO_RESOURCE_KEYS.health);
@@ -119,16 +144,27 @@ function Body({
 
   const save = async (next: AssimilacaoSheet) => {
     const previous = sheet;
+    const texts = JSON.stringify([next.identity, next.notes]);
+    const writingTexts = texts !== savedTexts || savingTexts > 0;
+    if (writingTexts) setSavingTexts((count) => count + 1);
     setSheet(next);
+
     try {
-      const saved = await saveCharacterSheet(getSupabase(), character.id, version, { sheet: next });
-      setVersion(saved.version);
+      await sendSheet(next);
+      setSavedTexts(texts);
       return true;
     } catch (error) {
-      setSheet(previous);
+      // Uma resposta antiga não pode apagar o que foi digitado depois.
+      setSheet((current) => (current === next ? previous : current));
       toast({ tone: 'danger', title: 'A ficha não foi salva', description: failureMessage(error) });
       return false;
+    } finally {
+      if (writingTexts) setSavingTexts((count) => count - 1);
     }
+  };
+
+  const saveTexts = () => {
+    if (canEditSheet && (textsChanged || savingTexts > 0)) void save(sheet);
   };
   const adjust = async (
     entry: CharacterResource | null,
@@ -264,7 +300,7 @@ function Body({
           source.entries.flatMap((entry) => {
             if (entry.kind !== 'characteristic') return [];
             const data = safeAssimilacaoBookEntryData('characteristic', entry.data);
-            return data ? [{ name: entry.name, cost: data.cost, text: data.text }] : [];
+            return data ? [{ name: entry.name, ...data }] : [];
           }),
         )
         .sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name, 'pt-BR')),
@@ -274,6 +310,7 @@ function Body({
   const availableXp = Math.max(0, sheet.experience.total - sheet.experience.spent);
   const [newAssim, setNewAssim] = useState('');
   const [newChar, setNewChar] = useState('');
+  useUnsavedWork(newChar.trim() !== '' || newAssim.trim() !== '');
 
   const counter = (
     value: number,
@@ -747,20 +784,20 @@ function Body({
                     maxLength={60}
                   />
                   {bookCharacteristics
-                    .filter((item) =>
-                      item.name.toLowerCase().includes(charQuery.trim().toLowerCase()),
+                    .filter(
+                      (item) =>
+                        !sheet.characteristics.some((entry) => entry.name === item.name) &&
+                        item.name.toLowerCase().includes(charQuery.trim().toLowerCase()),
                     )
-                    .slice(0, 30)
                     .map((item) => {
-                      const owned = sheet.characteristics.some((entry) => entry.name === item.name);
-                      const short = item.cost > availableXp;
+                      const missing = characteristicPurchaseIssues(sheet, item);
                       return (
                         <Button
                           key={item.name}
-                          label={`${item.name} · ${owned ? 'adquirida' : `${item.cost} XP`}`}
+                          label={[item.name, `${item.cost} XP`, ...missing].join(' · ')}
                           variant="secondary"
                           compact
-                          disabled={owned || short}
+                          disabled={missing.length > 0}
                           onPress={() =>
                             void save({
                               ...sheet,
@@ -809,6 +846,7 @@ function Body({
               <AppText variant="heading">Assimilações</AppText>
               {sheet.assimilations.map((entry, index) => {
                 const card = cards.find((item) => item.name === entry.name);
+                const missing = nextMutationRequirement(sheet, card?.levels ?? [], entry.level);
                 return (
                   <View
                     key={`${entry.name}-${index}`}
@@ -846,7 +884,7 @@ function Body({
                         {counter(
                           entry.level,
                           1,
-                          card.levels.length,
+                          missing ? entry.level : card.levels.length,
                           (next) =>
                             void save({
                               ...sheet,
@@ -858,6 +896,7 @@ function Body({
                         )}
                       </View>
                     ) : null}
+                    {missing ? <AppText variant="small">Exige {missing}.</AppText> : null}
                     {card?.levels.map((level, levelIndex) => (
                       <AppText
                         key={level.name}
@@ -894,7 +933,11 @@ function Body({
                 cards.length ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] }}>
                     {ASSIMILATION_KINDS.flatMap((kind) =>
-                      cards.filter((card) => card.kind === kind),
+                      cards.filter(
+                        (card) =>
+                          card.kind === kind &&
+                          !sheet.assimilations.some((entry) => entry.name === card.name),
+                      ),
                     ).map((card) => (
                       <Chip
                         key={card.name}
@@ -906,7 +949,13 @@ function Body({
                             ...sheet,
                             assimilations: [
                               ...sheet.assimilations,
-                              { name: card.name, kind: card.kind, pressures: 0, level: 1, notes: '' },
+                              {
+                                name: card.name,
+                                kind: card.kind,
+                                pressures: 0,
+                                level: 1,
+                                notes: '',
+                              },
                             ],
                           })
                         }
@@ -931,7 +980,13 @@ function Body({
                           ...sheet,
                           assimilations: [
                             ...sheet.assimilations,
-                            { name: newAssim.trim(), kind: 'evolutiva', pressures: 0, level: 1, notes: '' },
+                            {
+                              name: newAssim.trim(),
+                              kind: 'evolutiva',
+                              pressures: 0,
+                              level: 1,
+                              notes: '',
+                            },
                           ],
                         });
                         setNewAssim('');
@@ -968,9 +1023,12 @@ function Body({
                 editable={canEditSheet}
                 value={sheet.identity[field]}
                 onChangeText={(value) =>
-                  setSheet({ ...sheet, identity: { ...sheet.identity, [field]: value } })
+                  setSheet((current) => ({
+                    ...current,
+                    identity: { ...current.identity, [field]: value },
+                  }))
                 }
-                onBlur={() => void save(sheet)}
+                onBlur={saveTexts}
               />
             ))}
             <Field
@@ -978,8 +1036,8 @@ function Body({
               multiline
               editable={canEditSheet}
               value={sheet.notes}
-              onChangeText={(notes) => setSheet({ ...sheet, notes })}
-              onBlur={() => void save(sheet)}
+              onChangeText={(notes) => setSheet((current) => ({ ...current, notes }))}
+              onBlur={saveTexts}
             />
           </Card>
         ) : null}

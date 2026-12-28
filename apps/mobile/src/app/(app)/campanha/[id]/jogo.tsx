@@ -6,15 +6,15 @@ import {
   type PartyCharacter,
 } from '@codexveil/database';
 import { characterSkillBonuses, conditionLabel, summarizeSheet } from '@codexveil/rpg-systems';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Dices, Map as MapIcon, UserRound } from 'lucide-react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { Dices } from 'lucide-react-native';
 import { View } from 'react-native';
+import { CampaignHeader } from '@/components/campaign/campaign-header';
 import { TurnStatus } from '@/components/campaign/turn-status';
 import { DicePanel, DiceProvider } from '@/components/dice/dice';
 import { RollFeed } from '@/components/dice/roll-feed';
 import { GmGame } from '@/components/game/gm-game';
 import { GmTableProvider, loadGmTable } from '@/components/game/gm-table';
-import { Button } from '@/components/ui/button';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
 import { useCampaignTheme } from '@/components/ui/system-theme';
@@ -48,7 +48,12 @@ export default function CampaignGameScreen() {
   }, `${id}:${userId}`);
 
   if (loading) return <LoadingState />;
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (error && !data)
+    return (
+      <Screen theme={theme}>
+        <ErrorState message={error} onRetry={reload} />
+      </Screen>
+    );
   if (!data)
     return (
       <Screen theme={theme}>
@@ -62,14 +67,8 @@ export default function CampaignGameScreen() {
     const { campaign } = data.gm;
     return (
       <DiceProvider systemId={campaign.systemId} campaignId={campaign.id}>
-        <Screen
-          theme={theme}
-          eyebrow={campaign.name}
-          title="Jogo do mestre"
-          refreshing={refreshing}
-          onRefresh={reload}
-        >
-          <Stack.Screen options={{ title: 'Jogo' }} />
+        <Screen theme={theme} refreshing={refreshing} onRefresh={reload}>
+          <CampaignHeader title="Jogo" campaign={campaign.name} theme={theme} />
           <GmTableProvider
             data={data.gm}
             mutate={(update) =>
@@ -101,7 +100,6 @@ function PlayerGame({
   refreshing: boolean;
   reload: () => void;
 }) {
-  const router = useRouter();
   const { id } = campaign;
   const theme = useCampaignTheme(id);
   useRealtimeRefresh(
@@ -115,31 +113,8 @@ function PlayerGame({
   );
 
   return (
-    <Screen
-      theme={theme}
-      eyebrow={campaign.name}
-      title="Jogo"
-      refreshing={refreshing}
-      onRefresh={reload}
-    >
-      <Stack.Screen options={{ title: 'Jogo' }} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Button
-          label="Mapa"
-          compact
-          icon={<MapIcon size={16} color={colors.fg} />}
-          onPress={() => router.push({ pathname: '/campanha/[id]/mapa', params: { id } })}
-        />
-        {own ? (
-          <Button
-            label="Ficha"
-            compact
-            variant="secondary"
-            icon={<UserRound size={16} color={colors.fg} />}
-            onPress={() => router.push(`/personagem/${own.id}`)}
-          />
-        ) : null}
-      </View>
+    <Screen theme={theme} refreshing={refreshing} onRefresh={reload}>
+      <CampaignHeader title="Jogo" campaign={campaign.name} theme={theme} />
       <TurnStatus
         campaignId={campaign.id}
         ownCharacterId={own?.id ?? null}

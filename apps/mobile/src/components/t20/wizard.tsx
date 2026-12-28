@@ -24,7 +24,7 @@ import {
   t20AttributeLabels,
   t20AvailableSpells,
   t20DraftIssues,
-  t20DraftPowerNames,
+  t20DraftPowerOptions,
   t20EligibleDeities,
   t20EquipmentOptions,
   t20FinalAttributes,
@@ -44,8 +44,8 @@ import {
   t20Lineages,
   t20PointsSpent,
   t20PowerLevels,
-  t20PowerOptions,
-  t20PrerequisiteProblems,
+  t20PowerNotice,
+  t20GeneralPowers,
   t20SpellCount,
   t20StepLabels,
   t20TrainedSkills,
@@ -148,8 +148,8 @@ export function T20MobileWizard({
       : entry === 'origem'
         ? !t20SkipsOrigin(content, draft)
         : entry === 'poderes'
-        ? powerLevels.length > 0 || t20CreationFeatureChoices(content, draft).length > 0 || !klass
-        : true,
+          ? powerLevels.length > 0 || t20CreationFeatureChoices(content, draft).length > 0 || !klass
+          : true,
   );
   const index = steps.indexOf(step);
   const stepIssues = (target: T20Step) => issues.filter((issue) => issue.step === target);
@@ -585,11 +585,17 @@ export function T20MobileWizard({
               label="Propósito de Criação: poder geral"
               value={draft.racePurposePower}
               onChange={(racePurposePower) => update({ racePurposePower })}
-              options={content.powers
-                .filter((power) =>
-                  ['combate', 'destino', 'magia', 'tormenta'].includes(power.group),
-                )
-                .map((power) => ({ value: power.id, label: `${power.name} (${power.group})` }))}
+              options={t20DraftPowerOptions(
+                content,
+                draft,
+                1,
+                t20GeneralPowers(content),
+                draft.racePurposePower,
+              ).map((power) => ({
+                value: power.id,
+                label: `${power.name} (${power.group})`,
+                description: t20PowerNotice(power) || clip(power.text, 140),
+              }))}
             />
           ) : null}
         </View>
@@ -709,7 +715,7 @@ export function T20MobileWizard({
             ? multi(
                 'Benefícios da origem',
                 2,
-                t20OriginBenefitOptions(content, origin),
+                t20OriginBenefitOptions(content, origin, draft),
                 draft.originBenefits,
                 (originBenefits) => update({ originBenefits }),
               )
@@ -728,11 +734,16 @@ export function T20MobileWizard({
                   onChange={(id) =>
                     update({ originPowerChoices: { ...draft.originPowerChoices, [name]: id } })
                   }
-                  options={t20GenericPowerOptions(content, name).map((power) => ({
+                  options={t20DraftPowerOptions(
+                    content,
+                    draft,
+                    1,
+                    t20GenericPowerOptions(content, name),
+                    draft.originPowerChoices[name] ?? '',
+                  ).map((power) => ({
                     value: power.id,
-                    label: power.prerequisite
-                      ? `${power.name} (requer: ${power.prerequisite})`
-                      : power.name,
+                    label: power.name,
+                    description: t20PowerNotice(power) || clip(power.text, 140),
                   }))}
                 />
               );
@@ -759,13 +770,17 @@ export function T20MobileWizard({
               label="Poder concedido"
               value={draft.grantedPowerId}
               onChange={(grantedPowerId) => update({ grantedPowerId })}
-              options={t20GrantedPowers(
+              options={t20DraftPowerOptions(
                 content,
-                findT20Deity(content, draft.deityId)?.name ?? '',
+                draft,
+                1,
+                t20GrantedPowers(content, findT20Deity(content, draft.deityId)?.name ?? ''),
+                draft.grantedPowerId,
               ).map((power) => ({
                 value: power.id,
                 label: power.name,
-                description: clip(power.text, 160),
+                description: t20PowerNotice(power) || clip(power.text, 160),
+                disabled: power.problems.length > 0,
               }))}
             />
           ) : null}
@@ -819,30 +834,49 @@ export function T20MobileWizard({
                 (value) => update({ intSkills: value as T20Skill[] }),
               )
             : null}
-          {race?.abilities.some((ability) => plainT20(ability.name) === 'versatil')
-            ? multi(
+          {race?.abilities.some((ability) => plainT20(ability.name) === 'versatil') ? (
+            <>
+              <PickerField
+                label="Versátil: trocar uma perícia por um poder geral"
+                value={draft.raceSkillPower}
+                onChange={(raceSkillPower) =>
+                  update({
+                    raceSkillPower,
+                    raceSkills: draft.raceSkills.slice(0, raceSkillPower ? 1 : 2),
+                  })
+                }
+                options={[
+                  { value: '', label: 'Manter as duas perícias' },
+                  ...t20DraftPowerOptions(
+                    content,
+                    draft,
+                    1,
+                    t20GeneralPowers(content),
+                    draft.raceSkillPower,
+                  ).map((power) => ({
+                    value: power.id,
+                    label: power.name,
+                    description: t20PowerNotice(power) || clip(power.text, 140),
+                  })),
+                ]}
+              />
+              {multi(
                 'Versátil: perícias',
-                2,
+                draft.raceSkillPower ? 1 : 2,
                 skillOptions(Object.keys(T20_SKILLS) as T20Skill[], draft.raceSkills),
                 draft.raceSkills,
                 (value) => update({ raceSkills: value as T20Skill[] }),
-              )
-            : null}
+              )}
+            </>
+          ) : null}
         </View>
       ) : null}
 
       {step === 'poderes' ? (
         <View style={{ gap: spacing[3] }}>
           {powerLevels.map((level) => {
-            const others = t20DraftPowerNames(content, {
-              ...draft,
-              levelPowers: Object.fromEntries(
-                Object.entries(draft.levelPowers).filter(([key]) => key !== String(level)),
-              ),
-            });
-            const chosen = content.powers.find(
-              (power) => power.id === draft.levelPowers[String(level)],
-            );
+            const options = t20DraftPowerOptions(content, draft, level);
+            const chosen = options.find((power) => power.id === draft.levelPowers[String(level)]);
             return (
               <View key={level} style={{ gap: spacing[2] }}>
                 <PickerField
@@ -851,26 +885,18 @@ export function T20MobileWizard({
                   onChange={(value) =>
                     update({ levelPowers: { ...draft.levelPowers, [String(level)]: value } })
                   }
-                  options={t20PowerOptions(content, draft).map((power) => {
-                    const problems = t20PrerequisiteProblems(power.prerequisite, {
-                      attributes: attrs,
-                      skills: t20TrainedSkills(content, draft),
-                      level,
-                      powers: others,
-                      content,
-                    });
-                    return {
-                      value: power.id,
-                      label: power.name,
-                      description: problems.length
-                        ? `Falta ${problems.join(', ')}`
-                        : clip(power.text, 140),
-                      disabled:
-                        problems.length > 0 ||
-                        (!isT20AttributeIncrease(power.name) && others.includes(power.name)),
-                    };
-                  })}
+                  options={options.map((power) => ({
+                    value: power.id,
+                    label: power.name,
+                    description: t20PowerNotice(power) || clip(power.text, 140),
+                    disabled: power.problems.length > 0,
+                  }))}
                 />
+                {chosen?.confirm.map((warning) => (
+                  <AppText key={warning} variant="small">
+                    Aviso: {warning}
+                  </AppText>
+                ))}
                 {chosen && t20PowerSkillPick(chosen)
                   ? multi(
                       `Perícias de ${chosen.name}`,

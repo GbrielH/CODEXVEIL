@@ -11,6 +11,7 @@ import {
   triangleChaosExplanation,
   triangleQualityLabels,
   triangleTimeRemaining,
+  triangleTimeRequirement,
   type TriangleAgencySheet,
   type TriangleQuality,
   type TriangleRoll,
@@ -240,8 +241,12 @@ export function TriangleAgencyMobileSheet({
                   <Button
                     key={track}
                     variant="secondary"
-                    label={`Gastar 1 de Tempo em ${label}`}
-                    disabled={triangleTimeRemaining(sheet) <= 0}
+                    label={
+                      triangleTimeRequirement(sheet, track)
+                        ? `${label} · ${triangleTimeRequirement(sheet, track)}`
+                        : `Gastar 1 de Tempo em ${label}`
+                    }
+                    disabled={Boolean(triangleTimeRequirement(sheet, track))}
                     onPress={() => void save(spendTime(sheet, track))}
                   />
                 ))

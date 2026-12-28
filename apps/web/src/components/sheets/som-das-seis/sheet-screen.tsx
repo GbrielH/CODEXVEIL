@@ -7,8 +7,8 @@ import {
   SDS_DRUNK_STATE,
   SDS_DUEL_HELP,
   SDS_HAND_RANKING,
-  SDS_ABILITIES,
   SDS_ATTRIBUTES,
+  SDS_MAX_SCORE,
   SDS_BACKGROUNDS,
   SDS_CRIMES,
   SDS_CRITICAL_FAIL,
@@ -62,6 +62,9 @@ import {
   sdsPossessions,
   restHealing,
   sdsAbilityByKey,
+  sdsAvailableAbilities,
+  sdsAvailableManeuvers,
+  sdsLevelRequirement,
   sdsAttributeLabels,
   sdsBackgroundLabels,
   sdsDerived,
@@ -1767,6 +1770,9 @@ function ProgressTab({
   const [abilityKey, setAbilityKey] = useState('');
   const [maneuver, setManeuver] = useState('');
   const next = xpForNextLevel(sheet.level, rules.xpPerLevel);
+  const available = sdsAvailableAbilities(sheet);
+  const maneuvers = sdsAvailableManeuvers(sheet);
+  const chosen = available.find((item) => item.key === abilityKey);
   const crimesBounty = (list: readonly string[]) =>
     bountyFor(
       list.map((name) => ({
@@ -1827,7 +1833,7 @@ function ProgressTab({
             disabled={!canPlay || !canLevelUp(sheet, rules.xpPerLevel)}
             onClick={() => tryAction(() => levelUp(sheet, rules.xpPerLevel))}
           >
-            Subir de nível
+            {sdsLevelRequirement(sheet, rules.xpPerLevel) || 'Subir de nível'}
           </Button>
         </div>
         <div className="mt-3">
@@ -1846,7 +1852,7 @@ function ProgressTab({
                   key={key}
                   size="sm"
                   variant="secondary"
-                  disabled={!canPlay || busy}
+                  disabled={!canPlay || busy || sheet.attributes[key] >= SDS_MAX_SCORE}
                   onClick={async () => {
                     if (key !== 'fisico') return tryAction(() => spendAttributePoint(sheet, key));
                     const values = await rollDice('PV do novo ponto de Físico (1d6+2)');
@@ -1854,7 +1860,9 @@ function ProgressTab({
                       tryAction(() => spendAttributePoint(sheet, key, hpRollFromD6(values[0]!)));
                   }}
                 >
-                  +1 {sdsAttributeLabels[key]}
+                  {sheet.attributes[key] >= SDS_MAX_SCORE
+                    ? `${sdsAttributeLabels[key]} no máximo`
+                    : `+1 ${sdsAttributeLabels[key]}`}
                 </Button>
               ))}
             </div>
@@ -1866,19 +1874,19 @@ function ProgressTab({
               id="sds-new-ability"
               label="Nova habilidade"
               value={abilityKey}
-              onChange={(event) => setAbilityKey(event.target.value)}
+              onChange={(event) => {
+                setAbilityKey(event.target.value);
+                setManeuver('');
+              }}
             >
               <option value="">Escolha</option>
-              {SDS_ABILITIES.filter(
-                (ability) =>
-                  ability.repeatable || !sheet.abilities.some((entry) => entry.key === ability.key),
-              ).map((ability) => (
+              {available.map((ability) => (
                 <option key={ability.key} value={ability.key}>
                   {ability.name}
                 </option>
               ))}
             </SelectField>
-            {sdsAbilityByKey.get(abilityKey)?.repeatable ? (
+            {chosen?.repeatable ? (
               <SelectField
                 id="sds-new-maneuver"
                 label="Manobra"
@@ -1886,7 +1894,7 @@ function ProgressTab({
                 onChange={(event) => setManeuver(event.target.value)}
               >
                 <option value="">Escolha</option>
-                {SDS_MANEUVERS.map((item) => (
+                {maneuvers.map((item) => (
                   <option key={item.key} value={item.key}>
                     {item.name}
                   </option>
@@ -1895,7 +1903,11 @@ function ProgressTab({
             ) : null}
             <Button
               size="sm"
-              disabled={!canPlay || !abilityKey}
+              disabled={
+                !canPlay ||
+                !chosen ||
+                Boolean(chosen.repeatable && !maneuvers.some((item) => item.key === maneuver))
+              }
               onClick={() => {
                 tryAction(() => addAbility(sheet, abilityKey, maneuver));
                 setAbilityKey('');

@@ -11,6 +11,7 @@ export const SDS_SHEET_VERSION = 1;
 
 /** Máximo por atributo e por Antecedente (a ficha tem 5 quadradinhos). */
 export const SDS_MAX_SCORE = 5;
+export const SDS_MAX_LEVEL = 20;
 
 const text = (max: number) => z.string().trim().max(max).default('');
 const score = z.number().int().min(0).max(SDS_MAX_SCORE).default(0);
@@ -59,7 +60,7 @@ export type SdsWeaponEntry = z.output<typeof sdsWeaponEntrySchema>;
 
 export const sdsSheetSchema = z.object({
   schemaVersion: z.literal(SDS_SHEET_VERSION).default(SDS_SHEET_VERSION),
-  level: z.number().int().min(1).max(20).default(1),
+  level: z.number().int().min(1).max(SDS_MAX_LEVEL).default(1),
   xp: z.number().int().min(0).max(9999).default(0),
   /** Pontos de atributo/habilidade ganhos ao subir de nível e ainda não gastos (regra da casa). */
   pendingAttributePoints: z.number().int().min(0).max(20).default(0),

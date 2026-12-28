@@ -1,5 +1,6 @@
 'use client';
 
+import { SPOTIFY_CONNECT_STEPS } from '@codexveil/domain';
 import { Music } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -176,16 +177,16 @@ export function SpotifyConnect({ returnTo, className }: { returnTo: string; clas
         )}
         {state?.ligado ? (
           <>
+            <div className="flex flex-col gap-2 text-sm text-fg-secondary">
+              <h3 className="font-sans text-sm font-semibold text-fg">Passo a passo</h3>
+              <p>Cada pessoa da mesa conecta a própria conta, uma vez só.</p>
+              <ol className="flex list-decimal flex-col gap-1.5 pl-5">
+                {SPOTIFY_CONNECT_STEPS.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </div>
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm text-fg-secondary">
-              <li>
-                <strong className="text-fg">Precisa de conta Premium.</strong> O Spotify não deixa
-                contas gratuitas tocarem por aqui.
-              </li>
-              <li>
-                <strong className="text-fg">Poucas vagas:</strong> o Spotify libera só o dono do
-                cadastro e mais 5 pessoas. Antes de conectar, peça a quem cuida do site para incluir
-                o e-mail que você usa no Spotify.
-              </li>
               <li>A conexão vale por 180 dias. Depois, é só conectar de novo.</li>
               <li>
                 O mestre vê apenas se falta você conectar. Ninguém vê a sua senha nem o que você

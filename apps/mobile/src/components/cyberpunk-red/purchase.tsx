@@ -5,6 +5,8 @@ import {
   chromeLook,
   humanitySign,
   purchaseCost,
+  purchaseDetail,
+  rebaseSheet,
   withPieceSide,
   type CpCartLine,
   type CpCatalogItem,
@@ -47,6 +49,8 @@ export function usePurchase(api: CpMobileApi): {
           );
           return;
         }
+        const choice = purchaseDetail(book, line);
+        const chosen = choice?.options.find((option) => option.value === line.detail)?.label;
         const copy = chrome
           ? chromeConfirmCopy(item.name, check)
           : { title: `Comprar ${item.name}?`, warning: '', confirmLabel: 'Comprar' };
@@ -55,6 +59,7 @@ export function usePurchase(api: CpMobileApi): {
           !(await confirm({
             title: copy.title,
             message: [
+              choice && chosen ? `${choice.label}: ${chosen}.` : '',
               cost > 0
                 ? `Custa ${eb(cost)}, que saem do seu dinheiro assim que você confirmar. Você tem ${eb(sheet.money)} e fica com ${eb(sheet.money - cost)}.`
                 : '',
@@ -76,7 +81,22 @@ export function usePurchase(api: CpMobileApi): {
           quality,
           free,
         );
-        if (!bought || !(await api.update(() => bought.sheet))) return;
+        if (!bought) return;
+        // A conta é feita sobre a ficha do momento: outra mudança pode ter entrado com a janela aberta.
+        let left = sheet.money;
+        const saved = await api.update((current) => {
+          left = current.money;
+          return bought.cost > left ? current : rebaseSheet(sheet, bought.sheet, current);
+        });
+        if (!saved) return;
+        if (bought.cost > left) {
+          api.notify(
+            'warning',
+            'Dinheiro insuficiente',
+            `${item.name} custa ${eb(bought.cost)} e você tem ${eb(left)}. Nada foi cobrado.`,
+          );
+          return;
+        }
         const before = new Set(sheet.cyberware.map((piece) => piece.id));
         const fresh = bought.sheet.cyberware.find(
           (piece) => !before.has(piece.id) && chromeLook(piece),

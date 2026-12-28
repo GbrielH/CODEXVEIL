@@ -199,6 +199,9 @@ export const slotsUsed = (sheet: Pick<CyberpunkSheet, 'cyberware'>, id: string):
   sheet.cyberware
     .filter((piece) => piece.host === id)
     .reduce((total, piece) => total + piece.uses, 0);
+/** Coberturas e afins exigem a peça, mas não gastam espaço dela (p. 116). */
+export const slotUseLabel = (uses: number): string =>
+  uses ? `ocupa ${uses} espaço${uses === 1 ? '' : 's'}` : 'não ocupa espaço';
 /** A peça aceita opções daquela base? Classe médica nunca aceita. */
 export const isHostFor = (host: CpCyberware, base: string): boolean =>
   !isMedical(host) &&
@@ -1038,7 +1041,14 @@ export function improveSkill(
   );
   const level = (index < 0 ? 0 : sheet.skills[index]!.level) + 1;
   const cost = skillUpgradeCost(key, level);
-  if (level > 10 || cost > sheet.improvementPoints || !findCpSkill(key)) return null;
+  const definition = findCpSkill(key);
+  if (
+    !definition ||
+    (definition.specialty && !specialty.trim()) ||
+    level > 10 ||
+    cost > sheet.improvementPoints
+  )
+    return null;
   const entry = { skill: key, level, specialty };
   return {
     ...sheet,
@@ -1050,12 +1060,28 @@ export function improveSkill(
   };
 }
 
-/** Sobe um papel, ou abre outro quando o atual já tem posto 4 (multiclasse, p. 143). */
-export function improveRole(sheet: CyberpunkSheet, role: CpRole): CyberpunkSheet | null {
+/** O último papel adquirido precisa chegar ao posto 4 antes de abrir outro. */
+export function roleUpgradeIssues(sheet: CyberpunkSheet, role: CpRole): string[] {
   const current = roleRank(sheet, role);
-  if (!current && !sheet.roles.some((item) => item.rank >= 4)) return null;
+  if (current >= 10) return ['Posto máximo.'];
+  const missing: string[] = [];
+  const last = sheet.roles.at(-1);
+  if (!current && (!last || last.rank < 4)) {
+    missing.push(
+      last
+        ? `Exige posto 4 em ${cpRoleLabels[last.role].name} (atual ${last.rank}).`
+        : 'Escolha o papel inicial.',
+    );
+  }
+  const deficit = roleUpgradeCost(current + 1) - sheet.improvementPoints;
+  if (deficit > 0) missing.push(`Faltam ${deficit} PM.`);
+  return missing;
+}
+
+export function improveRole(sheet: CyberpunkSheet, role: CpRole): CyberpunkSheet | null {
+  if (roleUpgradeIssues(sheet, role).length) return null;
+  const current = roleRank(sheet, role);
   const rank = current + 1;
-  if (rank > 10 || roleUpgradeCost(rank) > sheet.improvementPoints) return null;
   return {
     ...sheet,
     improvementPoints: sheet.improvementPoints - roleUpgradeCost(rank),

@@ -107,6 +107,54 @@ describe('requisitos de Características', () => {
   });
 });
 
+describe('pré-requisitos da evolução', () => {
+  it('mostra somente o grupo que falta em Mira fatal', async () => {
+    const { missingRequirements } = await import('./rules');
+    const requirement = 'Armas 3+ e Percepção ou Reação 3+';
+    const armed = parseAssimilacaoSheet({ practices: { armas: 3 } });
+    expect(missingRequirements(armed, requirement)).toEqual(['Percepção ou Reação 3+']);
+    const quick = parseAssimilacaoSheet({ instincts: { reacao: 3 } });
+    expect(missingRequirements(quick, requirement)).toEqual(['Armas 3+']);
+    const ready = parseAssimilacaoSheet({
+      instincts: { percepcao: 3 },
+      practices: { armas: 3 },
+    });
+    expect(missingRequirements(ready, requirement)).toEqual([]);
+  });
+
+  it('cobra apenas o XP que falta e respeita a restrição da criação', async () => {
+    const { characteristicPurchaseIssues } = await import('./rules');
+    const sheet = parseAssimilacaoSheet({
+      instincts: { potencia: 2 },
+      experience: { total: 4, spent: 4 },
+    });
+    expect(
+      characteristicPurchaseIssues(sheet, {
+        name: 'Punhos de ferro',
+        cost: 1,
+        requirement: 'Potência 2+ e Resolução 2+',
+      }),
+    ).toEqual(['Resolução 2+', '1 XP']);
+    expect(
+      characteristicPurchaseIssues(sheet, {
+        name: 'Estágio avançado',
+        cost: 1,
+        requirement: '',
+      }),
+    ).toEqual(['Somente na criação da ficha.']);
+  });
+
+  it.each([3, 5, 7])('confere o símbolo de nível de Assimilação %i+', async (level) => {
+    const { nextMutationRequirement } = await import('./rules');
+    const levels = [{ requirement: '' }, { requirement: `{E} ${level}+` }];
+    const before = parseAssimilacaoSheet({ tugOfWar: { determinationLevel: 11 - level } });
+    const ready = parseAssimilacaoSheet({ tugOfWar: { determinationLevel: 10 - level } });
+    expect(nextMutationRequirement(before, levels, 1)).toBe(`Assimilação ${level}+`);
+    expect(nextMutationRequirement(ready, levels, 1)).toBe('');
+    expect(nextMutationRequirement(before, levels, 2)).toBe('');
+  });
+});
+
 describe('histórico de rolagens', () => {
   it('reconhece a rolagem e descreve as faces', async () => {
     const { isAssimilacaoRoll, assimilacaoRollText } = await import('./dice');

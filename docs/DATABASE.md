@@ -1,5 +1,7 @@
 # Modelo de dados e migrações
 
+**2026-12-27:** `20261230100000_api_scope_livros.sql` cria a permissão `livros` das chaves do Muse. Ela entra na lista aceita por `api_keys` e por `add_api_key_scopes`, e a chave ativa que já tinha as sete permissões ganha a nova. Cria `search_book_entries_page` (a busca do Tomo com posição e total, sujeita à RLS) e libera as duas buscas em `api_scope_for` com `ler`. Aplicada em produção depois do dry-run.
+
 **2026-12-10:** `20261210120000_encounter_phase.sql` adiciona `encounters.phase` e `campaign_turns.phase` (`smallint` 0–2: geral, ataques à distância, corpo a corpo; padrão 0), com UPDATE de coluna liberado em `encounters` (o RLS limita ao mestre) e o gatilho `encounters_sync_phase`, que copia a fase para o resumo que os jogadores leem (roda depois de `encounters_refresh_turn`). Usada só no Ordem Paranormal 2. Aplicada em produção depois do dry-run.
 
 **2026-12-09:** `20261209100000_map_weather.sql` adiciona `session_maps.weather` (`none`, `rain`, `storm`, `snow`, `fog`, `ash`; padrão `none`), com UPDATE de coluna liberado (o RLS de mapas limita ao mestre); aplicada em produção.
@@ -182,6 +184,9 @@ expiram em três minutos. As duas migrações estão aplicadas no Supabase de pr
 | `20261025120000_note_images.sql` | `campaign_notes.image_path` e imagens das anotações no `campaign-media` (só o autor envia; leitura pela visibilidade) |
 | `20261025130000_session_covers.sql` | `sessions.cover_path`: capa da sessão (jogadores veem nas publicadas) |
 | `20261026100000_player_map_areas.sql` | `add_my_map_area` / `clear_my_map_areas`: o jogador põe e tira as próprias áreas de magia no mapa ativo (marcadas com `by`; até 10 por mapa) |
+| `20261230110000_book_editions.sql` | Edição mais nova de cada livro para quem já importou: `private.book_editions`, `private.book_edition_entries`, versões em `book_packs` e `book_revisions`, `publish_book_edition` e `apply_book_edition_to` |
+| `20261230120000_campaign_aura_none.sql` | `campaigns.aura` aceita `nenhuma`; vazio passa a valer o efeito do sistema |
+| `20261230130000_book_edition_proof.sql` | a prova de posse do livro passa a exigir a parte do mestre; um livro com erro não trava os outros |
 | `20261216100000_book_updates.sql` | Atualização automática de livros: `book_sources` (bucket `book-sources`), `book_patches`, `book_revisions`, versões em `book_packs` e as RPCs de atualizar, voltar e publicar errata |
 | `20261026110000_orphan_media.sql` | `list_orphan_media`: arquivos do `campaign-media` que nenhuma linha usa (só `service_role`; usada pela Edge Function `cleanup-orphans`) |
 
@@ -674,7 +679,7 @@ Aplicada no projeto CODEXVEIL em 2026-12-23.
   também marca a cópia guardada sem as imagens.
 - `book_patches`: errata por (`system_id`, `book_key`, `version`). Cada item é
   `{ kind, key, path, from, to }` e só vale se o valor atual for `from`.
-- `book_revisions`: versão, motivo (`parser` ou `patch`), resumo, `undone_at` e `seen_at`. As
+- `book_revisions`: versão, motivo (`parser`, `patch` ou `edition`), resumo, `undone_at` e `seen_at`. As
   entradas anteriores ficam em `private.book_revision_undo`, para as três últimas atualizações.
 - **Reprocessar:** `begin_book_update` → `stage_book_update` (lotes) → `commit_book_update`. A troca
   acontece numa transação. `cancel_book_update` desiste; um processo abandonado expira em 10 min.

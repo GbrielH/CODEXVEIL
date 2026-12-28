@@ -28,6 +28,7 @@ import {
 } from '@codexveil/validation';
 import { Trash2, WandSparkles } from 'lucide-react-native';
 import { useState } from 'react';
+import { useUnsavedDraft } from '@/lib/campaign-nav';
 import { View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { CheckRow, Chip, ChipRow, NumberField } from '@/components/ui/controls';
@@ -77,6 +78,7 @@ export function AbilityEditor({
   const { characterId, run, setAbilities } = useSheet();
   const confirm = useConfirm();
   const [draft, setDraft] = useState<Draft>(() => draftFrom(entry, kind));
+  useUnsavedDraft(draft);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
   const [pickingSpell, setPickingSpell] = useState(false);
@@ -319,7 +321,9 @@ export function AbilityEditor({
           <NumberField
             label="Bônus no dano"
             value={draft.attack.damageBonus}
-            onChange={(damageBonus) => setAttack({ damageBonus: Math.max(-30, Math.min(30, damageBonus ?? 0)) })}
+            onChange={(damageBonus) =>
+              setAttack({ damageBonus: Math.max(-30, Math.min(30, damageBonus ?? 0)) })
+            }
           />
           <Field
             label="Dano adicional"
@@ -350,7 +354,9 @@ export function AbilityEditor({
           <NumberField
             label="Crítico a partir de (no d20)"
             value={draft.attack.critRange}
-            onChange={(critRange) => setAttack({ critRange: Math.max(2, Math.min(20, critRange ?? 20)) })}
+            onChange={(critRange) =>
+              setAttack({ critRange: Math.max(2, Math.min(20, critRange ?? 20)) })
+            }
           />
           <Field
             label="Dano extra no crítico"

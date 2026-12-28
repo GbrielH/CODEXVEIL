@@ -11,6 +11,7 @@ import {
   TRIANGLE_TIME_TOTAL,
   triangleChaosExplanation,
   triangleTimeRemaining,
+  triangleTimeRequirement,
   triangleTimeSpent,
 } from './rules';
 
@@ -99,6 +100,19 @@ describe('Triangle Agency: regras conferidas no livro importado (Manual do Agent
   it('três 3s formados com GQs não são Triscendência, mas não geram Caos (p. 39)', () => {
     const roll = resolveTriangleRoll([3, 3, 1, 1, 2, 4], 1, 0);
     expect(roll).toMatchObject({ transcendence: false, stability: true, chaos: 0 });
+  });
+
+  it('não marca nem rasura uma caixa já ocupada', () => {
+    const sheet = createDefaultTriangleAgencySheet();
+    sheet.time.anomaly = 5;
+    sheet.time.unavailableAnomaly = 25;
+    expect(triangleTimeRemaining(sheet)).toBe(25);
+    expect(triangleTimeRequirement(sheet, 'anomaly')).toBe('Medidor sem caixas disponíveis');
+    expect(spendTime(sheet, 'anomaly')).toBe(sheet);
+    expect(triangleTimeRequirement(sheet, 'reality')).toBe('');
+    const next = spendTime(sheet, 'reality');
+    expect(next.time.reality).toBe(1);
+    expect(next.time.unavailableAnomaly).toBe(25);
   });
 
   it('Tempo: 30 na carreira; marca um medidor e rasura os outros dois; não passa de 30 (p. 123)', () => {

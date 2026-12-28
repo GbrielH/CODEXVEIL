@@ -1,13 +1,15 @@
 /**
  * Atualização automática dos livros já importados. Roda com a sessão do dono, no site e no app:
  * lê o arquivo que ele guardou com o leitor atual e troca o conteúdo numa transação do banco.
- * A errata (`book_patches`) é aplicada só pelo banco; nada dela chega aqui.
+ * A errata (`book_patches`) e a edição mais nova do livro (`private.book_editions`) são aplicadas
+ * só pelo banco; nada delas chega aqui.
  */
 import type { CodexveilClient } from '../client';
 import { toAppError } from '../errors';
 import type { Json } from '../types.gen';
 import { readBookSource, saveBookSource } from './book-sources';
 import {
+  applyMyBookPatches,
   bookEntryBatches,
   contentPackIds,
   listMyBookPacks,
@@ -149,14 +151,9 @@ export async function updateMyBooks(
   versions: Readonly<Record<string, number>>,
   loadReader: () => Promise<BookFileReader>,
 ): Promise<{ changed: number; failed: number }> {
-  const result = { changed: 0, failed: 0 };
   const packs = await listMyBookPacks(client, ownerId);
-  if (packs.length === 0) return result;
-  const { data: patched, error } = await client.rpc('apply_my_book_patches');
-  if (error) {
-    console.warn('[codexveil] a errata dos livros não foi aplicada', error);
-    result.failed += 1;
-  } else result.changed += patched;
+  if (packs.length === 0) return { changed: 0, failed: 0 };
+  const result = await applyMyBookPatches(client);
   const outdated = outdatedBookPacks(packs, versions);
   if (outdated.length === 0) return result;
   const reader = await loadReader();

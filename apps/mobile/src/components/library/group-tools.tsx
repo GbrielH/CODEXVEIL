@@ -8,6 +8,7 @@ import {
 } from '@codexveil/database';
 import { FolderPlus, Pencil, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/dialog';
@@ -60,6 +61,7 @@ function NameForm({
   onCancel: () => void;
 }) {
   const [name, setName] = useState(initial);
+  useUnsavedWork(name.trim() !== initial.trim());
   return (
     <View style={{ gap: spacing[2] }}>
       <Field label="Nome do grupo" value={name} maxLength={80} autoFocus onChangeText={setName} />

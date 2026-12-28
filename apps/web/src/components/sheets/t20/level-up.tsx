@@ -18,6 +18,7 @@ import {
   applyT20LevelUp,
   isT20AttributeIncrease,
   planT20LevelUp,
+  t20PowerNotice,
   t20AttributeLabels,
   t20PowerSkillPick,
   type T20Attribute,
@@ -294,12 +295,19 @@ function Panel({
               <option key={power.id} value={power.id} disabled={power.problems.length > 0}>
                 {power.name}
                 {power.owners.length ? '' : ` (${power.group})`}
-                {power.problems.length ? ` — falta ${power.problems.join(', ')}` : ''}
+                {t20PowerNotice(power) ? ` — ${t20PowerNotice(power)}` : ''}
               </option>
             ))}
           </SelectField>
-          {powerId ? (
-            <p className="text-xs whitespace-pre-line text-fg-muted">{chosenPower?.text}</p>
+          {chosenPower ? (
+            <>
+              {chosenPower.confirm.map((warning) => (
+                <p key={warning} role="status" className="text-sm font-medium">
+                  Aviso: {warning}
+                </p>
+              ))}
+              <p className="text-xs whitespace-pre-line text-fg-muted">{chosenPower.text}</p>
+            </>
           ) : null}
           {skillPick ? (
             <fieldset className="flex flex-col gap-1">

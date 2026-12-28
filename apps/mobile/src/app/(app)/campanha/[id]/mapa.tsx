@@ -26,12 +26,13 @@ import {
   tokenSizeSquares,
 } from '@codexveil/domain';
 import { tokenSpeedMeters } from '@codexveil/rpg-systems';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { Eye, EyeOff, Maximize2, Swords, X, ZoomIn, ZoomOut } from 'lucide-react-native';
+import { Eye, EyeOff, Maximize2, X, ZoomIn, ZoomOut } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Image, Modal, StatusBar, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CampaignHeader } from '@/components/campaign/campaign-header';
 import { useDicePalette } from '@/components/dice/dice-color';
 import { GmMapChooser, GmMapTools, type FogTool } from '@/components/map/gm-map-panel';
 import { MapBoard } from '@/components/map/map-board';
@@ -76,7 +77,6 @@ export default function CampaignMapScreen() {
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [tool, setTool] = useState<FogTool | null>(null);
   const [corner, setCorner] = useState<{ x: number; y: number } | null>(null);
-  const router = useRouter();
   const edits = useMapEdits();
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -219,7 +219,12 @@ export default function CampaignMapScreen() {
   }, [reload]);
 
   if (loading) return <LoadingState />;
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (error && !data)
+    return (
+      <Screen theme={theme}>
+        <ErrorState message={error} onRetry={reload} />
+      </Screen>
+    );
   if (!data) {
     return (
       <Screen theme={theme}>
@@ -398,20 +403,13 @@ export default function CampaignMapScreen() {
   return (
     <Screen
       theme={theme}
-      eyebrow={data.campaign.name}
-      title={map?.name ?? 'Mapa'}
+      {...(map ? { title: map.name } : {})}
       refreshing={refreshing}
       onRefresh={reload}
     >
-      <Stack.Screen options={{ title: 'Mapa' }} />
+      <CampaignHeader title="Mapa" campaign={data.campaign.name} theme={theme} />
       {isGm ? (
         <>
-          <Button
-            label="Jogo do mestre"
-            variant="secondary"
-            icon={<Swords size={16} color={colors.fgAccent} />}
-            onPress={() => router.push({ pathname: '/campanha/[id]/jogo', params: { id } })}
-          />
           <GmMapChooser
             campaignId={id}
             maps={data.maps}

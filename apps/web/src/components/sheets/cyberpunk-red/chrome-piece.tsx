@@ -62,6 +62,7 @@ export function ChromePiece(props: ChromePieceProps) {
   const slots = slotsOf(sheet, piece);
   const used = slotsUsed(sheet, piece.id);
   const options = chromeOptionsIn(sheet, piece.id);
+  const extras = options.filter(({ uses }) => uses === 0);
   const side = pieceSideLabel(sheet, piece);
   const slotsId = `slots-${api.characterId}-${piece.id}`;
   const remove = () =>
@@ -193,11 +194,13 @@ export function ChromePiece(props: ChromePieceProps) {
           </button>
           {slotsOpen ? (
             <ul id={slotsId} className="mt-2 flex flex-col gap-2 border-l-2 border-line pl-3">
-              {options.map((option) => (
-                <li key={option.id}>
-                  <ChromePiece {...props} piece={option} where={undefined} />
-                </li>
-              ))}
+              {options
+                .filter(({ uses }) => uses > 0)
+                .map((option) => (
+                  <li key={option.id}>
+                    <ChromePiece {...props} piece={option} where={undefined} />
+                  </li>
+                ))}
               {Array.from({ length: Math.max(0, slots - used) }, (_, index) => (
                 <li key={`vazio-${index}`}>
                   <button
@@ -209,6 +212,14 @@ export function ChromePiece(props: ChromePieceProps) {
                     <Plus className="h-4 w-4 text-fg-accent" aria-hidden="true" />
                     Espaço vazio: escolher uma opção que cabe aqui
                   </button>
+                </li>
+              ))}
+              {extras.length ? (
+                <li className="pt-1 text-xs text-fg-muted">Também nesta peça, sem ocupar espaço</li>
+              ) : null}
+              {extras.map((option) => (
+                <li key={option.id}>
+                  <ChromePiece {...props} piece={option} where={undefined} />
                 </li>
               ))}
             </ul>

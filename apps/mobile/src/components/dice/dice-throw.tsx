@@ -1,11 +1,10 @@
 import { naturalCheck } from '@codexveil/domain';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   ZoomIn,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withDelay,
   withSequence,
@@ -14,13 +13,17 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Polygon } from 'react-native-svg';
 import { AppText } from '@/components/ui/primitives';
-import { colors, fonts, palette } from '@/lib/theme';
+import { useEffectsLevel } from '@/lib/effects';
+import { colors, fonts, palette, spacing } from '@/lib/theme';
+import { CritGlow, CritText, critColor } from './crit-banner';
 import type { ShownRoll } from './dice';
 
 /** Limite de dados animados ao mesmo tempo (o resto entra só no total), para não travar. */
 export const MAX_THROWN_DICE = 6;
 const SPIN_MS = 900;
 const VISIBLE_MS = 2300;
+/** Com os efeitos desligados o resultado sai na hora e fica este tempo na tela. */
+const STILL_MS = 1800;
 
 function diePoints(sides: number): string {
   switch (sides) {
@@ -64,20 +67,25 @@ function Die({
   index,
   size,
   natural,
+  still,
 }: {
   die: Thrown;
   index: number;
   size: number;
   natural: 'crit' | 'fumble' | null;
+  /** Efeitos desligados: o dado já nasce parado, com a face sorteada. */
+  still: boolean;
 }) {
   const { height } = useWindowDimensions();
-  const reduced = useReducedMotion();
-  const [face, setFace] = useState(() => 1 + Math.floor(Math.random() * die.sides));
-  const [landed, setLanded] = useState(false);
-  const y = useSharedValue(reduced ? 0 : -height * 0.7);
-  const turn = useSharedValue(reduced ? 0 : -540);
+  const [face, setFace] = useState(() =>
+    still ? die.value : 1 + Math.floor(Math.random() * die.sides),
+  );
+  const [landed, setLanded] = useState(still);
+  const y = useSharedValue(still ? 0 : -height * 0.7);
+  const turn = useSharedValue(still ? 0 : -540);
 
   useEffect(() => {
+    if (still) return;
     const delay = index * 90;
     y.value = withDelay(
       delay,
@@ -101,20 +109,20 @@ function Die({
       clearInterval(spin);
       clearTimeout(stop);
     };
-  }, [die, index, height, y, turn]);
+  }, [die, index, height, y, turn, still]);
 
   const style = useAnimatedStyle(() => ({
     transform: [{ translateY: y.value }, { rotate: `${turn.value}deg` }],
   }));
   const fill =
     landed && natural === 'crit'
-      ? palette.verdigris[900]
+      ? palette.amber[900]
       : landed && natural === 'fumble'
         ? palette.ember[900]
         : palette.wine[800];
   const stroke =
     landed && natural === 'crit'
-      ? palette.verdigris[300]
+      ? palette.amber[300]
       : landed && natural === 'fumble'
         ? palette.ember[300]
         : palette.parchment[300];
@@ -133,7 +141,9 @@ function Die({
         />
       </Svg>
       <View style={styles.faceWrap}>
-        <AppText style={[styles.face, { fontSize: size * 0.36 }]}>{face}</AppText>
+        <AppText style={[styles.face, { fontSize: size * 0.36, lineHeight: size * 0.5 }]}>
+          {face}
+        </AppText>
       </View>
     </Animated.View>
   );
@@ -150,21 +160,26 @@ export function DiceThrow({
   systemId?: string | null | undefined;
   onDone: () => void;
 }) {
-  const dice = thrownDice(roll);
+  // Uma lista por rolagem: refeita a cada desenho, o dado sorteava outra face depois de parar.
+  const dice = useMemo(() => thrownDice(roll), [roll]);
   const extra = roll.dice.reduce((sum, group) => sum + group.values.length, 0) - dice.length;
   const check = naturalCheck(roll, systemId, roll.critRange);
   const natural = check ? (check.kind === 'critical' ? 'crit' : 'fumble') : null;
-  const [showTotal, setShowTotal] = useState(false);
-  const size = dice.length > 3 ? 84 : 112;
+  const still = useEffectsLevel() === 'off';
+  const [landed, setLanded] = useState(false);
+  const showTotal = still || landed;
+  const { height } = useWindowDimensions();
+  // Deitado, o celular tem uns 360 px de altura para os dados, o crítico e o total.
+  const size = Math.min(dice.length > 3 ? 84 : 112, height * 0.24);
 
   useEffect(() => {
-    const total = setTimeout(() => setShowTotal(true), SPIN_MS + dice.length * 90);
-    const done = setTimeout(onDone, VISIBLE_MS + dice.length * 90);
+    const total = setTimeout(() => setLanded(true), SPIN_MS + dice.length * 90);
+    const done = setTimeout(onDone, still ? STILL_MS : VISIBLE_MS + dice.length * 90);
     return () => {
       clearTimeout(total);
       clearTimeout(done);
     };
-  }, [roll.key, dice.length, onDone]);
+  }, [roll.key, dice.length, onDone, still]);
 
   if (dice.length === 0) return null;
   return (
@@ -172,8 +187,9 @@ export function DiceThrow({
       <Pressable
         style={styles.backdrop}
         onPress={onDone}
-        accessibilityLabel={`Resultado ${roll.total}. Toque para fechar.`}
+        accessibilityLabel={`Resultado ${roll.total}${check ? `, ${check.kind === 'critical' ? 'crítico' : 'falha crítica'}` : ''}. Toque para fechar.`}
       >
+        {showTotal && check ? <CritGlow kind={check.kind} /> : null}
         <View style={styles.row}>
           {dice.map((die, index) => (
             <Die
@@ -182,14 +198,25 @@ export function DiceThrow({
               index={index}
               size={size}
               natural={natural}
+              still={still}
             />
           ))}
         </View>
         {showTotal ? (
-          <Animated.View entering={ZoomIn.springify().damping(12)} style={styles.total}>
-            <AppText style={styles.totalText}>{roll.total}</AppText>
-            {roll.label ? <AppText variant="small">{roll.label}</AppText> : null}
-            {extra > 0 ? <AppText variant="small">(+{extra} dados)</AppText> : null}
+          <Animated.View
+            {...(still ? {} : { entering: ZoomIn.springify().damping(12) })}
+            style={styles.total}
+          >
+            {check ? <CritText kind={check.kind} /> : null}
+            <AppText style={[styles.totalText, check ? { color: critColor(check.kind) } : null]}>
+              {roll.total}
+            </AppText>
+            {roll.label ? (
+              <AppText variant="muted" numberOfLines={2} style={styles.label}>
+                {roll.label}
+              </AppText>
+            ) : null}
+            {extra > 0 ? <AppText variant="muted">(+{extra} dados)</AppText> : null}
           </Animated.View>
         ) : null}
       </Pressable>
@@ -202,7 +229,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 32,
+    gap: spacing[5],
     backgroundColor: 'rgba(0,0,0,0.25)',
   },
   row: {
@@ -223,13 +250,18 @@ const styles = StyleSheet.create({
   },
   face: { fontFamily: 'Cinzel_600SemiBold', color: palette.parchment[200] },
   total: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderRadius: 999,
+    alignItems: 'center',
+    maxWidth: '94%',
+    backgroundColor: 'rgba(11, 11, 15, 0.97)',
+    borderRadius: 18,
     paddingHorizontal: 20,
     paddingVertical: 8,
   },
-  totalText: { fontFamily: fonts.sansSemiBold, fontSize: 30, color: colors.fgAccent },
+  totalText: {
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 32,
+    lineHeight: 40,
+    color: colors.fgAccent,
+  },
+  label: { textAlign: 'center', color: colors.fgSecondary },
 });

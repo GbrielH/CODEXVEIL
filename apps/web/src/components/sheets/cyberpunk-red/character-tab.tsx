@@ -33,6 +33,7 @@ import {
   roleAbilityIssues,
   roleRank,
   roleUpgradeCost,
+  roleUpgradeIssues,
   skillUpgradeCost,
   soloLevel,
   type CpRole,
@@ -458,6 +459,8 @@ function ImprovementCard({ api }: { api: CpSheetApi }) {
   );
   const skillCost = definition ? skillUpgradeCost(skill, (learned?.level ?? 0) + 1) : 0;
   const rank = roleRank(sheet, role);
+  const roleIssues = roleUpgradeIssues(sheet, role);
+  const needsSpecialty = Boolean(definition?.specialty && !specialty.trim());
   const raiseSkill = () => {
     if (definition?.specialty && !specialty.trim()) {
       api.notify('warning', 'Diga a especialidade', `${definition.label} exige uma.`);
@@ -469,7 +472,7 @@ function ImprovementCard({ api }: { api: CpSheetApi }) {
     <Card>
       <CardHeader
         title={`${sheet.improvementPoints} Pontos de Melhoria`}
-        description={`${CP_IMPROVEMENT_HELP} Um papel novo exige posto 4 em algum.`}
+        description={`${CP_IMPROVEMENT_HELP} Para abrir outro papel, chegue ao posto 4 no último adquirido.`}
       />
       <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[10rem_1fr_12rem_auto]">
         <SavedNumber
@@ -517,14 +520,21 @@ function ImprovementCard({ api }: { api: CpSheetApi }) {
             !canEdit ||
             busy ||
             !definition ||
+            needsSpecialty ||
             (learned?.level ?? 0) >= 10 ||
             skillCost > sheet.improvementPoints
           }
           onClick={raiseSkill}
         >
-          {definition
-            ? `Perícia para ${(learned?.level ?? 0) + 1} por ${skillCost} PM`
-            : 'Melhorar'}
+          {!definition
+            ? 'Melhorar'
+            : needsSpecialty
+              ? 'Informe a especialidade'
+              : (learned?.level ?? 0) >= 10
+                ? 'Nível máximo'
+                : skillCost > sheet.improvementPoints
+                  ? `Faltam ${skillCost - sheet.improvementPoints} PM`
+                  : `Perícia para ${(learned?.level ?? 0) + 1} por ${skillCost} PM`}
         </Button>
       </div>
       <div className="mt-3 flex flex-wrap items-end gap-3">
@@ -544,10 +554,12 @@ function ImprovementCard({ api }: { api: CpSheetApi }) {
         </SelectField>
         <Button
           variant="secondary"
-          disabled={!canEdit || busy || !improveRole(sheet, role)}
+          disabled={!canEdit || busy || roleIssues.length > 0}
           onClick={() => void api.update((current) => improveRole(current, role) ?? current)}
         >
-          {rank >= 10 ? 'Posto máximo' : `Posto ${rank + 1} por ${roleUpgradeCost(rank + 1)} PM`}
+          {roleIssues.length
+            ? roleIssues.join(' ')
+            : `Posto ${rank + 1} por ${roleUpgradeCost(rank + 1)} PM`}
         </Button>
       </div>
     </Card>

@@ -143,7 +143,7 @@ export default async function SessionTabPage({
           <h2 id="sessoes" className="text-xl">
             Sessões
           </h2>
-          <LiveRefresh campaignId={campaign.id} />
+          <LiveRefresh campaignId={campaign.id} isPlayer={!isGm} />
           {canManage ? (
             <details className="group ml-auto w-full sm:w-auto">
               <summary className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-wine-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-wine-500">

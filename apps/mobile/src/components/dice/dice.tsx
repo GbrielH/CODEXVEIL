@@ -37,6 +37,7 @@ import { Field } from '@/components/ui/field';
 import { AppText } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
+import { useEffectsLevel } from '@/lib/effects';
 import { getSupabase } from '@/lib/supabase';
 import { colors, radii, spacing } from '@/lib/theme';
 import { Dice3DThrow, loadDiceAppearance, type DiceAppearance } from './dice-3d';
@@ -88,6 +89,7 @@ export function DiceProvider({
   children: ReactNode;
 }) {
   const toast = useToast();
+  const effects = useEffectsLevel();
   const [throwing, setThrowing] = useState<(ShownRoll & { key: number }) | null>(null);
   // Quem rolou só recebe o resultado quando os dados param; a ficha e o painel não o mostram antes.
   const landing = useRef<(() => void) | null>(null);
@@ -184,8 +186,9 @@ export function DiceProvider({
     <DiceContext.Provider value={value}>
       {children}
       {throwing ? (
-        // Dados 3D caindo pela tela no aparelho; no navegador (desenvolvimento), a animação 2D.
-        Platform.OS === 'web' ? (
+        // Dados 3D caindo pela tela no aparelho. No navegador e com os efeitos desligados, os 2D
+        // (desligados, já nascem parados no resultado).
+        Platform.OS === 'web' || effects === 'off' ? (
           <DiceThrow key={throwing.key} roll={throwing} systemId={systemId} onDone={clearThrow} />
         ) : (
           <Dice3DThrow

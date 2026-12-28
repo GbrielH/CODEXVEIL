@@ -17,6 +17,7 @@ import {
 import { useRouter } from 'expo-router';
 import { ChevronDown, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
+import { useUnsavedDraft, useUnsavedWork } from '@/lib/campaign-nav';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -159,7 +160,7 @@ function HumanityDetail({
   character: PartyCharacter;
   sheet: CyberpunkSheet;
 }) {
-  const { canManage, refresh } = useGmTable();
+  const { campaign, canManage, refresh } = useGmTable();
   const router = useRouter();
   const derived = computeCyberpunkDerived(sheet);
   const band = humanityBand(sheet);
@@ -238,7 +239,7 @@ function HumanityDetail({
         label="Abrir a ficha"
         variant="ghost"
         icon={<UserRound size={16} color={colors.fgSecondary} />}
-        onPress={() => router.push(`/personagem/${character.id}`)}
+        onPress={() => router.push(`/personagem/${character.id}?campanha=${campaign.id}`)}
       />
     </View>
   );
@@ -262,6 +263,8 @@ function Adjust({
   const [currentText, setCurrentText] = useState(String(current));
   const [maxText, setMaxText] = useState(String(max));
   const [reason, setReason] = useState('');
+  const markSaved = useUnsavedDraft({ currentText, maxText });
+  useUnsavedWork(reason.trim() !== '');
   const [busy, setBusy] = useState(false);
   const wantedMax = parseWhole(maxText, 0, ceiling) ?? undefined;
   const wanted = parseWhole(currentText, -200, wantedMax ?? max) ?? undefined;
@@ -295,6 +298,7 @@ function Adjust({
         });
         toast({ tone: 'success', title: `Humanidade de ${character.name} ajustada` });
       }
+      markSaved();
       setReason('');
       await onSaved();
     } catch (error) {

@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import { createContext, useContext, type ReactNode, type Ref } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -12,6 +12,12 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { colors, palette, spacing } from '@/lib/theme';
 import { AppText } from './primitives';
 import { SystemThemeContext, cyberpunkSurface, type SystemTheme } from './system-theme';
+
+/** A barra da campanha está no pé da tela: ela já respeita a área segura de baixo. */
+export const BottomBarContext = createContext(false);
+
+/** Largura máxima do conteúdo: leitura confortável, ou larga para telas de duas colunas. */
+const CONTENT_WIDTH = { reading: 860, wide: 1160 } as const;
 
 interface ScreenProps {
   children: ReactNode;
@@ -28,6 +34,8 @@ interface ScreenProps {
   scrollRef?: Ref<ScrollView>;
   /** Tema do sistema da campanha (`useCampaignTheme`). */
   theme?: SystemTheme;
+  /** `wide` para telas que usam duas colunas em tela larga. */
+  width?: keyof typeof CONTENT_WIDTH;
 }
 
 /**
@@ -46,7 +54,10 @@ export function Screen({
   scroll = true,
   scrollRef,
   theme = null,
+  width = 'reading',
 }: ScreenProps) {
+  const hasBar = useContext(BottomBarContext);
+  const box = { maxWidth: CONTENT_WIDTH[width] };
   const cyberpunk = theme === 'cyberpunk';
   const header =
     title || eyebrow ? (
@@ -81,7 +92,7 @@ export function Screen({
     <SystemThemeContext.Provider value={theme}>
       <SafeAreaView
         style={[styles.safe, cyberpunk && { backgroundColor: cyberpunkSurface.canvas }]}
-        edges={edges}
+        edges={hasBar ? edges.filter((edge) => edge !== 'bottom') : edges}
       >
         <KeyboardAvoidingView
           style={{ flex: 1 }}
@@ -90,7 +101,7 @@ export function Screen({
           {scroll ? (
             <ScrollView
               ref={scrollRef}
-              contentContainerStyle={styles.content}
+              contentContainerStyle={[styles.content, box]}
               keyboardShouldPersistTaps="handled"
               refreshControl={
                 onRefresh ? (
@@ -110,7 +121,7 @@ export function Screen({
               </Animated.View>
             </ScrollView>
           ) : (
-            <View style={[styles.content, { flex: 1 }]}>
+            <View style={[styles.content, box, { flex: 1, paddingBottom: 0 }]}>
               {themedHeader}
               {children}
             </View>
@@ -123,7 +134,13 @@ export function Screen({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
-  content: { padding: spacing[4], paddingBottom: spacing[12], gap: spacing[4] },
+  content: {
+    width: '100%',
+    alignSelf: 'center',
+    padding: spacing[4],
+    paddingBottom: spacing[12],
+    gap: spacing[4],
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-end',

@@ -346,6 +346,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: spacing[2],
     paddingTop: spacing[2],
+    paddingBottom: spacing[3],
     borderTopWidth: 1,
     borderColor: colors.line,
   },

@@ -7,6 +7,7 @@ import {
   type AssimilacaoSheet,
 } from '@codexveil/rpg-systems/assimilacao';
 import { useEffect, useState } from 'react';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { CheckRow, Chip } from '@/components/ui/controls';
@@ -38,6 +39,7 @@ export function AssimilacaoEquipmentEditor({
   const [scarcity, setScarcity] = useState(1);
   const [artifact, setArtifact] = useState(false);
   const [origin, setOrigin] = useState<Item['origin']>('jogo');
+  useUnsavedWork(name.trim() !== '' || artifact);
 
   useEffect(() => {
     if (!campaignId) return;

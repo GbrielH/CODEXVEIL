@@ -21,10 +21,13 @@ export function ZoomImage({
   url,
   label,
   style,
+  fit = 'contain',
 }: {
   url: string;
   label: string;
   style?: StyleProp<ImageStyle>;
+  /** Como a miniatura preenche o quadro; em tela cheia a imagem aparece sempre inteira. */
+  fit?: 'contain' | 'cover';
 }) {
   const [open, setOpen] = useState(false);
   const [scale, setScale] = useState(1);
@@ -41,7 +44,7 @@ export function ZoomImage({
         accessibilityRole="imagebutton"
         accessibilityLabel={`Ampliar: ${label}`}
       >
-        <Image source={{ uri: url }} contentFit="contain" style={[styles.image, style]} />
+        <Image source={{ uri: url }} contentFit={fit} style={[styles.image, style]} />
       </Pressable>
       <Modal
         visible={open}
@@ -50,7 +53,12 @@ export function ZoomImage({
         supportedOrientations={['portrait', 'landscape']}
         onRequestClose={close}
       >
-        <View style={{ flex: 1, backgroundColor: '#000' }}>
+        {/* Segura o toque: dentro de uma linha tocável, ele abriria a linha por trás da imagem. */}
+        <Pressable
+          accessible={false}
+          onPress={() => undefined}
+          style={{ flex: 1, backgroundColor: '#000' }}
+        >
           <ScrollView>
             <ScrollView horizontal>
               <Image
@@ -83,7 +91,7 @@ export function ZoomImage({
               onPress={close}
             />
           </View>
-        </View>
+        </Pressable>
       </Modal>
     </>
   );

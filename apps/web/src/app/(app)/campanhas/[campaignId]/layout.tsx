@@ -106,7 +106,22 @@ export default async function CampaignLayout({
             aria-hidden="true"
           />
           <span className="absolute inset-0 -z-10">
-            <CampaignAura aura={campaign.aura} />
+            <CampaignAura
+              aura={campaign.aura}
+              systemId={campaign.systemId}
+              cover={
+                // A mesma capa com o mesmo escuro por cima: as fatias do glitch não clareiam o título.
+                <>
+                  <CampaignCover
+                    url={coverUrl}
+                    name={campaign.name}
+                    systemId={campaign.systemId}
+                    className="absolute inset-0 h-full w-full"
+                  />
+                  <span className="absolute inset-0 bg-gradient-to-t from-charcoal-950 via-charcoal-950/70 to-charcoal-950/10 group-data-[compact=true]/banner:bg-charcoal-950/55" />
+                </>
+              }
+            />
           </span>
           <div className="flex min-h-48 flex-col justify-between gap-6 p-5 [grid-area:1/1] group-data-[compact=true]/banner:min-h-0 group-data-[compact=true]/banner:flex-row group-data-[compact=true]/banner:items-center group-data-[compact=true]/banner:justify-start group-data-[compact=true]/banner:gap-3 group-data-[compact=true]/banner:px-3 group-data-[compact=true]/banner:py-2 sm:min-h-56 sm:p-7">
             <Link

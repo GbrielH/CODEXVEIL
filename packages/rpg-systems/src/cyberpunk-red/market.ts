@@ -31,6 +31,7 @@ import {
   pieceSideLabel,
   removeCyberware,
   slotsOf,
+  slotUseLabel,
   slotsUsed,
   type CpSide,
 } from './rules';
@@ -382,7 +383,7 @@ export function chromePurchaseCheck(
     const side = host.side ? ` (${host.side})` : '';
     result.lines.push(
       slotsOf(after, host)
-        ? `Vai no ${host.name}${side}: ocupa ${item.data.uses} espaço${item.data.uses === 1 ? '' : 's'}; ficam ${used} de ${slotsOf(after, host)} ocupados.`
+        ? `Vai no ${host.name}${side}: ${slotUseLabel(item.data.uses)}; ficam ${used} de ${slotsOf(after, host)} ocupados.`
         : `Vai no ${host.name}${side}.`,
     );
   }

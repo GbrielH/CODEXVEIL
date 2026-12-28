@@ -49,7 +49,7 @@ import {
   type Selection,
 } from '@codexveil/rpg-systems/dnd5e';
 import { characterCreateSchema } from '@codexveil/validation';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { type Href, router as appRouter, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
@@ -344,6 +344,12 @@ export default function NewCharacterScreen() {
       >
         <AppText variant="title">Qual sistema?</AppText>
         <AppText variant="muted">Escolha o sistema de RPG do personagem.</AppText>
+        <Button
+          compact
+          variant="secondary"
+          label="Conhecer as regras antes"
+          onPress={() => appRouter.push('/guia' as Href)}
+        />
         {systemOptions.map((option) => (
           <OptionCard
             key={option.value}
@@ -1355,7 +1361,11 @@ function Wizard({
       {showErrors && step !== 'review' && stepIssues(step).length > 0 ? (
         <Notice
           tone="warning"
-          message={`Há ${stepIssues(step).length} pendência(s) neste passo.`}
+          message={
+            stepIssues(step).length === 1
+              ? 'Falta 1 coisa neste passo.'
+              : `Faltam ${stepIssues(step).length} coisas neste passo.`
+          }
         />
       ) : null}
 

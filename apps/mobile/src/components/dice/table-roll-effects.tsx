@@ -2,17 +2,20 @@ import { getCampaign, listDiceRolls } from '@codexveil/database';
 import { naturalCheck, type NaturalCheck } from '@codexveil/domain';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeOut, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useCurrentCampaignId } from '@/components/campaign/table-moments';
 import { AppText } from '@/components/ui/primitives';
 import { useEffectsLevel } from '@/lib/effects';
 import { useRealtimeRefresh } from '@/lib/hooks';
 import { getSupabase } from '@/lib/supabase';
-import { colors, fonts } from '@/lib/theme';
+import { colors } from '@/lib/theme';
+import { CritGlow, CritText, critColor } from './crit-banner';
 
 /** Mais ou menos quando os dados de quem rolou param (o mesmo do site). */
 const LANDING_DELAY_MS = 1_400;
 const SHOWN_MS = 2_400;
+/** Um crítico logo depois do outro: o anterior sai antes de o novo entrar. */
+const GAP_MS = 280;
 /** Voltando do segundo plano, crítico velho não aparece. */
 const RECENT_MS = 20_000;
 
@@ -84,6 +87,7 @@ function TableRollEffects({
       if (Date.now() - Date.parse(roll.createdAt) > RECENT_MS) continue;
       const natural = naturalCheck(roll, systemId);
       if (!natural) continue;
+      later(LANDING_DELAY_MS - GAP_MS, () => setShown(null));
       later(LANDING_DELAY_MS, () => {
         setShown({ id: roll.id, name: roll.rollerName, kind: natural.kind });
         later(SHOWN_MS, () => setShown((now) => (now?.id === roll.id ? null : now)));
@@ -98,36 +102,35 @@ function TableRollEffects({
   );
 
   if (!shown) return null;
-  const critical = shown.kind === 'critical';
-  const tone = critical ? colors.success : colors.danger;
   return (
     <View style={styles.layer} pointerEvents="none" accessibilityLiveRegion="polite">
+      <CritGlow key={`clarao-${shown.id}`} kind={shown.kind} />
       <Animated.View
         key={shown.id}
         {...(level === 'off'
           ? {}
-          : { entering: ZoomIn.springify().damping(9), exiting: FadeOut.duration(250) })}
-        style={[styles.card, { borderColor: tone }]}
+          : { entering: FadeIn.duration(150), exiting: FadeOut.duration(250) })}
+        style={[styles.card, { borderColor: critColor(shown.kind) }]}
       >
-        <AppText
-          style={{ fontFamily: fonts.displayBold, fontSize: 32, lineHeight: 40, color: tone }}
-        >
-          {critical ? 'Crítico!' : 'Falha crítica'}
+        <CritText kind={shown.kind} />
+        <AppText variant="muted" numberOfLines={2} style={styles.name}>
+          {shown.name}
         </AppText>
-        <AppText variant="small">{shown.name}</AppText>
       </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  layer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  layer: { ...StyleSheet.absoluteFill, zIndex: 50, alignItems: 'center', justifyContent: 'center' },
   card: {
     alignItems: 'center',
-    paddingHorizontal: 28,
+    maxWidth: '94%',
+    paddingHorizontal: 20,
     paddingVertical: 14,
     borderRadius: 18,
     borderWidth: 2,
-    backgroundColor: 'rgba(11, 11, 15, 0.92)',
+    backgroundColor: 'rgba(11, 11, 15, 0.97)',
   },
+  name: { textAlign: 'center', color: colors.fgSecondary },
 });

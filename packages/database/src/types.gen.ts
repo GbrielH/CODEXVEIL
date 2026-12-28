@@ -310,8 +310,11 @@ export type Database = {
           created_at: string;
           data_version: number;
           edition: string;
+          edition_checked_version: number;
+          edition_version: number;
           entry_counts: Json;
           entry_total: number;
+          held_edition_version: number | null;
           held_parser_version: number | null;
           held_patch_version: number | null;
           id: string;
@@ -333,8 +336,11 @@ export type Database = {
           created_at?: string;
           data_version?: number;
           edition?: string;
+          edition_checked_version?: number;
+          edition_version?: number;
           entry_counts?: Json;
           entry_total?: number;
+          held_edition_version?: number | null;
           held_parser_version?: number | null;
           held_patch_version?: number | null;
           id?: string;
@@ -356,8 +362,11 @@ export type Database = {
           created_at?: string;
           data_version?: number;
           edition?: string;
+          edition_checked_version?: number;
+          edition_version?: number;
           entry_counts?: Json;
           entry_total?: number;
+          held_edition_version?: number | null;
           held_parser_version?: number | null;
           held_patch_version?: number | null;
           id?: string;
@@ -432,6 +441,7 @@ export type Database = {
       book_revisions: {
         Row: {
           created_at: string;
+          from_edition_version: number;
           from_parser_version: number;
           from_patch_version: number;
           from_version: number;
@@ -440,6 +450,7 @@ export type Database = {
           reason: string;
           seen_at: string | null;
           summary: Json;
+          to_edition_version: number;
           to_parser_version: number;
           to_patch_version: number;
           undoable: boolean;
@@ -448,6 +459,7 @@ export type Database = {
         };
         Insert: {
           created_at?: string;
+          from_edition_version?: number;
           from_parser_version: number;
           from_patch_version: number;
           from_version: number;
@@ -456,6 +468,7 @@ export type Database = {
           reason: string;
           seen_at?: string | null;
           summary: Json;
+          to_edition_version?: number;
           to_parser_version: number;
           to_patch_version: number;
           undoable?: boolean;
@@ -464,6 +477,7 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          from_edition_version?: number;
           from_parser_version?: number;
           from_patch_version?: number;
           from_version?: number;
@@ -472,6 +486,7 @@ export type Database = {
           reason?: string;
           seen_at?: string | null;
           summary?: Json;
+          to_edition_version?: number;
           to_parser_version?: number;
           to_patch_version?: number;
           undoable?: boolean;
@@ -4411,6 +4426,12 @@ export type Database = {
         };
         Returns: string;
       };
+      apply_book_edition_to: {
+        Args: {
+          p_pack_id: string;
+        };
+        Returns: string;
+      };
       apply_book_patches_to: {
         Args: {
           p_pack_id: string;
@@ -4925,6 +4946,13 @@ export type Database = {
         };
         Returns: string;
       };
+      publish_book_edition: {
+        Args: {
+          p_pack_id: string;
+          p_note: string;
+        };
+        Returns: string[];
+      };
       publish_book_patch: {
         Args: {
           p_system_id: string;
@@ -5038,6 +5066,16 @@ export type Database = {
           p_kinds: string[];
           p_question: string;
           p_limit?: number;
+        };
+        Returns: unknown[];
+      };
+      search_book_entries_page: {
+        Args: {
+          p_pack_ids: string[];
+          p_kinds: string[];
+          p_question: string;
+          p_limit: number;
+          p_offset: number;
         };
         Returns: unknown[];
       };

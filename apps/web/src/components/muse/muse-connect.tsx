@@ -58,6 +58,11 @@ const SCOPES: { id: ApiScope; label: string; can: string }[] = [
     label: 'Imagens',
     can: 'Envia capas, retratos e fundos de mapa (até 2 MB cada). Sem ela, o Muse cria tudo sem figura.',
   },
+  {
+    id: 'livros',
+    label: 'Livros',
+    can: 'Ler os livros importados e as regras dos sistemas.',
+  },
 ];
 const SCOPE_LABEL = Object.fromEntries(SCOPES.map((scope) => [scope.id, scope.label])) as Record<
   ApiScope,
@@ -71,6 +76,7 @@ const CREATE_ALL: ApiScope[] = [
   'mapas',
   'personagens',
   'imagens',
+  'livros',
 ];
 
 const PRESETS: { id: string; title: string; text: string; scopes: ApiScope[] }[] = [
@@ -83,8 +89,8 @@ const PRESETS: { id: string; title: string; text: string; scopes: ApiScope[] }[]
   {
     id: 'ler',
     title: 'Só ver',
-    text: 'Para tirar dúvidas e dar ideias. Ele não muda nada.',
-    scopes: ['ler'],
+    text: 'Para consultar suas campanhas, livros e regras. Ele não muda nada.',
+    scopes: ['ler', 'livros'],
   },
 ];
 const sameScopes = (left: readonly ApiScope[], right: readonly ApiScope[]) =>
@@ -131,8 +137,9 @@ function AddScopes({
   const missing = SCOPES.filter((scope) => !current.includes(scope.id));
   if (!missing.length) return null;
   const noImages = !current.includes('imagens');
+  const noBooks = !current.includes('livros');
   const show = () => {
-    setWanted(noImages ? ['imagens'] : []);
+    setWanted([]);
     setError(null);
     setOpen(true);
   };
@@ -146,10 +153,11 @@ function AddScopes({
   };
   return (
     <div className="my-1 flex flex-col gap-2">
-      {noImages ? (
+      {noImages || noBooks ? (
         <p className="text-xs text-fg-secondary">
-          Esta chave <strong>não envia imagens</strong>. Adicione a permissão aqui: a chave continua
-          a mesma, sem reconectar o Muse.
+          Para liberar {noImages && noBooks ? 'imagens ou livros' : noBooks ? 'livros' : 'imagens'},
+          toque em <strong>Adicionar permissão</strong>, marque o que quiser e toque em{' '}
+          <strong>Adicionar à chave</strong>. A chave continua a mesma.
         </p>
       ) : null}
       {open ? (
@@ -191,37 +199,56 @@ function AddScopes({
   );
 }
 
-/**
- * Aviso no alto da tela: há uma chave ativa que não envia imagens. Um toque soma a permissão; a
- * chave é a mesma, então o Muse segue conectado, sem revogar nem colar nada de novo.
- */
-function ImagesAlert({
+/** Cada botão libera apenas a permissão indicada. */
+function MissingScopeAlert({
   item,
   onAdded,
 }: {
   item: ApiKeySummary;
   onAdded: (scopes: ApiScope[]) => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<ApiScope | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const add = async () => {
-    setBusy(true);
+  const books = !item.scopes.includes('livros');
+  const images = !item.scopes.includes('imagens');
+  const add = async (scope: 'imagens' | 'livros') => {
+    setBusy(scope);
     setError(null);
-    const result = await addMuseKeyScopesAction(item.id, ['imagens']);
-    setBusy(false);
+    const result = await addMuseKeyScopesAction(item.id, [scope]);
+    setBusy(null);
     if (!result.ok) return setError(result.message);
     onAdded(result.scopes);
   };
   return (
-    <Alert tone="warning" title={`A chave “${item.name}” não envia imagens`}>
-      <p>
-        O Muse não consegue mandar capa, retrato nem fundo de mapa com ela. Adicione a permissão
-        aqui: a chave continua a mesma e você não precisa conectar de novo.
-      </p>
+    <Alert tone="warning" title={`Permissões da chave “${item.name}”`}>
+      {books ? (
+        <p>O Muse ainda não pode ler os livros importados e as regras dos sistemas.</p>
+      ) : null}
+      {images ? <p>O Muse ainda não pode enviar capas, retratos e fundos de mapa.</p> : null}
+      <p>Escolha abaixo o que liberar. Não precisa gerar outra chave nem conectar de novo.</p>
       {error ? <p className="mt-2 text-danger">{error}</p> : null}
-      <Button className="mt-3" size="sm" loading={busy} onClick={() => void add()}>
-        Adicionar a permissão de imagens
-      </Button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {books ? (
+          <Button
+            size="sm"
+            loading={busy === 'livros'}
+            disabled={busy !== null}
+            onClick={() => void add('livros')}
+          >
+            Adicionar a permissão de livros
+          </Button>
+        ) : null}
+        {images ? (
+          <Button
+            size="sm"
+            loading={busy === 'imagens'}
+            disabled={busy !== null}
+            onClick={() => void add('imagens')}
+          >
+            Adicionar a permissão de imagens
+          </Button>
+        ) : null}
+      </div>
     </Alert>
   );
 }
@@ -278,8 +305,10 @@ export function MuseConnect({
     firstUsedAt: key.firstUsedAt ?? usedNow[key.id] ?? null,
     lastUsedAt: key.lastUsedAt ?? usedNow[key.id] ?? null,
   }));
-  const withoutImages = shownKeys.filter(
-    (key) => keyStatus(key).label === 'Ativa' && !key.scopes.includes('imagens'),
+  const missingScopes = shownKeys.filter(
+    (key) =>
+      keyStatus(key).label === 'Ativa' &&
+      (!key.scopes.includes('imagens') || !key.scopes.includes('livros')),
   );
   const changeScopes = (id: string, next: ApiScope[]) => {
     setScopesNow((all) => ({ ...all, [id]: next }));
@@ -400,8 +429,12 @@ export function MuseConnect({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="flex flex-col gap-6">
-        {withoutImages.map((key) => (
-          <ImagesAlert key={key.id} item={key} onAdded={(next) => changeScopes(key.id, next)} />
+        {missingScopes.map((key) => (
+          <MissingScopeAlert
+            key={key.id}
+            item={key}
+            onAdded={(next) => changeScopes(key.id, next)}
+          />
         ))}
         <Card ornate>
           <CardHeader
@@ -492,7 +525,15 @@ export function MuseConnect({
                       </div>
                     </details>
                   </fieldset>
-                  {scopes.includes('imagens') || sameScopes(scopes, ['ler']) ? null : (
+                  {scopes.includes('livros') ? null : (
+                    <Alert tone="warning" title="Sem a permissão de livros">
+                      O Muse não vai consultar livros importados nem regras dos sistemas. Marque{' '}
+                      <strong>Livros</strong> para liberar. Você também pode adicionar essa
+                      permissão depois em Suas chaves, sem gerar outra.
+                    </Alert>
+                  )}
+                  {scopes.includes('imagens') ||
+                  scopes.every((scope) => scope === 'ler' || scope === 'livros') ? null : (
                     <Alert tone="warning" title="Sem a permissão de imagens">
                       O Muse não vai conseguir enviar capa, retrato nem fundo de mapa. Marque{' '}
                       <strong>Imagens</strong> se quiser isso. Dá para ligar depois, na lista de

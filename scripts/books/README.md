@@ -99,11 +99,22 @@ node scripts/books/patch.mjs publish errata.json antigo.book.json "Corrige a vid
 ```
 
 Revise `errata.json` antes de publicar e apague o que parecer trecho do livro. O `diff` avisa quantas
-mudanças ficaram de fora (texto, listas grandes e entradas novas): essas exigem o pacote novo. O
+mudanças ficaram de fora (texto, listas grandes e entradas novas): essas vão pela edição, abaixo. O
 limite é de 500 correções por errata. Uma errata publicada não é editada; corrija com outra.
+
+### Texto ou entradas novas: edição
+
+Importe o pacote novo em Meus livros com a conta de criador. Ele vira a edição do livro e chega a quem
+já tinha importado uma cópia, na próxima visita de cada pessoa. Quem nunca importou não recebe. Para
+aplicar em todos na hora:
+
+```bash
+# Altera produção. O id é o do livro importado (`book_packs.id`).
+node scripts/books/patch.mjs edition <id> "Texto completo e 192 entradas novas."
+```
 
 ## Correção de OCR num pacote já gerado
 
 `ocr_fix_pack.py <pasta layout> <pacote.book.json>` aplica `ocr_fix.fix_text` nos textos do pacote
 (nomes e campos de texto), sem refazer o OCR, e guarda o original em `.bak`. Como a mudança é de
-texto, cada pessoa precisa importar o pacote novo em Meus livros.
+texto, publique o pacote novo como edição (seção anterior).

@@ -28,6 +28,7 @@ import {
   humanityLossFromRoll,
   improveRole,
   improveSkill,
+  roleUpgradeIssues,
   interfaceBonus,
   isCpBookReady,
   isCriticalInjury,
@@ -446,6 +447,31 @@ describe('netrunning e evolução', () => {
     };
     expect(interfaceBonus(active, 'Backdoor')).toBe(6);
     expect(interfaceBonus(active, 'Zap')).toBe(4);
+  });
+
+  it('exige posto 4 no último papel, sem bloquear os papéis anteriores', () => {
+    const sheet = sheetWith({
+      improvementPoints: 600,
+      roles: [
+        { role: 'solo', rank: 4 },
+        { role: 'nomad', rank: 3 },
+      ],
+    });
+    expect(roleUpgradeIssues(sheet, 'media')).toEqual(['Exige posto 4 em Nômade (atual 3).']);
+    expect(improveRole(sheet, 'media')).toBeNull();
+    expect(improveRole(sheet, 'solo')?.roles[0]?.rank).toBe(5);
+    const ready = improveRole(sheet, 'nomad')!;
+    expect(roleUpgradeIssues(ready, 'media')).toEqual([]);
+    expect(improveRole(ready, 'media')?.roles.at(-1)).toEqual({ role: 'media', rank: 1 });
+    expect(roleUpgradeIssues({ ...ready, improvementPoints: 40 }, 'media')).toEqual([
+      'Faltam 20 PM.',
+    ]);
+  });
+
+  it('não compra uma perícia que exige especialidade sem informá-la', () => {
+    const sheet = sheetWith({ improvementPoints: 100, skills: [] });
+    expect(improveSkill(sheet, 'science', '  ')).toBeNull();
+    expect(improveSkill(sheet, 'science', 'Biologia')?.skills[0]?.level).toBe(1);
   });
 
   it('gasta PM em perícias, papéis e multiclasse', () => {

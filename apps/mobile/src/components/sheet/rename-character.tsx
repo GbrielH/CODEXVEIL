@@ -1,6 +1,7 @@
 import { saveCharacterSheet } from '@codexveil/database';
 import { Pencil } from 'lucide-react-native';
 import { useState } from 'react';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { Pressable, TextInput, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { AppText } from '@/components/ui/primitives';
@@ -26,6 +27,7 @@ export function CharacterName({
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
+  useUnsavedWork(editing && draft.trim() !== name);
   const [busy, setBusy] = useState(false);
 
   const save = async () => {

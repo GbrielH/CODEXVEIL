@@ -1,7 +1,8 @@
 import { getCampaign, listCampaignHighlights, signedMediaUrls } from '@codexveil/database';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Sparkles } from 'lucide-react-native';
 import { ZoomImage } from '@/components/board/zoom-image';
+import { CampaignHeader } from '@/components/campaign/campaign-header';
 import { AppText, Card } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
@@ -29,17 +30,16 @@ export default function MomentsScreen() {
   }, `${id}:${userId}`);
 
   if (loading) return <LoadingState />;
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (error && !data)
+    return (
+      <Screen theme={theme}>
+        <ErrorState message={error} onRetry={reload} />
+      </Screen>
+    );
   const isGm = data?.campaign.role === 'gm';
   return (
-    <Screen
-      theme={theme}
-      {...(data ? { eyebrow: data.campaign.name } : {})}
-      title="Melhores momentos"
-      refreshing={refreshing}
-      onRefresh={reload}
-    >
-      <Stack.Screen options={{ title: 'Momentos' }} />
+    <Screen theme={theme} refreshing={refreshing} onRefresh={reload}>
+      <CampaignHeader title="Momentos" campaign={data?.campaign.name} theme={theme} />
       {!data ? (
         <EmptyState
           title="Campanha não encontrada"

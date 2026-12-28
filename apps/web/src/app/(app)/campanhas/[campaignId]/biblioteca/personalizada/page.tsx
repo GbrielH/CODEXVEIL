@@ -1,5 +1,7 @@
 import {
+  libraryShares,
   listCampaignCharacters,
+  listCampaignHandouts,
   listCampaignItems,
   listCampaignMaps,
   listCampaignNpcSheets,
@@ -27,15 +29,17 @@ export default async function CustomLibraryPage({
   const { campaign } = await loadCampaignOrNotFound(campaignId);
   if (campaign.role !== 'gm') notFound();
   const supabase = await createSupabaseServerClient();
-  const [folders, creatures, npcs, party, items, maps] = await Promise.all([
+  const [folders, creatures, npcs, party, items, maps, handouts] = await Promise.all([
     listLibraryFolders(supabase, campaign.id),
     listCreatures(supabase, campaign.id),
     listCampaignNpcSheets(supabase, campaign.id).catch(() => []),
     listCampaignCharacters(supabase, campaign.id),
     listCampaignItems(supabase, campaign.id),
     listCampaignMaps(supabase, campaign.id),
+    listCampaignHandouts(supabase, campaign.id),
   ]);
   const mine = folders.filter((folder) => folder.kind === 'pasta');
+  const shares = libraryShares(campaign.id, creatures, npcs, items, mine, maps, handouts);
   const images = await signedMediaUrls(supabase, [
     ...creatures.map((creature) => creature.imagePath),
     ...npcs.map((npc) => npc.portraitPath),
@@ -98,6 +102,7 @@ export default async function CustomLibraryPage({
         folders={mine}
         sources={sources}
         images={images}
+        shares={shares}
         canManage={campaign.status === 'active'}
       />
     </section>

@@ -4,6 +4,7 @@ import {
   listCampaignNpcSheets,
   listCreatures,
   listLibraryFolders,
+  npcLibraryShare,
   signedFileUrls,
   signedMediaUrls,
 } from '@codexveil/database';
@@ -39,9 +40,11 @@ export default async function LibraryPage({
   const search = typeof query.busca === 'string' ? query.busca.trim() : '';
   const isGm = campaign.role === 'gm';
   const canManage = isGm && campaign.status === 'active';
-  const everyCreature = await listCreatures(supabase, campaign.id, kind);
-  // Para o mestre, o cartão público de um NPC de ficha completa aparece junto da ficha (abaixo).
-  const creatures = everyCreature.filter((creature) => !(isGm && creature.npcCharacterId));
+  const everyCreature = await listCreatures(supabase, campaign.id, isGm ? undefined : kind);
+  // O cartão vinculado também pode ter sido criado antes da mudança de tipo da ficha.
+  const creatures = everyCreature.filter(
+    (creature) => !(isGm && creature.npcCharacterId) && (!kind || creature.kind === kind),
+  );
   const images = await signedMediaUrls(
     supabase,
     creatures.map((creature) => creature.imagePath),
@@ -86,8 +89,7 @@ export default async function LibraryPage({
       imageUrl: sheet.portraitPath ? (sheetPortraits[sheet.portraitPath] ?? null) : null,
       href: librarySheetPath(campaign.id, sheet.id),
       archived: sheet.archivedAt !== null,
-      visibility: linked(sheet.id)?.visibility ?? ('gm' as const),
-      publicCardId: linked(sheet.id)?.id ?? null,
+      share: npcLibraryShare(sheet, linked(sheet.id)),
     })),
     ...creatures.map((creature) => ({
       id: creature.id,
@@ -98,8 +100,11 @@ export default async function LibraryPage({
       imageUrl: creature.imagePath ? (images[creature.imagePath] ?? null) : null,
       href: campaignPath(campaign.id, `/biblioteca/${creature.id}`),
       archived: creature.archivedAt !== null,
-      visibility: isGm ? creature.visibility : ('members' as const),
-      publicCardId: null,
+      share: {
+        id: creature.id,
+        kind: 'creature' as const,
+        visible: creature.visibility === 'members',
+      },
     })),
     ...items.map((item) => itemShelfCard(campaign.id, item, isGm)),
   ];
@@ -191,6 +196,7 @@ export default async function LibraryPage({
           groups={groups}
           monsterLabel={terms.monster}
           canManage={canManage}
+          player={!isGm}
           initialSearch={search}
           searchLabel={
             kind

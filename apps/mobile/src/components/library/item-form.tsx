@@ -13,6 +13,7 @@ import {
 } from '@codexveil/domain';
 import { campaignItemSchema, fieldErrorsFrom, type FieldErrors } from '@codexveil/validation';
 import { useState } from 'react';
+import { useUnsavedDraft } from '@/lib/campaign-nav';
 import { Button } from '@/components/ui/button';
 import { CheckRow } from '@/components/ui/controls';
 import { useConfirm } from '@/components/ui/dialog';
@@ -63,6 +64,7 @@ export function ItemForm({
     description: item?.description ?? '',
     revealed: item?.visibility === 'members',
   });
+  const markSaved = useUnsavedDraft(form);
   const set = (changes: Partial<typeof form>) => setForm((current) => ({ ...current, ...changes }));
   const terms = libraryTerms(systemId);
 
@@ -104,7 +106,9 @@ export function ItemForm({
     await run('O item não foi salvo', async () => {
       const client = getSupabase();
       if (!item) {
-        onSaved(await createCampaignItem(client, campaignId, parsed.data));
+        const id = await createCampaignItem(client, campaignId, parsed.data);
+        markSaved();
+        onSaved(id);
         return;
       }
       const now = await getCampaignItem(client, item.id);
@@ -121,6 +125,7 @@ export function ItemForm({
         if (!mine) return;
       }
       await updateCampaignItem(client, item.id, parsed.data);
+      markSaved();
       toast({ tone: 'success', title: 'Item salvo.' });
       onSaved(item.id);
     });

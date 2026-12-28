@@ -53,7 +53,7 @@ export function getInviteStatus(invite: InviteState, now: Date = new Date()): In
 export const inviteStatusLabels: Record<InviteStatus, string> = {
   active: 'Ativo',
   expired: 'Expirado',
-  revoked: 'Revogado',
+  revoked: 'Cancelado',
   declined: 'Recusado',
   exhausted: 'Esgotado',
 };

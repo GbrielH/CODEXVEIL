@@ -47,11 +47,18 @@ const RACE_SPELLS: Record<
     attribute?: T20Attribute;
   }[]
 > = {
-  qareen: [{ ability: 'Tatuagem Mística', rule: { count: 1, circle: 1, types: ['arcana', 'divina'] } }],
+  qareen: [
+    { ability: 'Tatuagem Mística', rule: { count: 1, circle: 1, types: ['arcana', 'divina'] } },
+  ],
   silfide: [
     {
       ability: 'Magia das Fadas',
-      rule: { count: 2, circle: 5, types: ['arcana', 'divina', 'universal'], names: ['Criar Ilusão', 'Enfeitiçar', 'Luz', 'Sono'] },
+      rule: {
+        count: 2,
+        circle: 5,
+        types: ['arcana', 'divina', 'universal'],
+        names: ['Criar Ilusão', 'Enfeitiçar', 'Luz', 'Sono'],
+      },
     },
   ],
   'golem desperto': [
@@ -64,8 +71,16 @@ const RACE_SPELLS: Record<
     },
   ],
   suraggel: [
-    { ability: 'Luz Sagrada', variant: 'aggelus', rule: { count: 1, circle: 5, types: ['arcana', 'divina', 'universal'], names: ['Luz'] } },
-    { ability: 'Sombras Profanas', variant: 'sulfure', rule: { count: 1, circle: 5, types: ['arcana', 'divina', 'universal'], names: ['Escuridão'] } },
+    {
+      ability: 'Luz Sagrada',
+      variant: 'aggelus',
+      rule: { count: 1, circle: 5, types: ['arcana', 'divina', 'universal'], names: ['Luz'] },
+    },
+    {
+      ability: 'Sombras Profanas',
+      variant: 'sulfure',
+      rule: { count: 1, circle: 5, types: ['arcana', 'divina', 'universal'], names: ['Escuridão'] },
+    },
   ],
 };
 
@@ -112,7 +127,9 @@ function casterInfo(content: T20Content, sheet: T20Sheet): { circle: number; typ
   let circle = 0;
   const types = new Set<SpellType>();
   for (const entry of sheet.identity.classes) {
-    const klass = findT20Class(content, entry.key) ?? content.classes.find((item) => plainT20(item.name) === plainT20(entry.name));
+    const klass =
+      findT20Class(content, entry.key) ??
+      content.classes.find((item) => plainT20(item.name) === plainT20(entry.name));
     if (!klass?.spellcasting) continue;
     circle = Math.max(circle, t20MaxCircle(klass, entry.level));
     types.add(klass.spellcasting.type);
@@ -123,12 +140,20 @@ function casterInfo(content: T20Content, sheet: T20Sheet): { circle: number; typ
 function spellOptions(content: T20Content, sheet: T20Sheet, rule: SpellRule): T20Item<'spell'>[] {
   const caster = casterInfo(content, sheet);
   const maxCircle = rule.circle === 'max' ? Math.max(1, caster.circle) : rule.circle;
-  const types: readonly SpellType[] = rule.types === 'caster' ? (caster.types.length ? [...caster.types, 'universal'] : ['arcana', 'divina', 'universal']) : rule.types;
+  const types: readonly SpellType[] =
+    rule.types === 'caster'
+      ? caster.types.length
+        ? [...caster.types, 'universal']
+        : ['arcana', 'divina', 'universal']
+      : rule.types;
   const known = new Set(sheet.spells.known.map((spell) => plainT20(spell.name)));
   const names = rule.names?.map(plainT20);
   const schools = rule.types === 'caster' ? sheet.spells.schools.map(plainT20) : [];
   return content.spells
-    .filter((spell) => spell.circle <= maxCircle && types.includes(spell.type) && !known.has(plainT20(spell.name)))
+    .filter(
+      (spell) =>
+        spell.circle <= maxCircle && types.includes(spell.type) && !known.has(plainT20(spell.name)),
+    )
     .filter((spell) => schools.length === 0 || schools.includes(plainT20(spell.school)))
     .filter((spell) => !names || names.includes(plainT20(spell.name)))
     .sort((a, b) => a.circle - b.circle || a.name.localeCompare(b.name, 'pt-BR'));
@@ -152,10 +177,14 @@ export function listT20Grants(content: T20Content, sheet: T20Sheet): T20Grant[] 
   // Bardo e Druida escolhem escolas; sem elas na ficha, pede a escolha (vale para as magias novas).
   if (sheet.spells.schools.length === 0) {
     for (const entry of sheet.identity.classes) {
-      const klass = findT20Class(content, entry.key) ?? content.classes.find((item) => plainT20(item.name) === plainT20(entry.name));
+      const klass =
+        findT20Class(content, entry.key) ??
+        content.classes.find((item) => plainT20(item.name) === plainT20(entry.name));
       const count = klass?.spellcasting?.schoolsChoice ?? 0;
       if (!count) continue;
-      const schools = [...new Set(content.spells.map((spell) => spell.school).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      const schools = [
+        ...new Set(content.spells.map((spell) => spell.school).filter(Boolean)),
+      ].sort((a, b) => a.localeCompare(b, 'pt-BR'));
       grants.push({
         kind: 'school',
         source: `${klass!.name} (escolas)`,
@@ -166,13 +195,28 @@ export function listT20Grants(content: T20Content, sheet: T20Sheet): T20Grant[] 
       break;
     }
   }
-  const spellsFrom = (source: string) => sheet.spells.known.filter((spell) => spell.source === source).length;
+  const spellsFrom = (source: string) =>
+    sheet.spells.known.filter((spell) => spell.source === source).length;
 
-  const totem = sheet.powers.map((power) => /^totem espiritual \((.+)\)$/.exec(plainT20(power.name))?.[1]).find(Boolean);
+  const totem = sheet.powers
+    .map((power) => /^totem espiritual \((.+)\)$/.exec(plainT20(power.name))?.[1])
+    .find(Boolean);
   const totemSpell = totem ? TOTEM_SPELLS[totem] : undefined;
   if (totemSpell && spellsFrom('Totem Espiritual') === 0) {
-    const options = spellOptions(content, sheet, { count: 1, circle: 5, types: ['arcana', 'divina', 'universal'], names: [totemSpell] });
-    if (options.length) grants.push({ kind: 'spell', source: 'Totem Espiritual', title: `Totem Espiritual: aprenda ${totemSpell}`, missing: 1, options });
+    const options = spellOptions(content, sheet, {
+      count: 1,
+      circle: 5,
+      types: ['arcana', 'divina', 'universal'],
+      names: [totemSpell],
+    });
+    if (options.length)
+      grants.push({
+        kind: 'spell',
+        source: 'Totem Espiritual',
+        title: `Totem Espiritual: aprenda ${totemSpell}`,
+        missing: 1,
+        options,
+      });
   }
 
   // Poderes repetíveis contam uma vez por cópia na ficha.
@@ -188,7 +232,13 @@ export function listT20Grants(content: T20Content, sheet: T20Sheet): T20Grant[] 
     const rule = POWER_SPELLS[key]!;
     const missing = rule.count * copies - spellsFrom(name);
     if (missing > 0)
-      grants.push({ kind: 'spell', source: name, title: `${name}: escolha ${missing === 1 ? 'uma magia' : `${missing} magias`}`, missing, options: spellOptions(content, sheet, rule) });
+      grants.push({
+        kind: 'spell',
+        source: name,
+        title: `${name}: escolha ${missing === 1 ? 'uma magia' : `${missing} magias`}`,
+        missing,
+        options: spellOptions(content, sheet, rule),
+      });
   }
 
   const race = plainT20(sheet.identity.race);
@@ -212,7 +262,9 @@ export function listT20Grants(content: T20Content, sheet: T20Sheet): T20Grant[] 
       });
   }
 
-  const ownedPowers = new Set(sheet.powers.map((power) => plainT20(power.name.replace(/\s*\(.*\)$/, ''))));
+  const ownedPowers = new Set(
+    sheet.powers.map((power) => plainT20(power.name.replace(/\s*\(.*\)$/, ''))),
+  );
   for (const entry of RACE_POWERS[race] ?? []) {
     const source = `${sheet.identity.race} (${entry.ability})`;
     const missing = entry.count - sheet.powers.filter((power) => power.source === source).length;
@@ -223,7 +275,10 @@ export function listT20Grants(content: T20Content, sheet: T20Sheet): T20Grant[] 
         title: `${entry.ability}: escolha um poder geral`,
         missing,
         options: content.powers
-          .filter((power) => GENERAL_POWER_GROUPS.includes(power.group) && !ownedPowers.has(plainT20(power.name)))
+          .filter(
+            (power) =>
+              GENERAL_POWER_GROUPS.includes(power.group) && !ownedPowers.has(plainT20(power.name)),
+          )
           .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
       });
   }
@@ -240,13 +295,20 @@ export function t20SpellAbility(spell: T20Item<'spell'>, source: string): Abilit
   ]
     .filter(Boolean)
     .join(' · ');
-  const upgrades = spell.upgrades.map((upgrade) => `+${upgrade.cost} PM: ${upgrade.text}`).join('\n');
+  const upgrades = spell.upgrades
+    .map((upgrade) => `+${upgrade.cost} PM: ${upgrade.text}`)
+    .join('\n');
   return {
     kind: 'spell',
     name: spell.name,
     source,
     description: [header, spell.text, upgrades].filter(Boolean).join('\n\n').slice(0, 12000),
-    data: { circle: spell.circle, type: spell.type, school: spell.school, cost: [1, 3, 6, 10, 15][spell.circle - 1] ?? 1 },
+    data: {
+      circle: spell.circle,
+      type: spell.type,
+      school: spell.school,
+      cost: [1, 3, 6, 10, 15][spell.circle - 1] ?? 1,
+    },
     sortOrder: 0,
   };
 }
@@ -260,7 +322,8 @@ export function applyT20Grant(
   const unique = [...new Set(pickedIds)];
   if (unique.length !== grant.missing) return { error: `Escolha ${grant.missing}.` };
   if (grant.kind === 'school') {
-    if (unique.some((id) => !grant.options.some((option) => option.id === id))) return { error: 'Escolha inválida.' };
+    if (unique.some((id) => !grant.options.some((option) => option.id === id)))
+      return { error: 'Escolha inválida.' };
     return { sheet: { ...sheet, spells: { ...sheet.spells, schools: unique } }, abilities: [] };
   }
   if (grant.kind === 'spell') {
@@ -275,7 +338,13 @@ export function applyT20Grant(
           attribute: sheet.spells.attribute ?? grant.attribute ?? null,
           known: [
             ...sheet.spells.known,
-            ...chosen.map((spell) => ({ key: spell.id, name: spell.name, source: grant.source, circle: spell.circle, type: spell.type })),
+            ...chosen.map((spell) => ({
+              key: spell.id,
+              name: spell.name,
+              source: grant.source,
+              circle: spell.circle,
+              type: spell.type,
+            })),
           ],
         },
       },
@@ -287,7 +356,18 @@ export function applyT20Grant(
   const chosen = powers as T20Item<'feat'>[];
   const level = sheet.identity.classes.reduce((total, entry) => total + entry.level, 0) || 1;
   return {
-    sheet: { ...sheet, powers: [...sheet.powers, ...chosen.map((power) => ({ key: power.id, name: power.name, source: grant.source, level: Math.min(20, level) }))] },
+    sheet: {
+      ...sheet,
+      powers: [
+        ...sheet.powers,
+        ...chosen.map((power) => ({
+          key: power.id,
+          name: power.name,
+          source: grant.source,
+          level: Math.min(20, level),
+        })),
+      ],
+    },
     abilities: chosen.map((power) => ({
       kind: 'feat' as const,
       name: power.name,
@@ -344,8 +424,12 @@ export function listT20ItemGrants(
           source: PROTOTYPE,
           title: 'Protótipo: escolha o item superior e a melhoria',
           mode: 'superior',
-          options: content.equipment.filter((item) => item.group !== 'melhoria' && !isAlchemical(item)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
-          upgrades: content.equipment.filter((item) => item.group === 'melhoria').sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+          options: content.equipment
+            .filter((item) => item.group !== 'melhoria' && !isAlchemical(item))
+            .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+          upgrades: content.equipment
+            .filter((item) => item.group === 'melhoria')
+            .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
           budget: null,
         }
       : {
@@ -353,7 +437,9 @@ export function listT20ItemGrants(
           source: PROTOTYPE,
           title: `Protótipo: escolha 10 itens alquímicos (até T$ ${T20_PROTOTYPE_ALCHEMY_BUDGET})`,
           mode: 'alquimicos',
-          options: content.equipment.filter(isAlchemical).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+          options: content.equipment
+            .filter(isAlchemical)
+            .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
           upgrades: [],
           budget: T20_PROTOTYPE_ALCHEMY_BUDGET,
         },
@@ -369,7 +455,13 @@ export interface T20GrantedItem {
 }
 
 const itemCategory = (item: Equipment): T20GrantedItem['category'] =>
-  item.group === 'arma' ? 'weapon' : item.group === 'armadura' ? 'armor' : isAlchemical(item) ? 'consumable' : 'gear';
+  item.group === 'arma'
+    ? 'weapon'
+    : item.group === 'armadura'
+      ? 'armor'
+      : isAlchemical(item)
+        ? 'consumable'
+        : 'gear';
 
 /** Itens do inventário a criar para a escolha do Protótipo. */
 export function applyT20ItemGrant(
@@ -386,19 +478,30 @@ export function applyT20ItemGrant(
           name: `${base.name} superior (${upgrade.name})`.slice(0, 120),
           category: itemCategory(base),
           quantity: 1,
-          description: [base.text, `Melhoria — ${upgrade.name}: ${upgrade.text}`].filter(Boolean).join('\n\n').slice(0, 4000),
+          description: [base.text, `Melhoria — ${upgrade.name}: ${upgrade.text}`]
+            .filter(Boolean)
+            .join('\n\n')
+            .slice(0, 4000),
           notes: grant.source,
         },
       ],
     };
   }
   const entries = Object.entries(picks.quantities ?? {}).filter(([, quantity]) => quantity > 0);
-  const chosen = entries.map(([id, quantity]) => ({ item: grant.options.find((option) => option.id === id), quantity }));
-  if (chosen.some((entry) => !entry.item || !Number.isInteger(entry.quantity))) return { error: 'Escolha inválida.' };
+  const chosen = entries.map(([id, quantity]) => ({
+    item: grant.options.find((option) => option.id === id),
+    quantity,
+  }));
+  if (chosen.some((entry) => !entry.item || !Number.isInteger(entry.quantity)))
+    return { error: 'Escolha inválida.' };
   const total = chosen.reduce((sum, entry) => sum + entry.quantity, 0);
   if (total !== 10) return { error: `Escolha 10 itens (agora: ${total}).` };
-  const price = chosen.reduce((sum, entry) => sum + t20PriceValue(entry.item!.price) * entry.quantity, 0);
-  if (grant.budget !== null && price > grant.budget) return { error: `Passou do limite: T$ ${price} de T$ ${grant.budget}.` };
+  const price = chosen.reduce(
+    (sum, entry) => sum + t20PriceValue(entry.item!.price) * entry.quantity,
+    0,
+  );
+  if (grant.budget !== null && price > grant.budget)
+    return { error: `Passou do limite: T$ ${price} de T$ ${grant.budget}.` };
   return {
     items: chosen.map(({ item, quantity }) => ({
       name: item!.name,
@@ -415,7 +518,17 @@ export function applyT20ItemGrant(
 // perícia também treinam ou dão +2 na ficha.
 // ---------------------------------------------------------------------------
 
-type LabelSource = 'skill' | 'intSkill' | 'nobleSkill' | 'trainedSkill' | 'weapon' | 'knownSpell' | 'school' | 'list' | 'skillList' | 'skillOrPower';
+type LabelSource =
+  | 'skill'
+  | 'intSkill'
+  | 'nobleSkill'
+  | 'trainedSkill'
+  | 'weapon'
+  | 'knownSpell'
+  | 'school'
+  | 'list'
+  | 'skillList'
+  | 'skillOrPower';
 
 interface LabelRule {
   title: string;
@@ -428,13 +541,36 @@ interface LabelRule {
   exclude?: readonly T20Skill[];
 }
 
-const PARTNER_TYPES = ['Ajudante', 'Assassino', 'Atirador', 'Combatente', 'Fortão', 'Guardião', 'Magivocador', 'Médico', 'Montaria', 'Perseguidor', 'Vigilante'];
+const PARTNER_TYPES = [
+  'Ajudante',
+  'Assassino',
+  'Atirador',
+  'Combatente',
+  'Fortão',
+  'Guardião',
+  'Magivocador',
+  'Médico',
+  'Montaria',
+  'Perseguidor',
+  'Vigilante',
+];
 
 /** Pelo nome simplificado da habilidade ou do poder. */
 const LABEL_RULES: Record<string, LabelRule> = {
   hibrido: { title: 'Híbrido: perícia treinada', source: 'skill', count: 1, effect: 'train' },
-  'memoria postuma': { title: 'Memória Póstuma: uma perícia treinada ou um poder geral', source: 'skillOrPower', count: 1, effect: 'train' },
-  etiqueta: { title: 'Etiqueta: +2 em Diplomacia ou Nobreza', source: 'skillList', count: 1, effect: 'bonus2', list: ['diplomacia', 'nobreza'] },
+  'memoria postuma': {
+    title: 'Memória Póstuma: uma perícia treinada ou um poder geral',
+    source: 'skillOrPower',
+    count: 1,
+    effect: 'train',
+  },
+  etiqueta: {
+    title: 'Etiqueta: +2 em Diplomacia ou Nobreza',
+    source: 'skillList',
+    count: 1,
+    effect: 'bonus2',
+    list: ['diplomacia', 'nobreza'],
+  },
   'totem espiritual': {
     title: 'Totem Espiritual: escolha o animal totêmico',
     source: 'list',
@@ -445,12 +581,44 @@ const LABEL_RULES: Record<string, LabelRule> = {
     title: 'Familiar: escolha o animal',
     source: 'list',
     count: 1,
-    list: ['Borboleta', 'Cobra', 'Coruja', 'Corvo', 'Falcão', 'Gato', 'Lagarto', 'Morcego', 'Rato', 'Sapo'],
+    list: [
+      'Borboleta',
+      'Cobra',
+      'Coruja',
+      'Corvo',
+      'Falcão',
+      'Gato',
+      'Lagarto',
+      'Morcego',
+      'Rato',
+      'Sapo',
+    ],
   },
-  'conhecimento enciclopedico': { title: 'Conhecimento Enciclopédico: duas perícias de Inteligência', source: 'intSkill', count: 2, effect: 'train' },
-  'educacao privilegiada': { title: 'Educação Privilegiada: duas perícias de nobre', source: 'nobleSkill', count: 2, effect: 'train' },
-  deformidade: { title: 'Deformidade: +2 em duas perícias', source: 'skill', count: 2, effect: 'bonus2' },
-  'amigo especial': { title: 'Amigo Especial: +2 numa perícia (o animal ajuda)', source: 'skill', count: 1, effect: 'bonus2', exclude: ['luta', 'pontaria'] },
+  'conhecimento enciclopedico': {
+    title: 'Conhecimento Enciclopédico: duas perícias de Inteligência',
+    source: 'intSkill',
+    count: 2,
+    effect: 'train',
+  },
+  'educacao privilegiada': {
+    title: 'Educação Privilegiada: duas perícias de nobre',
+    source: 'nobleSkill',
+    count: 2,
+    effect: 'train',
+  },
+  deformidade: {
+    title: 'Deformidade: +2 em duas perícias',
+    source: 'skill',
+    count: 2,
+    effect: 'bonus2',
+  },
+  'amigo especial': {
+    title: 'Amigo Especial: +2 numa perícia (o animal ajuda)',
+    source: 'skill',
+    count: 1,
+    effect: 'bonus2',
+    exclude: ['luta', 'pontaria'],
+  },
   'foco em arma': { title: 'Foco em Arma: escolha a arma', source: 'weapon', count: 1 },
   'mestre em arma': { title: 'Mestre em Arma: escolha a arma', source: 'weapon', count: 1 },
   'foco em pericia': { title: 'Foco em Perícia: escolha a perícia', source: 'skill', count: 1 },
@@ -461,14 +629,31 @@ const LABEL_RULES: Record<string, LabelRule> = {
   },
   'foco em magia': { title: 'Foco em Magia: escolha a magia', source: 'knownSpell', count: 1 },
   'mestre em escola': { title: 'Mestre em Escola: escolha a escola', source: 'school', count: 1 },
-  proficiencia: { title: 'Proficiência: escolha qual', source: 'list', count: 1, list: ['Armas marciais', 'Armas de fogo', 'Armaduras pesadas', 'Escudos', 'Armas exóticas'] },
+  proficiencia: {
+    title: 'Proficiência: escolha qual',
+    source: 'list',
+    count: 1,
+    list: ['Armas marciais', 'Armas de fogo', 'Armaduras pesadas', 'Escudos', 'Armas exóticas'],
+  },
   'resistencia elemental': {
     title: 'Resistência Elemental: redução 10 a um tipo de dano',
     source: 'list',
     count: 1,
-    list: ['Frio (água)', 'Eletricidade (ar)', 'Fogo (fogo)', 'Ácido (terra)', 'Luz (luz)', 'Trevas (trevas)'],
+    list: [
+      'Frio (água)',
+      'Eletricidade (ar)',
+      'Fogo (fogo)',
+      'Ácido (terra)',
+      'Luz (luz)',
+      'Trevas (trevas)',
+    ],
   },
-  'fonte elemental': { title: 'Fonte Elemental: escolha o elemento', source: 'list', count: 1, list: ['Água (frio)', 'Ar (eletricidade)', 'Fogo (fogo)', 'Terra (ácido)'] },
+  'fonte elemental': {
+    title: 'Fonte Elemental: escolha o elemento',
+    source: 'list',
+    count: 1,
+    list: ['Água (frio)', 'Ar (eletricidade)', 'Fogo (fogo)', 'Terra (ácido)'],
+  },
   'inimigo de': {
     title: 'Inimigo de (Criatura): escolha o tipo',
     source: 'list',
@@ -476,7 +661,12 @@ const LABEL_RULES: Record<string, LabelRule> = {
     list: ['Animal', 'Construto', 'Espírito', 'Monstro', 'Morto-vivo', 'Duas raças humanoides'],
   },
   parceiro: { title: 'Parceiro: escolha o tipo', source: 'list', count: 1, list: PARTNER_TYPES },
-  automato: { title: 'Autômato: escolha o tipo', source: 'list', count: 1, list: ['Ajudante', 'Assassino', 'Atirador', 'Combatente', 'Guardião', 'Montaria', 'Vigilante'] },
+  automato: {
+    title: 'Autômato: escolha o tipo',
+    source: 'list',
+    count: 1,
+    list: ['Ajudante', 'Assassino', 'Atirador', 'Combatente', 'Guardião', 'Montaria', 'Vigilante'],
+  },
 };
 
 export interface T20LabelGrant {
@@ -504,8 +694,11 @@ export function listT20LabelGrants(
   abilities: readonly { id: string; name: string }[],
 ): T20LabelGrant[] {
   const skillOptions = (filter: (skill: T20Skill) => boolean) =>
-    (Object.keys(T20_SKILLS) as T20Skill[]).filter(filter).map((skill) => ({ id: skill, name: T20_SKILLS[skill].label }));
-  const noble = content.classes.find((klass) => plainT20(klass.name) === 'nobre')?.skillsChoice.options ?? [];
+    (Object.keys(T20_SKILLS) as T20Skill[])
+      .filter(filter)
+      .map((skill) => ({ id: skill, name: T20_SKILLS[skill].label }));
+  const noble =
+    content.classes.find((klass) => plainT20(klass.name) === 'nobre')?.skillsChoice.options ?? [];
   const out: T20LabelGrant[] = [];
   for (const ability of abilities) {
     const key = labelKey(ability.name);
@@ -514,25 +707,46 @@ export function listT20LabelGrants(
     let options: { id: string; name: string; text?: string }[];
     switch (rule.source) {
       case 'skill':
-        options = skillOptions((skill) => !(rule.exclude ?? []).includes(skill) && (rule.effect !== 'train' || !sheet.skills.trained.includes(skill)));
+        options = skillOptions(
+          (skill) =>
+            !(rule.exclude ?? []).includes(skill) &&
+            (rule.effect !== 'train' || !sheet.skills.trained.includes(skill)),
+        );
         break;
       case 'intSkill':
-        options = skillOptions((skill) => T20_SKILLS[skill].attribute === 'int' && !sheet.skills.trained.includes(skill));
+        options = skillOptions(
+          (skill) => T20_SKILLS[skill].attribute === 'int' && !sheet.skills.trained.includes(skill),
+        );
         break;
       case 'nobleSkill':
-        options = skillOptions((skill) => (noble as readonly string[]).includes(skill) && !sheet.skills.trained.includes(skill));
+        options = skillOptions(
+          (skill) =>
+            (noble as readonly string[]).includes(skill) && !sheet.skills.trained.includes(skill),
+        );
         break;
       case 'skillList':
-        options = (rule.list ?? []).map((skill) => ({ id: skill, name: T20_SKILLS[skill as T20Skill].label }));
+        options = (rule.list ?? []).map((skill) => ({
+          id: skill,
+          name: T20_SKILLS[skill as T20Skill].label,
+        }));
         break;
       case 'skillOrPower': {
-        const owned = new Set(sheet.powers.map((power) => plainT20(power.name.replace(/\s*\(.*\)$/, ''))));
+        const owned = new Set(
+          sheet.powers.map((power) => plainT20(power.name.replace(/\s*\(.*\)$/, ''))),
+        );
         options = [
           ...skillOptions((skill) => !sheet.skills.trained.includes(skill)),
           ...content.powers
-            .filter((power) => GENERAL_POWER_GROUPS.includes(power.group) && !owned.has(plainT20(power.name)))
+            .filter(
+              (power) =>
+                GENERAL_POWER_GROUPS.includes(power.group) && !owned.has(plainT20(power.name)),
+            )
             .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
-            .map((power) => ({ id: `poder:${power.id}`, name: `Poder: ${power.name}`, text: power.text })),
+            .map((power) => ({
+              id: `poder:${power.id}`,
+              name: `Poder: ${power.name}`,
+              text: power.text,
+            })),
         ];
         break;
       }
@@ -540,20 +754,35 @@ export function listT20LabelGrants(
         options = skillOptions((skill) => sheet.skills.trained.includes(skill));
         break;
       case 'weapon':
-        options = content.equipment.filter((item) => item.group === 'arma').map((item) => ({ id: item.name, name: item.name }));
+        options = content.equipment
+          .filter((item) => item.group === 'arma')
+          .map((item) => ({ id: item.name, name: item.name }));
         break;
       case 'knownSpell':
         options = sheet.spells.known.map((spell) => ({ id: spell.name, name: spell.name }));
         break;
       case 'school':
-        options = [...new Set(content.spells.map((spell) => spell.school).filter(Boolean))].sort().map((school) => ({ id: school, name: school }));
+        options = [...new Set(content.spells.map((spell) => spell.school).filter(Boolean))]
+          .sort()
+          .map((school) => ({ id: school, name: school }));
         break;
       default:
         options = (rule.list ?? []).map((name) => ({ id: name, name }));
     }
-    const count = Math.min(typeof rule.count === 'function' ? rule.count(sheet) : rule.count, Math.max(1, options.length));
+    const count = Math.min(
+      typeof rule.count === 'function' ? rule.count(sheet) : rule.count,
+      Math.max(1, options.length),
+    );
     const base = key === 'inimigo de' ? 'Inimigo de' : ability.name;
-    out.push({ kind: 'label', abilityId: ability.id, abilityName: base, title: rule.title, count, effect: rule.effect ?? null, options });
+    out.push({
+      kind: 'label',
+      abilityId: ability.id,
+      abilityName: base,
+      title: rule.title,
+      count,
+      effect: rule.effect ?? null,
+      options,
+    });
   }
   return out;
 }
@@ -565,21 +794,45 @@ export function applyT20LabelGrant(
   pickedIds: readonly string[],
   originalName: string,
 ): { sheet: T20Sheet; name: string; abilities: AbilityEntryTemplate[] } | { error: string } {
-  const picked = [...new Set(pickedIds)].map((id) => grant.options.find((option) => option.id === id));
-  if (picked.length !== grant.count || picked.some((option) => !option)) return { error: `Escolha ${grant.count}.` };
+  const picked = [...new Set(pickedIds)].map((id) =>
+    grant.options.find((option) => option.id === id),
+  );
+  if (picked.length !== grant.count || picked.some((option) => !option))
+    return { error: `Escolha ${grant.count}.` };
   const chosen = picked as { id: string; name: string; text?: string }[];
   // Osteon pode trocar a perícia por um poder geral: o poder entra na ficha e na lista.
   const power = chosen.find((option) => option.id.startsWith('poder:'));
   if (power) {
     const powerName = power.name.replace(/^Poder: /, '');
-    const level = Math.max(1, sheet.identity.classes.reduce((total, entry) => total + entry.level, 0));
+    const level = Math.max(
+      1,
+      sheet.identity.classes.reduce((total, entry) => total + entry.level, 0),
+    );
     return {
       name: `${grant.abilityName} (${powerName})`.slice(0, 120),
-      sheet: { ...sheet, powers: [...sheet.powers, { key: power.id.slice(6), name: powerName, source: grant.abilityName, level }] },
-      abilities: [{ kind: 'feat', name: powerName, source: grant.abilityName, description: power.text ?? '', data: {}, sortOrder: 0 }],
+      sheet: {
+        ...sheet,
+        powers: [
+          ...sheet.powers,
+          { key: power.id.slice(6), name: powerName, source: grant.abilityName, level },
+        ],
+      },
+      abilities: [
+        {
+          kind: 'feat',
+          name: powerName,
+          source: grant.abilityName,
+          description: power.text ?? '',
+          data: {},
+          sortOrder: 0,
+        },
+      ],
     };
   }
-  const name = `${grant.abilityName} (${chosen.map((option) => option.name).join(', ')})`.slice(0, 120);
+  const name = `${grant.abilityName} (${chosen.map((option) => option.name).join(', ')})`.slice(
+    0,
+    120,
+  );
   let next: T20Sheet = {
     ...sheet,
     // O poder gravado na ficha recebe o mesmo nome (o primeiro ainda sem escolha).
@@ -593,7 +846,11 @@ export function applyT20LabelGrant(
     })(),
   };
   const skills = chosen.map((option) => option.id as T20Skill);
-  if (grant.effect === 'train') next = { ...next, skills: { ...next.skills, trained: [...new Set([...next.skills.trained, ...skills])] } };
+  if (grant.effect === 'train')
+    next = {
+      ...next,
+      skills: { ...next.skills, trained: [...new Set([...next.skills.trained, ...skills])] },
+    };
   if (grant.effect === 'bonus2') {
     const bonuses = { ...next.skills.bonuses };
     for (const skill of skills) bonuses[skill] = (bonuses[skill] ?? 0) + 2;

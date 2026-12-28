@@ -57,7 +57,7 @@ export default async function MyBooksPage({ searchParams }: PageProps<'/livros'>
         <CardHeader
           icon={<Library className="h-5 w-5" aria-hidden="true" />}
           title="Importar um livro"
-          description="Escolha o arquivo do livro. Ele fica guardado só para você: quando a leitura for corrigida, o livro se atualiza sozinho, sem importar de novo."
+          description="Escolha o arquivo do livro. Ele fica guardado só para você: quando sair uma versão melhor do livro, ele se atualiza sozinho, sem importar de novo."
         />
         <details className="mb-4 rounded-md border border-line bg-sunken text-sm text-fg-secondary">
           <summary className="flex min-h-11 cursor-pointer items-center px-4 font-medium text-fg">

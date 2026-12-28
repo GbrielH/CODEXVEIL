@@ -49,6 +49,7 @@ import {
   type CpAttackOption,
   type CpCheck,
   type CpDamageRoll,
+  rebaseSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -460,7 +461,7 @@ function TherapyCard({ api }: { api: CpMobileApi }) {
       }
       const before = sheet.humanity.current;
       const next = await rollTherapy(showHumanity ? api.roll : api.hiddenRoll, sheet, kind);
-      if (!next || !(await api.update(() => next))) return;
+      if (!next || !(await api.update((current) => rebaseSheet(sheet, next, current)))) return;
       const paid = `Pago: ${CP_THERAPY_COST[kind].toLocaleString('pt-BR')}eb. `;
       setNote(
         showHumanity
@@ -581,7 +582,7 @@ function VitalsCard({ api }: { api: CpMobileApi }) {
       // Mortalmente ferido e atingido: a lesão crítica vem sozinha, já rolada na tabela (p. 187).
       const injury = result.autoInjury ? await rollInjury(api.roll, api.book, location) : undefined;
       const hurt = injury ? addInjury(result.sheet, injury) : result.sheet;
-      if (!(await api.update(() => hurt))) return;
+      if (!(await api.update((current) => rebaseSheet(sheet, hurt, current)))) return;
       if (result.taken > 0) await api.adjust('pv', 'damage', result.taken);
       setReport(
         `Armadura ${result.armor}: ${result.taken} de dano nos PV${
@@ -600,7 +601,11 @@ function VitalsCard({ api }: { api: CpMobileApi }) {
   const heal = () =>
     api.run(async () => {
       const healed = applyHealing(sheet, hp, amount, derived.maxHp);
-      if (healed.sheet !== sheet && !(await api.update(() => healed.sheet))) return;
+      if (
+        healed.sheet !== sheet &&
+        !(await api.update((current) => rebaseSheet(sheet, healed.sheet, current)))
+      )
+        return;
       await api.adjust('pv', 'heal', amount);
       setReport(null);
     });
@@ -612,7 +617,7 @@ function VitalsCard({ api }: { api: CpMobileApi }) {
       const sp = rested.sheet.cyberware.some(
         (piece, index) => piece.sp > (sheet.cyberware[index]?.sp ?? piece.sp),
       );
-      if (!(await api.update(() => rested.sheet))) return;
+      if (!(await api.update((current) => rebaseSheet(sheet, rested.sheet, current)))) return;
       if (healed) await api.adjust('pv', 'heal', healed);
       setReport(
         `Um dia de descanso: ${healed} PV recuperados${sp ? ' e +1 de SP na blindagem implantada' : ''}.`,
@@ -623,7 +628,7 @@ function VitalsCard({ api }: { api: CpMobileApi }) {
       const die = (await api.roll('1d10', 'Teste de Morte'))?.[0];
       if (!die) return;
       const result = deathSave(sheet, die);
-      await api.update(() => result.sheet);
+      await api.update((current) => rebaseSheet(sheet, result.sheet, current));
       setReport(
         `Teste de Morte: ${result.total} contra CORPO ${result.target}. ${
           result.success ? 'Continua vivo.' : 'O personagem morre.'
@@ -902,7 +907,7 @@ function AttackCard({ api, situation, onSituation }: SituationProps) {
       }
       const result = reloadWeapon(sheet, index);
       if (result.message) api.notify('warning', 'Não recarregou', result.message);
-      else await api.update(() => result.sheet);
+      else await api.update((current) => rebaseSheet(sheet, result.sheet, current));
     });
 
   return (

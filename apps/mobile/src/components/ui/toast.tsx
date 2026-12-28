@@ -53,7 +53,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <View pointerEvents="box-none" style={[styles.region, { bottom: insets.bottom + 72 }]}>
+      <View pointerEvents="box-none" style={[styles.region, { bottom: insets.bottom + 76 }]}>
         {messages.map((message) => (
           <Pressable
             key={message.id}
@@ -86,6 +86,9 @@ export function useToast() {
 const styles = StyleSheet.create({
   region: { position: 'absolute', left: spacing[4], right: spacing[4], gap: spacing[2] },
   toast: {
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
     flexDirection: 'row',
     gap: spacing[3],
     alignItems: 'flex-start',

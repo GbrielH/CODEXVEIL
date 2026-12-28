@@ -31,6 +31,7 @@ import {
   roleAbilityIssues,
   roleRank,
   roleUpgradeCost,
+  roleUpgradeIssues,
   skillUpgradeCost,
   soloLevel,
   type CpRole,
@@ -389,6 +390,8 @@ function ImprovementCard({ api }: { api: CpMobileApi }) {
       ?.level ?? 0;
   const skillCost = definition ? skillUpgradeCost(skill, level + 1) : 0;
   const rank = roleRank(sheet, role);
+  const roleIssues = roleUpgradeIssues(sheet, role);
+  const needsSpecialty = Boolean(definition?.specialty && !specialty.trim());
   const raiseSkill = () => {
     if (definition?.specialty && !specialty.trim()) {
       api.notify('warning', 'Diga a especialidade', `${definition.label} exige uma.`);
@@ -399,7 +402,7 @@ function ImprovementCard({ api }: { api: CpMobileApi }) {
   return (
     <NeonCard
       title={`${sheet.improvementPoints} Pontos de Melhoria`}
-      description={`${CP_IMPROVEMENT_HELP} Um papel novo exige posto 4 em algum.`}
+      description={`${CP_IMPROVEMENT_HELP} Para abrir outro papel, chegue ao posto 4 no último adquirido.`}
     >
       <SavedNumberField
         label="PM guardados"
@@ -428,9 +431,24 @@ function ImprovementCard({ api }: { api: CpMobileApi }) {
       <Button
         compact
         variant="secondary"
-        label={definition ? `Perícia para ${level + 1} por ${skillCost} PM` : 'Melhorar perícia'}
+        label={
+          !definition
+            ? 'Melhorar perícia'
+            : needsSpecialty
+              ? 'Informe a especialidade'
+              : level >= 10
+                ? 'Nível máximo'
+                : skillCost > sheet.improvementPoints
+                  ? `Faltam ${skillCost - sheet.improvementPoints} PM`
+                  : `Perícia para ${level + 1} por ${skillCost} PM`
+        }
         disabled={
-          !canEdit || busy || !definition || level >= 10 || skillCost > sheet.improvementPoints
+          !canEdit ||
+          busy ||
+          !definition ||
+          needsSpecialty ||
+          level >= 10 ||
+          skillCost > sheet.improvementPoints
         }
         onPress={raiseSkill}
       />
@@ -449,9 +467,11 @@ function ImprovementCard({ api }: { api: CpMobileApi }) {
         compact
         variant="secondary"
         label={
-          rank >= 10 ? 'Posto máximo' : `Posto ${rank + 1} por ${roleUpgradeCost(rank + 1)} PM`
+          roleIssues.length
+            ? roleIssues.join(' ')
+            : `Posto ${rank + 1} por ${roleUpgradeCost(rank + 1)} PM`
         }
-        disabled={!canEdit || busy || !improveRole(sheet, role)}
+        disabled={!canEdit || busy || roleIssues.length > 0}
         onPress={() => void api.update((current) => improveRole(current, role) ?? current)}
       />
     </NeonCard>

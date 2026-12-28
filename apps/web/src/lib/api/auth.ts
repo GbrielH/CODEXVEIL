@@ -96,6 +96,7 @@ export const SCOPE_LABELS: Record<ApiScope, string> = {
   mapas: 'Criar e editar mapas',
   personagens: 'Criar e editar personagens',
   imagens: 'Enviar imagens',
+  livros: 'Ler os livros importados e as regras dos sistemas',
 };
 
 export function requireScope(context: ApiContext, scope: ApiScope) {

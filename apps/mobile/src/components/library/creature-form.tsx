@@ -16,6 +16,7 @@ import {
   type FieldErrors,
 } from '@codexveil/validation';
 import { useRef, useState } from 'react';
+import { useUnsavedDraft } from '@/lib/campaign-nav';
 import { Keyboard } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { CheckRow, Chip, ChipRow } from '@/components/ui/controls';
@@ -80,6 +81,7 @@ export function NewCreature({
 }) {
   const [kind, setKind] = useState<Kind>(initialKind);
   const [form, setForm] = useState({ name: '', subtitle: '', size: '' });
+  useUnsavedDraft({ kind, form });
   const [errors, setErrors] = useState<FieldErrors>({});
   const { busy, save } = useSave();
   const labels = tokenSizeLabels(systemId);
@@ -173,9 +175,29 @@ export function CreatureEditor({
   };
   return (
     <>
-      <Profile systemId={systemId} creature={creature} onSaved={onSaved} />
+      {/* Cada bloco só recomeça quando os campos dele mudam no banco: salvar um não apaga o que
+          foi escrito e ainda não salvo no outro. */}
+      <Profile
+        key={JSON.stringify([
+          'perfil',
+          creature.name,
+          creature.subtitle,
+          creature.description,
+          creature.size,
+          creature.visibility,
+        ])}
+        systemId={systemId}
+        creature={creature}
+        onSaved={onSaved}
+      />
       {creature.gm ? (
-        <GmData systemId={systemId} creature={creature} gm={creature.gm} onSaved={onSaved} />
+        <GmData
+          key={JSON.stringify(['mestre', creature.gm])}
+          systemId={systemId}
+          creature={creature}
+          gm={creature.gm}
+          onSaved={onSaved}
+        />
       ) : null}
       <RevealParts systemId={systemId} creature={creature} onSaved={onSaved} />
       <Button
@@ -208,6 +230,7 @@ function Profile({
     size: creature.size,
     revealed: creature.visibility === 'members',
   });
+  const markSaved = useUnsavedDraft(form);
   const labels = tokenSizeLabels(systemId);
 
   const submit = async () => {
@@ -231,6 +254,7 @@ function Profile({
       );
       if (changed && !(await confirm(OVERWRITE))) return;
       await updateCreature(client, creature.id, parsed.data);
+      markSaved();
       toast({ tone: 'success', title: 'Perfil salvo.' });
       onSaved();
     });
@@ -306,7 +330,8 @@ function GmData({
     }
   });
   const [statsOpen, setStatsOpen] = useState(false);
-  // O campo numérico só entrega o valor ao perder o foco: o botão lê daqui, já com ele.
+  const markSaved = useUnsavedDraft({ notes, secrets, stats });
+  // O botão lê daqui: assim o último número digitado entra mesmo sem nova renderização.
   const latest = useRef(stats);
   const statsChanged = useRef(false);
   const change = (next: Dnd5eStatBlock) => {
@@ -337,6 +362,7 @@ function GmData({
         // Sem mexer nos números aqui, vão os que estão no banco agora.
         stats: statsChanged.current && latest.current ? latest.current : now.gm.stats,
       });
+      markSaved();
       toast({ tone: 'success', title: 'Dados do mestre salvos.' });
       onSaved();
     });

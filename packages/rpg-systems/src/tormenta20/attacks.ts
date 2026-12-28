@@ -113,9 +113,7 @@ export function t20WeaponStats(
   content: T20Content | null,
 ): T20WeaponStats | null {
   const bookWeapon = (name: string) =>
-    content?.equipment.find(
-      (entry) => entry.group === 'arma' && plain(entry.name) === plain(name),
-    );
+    content?.equipment.find((entry) => entry.group === 'arma' && plain(entry.name) === plain(name));
   const written = /Dano\s+\d+d\d+/i.test(description);
   const fromBook =
     bookWeapon(itemName) ?? (written ? undefined : bookWeapon(t20BaseItemName(itemName)));
@@ -228,13 +226,16 @@ export function resolveT20Attack(
   const chosen = (power: string) =>
     sheet.powers.some((entry) => {
       const match = /^(.*?)\s*\((.+)\)$/.exec(entry.name);
-      return Boolean(match && plain(match[1]!) === plain(power) && weapon && weapon.startsWith(plain(match[2]!)));
+      return Boolean(
+        match && plain(match[1]!) === plain(power) && weapon && weapon.startsWith(plain(match[2]!)),
+      );
     });
   if (chosen('Foco em Arma')) {
     toHit += 2;
     notes.push('Foco em Arma +2 no ataque');
   }
-  if (chosen('Mestre em Arma')) notes.push('Mestre em Arma: dano um passo acima; 2 PM para rolar de novo o ataque');
+  if (chosen('Mestre em Arma'))
+    notes.push('Mestre em Arma: dano um passo acima; 2 PM para rolar de novo o ataque');
   const racePlain = plain(sheet.identity.race);
   if (racePlain === 'anao' && /machado|martelo|marreta|picareta/.test(weapon)) {
     toHit += 2;

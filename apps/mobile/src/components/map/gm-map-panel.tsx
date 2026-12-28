@@ -123,7 +123,11 @@ export function GmMapChooser({
   const hide = () =>
     run('O mapa não foi escondido', async () => {
       await setActiveMap(getSupabase(), campaignId, null);
-      toast({ tone: 'success', title: 'Mapa escondido dos jogadores.' });
+      toast({
+        tone: 'success',
+        title: 'Mapa escondido dos jogadores.',
+        description: 'Pode levar até 20 segundos para sair da tela deles.',
+      });
     });
 
   const openImages = () =>
@@ -143,10 +147,12 @@ export function GmMapChooser({
     run('O mapa não foi criado', async () => {
       if (!session) return;
       const { width, height } = await imageSize(image);
+      const name = `Mapa ${maps.length + 1}`;
       const mapId = await createMapFromImage(getSupabase(), {
         campaignId,
         sessionId: session.id,
-        name: image.label.slice(0, 80),
+        // Neutro: os jogadores leem este nome, e o título do quadro pode entregar a trama.
+        name,
         path: image.path,
         ...gridForImage(width, height),
         activate: false,
@@ -154,7 +160,7 @@ export function GmMapChooser({
       onChoose(mapId);
       toast({
         tone: 'success',
-        title: 'Mapa criado, só você vê.',
+        title: `“${name}” criado, só você vê.`,
         description: 'Confira e toque em “Mostrar aos jogadores” quando quiser.',
       });
     });

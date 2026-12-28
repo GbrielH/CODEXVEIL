@@ -384,7 +384,7 @@ export function findDnd5eCondition(key: string): Dnd5eConditionDefinition | unde
  */
 export const dnd5eConditionDurations: readonly ConditionDurationPreset[] = [
   { rounds: null, label: 'Até ser removida' },
-  { rounds: 1, label: '1 rodada (até o fim do próximo turno)' },
+  { rounds: 1, label: '1 rodada (até o fim do turno da criatura)' },
   { rounds: 10, label: '1 minuto (10 rodadas)' },
   { rounds: 100, label: '10 minutos (100 rodadas)' },
   { rounds: 600, label: '1 hora (600 rodadas)' },

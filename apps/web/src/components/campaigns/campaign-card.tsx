@@ -23,6 +23,14 @@ export function CampaignCard({
 }) {
   const system = findSystem(campaign.systemId);
   const archived = campaign.status === 'archived';
+  const cover = (
+    <CampaignCover
+      url={coverUrl}
+      name={campaign.name}
+      systemId={campaign.systemId}
+      className="absolute inset-0 -z-10 h-full w-full"
+    />
+  );
   return (
     <Link
       href={`/campanhas/${campaign.id}`}
@@ -33,14 +41,9 @@ export function CampaignCard({
       )}
     >
       <span className="relative isolate block h-28 shrink-0 overflow-hidden sm:h-32">
-        <CampaignCover
-          url={coverUrl}
-          name={campaign.name}
-          systemId={campaign.systemId}
-          className="absolute inset-0 -z-10 h-full w-full"
-        />
+        {cover}
         <span className="absolute inset-0 -z-10">
-          <CampaignAura aura={campaign.aura} />
+          <CampaignAura aura={campaign.aura} systemId={campaign.systemId} cover={cover} />
         </span>
       </span>
       <div className="flex flex-1 flex-col gap-2 p-4">

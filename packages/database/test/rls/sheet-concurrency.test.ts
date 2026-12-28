@@ -41,6 +41,18 @@ describe('ficha aberta em dois aparelhos', () => {
     await expect(updateCharacterAbility(client, id, gadget(1), 0)).rejects.toMatchObject({
       code: 'conflict',
     });
+    // Descrição escrita em outro lugar, sem gastar uso: a tela velha também não grava por cima.
+    const described = await updateCharacterAbility(
+      client,
+      id,
+      { ...gadget(1), description: 'Jack' },
+      1,
+      used.updatedAt,
+    );
+    expect(described.description).toBe('Jack');
+    await expect(
+      updateCharacterAbility(client, id, gadget(2), 1, used.updatedAt),
+    ).rejects.toMatchObject({ code: 'conflict' });
     // Sem o contador esperado, tudo como antes.
     const reset = await updateCharacterAbility(client, id, gadget(0));
     expect(reset.data).toMatchObject({ gadget: { uses: 0 } });

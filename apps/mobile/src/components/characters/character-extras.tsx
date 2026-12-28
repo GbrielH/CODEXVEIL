@@ -19,6 +19,7 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import { Copy, Dices, MessageCircleQuestion, Share2 } from 'lucide-react-native';
 import { useState } from 'react';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { Pressable, View } from 'react-native';
 import { TokenImageCard } from '@/components/characters/token-image-card';
 import { Button } from '@/components/ui/button';
@@ -95,6 +96,11 @@ function AnswersCard({
   );
   const [editing, setEditing] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const dirty =
+    editing !== null &&
+    (editing.length !== data?.length ||
+      editing.some((answer, index) => answer !== data?.[index]?.answer));
+  useUnsavedWork(dirty);
   if (!data?.length) return null;
   const save = async () => {
     if (!editing) return;

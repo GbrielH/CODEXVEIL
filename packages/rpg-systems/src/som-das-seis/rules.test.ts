@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { SDS_LOYALTY, SDS_TORMENTS, SDS_WEAPONS, sdsWeaponByKey } from './data';
+import { SDS_LOYALTY, SDS_MANEUVERS, SDS_TORMENTS, SDS_WEAPONS, sdsWeaponByKey } from './data';
 import {
   addAbility,
+  sdsAvailableAbilities,
+  sdsAvailableManeuvers,
+  sdsLevelRequirement,
   fateReduceDamage,
   formatBreakdown,
   sdsApplyCart,
@@ -350,6 +353,33 @@ describe('duelo', () => {
 });
 
 describe('progressão', () => {
+  it('mostra a diferença de XP e respeita o nível máximo da ficha', () => {
+    const sheet = parseSdsSheet({ level: 3, xp: 27 });
+    expect(sdsLevelRequirement(sheet, 10)).toBe('Faltam 3 XP');
+    expect(canLevelUp({ ...sheet, xp: 30 }, 10)).toBe(true);
+    const maximum = { ...sheet, level: 20, xp: 999 };
+    expect(canLevelUp(maximum, 10)).toBe(false);
+    expect(() => levelUp(maximum, 10)).toThrow('Nível máximo');
+  });
+
+  it('só oferece Another One com manobras diferentes', () => {
+    const key = 'another-one-bites-the-dust';
+    const sheet = parseSdsSheet({
+      pendingAbilityPicks: 6,
+      abilities: [{ key: 'paranoid' }, { key, maneuver: 'rasteira' }],
+    });
+    expect(sdsAvailableAbilities(sheet).some((item) => item.key === 'paranoid')).toBe(false);
+    expect(sdsAvailableAbilities(sheet).some((item) => item.key === key)).toBe(true);
+    expect(sdsAvailableManeuvers(sheet).some((item) => item.key === 'rasteira')).toBe(false);
+    expect(() => addAbility(sheet, key, 'rasteira')).toThrow();
+    expect(() => addAbility(sheet, key, 'inexistente')).toThrow();
+    const complete = sdsAvailableManeuvers(sheet).reduce(
+      (current, item) => addAbility(current, key, item.key),
+      sheet,
+    );
+    expect(complete.abilities).toHaveLength(SDS_MANEUVERS.length + 1);
+    expect(sdsAvailableAbilities(complete).some((item) => item.key === key)).toBe(false);
+  });
   it('XP: 1 por SIM às perguntas', () => {
     expect(xpFromAnswers([true, false, true, true, false])).toBe(3);
     expect(xpFromAnswers([true, true, true, true, true, true])).toBe(6);

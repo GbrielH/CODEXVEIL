@@ -128,6 +128,7 @@ export async function releaseNpcSheet(
   client: CodexveilClient,
   campaignId: string,
   npc: { characterId: string; name: string; subtitle: string; kind?: CreatureKind },
+  prepareOnly = false,
 ): Promise<string> {
   const { data: existing, error } = await client
     .from('creatures')
@@ -137,7 +138,7 @@ export async function releaseNpcSheet(
     .maybeSingle();
   if (error) throw toAppError(error);
   if (existing) {
-    await setCreatureVisibility(client, existing.id, 'members');
+    if (!prepareOnly) await setCreatureVisibility(client, existing.id, 'members');
     return existing.id;
   }
   const { data, error: insertError } = await client
@@ -148,7 +149,7 @@ export async function releaseNpcSheet(
       name: npc.name.slice(0, 120),
       subtitle: npc.subtitle.slice(0, 200),
       description: '',
-      visibility: 'members',
+      visibility: prepareOnly ? 'gm' : 'members',
       npc_character_id: npc.characterId,
     })
     .select('id')
@@ -217,10 +218,16 @@ export async function setCreatureVisibility(
   client: CodexveilClient,
   creatureId: string,
   visibility: SharedVisibility,
+  basic?: { npcImage?: string | null },
 ): Promise<void> {
+  // A revelação rápida nunca reabre atributos liberados anteriormente.
   const { data, error } = await client
     .from('creatures')
-    .update({ visibility })
+    .update({
+      visibility,
+      ...(basic && visibility === 'members' ? { revealed_stats: [] } : {}),
+      ...(basic?.npcImage !== undefined ? { image_path: basic.npcImage, subtitle: '' } : {}),
+    })
     .eq('id', creatureId)
     .select('id');
   if (error) throw toAppError(error);

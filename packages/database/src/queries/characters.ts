@@ -105,6 +105,8 @@ export interface CharacterAbility {
   data: Json;
   resourceId: string | null;
   sortOrder: number;
+  /** Versão da linha: muda a cada gravação. */
+  updatedAt?: string;
 }
 
 export const CHARACTER_EVENT_KINDS = [
@@ -275,11 +277,19 @@ function toCharacterItem(row: ItemRow): CharacterItem {
 }
 
 const ABILITY_COLUMNS =
-  'id, kind, name, source, description, data, resource_id, sort_order' as const;
+  'id, kind, name, source, description, data, resource_id, sort_order, updated_at' as const;
 
 type AbilityRow = Pick<
   Tables<'character_abilities'>,
-  'id' | 'kind' | 'name' | 'source' | 'description' | 'data' | 'resource_id' | 'sort_order'
+  | 'id'
+  | 'kind'
+  | 'name'
+  | 'source'
+  | 'description'
+  | 'data'
+  | 'resource_id'
+  | 'sort_order'
+  | 'updated_at'
 >;
 
 function toCharacterAbility(row: AbilityRow): CharacterAbility {
@@ -292,6 +302,7 @@ function toCharacterAbility(row: AbilityRow): CharacterAbility {
     data: row.data,
     resourceId: row.resource_id,
     sortOrder: row.sort_order,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -1157,8 +1168,10 @@ export async function updateCharacterAbility(
   abilityId: string,
   fields: Omit<AbilityFields, 'kind'>,
   expectedUses?: number,
+  /** Versão que a tela leu (`updatedAt`): se a linha mudou em outro lugar, nada é gravado. */
+  expectedVersion?: string,
 ): Promise<CharacterAbility> {
-  const update = client
+  let update = client
     .from('character_abilities')
     .update({
       name: fields.name,
@@ -1168,12 +1181,15 @@ export async function updateCharacterAbility(
       resource_id: fields.resourceId,
     })
     .eq('id', abilityId);
-  const { data, error } = await (
-    expectedUses === undefined ? update : update.eq('data->gadget->>uses', String(expectedUses))
-  ).select(ABILITY_COLUMNS);
+  if (expectedUses !== undefined) update = update.eq('data->gadget->>uses', String(expectedUses));
+  if (expectedVersion !== undefined) update = update.eq('updated_at', expectedVersion);
+  const { data, error } = await update.select(ABILITY_COLUMNS);
   if (error) throw toAppError(error);
   const row = data[0];
-  if (!row) throw new AppError(expectedUses === undefined ? 'forbidden' : 'conflict');
+  if (!row)
+    throw new AppError(
+      expectedUses === undefined && expectedVersion === undefined ? 'forbidden' : 'conflict',
+    );
   return toCharacterAbility(row);
 }
 

@@ -3,9 +3,11 @@
  * já rolados (do rolador da mesa ou de um `random` injetado), para que tudo seja testável.
  */
 import {
+  SDS_ABILITIES,
   SDS_ATTRIBUTES,
   SDS_BACKGROUNDS,
   SDS_DEFENSE_MODS,
+  SDS_MANEUVERS,
   SDS_SHOP,
   SDS_SWEET_EMOTION,
   SDS_TORMENTS,
@@ -15,7 +17,13 @@ import {
   sdsWeaponByKey,
   type SdsSuit,
 } from './data';
-import { SDS_MAX_SCORE, type SdsCard, type SdsSheet, type SdsWeaponEntry } from './sheet';
+import {
+  SDS_MAX_LEVEL,
+  SDS_MAX_SCORE,
+  type SdsCard,
+  type SdsSheet,
+  type SdsWeaponEntry,
+} from './sheet';
 
 export const SDS_BASE_HP = 6;
 export const SDS_BASE_DEFENSE = 5;
@@ -244,7 +252,8 @@ export function abilityIssues(sheet: SdsSheet, expected: number): string[] {
       issues.push(`Habilidade desconhecida: ${entry.key}.`);
       continue;
     }
-    if (ability.repeatable && !entry.maneuver) issues.push(`Escolha a manobra de ${ability.name}.`);
+    if (ability.repeatable && !SDS_MANEUVERS.some((item) => item.key === entry.maneuver))
+      issues.push(`Escolha a manobra de ${ability.name}.`);
     const id = ability.repeatable ? `${entry.key}:${entry.maneuver}` : entry.key;
     if (seen.has(id)) issues.push(`${ability.name} foi escolhida duas vezes.`);
     seen.add(id);
@@ -757,13 +766,37 @@ export function xpForNextLevel(level: number, xpPerLevel: number): number {
   return level * xpPerLevel;
 }
 
+export function sdsLevelRequirement(sheet: SdsSheet, xpPerLevel: number): string {
+  if (sheet.level >= SDS_MAX_LEVEL) return 'Nível máximo';
+  const missing = xpForNextLevel(sheet.level, xpPerLevel) - sheet.xp;
+  return missing > 0 ? `Faltam ${missing} XP` : '';
+}
+
 export function canLevelUp(sheet: SdsSheet, xpPerLevel: number): boolean {
-  return sheet.xp >= xpForNextLevel(sheet.level, xpPerLevel);
+  return !sdsLevelRequirement(sheet, xpPerLevel);
+}
+
+export function sdsAvailableManeuvers(sheet: SdsSheet) {
+  return SDS_MANEUVERS.filter(
+    (item) =>
+      !sheet.abilities.some(
+        (entry) => entry.key === 'another-one-bites-the-dust' && entry.maneuver === item.key,
+      ),
+  );
+}
+
+export function sdsAvailableAbilities(sheet: SdsSheet) {
+  return SDS_ABILITIES.filter((ability) =>
+    ability.repeatable
+      ? sdsAvailableManeuvers(sheet).length > 0
+      : !sheet.abilities.some((entry) => entry.key === ability.key),
+  );
 }
 
 /** Regra da casa: cada nível dá +1 habilidade à escolha e +1 ponto de atributo. */
 export function levelUp(sheet: SdsSheet, xpPerLevel: number): SdsSheet {
-  if (!canLevelUp(sheet, xpPerLevel)) throw new Error('XP insuficiente para subir de nível.');
+  const requirement = sdsLevelRequirement(sheet, xpPerLevel);
+  if (requirement) throw new Error(requirement);
   return {
     ...sheet,
     level: sheet.level + 1,
@@ -798,7 +831,10 @@ export function addAbility(sheet: SdsSheet, key: string, maneuver = ''): SdsShee
   const next = {
     ...sheet,
     pendingAbilityPicks: sheet.pendingAbilityPicks - 1,
-    abilities: [...sheet.abilities, { key, maneuver, notes: '' }],
+    abilities: [
+      ...sheet.abilities,
+      { key, maneuver: sdsAbilityByKey.get(key)?.repeatable ? maneuver : '', notes: '' },
+    ],
   };
   const problems = abilityIssues(next, next.abilities.length);
   if (problems.length) throw new Error(problems[0]);

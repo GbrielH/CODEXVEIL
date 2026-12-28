@@ -6,6 +6,8 @@ import { SectionHeader } from '@/components/ui/layout';
 import { ListRow } from '@/components/ui/list-row';
 import { CharacterCoverCard } from '@/components/character-cover-card';
 import { Button } from '@/components/ui/button';
+import { CardGrid } from '@/components/ui/card-grid';
+import { AppText } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { useAsyncData } from '@/lib/hooks';
@@ -38,12 +40,8 @@ export default function CharactersScreen() {
   if (loading) return <LoadingState />;
 
   return (
-    <Screen
-      title="Personagens"
-      subtitle="Suas fichas, com ou sem campanha."
-      refreshing={refreshing}
-      onRefresh={reload}
-    >
+    <Screen width="wide" refreshing={refreshing} onRefresh={reload}>
+      <AppText variant="muted">Suas fichas, com ou sem campanha.</AppText>
       <Button
         label="Novo personagem"
         icon={<Plus size={16} color={colors.primaryFg} />}
@@ -57,20 +55,22 @@ export default function CharactersScreen() {
           description="Crie seu primeiro personagem. Você pode vinculá-lo a uma campanha depois."
         />
       ) : null}
-      {data?.mine.map(({ character, portraitUrl }) => (
-        <CharacterCoverCard
-          key={character.id}
-          name={character.name}
-          systemId={character.systemId}
-          sheet={character.sheet}
-          subtitle={summarizeSheet(character.systemId, character.sheet).subtitle}
-          meta={character.campaignName ?? 'Sem campanha'}
-          portraitUrl={portraitUrl}
-          onPress={() =>
-            router.push({ pathname: '/personagem/[id]', params: { id: character.id } })
-          }
-        />
-      ))}
+      <CardGrid>
+        {data?.mine.map(({ character, portraitUrl }) => (
+          <CharacterCoverCard
+            key={character.id}
+            name={character.name}
+            systemId={character.systemId}
+            sheet={character.sheet}
+            subtitle={summarizeSheet(character.systemId, character.sheet).subtitle}
+            meta={character.campaignName ?? 'Sem campanha'}
+            portraitUrl={portraitUrl}
+            onPress={() =>
+              router.push({ pathname: '/personagem/[id]', params: { id: character.id } })
+            }
+          />
+        ))}
+      </CardGrid>
       {data?.shared.length ? (
         <>
           <SectionHeader

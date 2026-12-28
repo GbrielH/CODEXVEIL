@@ -17,6 +17,7 @@ import {
   type T20Sheet,
 } from '@codexveil/rpg-systems/tormenta20';
 import { useState } from 'react';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { PickerField } from '@/components/ui/picker';
@@ -45,9 +46,10 @@ export function T20RaceChoicesCard(props: Props) {
   const [draft, setDraft] = useState<T20RaceChoices | null>(null);
   const [busy, setBusy] = useState(false);
   const race = t20RaceWithChoices(content, sheet);
+  const current = t20SheetRaceChoices(sheet);
+  useUnsavedWork(Boolean(race && draft && JSON.stringify(draft) !== JSON.stringify(current)));
   if (!race) return null;
 
-  const current = t20SheetRaceChoices(sheet);
   const missing = race.choices.some(
     (group) => (current.choices[group.name]?.length ?? 0) < group.pick,
   );

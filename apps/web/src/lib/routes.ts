@@ -20,6 +20,7 @@ export const routes = {
   newCampaign: '/campanhas/nova',
   characters: '/personagens',
   friends: '/amigos',
+  guides: '/guia',
   newCharacter: '/personagens/novo',
   books: '/livros',
   myDice: '/meus-dados',
@@ -52,7 +53,9 @@ export function librarySheetPath(campaignId: string, characterId: string): strin
 
 /** Leitor de um livro importado: em "Meus livros" (do dono) ou na campanha que o liberou. */
 export function bookPath(packId: string, section = '', campaignId?: string): string {
-  return campaignId ? `/campanhas/${campaignId}/livros/${packId}${section}` : `/livros/${packId}${section}`;
+  return campaignId
+    ? `/campanhas/${campaignId}/livros/${packId}${section}`
+    : `/livros/${packId}${section}`;
 }
 
 export function sessionPath(campaignId: string, sessionId: string, section = ''): string {
@@ -71,7 +74,20 @@ export function boardPath(
 }
 
 /** Áreas que exigem sessão. */
-const privatePrefixes = ['/painel', '/perfil', '/comunidade', '/campanhas', '/personagens', '/convite', '/livros', '/call', '/festa', '/meus-dados', '/amigos'];
+const privatePrefixes = [
+  '/painel',
+  '/perfil',
+  '/comunidade',
+  '/campanhas',
+  '/personagens',
+  '/convite',
+  '/livros',
+  '/call',
+  '/festa',
+  '/meus-dados',
+  '/amigos',
+  '/guia',
+];
 
 /** Páginas que não fazem sentido para quem já está autenticado. */
 const guestOnlyPaths = [routes.signIn, routes.signUp, routes.forgotPassword];

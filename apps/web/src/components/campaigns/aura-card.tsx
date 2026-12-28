@@ -1,7 +1,12 @@
 'use client';
 
 import { setCampaignAura } from '@codexveil/database';
-import { aurasForSystem, type CampaignAuraId } from '@codexveil/ui';
+import {
+  aurasForSystem,
+  CAMPAIGN_AURA_NONE,
+  campaignAuraFor,
+  type CampaignAuraChoice,
+} from '@codexveil/ui';
 import { Check } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -31,16 +36,22 @@ export function CampaignAuraCard({
 }) {
   const router = useRouter();
   const { toast } = useToast();
-  const [chosen, setChosen] = useState(aura);
+  const [chosen, setChosen] = useState<CampaignAuraChoice>(
+    // Sem escolha gravada, a marcada é a do sistema: é ela que aparece na campanha.
+    campaignAuraFor(aura, systemId)?.id ?? CAMPAIGN_AURA_NONE,
+  );
   const [busy, setBusy] = useState(false);
-  const choose = async (next: CampaignAuraId | null) => {
+  const choose = async (next: CampaignAuraChoice) => {
     if (busy || next === chosen) return;
     const before = chosen;
     setChosen(next);
     setBusy(true);
     try {
       await setCampaignAura(getSupabaseBrowserClient(), campaignId, next);
-      toast({ tone: 'success', title: next ? 'Aura da campanha trocada.' : 'Aura retirada.' });
+      toast({
+        tone: 'success',
+        title: next === CAMPAIGN_AURA_NONE ? 'Efeito retirado.' : 'Aura da campanha trocada.',
+      });
       router.refresh();
     } catch (cause) {
       setChosen(before);
@@ -50,21 +61,38 @@ export function CampaignAuraCard({
     }
   };
   const options = [
-    { id: null, name: 'Sem aura', description: 'Só a capa, sem efeito.', systemId: '' },
     ...aurasForSystem(systemId),
+    {
+      id: CAMPAIGN_AURA_NONE,
+      name: 'Sem efeito',
+      description: 'Só a capa, parada.',
+      systemId: '',
+    } as const,
   ];
+  const cover = (
+    <CampaignCover
+      url={coverUrl}
+      name={name}
+      systemId={systemId}
+      className="absolute inset-0 -z-20 h-full w-full"
+    />
+  );
   return (
     <Card>
       <CardHeader
         title="Aura da campanha"
-        description="Aura é um efeito animado no cartão e no topo da campanha, visto por todos. Toque numa para trocar na hora. Quem desligou os efeitos no Perfil vê tudo parado."
+        description="Aura é um efeito animado no cartão e no topo da campanha, visto por todos. Cada sistema já vem com a sua. Toque numa para trocar na hora. Quem desligou os efeitos no Perfil vê tudo parado."
       />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Aura da campanha">
+      <div
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+        role="radiogroup"
+        aria-label="Aura da campanha"
+      >
         {options.map((option) => {
           const active = chosen === option.id;
           return (
             <button
-              key={option.id ?? 'nenhuma'}
+              key={option.id}
               type="button"
               role="radio"
               aria-checked={active}
@@ -75,14 +103,9 @@ export function CampaignAuraCard({
                 active ? 'border-wine-400' : 'border-line hover:border-line-strong',
               )}
             >
-              <CampaignCover
-                url={coverUrl}
-                name={name}
-                systemId={systemId}
-                className="absolute inset-0 -z-20 h-full w-full"
-              />
+              {cover}
               <span className="absolute inset-0 -z-10">
-                <CampaignAura aura={option.id} />
+                <CampaignAura aura={option.id} systemId={systemId} cover={cover} />
               </span>
               <span
                 aria-hidden="true"

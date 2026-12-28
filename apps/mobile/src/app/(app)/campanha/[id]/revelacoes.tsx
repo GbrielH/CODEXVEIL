@@ -5,10 +5,12 @@ import {
   signedFileUrls,
   signedMediaUrls,
 } from '@codexveil/database';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { ScrollText } from 'lucide-react-native';
+import { useEffect } from 'react';
 import { Image, View } from 'react-native';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
+import { CampaignHeader } from '@/components/campaign/campaign-header';
 import { SpeechBalloon } from '@/components/campaign/speech-balloon';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/dialog';
@@ -18,7 +20,8 @@ import { Screen } from '@/components/ui/screen';
 import { useCampaignTheme } from '@/components/ui/system-theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { failureMessage } from '@/lib/errors';
-import { useAsyncData, useRealtimeRefresh } from '@/lib/hooks';
+import { useAsyncData, useHiddenRows, useRealtimeRefresh } from '@/lib/hooks';
+import { markHandoutsSeen } from '@/lib/dashboard';
 import { useUserId } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
 import { colors, radii } from '@/lib/theme';
@@ -57,14 +60,29 @@ export default function HandoutsScreen() {
     return { campaign, handouts, images, files };
   }, `${id}:${userId}`);
 
+  // O Painel deixa de avisar o que já foi visto aqui.
+  useEffect(() => {
+    if (data) markHandoutsSeen(userId, id);
+  }, [data, userId, id]);
+
   useRealtimeRefresh(
     `revelacoes-app:${id}`,
     [{ table: 'campaign_handouts', filter: `campaign_id=eq.${id}` }],
     reload,
   );
+  useHiddenRows(
+    { table: 'campaign_handouts', column: 'campaign_id', value: id },
+    reload,
+    data?.campaign.role === 'player',
+  );
 
   if (loading) return <LoadingState />;
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (error && !data)
+    return (
+      <Screen theme={theme}>
+        <ErrorState message={error} onRetry={reload} />
+      </Screen>
+    );
   if (!data) {
     return (
       <Screen theme={theme}>
@@ -100,14 +118,8 @@ export default function HandoutsScreen() {
   };
 
   return (
-    <Screen
-      theme={theme}
-      eyebrow={campaign.name}
-      title="Revelações"
-      refreshing={refreshing}
-      onRefresh={reload}
-    >
-      <Stack.Screen options={{ title: 'Revelações' }} />
+    <Screen theme={theme} refreshing={refreshing} onRefresh={reload}>
+      <CampaignHeader title="Revelações" campaign={campaign.name} theme={theme} />
       {handouts.length === 0 ? (
         <EmptyState
           icon={<ScrollText size={28} color={colors.fgSecondary} />}
@@ -165,7 +177,7 @@ export default function HandoutsScreen() {
               <SpeechBalloon speaker={handout.title} color={handout.speechColor}>
                 {handout.body}
               </SpeechBalloon>
-            ) : handout.body ? (
+            ) : handout.body && handout.body !== handout.title ? (
               <AppText variant="serif">{handout.body}</AppText>
             ) : null}
             {canManage ? (

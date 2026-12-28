@@ -17,11 +17,13 @@ import {
   aptitudeLabels,
   assimilacaoCampaignIssues,
   assimilationKindLabels,
+  characteristicPurchaseIssues,
   diceFromGroups,
   generationLabels,
   healthPerLevel,
   healthState,
   loseDetermination,
+  nextMutationRequirement,
   parseAssimilacaoCampaignRules,
   planTest,
   poolExpression,
@@ -1127,23 +1129,21 @@ function SheetBody({
             </div>
             <ul className="grid grid-cols-1 max-h-96 gap-2 overflow-y-auto sm:grid-cols-2">
               {bookCharacteristics
-                .filter((item) =>
-                  item.name.toLowerCase().includes(characteristicQuery.trim().toLowerCase()),
+                .filter(
+                  (item) =>
+                    !sheet.characteristics.some((entry) => entry.name === item.name) &&
+                    item.name.toLowerCase().includes(characteristicQuery.trim().toLowerCase()),
                 )
                 .map((item) => {
-                  const owned = sheet.characteristics.some((entry) => entry.name === item.name);
+                  const missing = characteristicPurchaseIssues(sheet, item);
                   const short = item.cost > availableXp;
                   return (
                     <li key={item.name}>
                       <button
                         type="button"
-                        disabled={owned || short}
+                        disabled={missing.length > 0}
                         title={
-                          owned
-                            ? 'Já adquirida'
-                            : short
-                              ? `Faltam ${item.cost - availableXp} XP`
-                              : `Adquirir por ${item.cost} XP`
+                          missing.length ? missing.join(' · ') : `Adquirir por ${item.cost} XP`
                         }
                         onClick={() =>
                           patch((current) => ({
@@ -1170,13 +1170,11 @@ function SheetBody({
                                 : 'bg-amber-900/60 text-amber-300',
                             )}
                           >
-                            {owned ? 'Adquirida' : `${item.cost} XP`}
+                            {item.cost} XP
                           </span>
                         </span>
-                        {item.requirement ? (
-                          <span className="text-xs text-fg-muted">
-                            Requisito: {withAssimSymbols(item.requirement)}
-                          </span>
+                        {missing.length ? (
+                          <span className="text-xs text-ember-300">{missing.join(' · ')}</span>
                         ) : null}
                         <span className="line-clamp-2 text-xs text-fg-secondary">
                           {withAssimSymbols(item.text)}
@@ -1266,6 +1264,7 @@ function SheetBody({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {sheet.assimilations.map((entry, index) => {
             const card = bookCards.find((item) => item.name === entry.name);
+            const missing = nextMutationRequirement(sheet, card?.levels ?? [], entry.level);
             const update = (changes: Partial<typeof entry>) =>
               patch((current) => ({
                 ...current,
@@ -1307,9 +1306,12 @@ function SheetBody({
                         entry.level,
                         (next) => update({ level: next }),
                         1,
-                        card.levels.length,
+                        missing ? entry.level : card.levels.length,
                         'Nível',
                       )}
+                      {missing ? (
+                        <span className="text-xs text-ember-300">Exige {missing}.</span>
+                      ) : null}
                     </span>
                   ) : null}
                   {entry.kind === 'inoportuna' || entry.pressures > 0 ? (
@@ -1381,14 +1383,18 @@ function SheetBody({
       <AssimCardGallery
         open={galleryOpen}
         onClose={() => setGalleryOpen(false)}
-        cards={bookCards}
+        cards={bookCards.filter(
+          (card) => !sheet.assimilations.some((entry) => entry.name === card.name),
+        )}
         owned={sheet.assimilations.map((entry) => entry.name)}
         onPick={(card) => addAssimilation(card, card.name)}
       />
       <AssimCardGallery
         open={assimPickerOpen && bookCards.length > 0}
         onClose={() => setAssimPickerOpen(false)}
-        cards={bookCards}
+        cards={bookCards.filter(
+          (card) => !sheet.assimilations.some((entry) => entry.name === card.name),
+        )}
         owned={sheet.assimilations.map((entry) => entry.name)}
         title="A Assimilação se completa: escolha a carta"
         confirmLabel="Concluir Assimilação"

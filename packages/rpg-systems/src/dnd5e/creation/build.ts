@@ -938,9 +938,11 @@ export function buildDnd5eCharacterFromDraft(draft: Dnd5eDraft): BuiltDnd5eChara
     const definition = findFeat(feat.featId);
     if (!definition) continue;
     const list = definition.id === 'magic_initiate' ? magicInitiateList(draft, feat) : null;
+    const damage = definition.damageTypes ? selectionText(draft, `${feat.specId}.damage`) : '';
+    const detail = list ? spellListLabel(list) : damage;
     abilities.push({
       kind: 'feat',
-      name: list ? `${definition.name} (${spellListLabel(list)})` : definition.name,
+      name: detail ? `${definition.name} (${detail})` : definition.name,
       source: feat.source,
       description: clip(featDescription(draft, feat), 8000),
       data: {},

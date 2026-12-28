@@ -254,6 +254,9 @@ export interface FeatDefinition {
   category: FeatCategory;
   description: string;
   repeatable?: boolean;
+  requiredArmor?: 'leve' | 'média' | 'pesada';
+  requiresSpell?: boolean;
+  damageTypes?: readonly string[];
   /** Pré-requisito de nível do personagem. */
   minLevel?: number;
   /** Pré-requisito de atributo: pelo menos um dos valores. */

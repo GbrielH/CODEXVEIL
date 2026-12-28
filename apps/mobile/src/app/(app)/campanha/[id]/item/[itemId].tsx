@@ -1,7 +1,8 @@
 import { getCampaign, getCampaignItem } from '@codexveil/database';
 import { itemCategoryLabels } from '@codexveil/domain';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
+import { CampaignHeader } from '@/components/campaign/campaign-header';
 import { ItemForm } from '@/components/library/item-form';
 import { AppText, Badge } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
@@ -30,7 +31,12 @@ export default function ItemScreen() {
   }, `${id}:${itemId}:${userId}`);
 
   if (loading) return <LoadingState />;
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (error && !data)
+    return (
+      <Screen theme={theme}>
+        <ErrorState message={error} onRetry={reload} />
+      </Screen>
+    );
   if (!data) {
     return (
       <Screen theme={theme}>
@@ -44,8 +50,8 @@ export default function ItemScreen() {
   const { campaign, item } = data;
   if (!item)
     return (
-      <Screen theme={theme} eyebrow={campaign.name} title="Novo item">
-        <Stack.Screen options={{ title: 'Novo item' }} />
+      <Screen theme={theme}>
+        <CampaignHeader title="Novo item" campaign={campaign.name} theme={theme} />
         <ItemForm
           campaignId={campaign.id}
           systemId={campaign.systemId}
@@ -71,7 +77,7 @@ export default function ItemScreen() {
       refreshing={refreshing}
       onRefresh={reload}
     >
-      <Stack.Screen options={{ title: item.name }} />
+      <CampaignHeader title="Biblioteca" campaign={campaign.name} theme={theme} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {item.requiresAttunement ? <Badge label="Exige sintonia" tone="brand" /> : null}
         {item.srdName ? <Badge label="Das regras gratuitas de D&D" tone="parchment" /> : null}

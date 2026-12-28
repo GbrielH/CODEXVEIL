@@ -12,7 +12,6 @@ import {
   T20_POINT_BUY_MIN,
   T20_ROLL_MINIMUM_SUM,
   t20AttributeFromRoll,
-  t20AttributeLabels,
   t20PointsSpent,
   type T20Attribute,
 } from './attributes';
@@ -40,13 +39,17 @@ import { t20HitPointsFor, t20ManaPointsFor } from './derived';
 import { T20_STARTING_MONEY, t20Tier } from './progression';
 import { t20DefaultResources } from './resources';
 import { parseT20Sheet, type T20Sheet } from './sheet';
+import { T20_SKILLS, T20_SKILL_IDS, t20SkillSummaries, type T20Skill } from './skills';
 import {
-  T20_SKILLS,
-  T20_SKILL_IDS,
-  t20SkillFromName,
-  t20SkillSummaries,
-  type T20Skill,
-} from './skills';
+  t20CheckedPower,
+  t20MissingPrerequisites,
+  t20PowerBaseName,
+  t20PowerDescription,
+  t20PowerNotice,
+  t20PowerPrerequisite,
+  type T20CheckedPower,
+  type T20PrerequisiteContext,
+} from './prerequisites';
 
 export const T20_STEPS = [
   'inicio',
@@ -558,7 +561,11 @@ function originSkills(content: T20Content, draft: T20Draft): T20Skill[] {
 export function t20GrantedSkills(content: T20Content, draft: T20Draft): T20Skill[] {
   const klass = t20ClassOf(content, draft);
   return [
-    ...new Set([...(klass?.skillsFixed ?? []), ...draft.classFixedChoices, ...originSkills(content, draft)]),
+    ...new Set([
+      ...(klass?.skillsFixed ?? []),
+      ...draft.classFixedChoices,
+      ...originSkills(content, draft),
+    ]),
   ];
 }
 
@@ -655,46 +662,90 @@ export function t20EligibleDeities(content: T20Content, draft: T20Draft): T20Ite
 // Poderes
 // ---------------------------------------------------------------------------
 
-/** Pré-requisitos que o Codexveil confere: atributos, perícias treinadas, nível e poderes. */
+/** Compatibilidade com chamadas que precisam apenas dos impedimentos. */
 export function t20PrerequisiteProblems(
   prerequisite: string,
-  context: {
-    attributes: Record<T20Attribute, number>;
-    skills: readonly T20Skill[];
-    level: number;
-    powers: readonly string[];
-    content: T20Content;
-  },
+  context: T20PrerequisiteContext,
 ): string[] {
-  const problems: string[] = [];
-  if (!prerequisite) return problems;
-  for (const raw of prerequisite.split(/,|\be\b(?=\s+[A-ZÁÉ])/)) {
-    const part = raw.trim().replace(/\.$/, '');
-    if (!part) continue;
-    const attr = /^(For|Des|Con|Int|Sab|Car)\s+(-?\d+)/i.exec(part);
-    if (attr) {
-      const key = attr[1]!.toLowerCase() as T20Attribute;
-      if (context.attributes[key] < Number(attr[2]))
-        problems.push(`${t20AttributeLabels[key].abbreviation} ${attr[2]}`);
-      continue;
-    }
-    const trained = /treinado em ([^,]+)/i.exec(part);
-    if (trained) {
-      const skill = t20SkillFromName(trained[1]!);
-      if (skill && !context.skills.includes(skill))
-        problems.push(`treinado em ${T20_SKILLS[skill].label}`);
-      continue;
-    }
-    const level = /(\d+)º nível/i.exec(part);
-    if (level) {
-      if (context.level < Number(level[1])) problems.push(`${level[1]}º nível`);
-      continue;
-    }
-    const power = findT20PowerByName(context.content, part);
-    if (power && !context.powers.some((name) => plainT20(name) === plainT20(power.name)))
-      problems.push(power.name);
+  return t20MissingPrerequisites(prerequisite, context).missing;
+}
+
+/** Não antecipa poderes, aumentos de atributo ou treinamentos de níveis futuros. */
+export function t20DraftPrerequisiteContext(
+  content: T20Content,
+  draft: T20Draft,
+  level: number,
+  replacingId = '',
+): T20PrerequisiteContext {
+  const klass = t20ClassOf(content, draft);
+  const previous: T20Draft = {
+    ...draft,
+    level,
+    levelPowers: Object.fromEntries(
+      Object.entries(draft.levelPowers).filter(([key]) => Number(key) < level),
+    ),
+  };
+  const powers = t20DraftPowerNames(content, previous);
+  if (replacingId) {
+    const selected = content.powers.find((power) => power.id === replacingId);
+    const index = selected ? powers.indexOf(selected.name) : -1;
+    if (index >= 0) powers.splice(index, 1);
   }
-  return problems;
+  for (const choice of t20CreationFeatureChoices(content, previous)) {
+    const option = choice.options.find((entry) => entry.id === draft.featureChoices[choice.key]);
+    if (option) powers.push(option.name);
+  }
+  const maxCircle = klass ? t20MaxCircle(klass, level) : 0;
+  return {
+    content,
+    attributes: t20FinalAttributes(content, previous),
+    skills: t20TrainedSkills(content, previous),
+    crafts: [],
+    level,
+    classes: klass ? [{ name: klass.name, level }] : [],
+    powers,
+    ...(klass ? { proficiencies: klass.proficiencies } : {}),
+    spells: content.spells.filter(
+      (spell) => draft.spellIds.includes(spell.id) && spell.circle <= maxCircle,
+    ),
+    maxCircle,
+    deity: findT20Deity(content, draft.deityId)?.name ?? '',
+    arcanistPath: draft.arcanistPath,
+  };
+}
+
+/** Uma única conferência por opção, compartilhada pelos dois assistentes de criação. */
+export function t20DraftPowerOptions(
+  content: T20Content,
+  draft: T20Draft,
+  level: number,
+  options: readonly T20Item<'feat'>[] = t20PowerOptions(content, draft),
+  replacingId = '',
+): T20CheckedPower[] {
+  const context = t20DraftPrerequisiteContext(content, draft, level, replacingId);
+  return options.map((power) => {
+    const checked = t20CheckedPower(power, context);
+    const taken = context.powers.some(
+      (name) => t20PowerBaseName(name) === t20PowerBaseName(power.name),
+    );
+    if (taken && !t20PowerRepeatable(power)) checked.problems.push('poder já escolhido');
+    return checked;
+  });
+}
+
+/** Escolhas do primeiro nível são revistas depois das etapas de classe e perícias. */
+function startingPowerChecks(content: T20Content, draft: T20Draft): T20CheckedPower[] {
+  const ids = [draft.racePurposePower, draft.raceSkillPower, draft.grantedPowerId];
+  const origin = findT20Origin(content, draft.originId);
+  for (const benefit of originBenefitsOf(content, draft)) {
+    if (!benefit.startsWith('power:')) continue;
+    const power = originBenefitPower(content, draft, benefit.slice(6), origin?.name);
+    if (power) ids.push(power.id);
+  }
+  return ids.flatMap((id) => {
+    const power = content.powers.find((entry) => entry.id === id);
+    return power ? t20DraftPowerOptions(content, draft, 1, [power], id) : [];
+  });
 }
 
 /** Poderes que podem ser escolhidos num nível da classe (da classe ou gerais). */
@@ -1027,24 +1078,25 @@ export function t20DraftIssues(
     }
   }
 
+  // Raça e origem aparecem antes das perícias no assistente.
+  if (klass) {
+    for (const power of startingPowerChecks(content, draft)) {
+      if (power.problems.length)
+        add('revisao', `power.${power.id}`, `${power.name}: ${power.problems.join(', ')}.`);
+    }
+  }
+
   // Poderes por nível
   if (klass) {
-    const powers = t20DraftPowerNames(content, draft);
     for (const level of t20PowerLevels(klass, draft.level)) {
       const chosen = content.powers.find((power) => power.id === draft.levelPowers[String(level)]);
       if (!chosen) {
         add('poderes', `levelPowers.${level}`, `Escolha o poder do ${level}º nível.`);
         continue;
       }
-      const problems = t20PrerequisiteProblems(chosen.prerequisite, {
-        attributes: finalAttributes,
-        skills: t20TrainedSkills(content, draft),
-        level,
-        powers: powers.filter((name) => plainT20(name) !== plainT20(chosen.name)),
-        content,
-      });
-      if (problems.length)
-        add('poderes', `levelPowers.${level}`, `${chosen.name}: falta ${problems.join(', ')}.`);
+      const checked = t20DraftPowerOptions(content, draft, level, [chosen])[0]!;
+      if (checked.problems.length)
+        add('poderes', `levelPowers.${level}`, `${chosen.name}: ${checked.problems.join(', ')}.`);
     }
     for (const level of t20PowerLevels(klass, draft.level)) {
       const chosen = content.powers.find((power) => power.id === draft.levelPowers[String(level)]);
@@ -1162,7 +1214,9 @@ export function buildT20Character(
 ): T20BuiltCharacter {
   const race = findT20Race(content, draft.raceId);
   const klass = t20ClassOf(content, draft);
-  const origin = t20SkipsOrigin(content, draft) ? undefined : findT20Origin(content, draft.originId);
+  const origin = t20SkipsOrigin(content, draft)
+    ? undefined
+    : findT20Origin(content, draft.originId);
   const deity = findT20Deity(content, draft.deityId);
   const attributes = t20FinalAttributes(content, draft);
   const spellAttribute = t20SpellAttribute(content, draft);
@@ -1531,8 +1585,8 @@ export function buildT20Character(
       kind: 'feat',
       name: ref.name,
       source: ref.source,
-      description: power?.text ?? '',
-      data: { prerequisite: power?.prerequisite ?? '' },
+      description: power ? t20PowerDescription(power) : '',
+      data: { prerequisite: power ? t20PowerPrerequisite(power) : '' },
     });
   }
   for (const spell of spells) {
@@ -1667,6 +1721,7 @@ export function parseT20Draft(input: unknown): T20Draft {
 export function t20OriginBenefitOptions(
   content: T20Content,
   origin: T20Content['origins'][number],
+  draft?: T20Draft,
 ): { id: string; name: string; description: string }[] {
   const clip = (text: string) => (text.length > 180 ? `${text.slice(0, 179).trimEnd()}…` : text);
   return [
@@ -1678,9 +1733,20 @@ export function t20OriginBenefitOptions(
     ...origin.benefitPowers.map((name) => {
       const unique = origin.uniquePowers.find((power) => plainT20(power.name) === plainT20(name));
       const power = unique ?? findT20PowerByName(content, name, origin.name);
+      const registered = findT20PowerByName(content, name, origin.name);
+      const checked =
+        draft && registered
+          ? t20DraftPowerOptions(
+              content,
+              draft,
+              1,
+              [registered],
+              draft.originBenefits.includes(`power:${name}`) ? registered.id : '',
+            )[0]
+          : undefined;
       const description = t20GenericPowerGroups(name)
         ? 'Você escolhe o poder logo abaixo.'
-        : clip(power?.text ?? '');
+        : (checked && t20PowerNotice(checked)) || clip(checked?.text ?? power?.text ?? '');
       return { id: `power:${name}`, name: `Poder: ${name}`, description };
     }),
   ];

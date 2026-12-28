@@ -35,6 +35,7 @@ import {
   situationalModifiers,
   skillValue,
   slotsOf,
+  chromeState,
   slotsUsed,
   weaponsForBay,
   type CyberpunkSheet,
@@ -69,6 +70,7 @@ const book = buildCpBook([
   chrome('medscanner', 'Medscanner', { ...limb, base: 'cyberbraco', uses: 2 }),
   chrome('escudo-embutido', 'Escudo Embutido', { ...limb, base: 'cyberbraco', uses: 3 }),
   chrome('arma-a-distancia-embutida', 'Arma Embutida', { ...limb, base: 'cyberbraco', uses: 2 }),
+  chrome('cobertura-realskinntm', 'Cobertura Realskinn', { ...limb, base: 'limb' }),
   chrome('dartgun', 'Dartgun', { group: 'cyberoptics', base: '', uses: 0 }),
   gear('weapon-pistola-de-dardos', 'Pistola', { type: 'weapon', weapon: gun }),
   gear('armor-escudo-balistico', 'Escudo', { type: 'armor', armor: { sp: 0, penalty: 0, hp: 9 } }),
@@ -206,6 +208,22 @@ describe('classe médica e espaços', () => {
     // O mapa do corpo conta braços, não o que está dentro deles.
     expect(chromeSides(next).arms).toBe('1 dir. · 1 esq.');
     expect(chromeRegionCounts(next).arms).toEqual({ pieces: 2, options: 1 });
+  });
+  it('cobertura não gasta espaço, e a ficha e a loja dizem isso', () => {
+    let sheet = buy(make(), 'cyberbraco', { detail: 'direito' });
+    const arm = sheet.cyberware[0]!;
+    sheet = buy(sheet, 'medscanner', { host: arm.id, detail: 'direito' });
+    const check = chromePurchaseCheck(sheet, book, {
+      key: 'cobertura-realskinntm',
+      detail: 'direito',
+      host: arm.id,
+    });
+    expect(check?.lines.join(' ')).toMatch('não ocupa espaço; ficam 2 de 4 ocupados');
+    const next = buy(sheet, 'cobertura-realskinntm', { host: arm.id, detail: 'direito' });
+    expect(slotsUsed(next, arm.id)).toBe(2);
+    const states = next.cyberware.slice(1).map((piece) => chromeState(next, piece));
+    expect(states[0]).toMatch('ocupa 2 espaços');
+    expect(states[1]).toMatch('não ocupa espaço');
   });
   it('Matriz de Sensores abre cinco espaços a mais no cyberáudio', () => {
     const sheet = buy(buy(make(), 'conjunto-de-cyberaudio'), 'matriz-de-sensores');

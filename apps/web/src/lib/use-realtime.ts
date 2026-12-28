@@ -1,8 +1,31 @@
 'use client';
 
-import { subscribeToChanges, type RealtimeBinding, type RealtimeStatus } from '@codexveil/database';
+import {
+  subscribeToChanges,
+  watchHiddenRows,
+  type HiddenRowsWatch,
+  type RealtimeBinding,
+  type RealtimeStatus,
+} from '@codexveil/database';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
+
+/** Para o jogador: recarrega quando algo que ele via foi ocultado (o tempo real não avisa isso). */
+export function useHiddenRows(
+  target: HiddenRowsWatch,
+  onHidden: () => void,
+  enabled: boolean,
+): void {
+  const handleHidden = useEffectEvent(onHidden);
+  const key = JSON.stringify(target);
+  useEffect(() => {
+    if (!enabled) return;
+    return watchHiddenRows(getSupabaseBrowserClient(), JSON.parse(key) as HiddenRowsWatch, {
+      onHidden: () => handleHidden(),
+      isActive: () => document.visibilityState === 'visible',
+    });
+  }, [key, enabled]);
+}
 
 /**
  * Recarrega dados quando o banco avisa que algo mudou (Supabase Realtime) e também quando

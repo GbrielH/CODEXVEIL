@@ -34,7 +34,7 @@ import {
   t20AttributeMethodLabels,
   t20AvailableSpells,
   t20DraftIssues,
-  t20DraftPowerNames,
+  t20DraftPowerOptions,
   t20EligibleDeities,
   t20EquipmentOptions,
   T20_ATTRIBUTE_NOTE,
@@ -57,8 +57,9 @@ import {
   t20MustBeDevoted,
   t20PointsSpent,
   t20PowerLevels,
-  t20PowerOptions,
-  t20PrerequisiteProblems,
+  t20PowerNotice,
+  t20GeneralPowers,
+  t20PowerDescription,
   t20RaceChoiceOptions,
   t20RaceOptionAttributeChoice,
   t20SizeLabels,
@@ -557,15 +558,18 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
                   error={errorFor('racePurposePower')}
                 >
                   <option value="">Escolha</option>
-                  {content.powers
-                    .filter((power) =>
-                      ['combate', 'destino', 'magia', 'tormenta'].includes(power.group),
-                    )
-                    .map((power) => (
-                      <option key={power.id} value={power.id}>
-                        {power.name} ({power.group})
-                      </option>
-                    ))}
+                  {t20DraftPowerOptions(
+                    content,
+                    draft,
+                    1,
+                    t20GeneralPowers(content),
+                    draft.racePurposePower,
+                  ).map((power) => (
+                    <option key={power.id} value={power.id}>
+                      {power.name} ({power.group})
+                      {t20PowerNotice(power) ? ` — ${t20PowerNotice(power)}` : ''}
+                    </option>
+                  ))}
                 </SelectField>
               ) : null}
               {race && optionAttributeChoice ? (
@@ -709,7 +713,7 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
                   <MultiPick
                     label="Benefícios da origem (escolha 2)"
                     count={2}
-                    options={t20OriginBenefitOptions(content, origin)}
+                    options={t20OriginBenefitOptions(content, origin, draft)}
                     value={draft.originBenefits}
                     onChange={(originBenefits) => update({ originBenefits })}
                     error={errorFor('originBenefits')}
@@ -728,7 +732,14 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
                     )
                     .map((benefit) => {
                       const name = benefit.slice(6);
-                      const chosen = content.powers.find(
+                      const options = t20DraftPowerOptions(
+                        content,
+                        draft,
+                        1,
+                        t20GenericPowerOptions(content, name),
+                        draft.originPowerChoices[name] ?? '',
+                      );
+                      const chosen = options.find(
                         (power) => power.id === draft.originPowerChoices[name],
                       );
                       return (
@@ -748,15 +759,22 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
                             error={errorFor('originPowerChoices')}
                           >
                             <option value="">Escolha o poder…</option>
-                            {t20GenericPowerOptions(content, name).map((power) => (
+                            {options.map((power) => (
                               <option key={power.id} value={power.id}>
                                 {power.name}
-                                {power.prerequisite ? ` (requer: ${power.prerequisite})` : ''}
+                                {t20PowerNotice(power) ? ` — ${t20PowerNotice(power)}` : ''}
                               </option>
                             ))}
                           </SelectField>
                           {chosen ? (
-                            <p className="text-sm text-fg-secondary">{chosen.text}</p>
+                            <>
+                              {t20PowerNotice(chosen) ? (
+                                <p role="status" className="text-sm font-medium">
+                                  Aviso: {t20PowerNotice(chosen)}
+                                </p>
+                              ) : null}
+                              <p className="text-sm text-fg-secondary">{chosen.text}</p>
+                            </>
                           ) : null}
                         </div>
                       );
@@ -800,18 +818,24 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
                     error={errorFor('grantedPowerId')}
                   >
                     <option value="">Escolha</option>
-                    {t20GrantedPowers(
+                    {t20DraftPowerOptions(
                       content,
-                      findT20Deity(content, draft.deityId)?.name ?? '',
+                      draft,
+                      1,
+                      t20GrantedPowers(content, findT20Deity(content, draft.deityId)?.name ?? ''),
+                      draft.grantedPowerId,
                     ).map((power) => (
-                      <option key={power.id} value={power.id}>
+                      <option key={power.id} value={power.id} disabled={power.problems.length > 0}>
                         {power.name}
+                        {t20PowerNotice(power) ? ` — ${t20PowerNotice(power)}` : ''}
                       </option>
                     ))}
                   </SelectField>
                   {draft.grantedPowerId ? (
                     <p className="text-xs text-fg-muted">
-                      {content.powers.find((power) => power.id === draft.grantedPowerId)?.text}
+                      {t20PowerDescription(
+                        content.powers.find((power) => power.id === draft.grantedPowerId) ?? {},
+                      )}
                     </p>
                   ) : null}
                 </>
@@ -837,13 +861,8 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
                 </p>
               ) : null}
               {powerLevels.map((level) => {
-                const others = t20DraftPowerNames(content, {
-                  ...draft,
-                  levelPowers: Object.fromEntries(
-                    Object.entries(draft.levelPowers).filter(([key]) => key !== String(level)),
-                  ),
-                });
-                const chosen = content.powers.find(
+                const options = t20DraftPowerOptions(content, draft, level);
+                const chosen = options.find(
                   (power) => power.id === draft.levelPowers[String(level)],
                 );
                 return (
@@ -863,32 +882,27 @@ export function T20CreationWizard({ campaign, sources, remoteDraft = null }: T20
                       error={errorFor(`levelPowers.${level}`)}
                     >
                       <option value="">Escolha</option>
-                      {t20PowerOptions(content, draft).map((power) => {
-                        const problems = t20PrerequisiteProblems(power.prerequisite, {
-                          attributes: finalAttributes,
-                          skills: t20TrainedSkills(content, draft),
-                          level,
-                          powers: others,
-                          content,
-                        });
-                        const taken =
-                          !isT20AttributeIncrease(power.name) &&
-                          others.some((name) => plainT20(name) === plainT20(power.name));
-                        return (
-                          <option
-                            key={power.id}
-                            value={power.id}
-                            disabled={taken || problems.length > 0}
-                          >
-                            {power.name}
-                            {power.owners.length ? '' : ` (${power.group})`}
-                            {problems.length ? ` — falta ${problems.join(', ')}` : ''}
-                          </option>
-                        );
-                      })}
+                      {options.map((power) => (
+                        <option
+                          key={power.id}
+                          value={power.id}
+                          disabled={power.problems.length > 0}
+                        >
+                          {power.name}
+                          {power.owners.length ? '' : ` (${power.group})`}
+                          {t20PowerNotice(power) ? ` — ${t20PowerNotice(power)}` : ''}
+                        </option>
+                      ))}
                     </SelectField>
                     {chosen ? (
-                      <p className="text-xs whitespace-pre-line text-fg-muted">{chosen.text}</p>
+                      <>
+                        {chosen.confirm.map((warning) => (
+                          <p key={warning} role="status" className="text-sm font-medium">
+                            Aviso: {warning}
+                          </p>
+                        ))}
+                        <p className="text-xs whitespace-pre-line text-fg-muted">{chosen.text}</p>
+                      </>
                     ) : null}
                     {chosen && t20PowerSkillPick(chosen) ? (
                       <MultiPick
@@ -1219,7 +1233,11 @@ function PickerGrid({
   onSelect: (id: string) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3"
+    >
       {items.map((item) => (
         <button
           key={item.id}
@@ -1313,7 +1331,10 @@ function MultiPick({
         />
       ) : null}
       <div
-        className={cx('grid grid-cols-1 gap-1.5 sm:grid-cols-2', searchable && 'max-h-96 overflow-y-auto pr-1')}
+        className={cx(
+          'grid grid-cols-1 gap-1.5 sm:grid-cols-2',
+          searchable && 'max-h-96 overflow-y-auto pr-1',
+        )}
       >
         {shown.map((option) => (
           <CheckboxField
@@ -1627,13 +1648,18 @@ function SkillsStep({
             }
           >
             <option value="">Não, duas perícias</option>
-            {content.powers
-              .filter((power) => ['combate', 'destino', 'magia', 'tormenta'].includes(power.group))
-              .map((power) => (
-                <option key={power.id} value={power.id}>
-                  {power.name} ({power.group})
-                </option>
-              ))}
+            {t20DraftPowerOptions(
+              content,
+              draft,
+              1,
+              t20GeneralPowers(content),
+              draft.raceSkillPower,
+            ).map((power) => (
+              <option key={power.id} value={power.id}>
+                {power.name} ({power.group})
+                {t20PowerNotice(power) ? ` — ${t20PowerNotice(power)}` : ''}
+              </option>
+            ))}
           </SelectField>
           <MultiPick
             label="Perícias de Versátil"

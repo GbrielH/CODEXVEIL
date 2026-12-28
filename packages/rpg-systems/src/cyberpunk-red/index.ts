@@ -35,6 +35,7 @@ export * from './books/pack';
 export * from './chrome-looks';
 export * from './combat-state';
 export * from './creation';
+export * from './rebase';
 export * from './data';
 export * from './effects';
 export * from './help';

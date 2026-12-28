@@ -16,7 +16,13 @@ import {
   type T20FeatureChoice,
   type T20Item,
 } from './content';
-import { t20MaxCircle, t20PrerequisiteProblems } from './creation';
+import { t20MaxCircle } from './creation';
+import {
+  t20CheckedPower,
+  t20PowerBaseName,
+  type T20CheckedPower,
+  type T20PrerequisiteContext,
+} from './prerequisites';
 import { T20_ATTRIBUTES, type T20Attribute } from './attributes';
 import { t20Tier } from './progression';
 import type { T20Sheet } from './sheet';
@@ -32,7 +38,7 @@ export interface T20LevelUpPlan {
   abilities: T20Item<'class'>['abilities'];
   /** O nível dá um poder (da classe ou geral). */
   powerChoice: boolean;
-  powerOptions: (T20Item<'feat'> & { problems: string[] })[];
+  powerOptions: T20CheckedPower[];
   newSpells: number;
   spellOptions: T20Item<'spell'>[];
   /** Habilidades do nível com escolha ("escolha entre égide sagrada e montaria sagrada"). */
@@ -93,6 +99,21 @@ export function planT20LevelUp(
   );
   const powerChoice = Boolean(klass && /poder de /i.test(klass.table[String(newClassLevel)] ?? ''));
   const choiceOnly = t20ChoiceOnlyPowers(klass);
+  const context: T20PrerequisiteContext = {
+    content,
+    attributes: sheet.attributes,
+    skills: trained,
+    crafts: sheet.skills.crafts,
+    level: newTotalLevel,
+    classes: sheet.identity.classes.map((item, index) => ({
+      name: index === classIndex ? (klass?.name ?? item.name) : item.name,
+      level: index === classIndex ? newClassLevel : item.level,
+    })),
+    powers: knownPowers,
+    proficiencies: sheet.proficiencies,
+    spells: sheet.spells.known,
+    deity: sheet.identity.deity,
+  };
   const powerOptions =
     powerChoice && klass
       ? content.powers
@@ -106,25 +127,14 @@ export function planT20LevelUp(
           .filter(
             (power) =>
               t20PowerRepeatable(power) ||
-              !knownPowers.some(
-                (name) => plainT20(name.replace(/\s*\(.*\)$/, '')) === plainT20(power.name),
-              ),
+              !knownPowers.some((name) => t20PowerBaseName(name) === t20PowerBaseName(power.name)),
           )
           .filter(
             (power, index, list) =>
               !t20PowerRepeatable(power) ||
               list.findIndex((entry) => plainT20(entry.name) === plainT20(power.name)) === index,
           )
-          .map((power) => ({
-            ...power,
-            problems: t20PrerequisiteProblems(power.prerequisite, {
-              attributes: sheet.attributes,
-              skills: trained,
-              level: newTotalLevel,
-              powers: knownPowers,
-              content,
-            }),
-          }))
+          .map((power) => t20CheckedPower(power, context))
       : [];
   const newSpells = klass
     ? Math.max(0, spellsKnownAt(klass, newClassLevel) - spellsKnownAt(klass, oldLevel))
@@ -164,7 +174,9 @@ export function planT20LevelUp(
     classDef: klass,
     newClassLevel,
     newTotalLevel,
-    hitPointsGained: (klass ? Math.max(1, klass.pvPerLevel + con) : Math.max(1, 3 + con)) + raceHitPointsPerLevel(content, sheet),
+    hitPointsGained:
+      (klass ? Math.max(1, klass.pvPerLevel + con) : Math.max(1, 3 + con)) +
+      raceHitPointsPerLevel(content, sheet),
     manaPointsGained: klass?.pmPerLevel ?? 0,
     abilities: levelAbilities,
     powerChoice,
@@ -203,8 +215,7 @@ export function applyT20LevelUp(
   const issues: string[] = [];
   const power = plan.powerOptions.find((option) => option.id === choices.powerId);
   if (plan.powerChoice && !power) issues.push('Escolha o poder do nível.');
-  if (power && power.problems.length)
-    issues.push(`${power.name}: falta ${power.problems.join(', ')}.`);
+  if (power && power.problems.length) issues.push(`${power.name}: ${power.problems.join(', ')}.`);
   const increase = power && isT20AttributeIncrease(power.name) ? choices.attribute || null : null;
   if (power && isT20AttributeIncrease(power.name)) {
     if (!increase) issues.push('Escolha o atributo que vai aumentar.');

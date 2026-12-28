@@ -1,33 +1,36 @@
 import {
   getCampaign,
+  libraryEntryId,
+  libraryShares,
+  listCampaignHandouts,
   listCampaignItems,
+  listCampaignMaps,
   listCampaignNpcSheets,
   listCreatures,
   listLibraryFolders,
-  setCampaignItemVisibility,
   signedMediaUrls,
   type LibraryFolder,
+  type LibraryShares,
 } from '@codexveil/database';
 import { itemCategoryLabels } from '@codexveil/domain';
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronDown, ChevronRight, Eye, EyeOff, Plus } from 'lucide-react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { ChevronDown, ChevronRight, Plus } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
-import { loadBoardPeople, setPersonReleased } from '@/components/board/people';
+import { Pressable, View } from 'react-native';
+import { useQuickShare } from '@/components/library/quick-share';
+import { CampaignHeader } from '@/components/campaign/campaign-header';
+import { ZoomImage } from '@/components/board/zoom-image';
 import { GroupTools, NewGroup, type GroupItem } from '@/components/library/group-tools';
 import { libraryTerms } from '@/components/library/terms';
 import { CampaignVideos } from '@/components/library/videos';
-import { Button, IconButton } from '@/components/ui/button';
-import { useConfirm } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { ListRow } from '@/components/ui/list-row';
 import { AppText } from '@/components/ui/primitives';
 import { Screen } from '@/components/ui/screen';
 import { useCampaignTheme } from '@/components/ui/system-theme';
 import { Segmented } from '@/components/ui/segmented';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
-import { useToast } from '@/components/ui/toast';
-import { failureMessage } from '@/lib/errors';
-import { useAsyncData } from '@/lib/hooks';
+import { useAsyncData, useHiddenRows } from '@/lib/hooks';
 import { useOpenSections } from '@/lib/open-sections';
 import { useUserId } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
@@ -39,8 +42,6 @@ interface Entry {
   id: string;
   tab: 'npc' | 'monster' | 'items';
   ref: GroupItem['ref'];
-  /** Os jogadores já veem. */
-  released: boolean;
   name: string;
   subtitle: string;
   imageUrl: string | null;
@@ -56,13 +57,10 @@ export default function LibraryScreen() {
   const theme = useCampaignTheme(id);
   const userId = useUserId();
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>('npc');
-  const toast = useToast();
-  const confirm = useConfirm();
-  const [releasing, setReleasing] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>('all');
   const { isOpen, toggle } = useOpenSections(`biblioteca:${id}`);
 
-  const { data, error, loading, refreshing, reload } = useAsyncData(async () => {
+  const { data, error, loading, refreshing, reload, mutate } = useAsyncData(async () => {
     const supabase = getSupabase();
     const campaign = await getCampaign(supabase, id, userId);
     if (!campaign) return null;
@@ -73,19 +71,53 @@ export default function LibraryScreen() {
       isGm ? listCampaignNpcSheets(supabase, campaign.id).catch(() => []) : [],
       isGm ? listLibraryFolders(supabase, campaign.id).catch(() => []) : [],
     ]);
+    const custom = folders.filter((folder) => folder.kind === 'pasta');
+    const contents = custom.flatMap((folder) => folder.entries);
+    const hasMaps = contents.some((entry) => entry.mapId);
+    const hasPhotos = hasMaps || contents.some((entry) => entry.imagePath);
+    const [maps, handouts] = await Promise.all([
+      isGm && hasMaps ? listCampaignMaps(supabase, campaign.id) : [],
+      isGm && hasPhotos ? listCampaignHandouts(supabase, campaign.id) : [],
+    ]);
     const images = await signedMediaUrls(supabase, [
       ...creatures.map((creature) => creature.imagePath),
       ...sheets.map((sheet) => sheet.portraitPath),
+      ...contents.map((entry) => entry.imagePath),
+      ...maps.map((map) => map.imagePath),
     ]);
+    const shares: LibraryShares = isGm
+      ? libraryShares(campaign.id, creatures, sheets, items, custom, maps, handouts)
+      : {};
     return {
       campaign,
       creatures,
       items,
       sheets,
       groups: folders.filter((folder) => folder.kind === 'grupo'),
+      custom,
+      maps,
+      shares,
       images,
     };
   }, `${id}:${userId}`);
+  const sharing = useQuickShare(
+    id,
+    (saved) =>
+      mutate((current) =>
+        current ? { ...current, shares: { ...current.shares, ...saved } } : current,
+      ),
+    reload,
+  );
+  useHiddenRows(
+    { table: 'creatures', column: 'campaign_id', value: id },
+    reload,
+    data?.campaign.role === 'player',
+  );
+  useHiddenRows(
+    { table: 'campaign_items', column: 'campaign_id', value: id },
+    reload,
+    data?.campaign.role === 'player',
+  );
   // Voltando do editor, a lista mostra o que mudou.
   const opened = useRef(false);
   useFocusEffect(
@@ -96,7 +128,12 @@ export default function LibraryScreen() {
   );
 
   if (loading) return <LoadingState />;
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (error && !data)
+    return (
+      <Screen theme={theme}>
+        <ErrorState message={error} onRetry={reload} />
+      </Screen>
+    );
   if (!data) {
     return (
       <Screen theme={theme}>
@@ -107,7 +144,7 @@ export default function LibraryScreen() {
       </Screen>
     );
   }
-  const { campaign, creatures, items, sheets, groups, images } = data;
+  const { campaign, creatures, items, sheets, groups, images, custom, maps, shares } = data;
   const isGm = campaign.role === 'gm';
   const canManage = isGm && campaign.status === 'active';
   const terms = libraryTerms(campaign.systemId);
@@ -119,13 +156,14 @@ export default function LibraryScreen() {
         id: sheet.id,
         tab: sheet.npcKind,
         ref: 'characterId' as const,
-        released: creatures.some(
-          (card) => card.npcCharacterId === sheet.id && card.visibility === 'members',
-        ),
         name: sheet.name,
         subtitle: 'Ficha completa',
         imageUrl: imageOf(sheet.portraitPath),
-        open: () => router.push({ pathname: '/personagem/[id]', params: { id: sheet.id } }),
+        open: () =>
+          router.push({
+            pathname: '/personagem/[id]',
+            params: { id: sheet.id, campanha: campaign.id },
+          }),
       })),
     ...creatures
       // Para o mestre, o cartão público de uma ficha completa já aparece como a ficha, acima.
@@ -134,7 +172,6 @@ export default function LibraryScreen() {
         id: creature.id,
         tab: creature.kind,
         ref: 'creatureId' as const,
-        released: creature.visibility === 'members',
         name: creature.name,
         subtitle: creature.subtitle,
         imageUrl: imageOf(creature.imagePath),
@@ -148,7 +185,6 @@ export default function LibraryScreen() {
       id: item.id,
       tab: 'items' as const,
       ref: 'itemId' as const,
-      released: item.visibility === 'members',
       name: item.name,
       subtitle: [
         itemCategoryLabels[item.category],
@@ -179,76 +215,86 @@ export default function LibraryScreen() {
   );
   const loose = shown.filter((entry) => !groups.some((group) => inside(group).includes(entry)));
 
-  const setReleased = async (entry: Entry, visible: boolean) => {
-    if (visible) {
-      const sure = await confirm({
-        title: `Liberar ${entry.name} para os jogadores?`,
-        message:
-          entry.ref === 'characterId'
-            ? 'Aparece na hora na Biblioteca deles, só com nome e linha curta. A ficha e os segredos continuam só seus.'
-            : entry.ref === 'itemId'
-              ? 'O item aparece inteiro na hora na Biblioteca deles, com a descrição.'
-              : 'Aparece na hora na Biblioteca deles, com nome, foto e descrição, e as partes da ficha que você já marcou. Notas e segredos continuam só seus.',
-        confirmLabel: 'Liberar',
-      });
-      if (!sure) return;
-    }
-    setReleasing(entry.id);
-    try {
-      const client = getSupabase();
-      if (entry.ref === 'itemId')
-        await setCampaignItemVisibility(client, entry.id, visible ? 'members' : 'gm');
-      else {
-        const person = (await loadBoardPeople(client, campaign)).get(entry.id);
-        if (person) await setPersonReleased(client, campaign.id, person, visible);
-      }
-      toast({
-        tone: 'success',
-        title: visible ? `${entry.name} foi liberado.` : `${entry.name} está oculto de novo.`,
-      });
-    } catch (cause) {
-      toast({
-        tone: 'danger',
-        title: visible ? 'Não foi possível liberar' : 'Não foi possível ocultar',
-        description: failureMessage(cause),
-      });
-    } finally {
-      setReleasing(null);
-      reload();
-    }
-  };
-
   const renderEntry = (entry: Entry) => (
-    <View key={entry.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[1] }}>
-      <View style={{ flex: 1 }}>
-        <ListRow
-          {...(entry.tab === 'items' ? {} : { leading: <Face entry={entry} /> })}
-          title={entry.name}
-          {...(entry.subtitle ? { subtitle: entry.subtitle } : {})}
-          {...(isGm ? { meta: entry.released ? 'Os jogadores veem' : 'Só você vê' } : {})}
-          onPress={entry.open}
-        />
-      </View>
-      {canManage ? (
-        <IconButton
-          icon={
-            entry.released ? (
-              <Eye size={20} color={colors.fgAccent} />
-            ) : (
-              <EyeOff size={20} color={colors.fgMuted} />
-            )
-          }
-          accessibilityLabel={
-            entry.released
-              ? `Ocultar ${entry.name} dos jogadores`
-              : `Liberar ${entry.name} aos jogadores`
-          }
-          disabled={releasing !== null}
-          onPress={() => void setReleased(entry, !entry.released)}
-        />
-      ) : null}
+    <View key={entry.id} style={{ gap: spacing[1] }}>
+      <ListRow
+        {...(entry.tab === 'items' ? {} : { leading: <Face entry={entry} /> })}
+        title={entry.name}
+        {...(entry.subtitle ? { subtitle: entry.subtitle } : {})}
+        onPress={entry.open}
+      />
+      {canManage ? sharing.control(shares[entry.id], entry.name) : null}
     </View>
   );
+
+  const renderFolder = (folder: LibraryFolder) => {
+    const open = isOpen(folder.id);
+    const Arrow = open ? ChevronDown : ChevronRight;
+    const parent = custom.find((candidate) => candidate.id === folder.parentId);
+    const title = parent ? `${parent.name} › ${folder.name}` : folder.name;
+    return (
+      <View
+        key={folder.id}
+        style={{
+          gap: spacing[2],
+          padding: spacing[2],
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: radii.lg,
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          accessibilityLabel={`Pasta ${title}, ${folder.entries.length}`}
+          onPress={() => toggle(folder.id)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2], minHeight: 44 }}
+        >
+          <Arrow size={18} color={colors.fgSecondary} />
+          <View style={{ flex: 1 }}>
+            <AppText variant="heading">{title}</AppText>
+          </View>
+          <AppText variant="muted">{folder.entries.length}</AppText>
+        </Pressable>
+        {open ? (
+          <>
+            {canManage
+              ? sharing.batch(folder.entries.map((entry) => shares[libraryEntryId(entry)]))
+              : null}
+            {folder.entries.map((entry) => {
+              const key = libraryEntryId(entry);
+              const source = entries.find((candidate) => candidate.id === key);
+              const map = maps.find((candidate) => candidate.id === entry.mapId);
+              const sheet = sheets.find((candidate) => candidate.id === entry.characterId);
+              const creature = creatures.find((candidate) => candidate.id === entry.creatureId);
+              const name =
+                entry.title ||
+                source?.name ||
+                map?.name ||
+                sheet?.name ||
+                creature?.name ||
+                (entry.imagePath ? 'Imagem' : entry.characterId ? 'Ficha do grupo' : 'Anotação');
+              const path =
+                entry.imagePath ?? map?.imagePath ?? sheet?.portraitPath ?? creature?.imagePath;
+              const imageUrl = source?.imageUrl ?? imageOf(path ?? null);
+              return (
+                <View key={entry.id} style={{ gap: spacing[1] }}>
+                  <ListRow
+                    title={name}
+                    {...(imageUrl ? { leading: <Face entry={{ name, imageUrl }} /> } : {})}
+                    {...(entry.body ? { subtitle: entry.body } : {})}
+                    {...(source ? { onPress: source.open } : {})}
+                  />
+                  {canManage ? sharing.control(shares[key], name) : null}
+                </View>
+              );
+            })}
+            {!folder.entries.length ? <AppText variant="muted">Pasta vazia.</AppText> : null}
+          </>
+        ) : null}
+      </View>
+    );
+  };
   const renderGroup = (group: LibraryFolder) => {
     const here = inside(group);
     const children = childrenOf(group);
@@ -282,6 +328,7 @@ export default function LibraryScreen() {
         {open ? (
           <>
             {canManage ? <GroupTools group={group} items={entries} onChanged={reload} /> : null}
+            {canManage ? sharing.batch(here.map((entry) => shares[entry.id])) : null}
             {here.map(renderEntry)}
             {children.map(renderGroup)}
             {!here.length && !children.length ? (
@@ -298,15 +345,10 @@ export default function LibraryScreen() {
   };
 
   return (
-    <Screen
-      theme={theme}
-      eyebrow={campaign.name}
-      title="Biblioteca"
-      refreshing={refreshing}
-      onRefresh={reload}
-    >
-      <Stack.Screen options={{ title: 'Biblioteca' }} />
+    <Screen theme={theme} refreshing={refreshing} onRefresh={reload}>
+      <CampaignHeader title="Biblioteca" campaign={campaign.name} theme={theme} />
       <Segmented
+        wrap
         value={tab}
         options={[
           { value: 'all', label: 'Todos' },
@@ -324,7 +366,7 @@ export default function LibraryScreen() {
         <>
           <AppText variant="muted">
             {isGm
-              ? 'Toque no nome para abrir e editar. O olho libera ou oculta dos jogadores.'
+              ? 'Toque no nome para editar. Use o botão de cada cartão para mostrar ou esconder.'
               : 'O que o mestre já revelou ao grupo.'}
           </AppText>
           {canManage ? (
@@ -360,10 +402,21 @@ export default function LibraryScreen() {
               <NewGroup campaignId={campaign.id} onChanged={reload} />
             </View>
           ) : null}
+          {isGm && tab === 'all' && custom.length ? (
+            <>
+              <AppText variant="heading">Pastas personalizadas</AppText>
+              <AppText variant="muted">
+                As imagens e os mapas liberados aparecem em Revelações. Só você vê as pastas e
+                anotações.
+              </AppText>
+              {custom.map(renderFolder)}
+              <AppText variant="heading">Cartões da Biblioteca</AppText>
+            </>
+          ) : null}
           {topGroups.map(renderGroup)}
           {groups.length && loose.length ? <AppText variant="heading">Sem grupo</AppText> : null}
           {loose.map(renderEntry)}
-          {!shown.length && !groups.length ? (
+          {!shown.length && !groups.length && !(tab === 'all' && custom.length) ? (
             <EmptyState
               title={isGm ? 'Nada aqui ainda' : 'Nada revelado ainda'}
               description={
@@ -375,8 +428,8 @@ export default function LibraryScreen() {
           ) : null}
           {canManage ? (
             <AppText variant="small">
-              Ficha completa que sobe de nível, criaturas e itens prontos dos livros, mapas e pastas
-              livres ficam na Biblioteca do site.
+              Crie fichas completas, importe criaturas e itens dos livros e organize mapas e pastas
+              personalizadas na Biblioteca do site.
             </AppText>
           ) : null}
         </>
@@ -385,11 +438,18 @@ export default function LibraryScreen() {
   );
 }
 
-/** Retrato do registro ou a inicial do nome. */
-function Face({ entry }: { entry: Entry }) {
+/** Retrato do registro, que abre em tela cheia ao tocar, ou a inicial do nome. */
+function Face({ entry }: { entry: Pick<Entry, 'name' | 'imageUrl'> }) {
   const box = { width: 48, height: 48, borderRadius: 10, backgroundColor: palette.wine[900] };
   if (entry.imageUrl)
-    return <Image source={{ uri: entry.imageUrl }} accessibilityIgnoresInvertColors style={box} />;
+    return (
+      <ZoomImage
+        url={entry.imageUrl}
+        label={entry.name}
+        fit="cover"
+        style={{ ...box, aspectRatio: 1 }}
+      />
+    );
   return (
     <View style={[box, { alignItems: 'center', justifyContent: 'center' }]}>
       <AppText style={{ fontFamily: fonts.displayBold, fontSize: 20, color: colors.fgAccent }}>

@@ -1,10 +1,46 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-27 (noite) — Defesa, engenhocas, guia do sistema, pré-requisitos e livros na API
+
+Depende do Gabriel:
+
+- [x] **Reimportar o Tormenta20 em Meus livros:** feito em 2026-12-27, com as 175 seções e as 9 tabelas. Os amigos que já tinham
+      importado não precisam repetir: veja "Livros atualizados para quem já importou" em `PROGRESS.md`.
+- [ ] **Reimportar um livro apaga a cópia antiga antes de gravar a nova:** se o envio falhar no meio, a pessoa fica sem o livro e
+      precisa enviar de novo. Já era assim antes desta rodada; falta trocar só depois do sucesso.
+- [ ] **Falha ao atualizar um livro sozinho** só aparece no registro do banco; a tela não avisa.
+- [ ] **Caldeirão da Tasha de quem importou o arquivo antigo:** mais da metade das entradas tem outra chave, então a atualização
+      automática não entra (criaria tudo em dobro). Só essa pessoa precisa importar o arquivo novo.
+- [ ] **App redesenhado, no aparelho:** barra de baixo com a área segura, botão Voltar do Android, teclado aberto, dados 3D, crítico
+      visto por outro jogador e efeito de capa em "Todos". Em localhost passou em 360, 390, 768 e 1280 px.
+- [ ] **Spotify:** cada pessoa conecta a própria conta Premium em Perfil. Falta testar com duas contas de verdade.
+- [ ] **"Pacote de Baterias":** esse poder não existe em nenhum dos livros de Tormenta20 importados. Se vier de outro livro, importar.
+
+Faltou nos livros importados:
+
+- [ ] **Poderes que a importação do Tormenta20 perdeu:** pelo menos Alquimista de Batalha. Não aparecem ao subir de nível.
+- [ ] **Descobrir Fraqueza:** é de Heróis de Arton, que não está importado. O resumo veio de listas de fãs, e a tela avisa.
+- [ ] **Treino em Ofício específico:** a ficha guarda só "Ofício". Couraceiro e outros mostram "confirme com o mestre: treinado em
+      Ofício (armeiro)".
+- [ ] **Guia, o que cada sistema não traz no material disponível:**
+  - Tormenta20: a tabela 5-1, de dificuldades prontas.
+  - D&D 5e: a CD para estabilizar e a tabela geral de dificuldades, ausentes do SRD local.
+  - Cyberpunk RED: não há vantagem nem bônus de flanquear.
+  - Ordem Paranormal 2 (Alpha e Beta): descanso, cura, estabilização, flanqueamento e deslocamento sem regra completa.
+  - Triangle Agency: o combate não tem turnos nem Defesa numérica; o guia explica o que se faz no lugar.
+  - O Som das Seis: ordem e desempate da Iniciativa, custo de ataque e movimento, reação e estabilização.
+  - Assimilação: não há Defesa fixa, crítico, vantagem nem bônus de cobertura.
+- [ ] **Regras com duas leituras no próprio livro:** no Cyberpunk, o Teste de Morte e o limite do ferimento grave; na Assimilação, a cura
+      (Potência + 1 ou Potência + Resolução). O guia segue o que a ficha já faz.
+- [ ] **Conteúdo ocultado:** some da tela do jogador em até 10 segundos. Se o mestre liberar e ocultar dentro da mesma janela de
+      10 segundos, o jogador que estava com a tela aberta pode continuar vendo até recarregar.
+- [ ] **Livro de Segredos Antigos e Vigor Abissal (D&D):** estão cadastrados como habilidades de O Grande Antigo. Conferir.
+
 ## 2026-12-26 (auditoria) — Site inteiro revisto, app no nível do site e app no navegador
 
 Decisões do Gabriel. Nada muda até a resposta:
 
-- [ ] **Troca de placa:** fica em 100eb? É um valor da casa, porque o livro não traz o serviço.
+- [x] **Troca de placa:** fica em 100eb, decidido em 2026-12-27. É um valor da casa, porque o livro não traz o serviço.
 - [x] **Veículo com quartos:** igual ao livro, decidido em 2026-12-27. A compra cobra o mínimo (Iate 4; Lancha com Cabine e Aerozep 2) e deixa escolher mais.
 - [x] **TECH na transferência de corpo:** fica com o jogador, decidido em 2026-12-27. Já era assim.
 - [x] **Humanidade na transferência de corpo:** volta cheia no corpo novo, decidido em 2026-12-27. Já era assim.
@@ -38,7 +74,7 @@ Perguntas ao Gabriel. Nada muda até a resposta:
 
 - [x] **Imagens dos veículos:** arte própria, no site e no app, decidido em 2026-12-22. As regras de uso estão em
       [`CYBERPUNK_RED.md`](CYBERPUNK_RED.md#veículos).
-- [ ] **Preço da troca de placa:** 100eb é um valor da casa, porque o livro não traz o serviço. Fica assim?
+- [x] **Preço da troca de placa:** fica em 100eb (decidido em 2026-12-27).
 - [x] **Veículo com quartos:** igual ao livro (decidido em 2026-12-27).
 - [x] **TECH na transferência de corpo:** fica com o jogador (decidido em 2026-12-27).
 - [x] **Humanidade na transferência de corpo:** volta cheia (decidido em 2026-12-27).

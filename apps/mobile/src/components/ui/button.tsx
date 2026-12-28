@@ -7,14 +7,14 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { colors, fonts, minTouchTarget, radii, spacing } from '@/lib/theme';
+import { colors, fonts, minTouchTarget, palette, radii, spacing } from '@/lib/theme';
 import { AppText } from './primitives';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const variantStyles: Record<Variant, { container: ViewStyle; pressed: ViewStyle; text: string }> = {
   primary: {
-    container: { backgroundColor: colors.primary, borderColor: 'rgba(133, 50, 68, 0.7)' },
+    container: { backgroundColor: colors.primary, borderColor: palette.wine[600] },
     pressed: { backgroundColor: colors.primaryPressed },
     text: colors.primaryFg,
   },
@@ -84,7 +84,12 @@ export function Button({
       ) : null}
       {label ? (
         <AppText
-          style={{ color: theme.text, fontFamily: fonts.sansMedium, fontSize: compact ? 14 : 15 }}
+          style={{
+            color: theme.text,
+            fontFamily: fonts.sansMedium,
+            fontSize: compact ? 14 : 15,
+            textAlign: 'center',
+          }}
         >
           {label}
         </AppText>

@@ -8,6 +8,7 @@ import { Chip } from '@/components/ui/controls';
 import { Field } from '@/components/ui/field';
 import { AppText, Card } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
+import { useUnsavedDraft } from '@/lib/campaign-nav';
 import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
 
@@ -32,6 +33,7 @@ export function T20NewItem({
   );
   const [description, setDescription] = useState(item?.description ?? '');
   const [category, setCategory] = useState<ItemCategory>(item?.category ?? 'gear');
+  useUnsavedDraft({ name, quantity, spaces, description, category });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
 

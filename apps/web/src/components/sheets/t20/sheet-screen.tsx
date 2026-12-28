@@ -44,6 +44,7 @@ import {
   listT20ItemGrants,
   listT20LabelGrants,
   computeT20Derived,
+  t20ConjuredMonster,
   t20DefenseFromItems,
   findT20Condition,
   formatT20Bonus,
@@ -375,6 +376,8 @@ function T20SheetBody(props: T20SheetScreenProps) {
       ),
     [effectiveSheet, conditions, situationalEffects],
   );
+  const conjured = (ability: CharacterAbility) =>
+    t20ConjuredMonster([ability.name, readT20Gadget(ability.data)?.spell], derived)?.label;
   const resource = (key: string) => resources.find((entry) => entry.key === key);
 
   // PV e PM de habilidades (Vitalidade, Vontade de Ferro…): a trilha recebe a diferença entre o
@@ -1214,6 +1217,7 @@ function T20SheetBody(props: T20SheetScreenProps) {
                 key={group.kind}
                 title={group.title}
                 groups={list}
+                live={conjured}
                 useLabel="Usar"
                 onUse={
                   permissions.canEditPlay ? (ability) => void activateAbility(ability) : undefined
@@ -1235,6 +1239,8 @@ function T20SheetBody(props: T20SheetScreenProps) {
             canEdit={permissions.canEditSheet}
             canPlay={permissions.canEditPlay}
             mana={pm?.current ?? null}
+            sheet={effectiveSheet}
+            derived={derived}
             onStale={reload}
             onSaved={(saved, isNew) =>
               setAbilities((current) =>
@@ -1252,6 +1258,7 @@ function T20SheetBody(props: T20SheetScreenProps) {
             <AbilityList
               title={`Magias${derived.spellDc === null ? '' : ` (CD ${derived.spellDc})`}`}
               groups={groupT20Abilities(abilities.filter((ability) => ability.kind === 'spell'))}
+              live={conjured}
               onEdit={
                 permissions.canEditSheet
                   ? (ability) => setEditing({ entry: ability, kind: 'spell' })
@@ -1725,6 +1732,7 @@ function AbilityList({
   title,
   groups,
   extra,
+  live,
   onUse,
   useLabel = 'Usar',
   choicesFor,
@@ -1734,6 +1742,8 @@ function AbilityList({
   title: string;
   groups: T20AbilityGroup<CharacterAbility>[];
   extra?: (ability: CharacterAbility) => string;
+  /** Números que saem da ficha na hora (a Defesa do monstro conjurado é a do personagem). */
+  live?: (ability: CharacterAbility) => string | undefined;
   onUse?: (ability: CharacterAbility) => void;
   useLabel?: string;
   /** Opções de uma habilidade com escolha ainda não feita (vazio = nada a escolher). */
@@ -1756,6 +1766,9 @@ function AbilityList({
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
+                {live?.(ability) ? (
+                  <span className="mt-1 block text-xs text-fg-accent">{live(ability)}</span>
+                ) : null}
               </summary>
               <p className="mt-2 leading-relaxed whitespace-pre-line text-fg-secondary">
                 {ability.description}

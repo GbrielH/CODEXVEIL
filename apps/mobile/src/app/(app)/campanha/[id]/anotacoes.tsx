@@ -10,10 +10,11 @@ import {
 } from '@codexveil/database';
 import type { ContentVisibility } from '@codexveil/domain';
 import { fieldErrorsFrom, noteSchema, type FieldErrors } from '@codexveil/validation';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Lock, Pencil, Pin, PinOff, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Image, View } from 'react-native';
+import { CampaignHeader } from '@/components/campaign/campaign-header';
 import { Button, IconButton } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
@@ -22,6 +23,7 @@ import { Screen } from '@/components/ui/screen';
 import { useCampaignTheme } from '@/components/ui/system-theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { failureMessage } from '@/lib/errors';
 import { useAsyncData } from '@/lib/hooks';
 import { useUserId } from '@/lib/session';
@@ -72,9 +74,26 @@ export default function NotesScreen() {
     );
     return { campaign, notes, images };
   }, `${id}:${userId}`);
+  const saved = form?.id ? data?.notes.find((note) => note.id === form.id) : null;
+  const work = useUnsavedWork(
+    form !== null &&
+      (form.title.trim() !== (saved?.title ?? '').trim() ||
+        form.body.trim() !== (saved?.body ?? '').trim()),
+  );
+
+  const replaceForm = async (next: NoteForm | null) => {
+    if (busy || (work && !(await work.canLeave(confirm)))) return;
+    setErrors({});
+    setForm(next);
+  };
 
   if (loading) return <LoadingState />;
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (error && !data)
+    return (
+      <Screen theme={theme}>
+        <ErrorState message={error} onRetry={reload} />
+      </Screen>
+    );
   if (!data) {
     return (
       <Screen theme={theme}>
@@ -151,9 +170,11 @@ export default function NotesScreen() {
           <AppText variant="heading" style={{ flex: 1 }}>
             {note.title}
           </AppText>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
           {/* Selo de privacidade: só quem escreveu lê; a lore é dos mestres da campanha. */}
           <Lock size={12} color={colors.fgMuted} accessibilityLabel={noteSeal(note)} />
-          <AppText variant="small" style={{ color: colors.fgMuted }}>
+          <AppText variant="small" style={{ color: colors.fgMuted, flex: 1 }}>
             {noteSeal(note)}
           </AppText>
           {mine && canWrite ? (
@@ -186,8 +207,9 @@ export default function NotesScreen() {
               <IconButton
                 icon={<Pencil size={16} color={colors.fgSecondary} />}
                 accessibilityLabel={`Editar ${note.title}`}
+                disabled={busy || form?.id === note.id}
                 onPress={() =>
-                  setForm({
+                  void replaceForm({
                     id: note.id,
                     version: note.version,
                     title: note.title,
@@ -227,14 +249,8 @@ export default function NotesScreen() {
   };
 
   return (
-    <Screen
-      theme={theme}
-      eyebrow={campaign.name}
-      title="Anotações"
-      refreshing={refreshing}
-      onRefresh={reload}
-    >
-      <Stack.Screen options={{ title: 'Anotações' }} />
+    <Screen theme={theme} refreshing={refreshing} onRefresh={reload}>
+      <CampaignHeader title="Anotações" campaign={campaign.name} theme={theme} />
       {canWrite ? (
         form ? (
           <Card>
@@ -245,6 +261,7 @@ export default function NotesScreen() {
               label="Título"
               value={form.title}
               maxLength={120}
+              editable={!busy}
               onChangeText={(title) => setForm({ ...form, title })}
               error={errors.title}
             />
@@ -253,6 +270,7 @@ export default function NotesScreen() {
               value={form.body}
               multiline
               maxLength={20000}
+              editable={!busy}
               onChangeText={(body) => setForm({ ...form, body })}
               error={errors.body}
             />
@@ -265,7 +283,8 @@ export default function NotesScreen() {
               <Button
                 label="Cancelar"
                 variant="ghost"
-                onPress={() => setForm(null)}
+                disabled={busy}
+                onPress={() => void replaceForm(null)}
                 style={{ flex: 1 }}
               />
               <Button
@@ -314,6 +333,11 @@ export default function NotesScreen() {
         </>
       ) : null}
       {personal.map(renderNote)}
+      {isGm && !personal.length ? (
+        <AppText variant="muted">
+          Nenhuma anotação sua ainda. Só você lê o que escrever aqui.
+        </AppText>
+      ) : null}
     </Screen>
   );
 }

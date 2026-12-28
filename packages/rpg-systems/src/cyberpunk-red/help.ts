@@ -24,6 +24,7 @@ import {
   seriousThreshold,
   skillValue,
   slotsOf,
+  slotUseLabel,
   slotsUsed,
   soloEffect,
   type CpPart,
@@ -1460,6 +1461,8 @@ export function chromeState(
   return [
     isMedical(piece) ? 'classe médica' : '',
     host ? `instalado em ${host.name}` : '',
+    // Coberturas exigem o membro, mas não gastam espaço: sem dizer, "2/4" com 4 itens parece erro.
+    host && slotsOf(sheet, host) ? slotUseLabel(piece.uses) : '',
     slots ? `${slotsUsed(sheet, piece.id)} de ${slots} espaços para opções usados` : '',
     piece.paired ? 'metade de um par (um de cada lado)' : '',
     piece.maxSp ? `proteção ${piece.sp} de ${piece.maxSp}, no corpo e na cabeça` : '',

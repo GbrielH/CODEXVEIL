@@ -40,10 +40,15 @@ export function InviteList({ campaignId, invites, siteUrl, canManage }: InviteLi
         const code = formatInviteCode(invite.code);
         const isActive = invite.status === 'active';
         return (
-          <li key={invite.id} className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between">
+          <li
+            key={invite.id}
+            className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between"
+          >
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-display text-lg tracking-[0.18em] text-fg-accent tabular">{code}</span>
+                <span className="font-display text-lg tracking-[0.18em] text-fg-accent tabular">
+                  {code}
+                </span>
                 <Badge tone={statusTones[invite.status]}>{inviteStatusLabels[invite.status]}</Badge>
               </div>
               <p className="mt-1 text-xs text-fg-muted">
@@ -61,16 +66,16 @@ export function InviteList({ campaignId, invites, siteUrl, canManage }: InviteLi
                   <ConfirmDialog
                     trigger={(open) => (
                       <Button size="sm" variant="danger" onClick={open}>
-                        Revogar
+                        Cancelar convite
                       </Button>
                     )}
-                    title="Revogar este convite?"
+                    title="Cancelar este convite?"
                     description="O código deixa de funcionar imediatamente. Quem já entrou na campanha continua participando."
-                    confirmLabel="Revogar convite"
+                    confirmLabel="Sim, cancelar o convite"
                     onConfirm={async () => {
                       const result = await revokeInviteAction(campaignId, invite.id);
                       if (!result.ok) throw new Error(result.message);
-                      toast({ tone: 'success', title: result.message ?? 'Convite revogado.' });
+                      toast({ tone: 'success', title: result.message ?? 'Convite cancelado.' });
                       router.refresh();
                     }}
                   />

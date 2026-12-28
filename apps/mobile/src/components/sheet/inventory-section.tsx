@@ -28,6 +28,7 @@ import {
 import { fieldErrorsFrom, inventoryItemSchema, type FieldErrors } from '@codexveil/validation';
 import { Minus, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
+import { useUnsavedDraft } from '@/lib/campaign-nav';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, IconButton } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/dialog';
@@ -78,6 +79,7 @@ function NewItem({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [category, setCategory] = useState<ItemCategory>('gear');
+  useUnsavedDraft({ name, quantity, category });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
 

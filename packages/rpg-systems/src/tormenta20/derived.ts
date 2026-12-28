@@ -1,7 +1,8 @@
 /**
  * Características derivadas do Tormenta20: perícias, Defesa, iniciativa, CD de magias, limite de
  * PM e carga. Valor de perícia = metade do nível + atributo-chave + treinamento (+2/+4/+6) +
- * bônus; Defesa = 10 + Destreza + armadura + escudo + outros.
+ * bônus; Defesa = 10 + Destreza (ou o
+ * atributo que um poder põe no lugar) + armadura + escudo + outros.
  */
 import {
   sumT20Bonuses,
@@ -10,6 +11,7 @@ import {
   type T20BonusEffect,
 } from './bonuses';
 import { T20_ATTRIBUTES, t20AttributeLabels, type T20Attribute } from './attributes';
+import { t20DefenseAttribute } from './defense-attribute';
 import { t20ConditionEffects } from './conditions';
 import { t20ManaLimit, t20Tier, type T20Tier } from './progression';
 import { T20_SKILLS, T20_SKILL_IDS, t20TrainingBonus, type T20Skill } from './skills';
@@ -73,7 +75,7 @@ export function computeT20Derived(
     T20_ATTRIBUTES.map((key) => [key, sheet.attributes[key]]),
   ) as Record<T20Attribute, number>;
   const trained = new Set(sheet.skills.trained);
-  const automaticBonuses = t20AutomaticBonuses(sheet, attributes);
+  const automaticBonuses = t20AutomaticBonuses(sheet, attributes, conditions);
   const automatic = sumT20Bonuses([
     ...automaticBonuses,
     ...situational.map((effect) => ({ source: '', effect })),
@@ -130,11 +132,11 @@ export function computeT20Derived(
     }),
   ) as Record<T20Skill, T20SkillValue>;
 
-  // Armadura pesada: a Destreza não entra na Defesa.
-  const dexterity = sheet.defense.useDexterity ? attributes.des : 0;
+  // Destreza, ou o atributo que um poder põe no lugar dela; com armadura pesada, nenhum.
+  const defenseAttribute = t20DefenseAttribute(sheet, attributes);
   const defense =
     10 +
-    dexterity +
+    defenseAttribute.value +
     sheet.defense.armor +
     sheet.defense.shield +
     sheet.defense.other +
@@ -143,9 +145,7 @@ export function computeT20Derived(
   const signed = (value: number) => (value < 0 ? `${value}` : `+${value}`);
   const defenseParts = [
     'Base 10',
-    sheet.defense.useDexterity
-      ? `Destreza ${signed(attributes.des)}`
-      : 'Destreza: não soma (armadura pesada)',
+    defenseAttribute.label,
     sheet.defense.armor ? `Armadura ${signed(sheet.defense.armor)}` : '',
     sheet.defense.shield ? `Escudo ${signed(sheet.defense.shield)}` : '',
     sheet.defense.other ? `Outros ${signed(sheet.defense.other)}` : '',

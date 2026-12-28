@@ -42,6 +42,7 @@ Regras da chave:
 | `mapas`       | Mapas, grade, tokens, névoa de guerra e mapa ativo.                                             | Mexer em mapa onde a tela não deixa.      |
 | `personagens` | Criar ficha completa (mesma validação do assistente), editar e apagar os seus personagens.      | Criar personagem para outra conta.        |
 | `imagens`     | Enviar imagens (retratos, capas, tokens, fundo de mapa, quadro e roteiro) e pôr no lugar certo. | Enviar para o que você não edita na tela. |
+| `livros`      | Ler os livros importados e as regras dos sistemas.                                              | Importar, editar ou apagar livros.        |
 
 **Permissão que faltou:** em Perfil → Conectar o Muse → Suas chaves → **Adicionar permissão**, o dono soma
 permissões a uma chave ativa. A chave é a mesma e vale na chamada seguinte, sem reconectar. Tirar permissão
@@ -117,6 +118,83 @@ Sistemas (`systemId` / `sistema`): `dnd5e`, `tormenta20`, `assimilacao`, `triang
 | ------ | --------- | --------- | -------------------------------------------------------- |
 | GET    | `/health` | —         | API no ar e versão (sem chave).                          |
 | GET    | `/whoami` | qualquer  | Dono, nome da chave, permissões, validade, primeiro uso. |
+
+### Livros e regras
+
+As cinco rotas abaixo são de leitura e exigem `ler` e `livros`. A permissão `ler` acompanha as
+chaves geradas pelo site. Para liberar uma chave antiga, abra **Perfil → Conectar o Muse → Suas
+chaves**, encontre a chave e toque em **Adicionar a permissão de livros**. Também dá para usar
+**Adicionar permissão → Livros → Adicionar à chave**. O Muse continua conectado com a mesma chave.
+
+A consulta usa a conta do dono da chave. Sem `campanha`, reúne seus livros prontos e os liberados
+nas campanhas das quais participa. Com `campanha`, considera somente os exemplares liberados
+naquela campanha e o papel da pessoa nela. Um jogador não recebe as páginas, ameaças e outras
+entradas reservadas ao mestre, nem suas contagens. A chave de uma entrada escondida devolve 404.
+
+| Rota                          | O que devolve                                                                          |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| `GET /livros`                 | Exemplares com `id`, `chave`, `nome`, `sistema`, `categoria`, `entradas` e `por_tipo`. |
+| `GET /livros/busca`           | Trechos com livro, seção, tipo e página quando disponível.                             |
+| `GET /regras/:sistema`        | Regras dos livros e conteúdo incluído no Codexveil.                                    |
+| `GET /regras/:sistema/guia`   | Cartões do Guia, com título, resumo, seção e blocos.                                   |
+| `GET /regras/:sistema/:chave` | Regra completa identificada pela chave devolvida no catálogo.                          |
+
+As listas recebem `limite` de 1 a 100, com padrão 50. A resposta traz `itens`, `total` e
+`proximo_cursor`. Passe esse último valor em `cursor` para continuar. Também pode usar
+`a_partir_de`, contando desde zero. A busca ignora acentos e diferenças entre maiúsculas e
+minúsculas.
+
+- `/livros` aceita `sistema`, `livro` e `campanha`. O filtro `livro` aceita o UUID do exemplar ou
+  sua chave. O UUID distingue exemplares de pessoas diferentes.
+- `/livros/busca` exige `termo` com até 600 caracteres e aceita os mesmos filtros. Os trechos vêm
+  em ordem de livro e, dentro de cada livro, por relevância. `pagina` é `null` quando não há
+  número disponível.
+- `/regras/:sistema` aceita `tipo`, `busca`, `classe`, `circulo`, `campanha` e `livro`. O filtro
+  `livro` restringe a consulta ao conteúdo importado. Exemplos de tipos são `poder`, `magia`,
+  `item`, `condicao`, `pericia`, `classe`, `feat`, `spell` e `equipment`. O filtro `item` reúne
+  também armas, armaduras e itens mágicos. Em D&D, `circulo=0` procura truques.
+- `/regras/:sistema/guia` aceita `busca`. Cada cartão conserva os campos `key`, `section`,
+  `title`, `summary`, `tags` e `blocks` do Guia. Um sistema sem cartões devolve uma lista vazia.
+- Para abrir uma regra, use a `chave` inteira do catálogo. Mantenha o filtro `campanha` quando
+  estiver consultando uma mesa específica. Uma chave importada distingue exemplar, tipo e entrada.
+  As chaves do conteúdo incluído começam com `base:`.
+
+Cada regra traz `chave`, `nome`, `tipo`, `fonte`, `descricao`, `custo`, `pre_requisitos`,
+`pre_requisitos_lista` e `dados`. A lista estruturada contém objetos com `tipo`, `nome` e, quando
+houver, `valor`. Por exemplo, `{"tipo":"nivel","nome":"Nível","valor":5}`. O texto original
+continua disponível quando não for possível reconhecer um requisito. Os números em `dados`
+seguem os campos da ficha. O custo das magias e poderes de Tormenta20 é em PM. Os preços dos
+equipamentos seguem a unidade do sistema. `null` indica custo indisponível.
+
+O detalhe de **Conjurar Monstro** em Tormenta20 inclui `resumo` com PV, deslocamento, atributos
+e ordens reconhecidos no texto importado. Os valores que dependem da ficha ficam de fora.
+
+O catálogo inclui condições e outros dados dos sistemas, além do SRD 5.2.1 de D&D. As respostas
+com conteúdo do SRD ou de O Som das Seis incluem a licença correspondente. Os textos do SRD
+podem estar em inglês.
+
+```bash
+curl -s "$API/livros?limite=10" -H "$KEY"
+
+curl -sG "$API/livros/busca" -H "$KEY" \
+  --data-urlencode "termo=lesao" \
+  --data-urlencode "campanha=$CAMPANHA" \
+  --data-urlencode "limite=5"
+
+curl -s "$API/regras/tormenta20?tipo=poder&classe=inventor&limite=10" -H "$KEY"
+
+curl -sG "$API/regras/tormenta20" -H "$KEY" \
+  --data-urlencode "tipo=magia" \
+  --data-urlencode "busca=conjurar monstro" \
+  --data-urlencode "circulo=1"
+
+curl -s "$API/regras/tormenta20/base:condition:abalado" -H "$KEY"
+curl -s "$API/regras/dnd5e?tipo=magias&classe=mago&circulo=1&a_partir_de=0" -H "$KEY"
+curl -s "$API/regras/tormenta20/guia?busca=combate&limite=3" -H "$KEY"
+```
+
+Só estas cinco rotas pedem `livros`. Uma chave antiga continua criando fichas, comprando veículos e
+instalando cromo como antes, sem a permissão nova.
 
 ### Campanhas e convites
 
@@ -427,7 +505,8 @@ inimigo. Sem `npcCampaignId`, valem os limites de personagem inicial.
   - `abilities` (habilidades e poderes) e `spells` (magias): `kind`, `name`, `source`, `description` e `data`. Engenhoca é uma
     habilidade com `data.gadget = { spell, cost, uses, limit }`;
   - `conditions`: condições ativas;
-  - `calculated`, só no Tormenta20: `level`, `attributes`, `defense`, `defenseParts`, `initiative`, `speed`, `spellDc`,
+  - `calculated`, só no Tormenta20: `level`, `attributes`, `defense`, `defenseParts` (cada parcela com a origem),
+    `armorProficiencies`, `conjuredMonster` (`defense` e `reflexes` do Conjurar Monstro, sempre os do personagem; só quando ele tem a magia), `gadgets` (engenhocas: `count`, `limit`, `parts` e o resumo de cada uma), `initiative`, `speed`, `spellDc`,
     `manaLimit`, `carryCapacity` (já com a mochila vestida) e `skills[]`, cada perícia com `total` e `parts[]` (de onde vem cada bônus). Bônus de situação,
     que a pessoa liga no próprio aparelho, não entram.
   - `PATCH` continua recebendo só `nome` e `ficha`.
@@ -438,6 +517,18 @@ inimigo. Sem `npcCampaignId`, valem os limites de personagem inicial.
 - `DELETE /personagens/:id/cromo/:peca` com o `id` da peça instalada.
 
 As duas devolvem `cromo`, `humanidade`, `stats` e `pv_maximo` já recalculados. Permissão `personagens`.
+
+**Engenhocas (Tormenta20, dono ou mestre):**
+
+- `GET /personagens/:id/engenhocas` (permissão `ler`) → `{ total, limite, limite_vem_de, engenhocas }`. O limite é a Inteligência,
+  e Manutenção Eficiente soma 3. Cada engenhoca traz `id`, `nome`, `magia`, `custo`, `usos_hoje`, `limite_de_usos`, `descricao`,
+  `resumo` e `texto_da_magia` (`null` sem o livro ou sem a permissão `livros`; os números do resumo vêm sempre).
+- `resumo` é o que a ficha mostra, calculado na hora: `destaques` e `detalhes` (`{ nome, valor }`), `ordens` (`{ nome, custo, texto }`),
+  `aviso` e `magia_conhecida`. No Conjurar Monstro vêm PV, Defesa e Reflexos iguais aos do inventor, deslocamento, dano e ordens.
+- `POST` no mesmo caminho com `{ "nome", "magia", "custo"?, "limite_de_usos"?, "descricao"? }`. Sem `custo`, vale o do círculo da magia.
+- `PATCH /personagens/:id/engenhocas/:engenhoca` com qualquer um desses campos e `usos_hoje`. O que não vier fica como está. Se a
+  engenhoca mudou em outro lugar no meio, responde conflito e não grava. `DELETE` no mesmo caminho apaga.
+- `descricao` é a mesma do site e do app, com quebras de linha, até 4.000 letras. Permissão `personagens` para gravar.
 
 **Transferência de corpo (Cyberpunk RED, só o mestre):**
 

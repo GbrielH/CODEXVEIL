@@ -32,7 +32,7 @@ import { failureMessage } from '@/lib/client-errors';
 import { formatRelative } from '@/lib/format';
 import { prepareImage } from '@/lib/images';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
-import { useRealtimeRefresh } from '@/lib/use-realtime';
+import { useHiddenRows, useRealtimeRefresh } from '@/lib/use-realtime';
 
 interface PartyMember {
   id: string;
@@ -73,6 +73,11 @@ export function HandoutsBoard({
     `revelacoes:${campaignId}`,
     [{ table: 'campaign_handouts', filter: `campaign_id=eq.${campaignId}` }],
     () => router.refresh(),
+  );
+  useHiddenRows(
+    { table: 'campaign_handouts', column: 'campaign_id', value: campaignId },
+    () => router.refresh(),
+    !isGm,
   );
   const names = new Map(party.map((member) => [member.id, member.name]));
   const [confirm, confirmDialog] = useConfirm();
@@ -236,7 +241,7 @@ export function HandoutsBoard({
                           {handout.body}
                         </p>
                       </SpeechBalloon>
-                    ) : handout.body ? (
+                    ) : handout.body && handout.body !== handout.title ? (
                       <p className="whitespace-pre-wrap font-serif text-base leading-relaxed text-fg">
                         {handout.body}
                       </p>

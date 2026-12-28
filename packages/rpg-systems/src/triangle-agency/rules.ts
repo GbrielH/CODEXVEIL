@@ -129,17 +129,24 @@ export function rechargeQualityAssurances(sheet: TriangleAgencySheet): TriangleA
  * Gasta 1 de Tempo (entre missões): marca a primeira caixa vazia do medidor escolhido e rasura a
  * última caixa vazia dos outros dois (Manual, p. 123). Sem Tempo restante, nada muda.
  */
-export function spendTime(
-  sheet: TriangleAgencySheet,
-  track: 'anomaly' | 'reality' | 'competency',
-): TriangleAgencySheet {
-  if (triangleTimeRemaining(sheet) <= 0) return sheet;
+const unavailableKey = {
+  anomaly: 'unavailableAnomaly',
+  reality: 'unavailableReality',
+  competency: 'unavailableCompetency',
+} as const;
+
+type TimeTrack = keyof typeof unavailableKey;
+
+export function triangleTimeRequirement(sheet: TriangleAgencySheet, track: TimeTrack): string {
+  if (triangleTimeRemaining(sheet) <= 0) return 'Sem Tempo restante';
+  if (sheet.time[track] + sheet.time[unavailableKey[track]] >= TRIANGLE_TIME_TOTAL)
+    return 'Medidor sem caixas disponíveis';
+  return '';
+}
+
+export function spendTime(sheet: TriangleAgencySheet, track: TimeTrack): TriangleAgencySheet {
+  if (triangleTimeRequirement(sheet, track)) return sheet;
   const other = (['anomaly', 'reality', 'competency'] as const).filter((entry) => entry !== track);
-  const unavailableKey = {
-    anomaly: 'unavailableAnomaly',
-    reality: 'unavailableReality',
-    competency: 'unavailableCompetency',
-  } as const;
   const first = other[0]!;
   const second = other[1]!;
   return {
@@ -147,8 +154,14 @@ export function spendTime(
     time: {
       ...sheet.time,
       [track]: Math.min(30, sheet.time[track] + 1),
-      [unavailableKey[first]]: Math.min(30, sheet.time[unavailableKey[first]] + 1),
-      [unavailableKey[second]]: Math.min(30, sheet.time[unavailableKey[second]] + 1),
+      [unavailableKey[first]]: Math.min(
+        TRIANGLE_TIME_TOTAL - sheet.time[first],
+        sheet.time[unavailableKey[first]] + 1,
+      ),
+      [unavailableKey[second]]: Math.min(
+        TRIANGLE_TIME_TOTAL - sheet.time[second],
+        sheet.time[unavailableKey[second]] + 1,
+      ),
     },
   };
 }

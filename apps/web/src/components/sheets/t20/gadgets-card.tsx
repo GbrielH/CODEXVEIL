@@ -10,15 +10,20 @@ import { isAppError } from '@codexveil/domain';
 import {
   plainT20,
   readT20Gadget,
+  t20GadgetLimit,
+  t20GadgetSummary,
   type T20Content,
+  type T20Derived,
   type T20Gadget,
+  type T20GadgetSummary,
+  type T20Sheet,
 } from '@codexveil/rpg-systems/tormenta20';
 import { Pencil, Plus, Trash2, Wrench } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { TextField } from '@/components/ui/field';
+import { TextareaField, TextField } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
 import { NumberInput } from '@/components/ui/number-input';
 import { useToast } from '@/components/ui/toast';
@@ -31,6 +36,58 @@ interface Form {
   spell: string;
   cost: number;
   limit: number | null;
+  description: string;
+}
+
+const DESCRIPTION_MAX = 4000;
+
+/** O que importa na mesa: números grandes, uma tabela curta e as ordens, sem abrir nada. */
+function Summary({ summary }: { summary: T20GadgetSummary }) {
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      {summary.highlights.length ? (
+        <dl className="flex flex-wrap gap-2">
+          {summary.highlights.map((fact) => (
+            <div
+              key={fact.label}
+              className="flex flex-col-reverse rounded-md border border-line-strong bg-raised px-3 py-1.5"
+            >
+              <dt className="text-xs text-fg-muted">{fact.label}</dt>
+              <dd className="tabular text-base font-semibold text-fg-accent">{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      <table className="w-full text-left text-sm">
+        <tbody>
+          {summary.rows.map((fact) => (
+            <tr key={fact.label} className="border-t border-line align-top">
+              <th scope="row" className="w-28 py-1.5 pr-3 font-medium text-fg sm:w-40">
+                {fact.label}
+              </th>
+              <td className="py-1.5 text-fg-secondary">{fact.value}</td>
+            </tr>
+          ))}
+          {summary.orders.map((order) => (
+            <tr key={order.name} className="border-t border-line align-top">
+              <th scope="row" className="w-28 py-1.5 pr-3 font-medium text-fg-accent sm:w-40">
+                Ordem: {order.name}
+              </th>
+              <td className="py-1.5 text-fg-secondary">
+                {order.text} <span className="text-xs text-fg-muted">({order.cost})</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {summary.note ? <p className="text-xs text-fg-muted">{summary.note}</p> : null}
+      {summary.known ? null : (
+        <p className="text-xs text-fg-muted">
+          Esta magia não está nos livros liberados aqui. Anote na descrição o que ela faz.
+        </p>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -44,6 +101,8 @@ export function T20GadgetsCard({
   canEdit,
   canPlay,
   mana,
+  sheet,
+  derived,
   onStale,
   onSaved,
   onDeleted,
@@ -56,6 +115,9 @@ export function T20GadgetsCard({
   canPlay: boolean;
   /** PM atuais; `null` quando a ficha não tem a trilha. */
   mana: number | null;
+  /** Ficha com a armadura vestida agora, e os números dela: o resumo acompanha na hora. */
+  sheet: T20Sheet;
+  derived: T20Derived;
   /** A engenhoca mudou em outro aparelho: a ficha relê do banco. */
   onStale: () => void;
   onSaved: (ability: CharacterAbility, isNew: boolean) => void;
@@ -74,6 +136,7 @@ export function T20GadgetsCard({
   const isInventor = abilities.some((entry) => plainT20(entry.name).startsWith('engenhoqueiro'));
   if (!gadgets.length && !isInventor) return null;
 
+  const limit = t20GadgetLimit(sheet);
   const rules = content.classes
     .flatMap((klass) => klass.sections)
     .find((section) => plainT20(section.title).includes('engenhoca'));
@@ -86,6 +149,7 @@ export function T20GadgetsCard({
     gadget: { spell: string; cost: number; uses: number; limit: number | null },
     /** Contador que a tela leu: se outro aparelho já usou a engenhoca, nada é gravado. */
     readUses?: number,
+    description = entry?.description ?? '',
   ) => {
     setBusy(true);
     try {
@@ -93,17 +157,15 @@ export function T20GadgetsCard({
       const fields = {
         name,
         source: entry?.source || 'Engenhoca',
-        description: entry?.description ?? '',
+        description,
         resourceId: entry?.resourceId ?? null,
         data: { ...((entry?.data as object | null) ?? {}), gadget },
       };
-      onSaved(
-        entry
-          ? await updateCharacterAbility(client, entry.id, fields, readUses)
-          : await createCharacterAbility(client, characterId, { kind: 'other', ...fields }),
-        !entry,
-      );
-      return true;
+      const saved = entry
+        ? await updateCharacterAbility(client, entry.id, fields, readUses, entry.updatedAt)
+        : await createCharacterAbility(client, characterId, { kind: 'other', ...fields });
+      onSaved(saved, !entry);
+      return saved;
     } catch (error) {
       const stale = isAppError(error) && error.code === 'conflict';
       toast({
@@ -114,7 +176,7 @@ export function T20GadgetsCard({
           : failureMessage(error, 'Tente novamente.'),
       });
       if (stale) onStale();
-      return false;
+      return null;
     } finally {
       setBusy(false);
     }
@@ -123,8 +185,9 @@ export function T20GadgetsCard({
   /** Primeiro registra o uso, depois gasta os PM; se o gasto falhar, devolve o uso. */
   const use = async (entry: CharacterAbility, gadget: T20Gadget) => {
     const uses = gadget.uses + 1;
-    if (!(await save(entry, entry.name, { ...gadget, uses }, gadget.uses))) return;
-    if (!(await onUse(entry))) await save(entry, entry.name, gadget, uses);
+    const used = await save(entry, entry.name, { ...gadget, uses }, gadget.uses);
+    if (!used) return;
+    if (!(await onUse(used))) await save(used, used.name, gadget, uses);
   };
 
   const submit = async () => {
@@ -137,6 +200,7 @@ export function T20GadgetsCard({
       form.name.trim(),
       { spell: form.spell.trim(), cost: form.cost, limit: form.limit, uses },
       entry ? uses : undefined,
+      form.description.trim(),
     );
     if (saved) setForm(null);
   };
@@ -145,7 +209,7 @@ export function T20GadgetsCard({
     <Card>
       <CardHeader
         icon={<Wrench className="h-5 w-5" aria-hidden="true" />}
-        title={`Engenhocas (${gadgets.length})`}
+        title={`Engenhocas (${gadgets.length} de ${limit.limit})`}
         description="Aparelhos que o inventor constrói para imitar uma magia. Anote aqui cada um: a magia, quanto custa usar e quantas vezes já foi usado hoje."
         action={
           canEdit ? (
@@ -153,13 +217,29 @@ export function T20GadgetsCard({
               size="sm"
               variant="secondary"
               icon={<Plus className="h-4 w-4" aria-hidden="true" />}
-              onClick={() => setForm({ entry: null, name: '', spell: '', cost: 1, limit: null })}
+              onClick={() =>
+                setForm({
+                  entry: null,
+                  name: '',
+                  spell: '',
+                  cost: 1,
+                  limit: null,
+                  description: '',
+                })
+              }
             >
               Nova engenhoca
             </Button>
           ) : undefined
         }
       />
+      <p className="mb-3 text-sm text-fg-secondary">
+        Você pode manter até <strong className="text-fg-accent">{limit.limit}</strong> ao mesmo
+        tempo: {limit.parts.join(' · ')}.
+        {gadgets.length > limit.limit
+          ? ` Há ${gadgets.length - limit.limit} a mais do que o limite: desmonte alguma ou combine com o mestre.`
+          : ''}
+      </p>
       {gadgets.length === 0 ? (
         <p className="text-sm text-fg-muted">Nenhuma engenhoca anotada ainda.</p>
       ) : (
@@ -220,6 +300,7 @@ export function T20GadgetsCard({
                           spell: gadget.spell,
                           cost: gadget.cost,
                           limit: gadget.limit,
+                          description: entry.description,
                         })
                       }
                     >
@@ -227,14 +308,32 @@ export function T20GadgetsCard({
                     </Button>
                   ) : null}
                 </div>
+                <Summary summary={t20GadgetSummary(gadget, spell, sheet, derived)} />
+                {entry.description ? (
+                  <div className="mt-2 rounded-md border border-line-strong bg-raised px-3 py-2">
+                    <p className="text-xs font-semibold text-fg-muted">Descrição</p>
+                    <p className="text-sm break-words whitespace-pre-line text-fg">
+                      {entry.description}
+                    </p>
+                  </div>
+                ) : null}
                 {spell?.text ? (
                   <details className="mt-1 text-sm">
                     <summary className="cursor-pointer text-xs text-fg-secondary">
-                      O que a magia {spell.name} faz
+                      Texto completo da magia {spell.name}
                     </summary>
                     <p className="mt-1 leading-relaxed whitespace-pre-line text-fg-secondary">
                       {spell.text}
                     </p>
+                    {spell.upgrades.length ? (
+                      <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-fg-secondary">
+                        {spell.upgrades.map((upgrade) => (
+                          <li key={upgrade.text}>
+                            <strong className="text-fg">+{upgrade.cost} PM:</strong> {upgrade.text}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </details>
                 ) : null}
               </li>
@@ -306,6 +405,15 @@ export function T20GadgetsCard({
                 <option key={spell.id} value={spell.name} />
               ))}
             </datalist>
+            <TextareaField
+              id={`${id}-description`}
+              label="Descrição e observações"
+              hint="O que você quer lembrar na mesa. Aparece no cartão da engenhoca, com as linhas como você escrever."
+              rows={5}
+              maxLength={DESCRIPTION_MAX}
+              value={form.description}
+              onChange={(event) => setForm({ ...form, description: event.target.value })}
+            />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor={`${id}-cost`} className="text-sm font-medium">

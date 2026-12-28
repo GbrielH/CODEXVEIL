@@ -12,7 +12,7 @@ import { Conditions, HpAdjust, WoundLine } from './target-status';
 
 /** Personagens dos jogadores: vida, condições e a ficha a um toque, com ou sem turnos abertos. */
 export function Party() {
-  const { party, systemId, canManage } = useGmTable();
+  const { campaign, party, systemId, canManage } = useGmTable();
   const router = useRouter();
   return (
     <Card>
@@ -45,7 +45,7 @@ export function Party() {
                 variant="secondary"
                 accessibilityLabel={`Abrir a ficha de ${character.name}`}
                 icon={<UserRound size={16} color={colors.fg} />}
-                onPress={() => router.push(`/personagem/${character.id}`)}
+                onPress={() => router.push(`/personagem/${character.id}?campanha=${campaign.id}`)}
               />
             </View>
             {hp ? <HealthBar current={hp.current} max={hp.max} temp={hp.temp} /> : null}

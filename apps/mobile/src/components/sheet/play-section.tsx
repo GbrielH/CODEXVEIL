@@ -29,6 +29,7 @@ import {
 } from '@codexveil/rpg-systems/dnd5e';
 import { Heart, HeartCrack, Minus, Plus, Shield } from 'lucide-react-native';
 import { useState } from 'react';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { RollButton } from '@/components/dice/dice';
 import { Button, IconButton } from '@/components/ui/button';
@@ -237,6 +238,9 @@ function Resources() {
     max: number | null;
     recovery: ResourceRecovery;
   }>({ label: '', max: 1, recovery: 'long_rest' });
+  useUnsavedWork(
+    creating && (draft.label !== '' || draft.max !== 1 || draft.recovery !== 'long_rest'),
+  );
 
   const create = async () => {
     const label = draft.label.trim();
@@ -364,7 +368,10 @@ function Resources() {
                 label="Cancelar"
                 compact
                 variant="ghost"
-                onPress={() => setCreating(false)}
+                onPress={() => {
+                  setCreating(false);
+                  setDraft({ label: '', max: 1, recovery: 'long_rest' });
+                }}
                 style={{ flex: 1 }}
               />
               <Button
@@ -430,7 +437,12 @@ function CombatStats() {
         : null;
   const initiativeMode = netRollMode(effects.initiative);
   const stats = [
-    { label: 'CA', value: String(derived.armorClass), note: derived.armorClassBreakdown.join(' · ') || null, changed: false },
+    {
+      label: 'CA',
+      value: String(derived.armorClass),
+      note: derived.armorClassBreakdown.join(' · ') || null,
+      changed: false,
+    },
     {
       label: 'Iniciativa',
       value: formatModifier(derived.initiative - effects.d20Penalty),

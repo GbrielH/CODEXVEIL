@@ -201,7 +201,8 @@ export default function ProfileScreen() {
   );
 
   return (
-    <Screen title="Perfil" subtitle={email ?? undefined}>
+    <Screen>
+      {email ? <AppText variant="muted">{email}</AppText> : null}
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
       {loading ? <LoadingState /> : null}
       {data ? (

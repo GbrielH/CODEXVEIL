@@ -265,6 +265,129 @@ describe('conteúdo dos livros nas regras', () => {
     expect(findSpell('Raio de Teste')).toBeUndefined();
   });
 
+  it('interpreta os requisitos textuais e preserva os valores estruturados', () => {
+    const feats = [
+      ['Duelista Defensivo', 'Destreza 13 ou maior'],
+      ['Imobilizador', 'Força 13 ou maior'],
+      ['Líder Inspirador', 'Carisma 13 ou maior'],
+      ['Conjurador de Ritual', 'Inteligência ou Sabedoria 13 ou maior'],
+      ['Proteção Moderada', 'Proficiência em armadura leve'],
+      ['Proteção Pesada', 'Proficiência em armadura média'],
+      ['Maestria em Armadura Pesada', 'Proficiência em armadura pesada'],
+      ['Conjurador de Guerra', 'Capacidade de conjurar pelo menos uma'],
+    ] as const;
+    const imported = buildDnd5eBookContent([
+      {
+        book: BOOK,
+        entries: feats.map(([name, prerequisite], index) => ({
+          kind: 'feat',
+          key: `requisito-${index}`,
+          name,
+          data: { prerequisite, description: 'Exemplo.' },
+        })),
+      },
+    ]);
+    expect(imported.feats.map((feat) => feat.minScore?.abilities)).toEqual([
+      ['dex'],
+      ['str'],
+      ['cha'],
+      ['int', 'wis'],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(imported.feats.slice(4, 7).map((feat) => feat.requiredArmor)).toEqual([
+      'leve',
+      'média',
+      'pesada',
+    ]);
+    expect(imported.feats[7]?.requiresSpell).toBe(true);
+    setActiveDnd5eBookContent(imported);
+    const sheet = parseDnd5eSheet({
+      identity: { classes: [{ name: 'Ladino', subclass: 'Ladrão', level: 3, hitDie: 'd8' }] },
+      abilities: { dex: 14, wis: 13 },
+      proficiencies: { armor: 'Armaduras leves' },
+    });
+    const plan = planDnd5eLevelUp(sheet, 0);
+    const reason = (name: string) =>
+      plan.featOptions.find((feat) => feat.name === name)?.disabledReason;
+    expect(reason('Duelista Defensivo')).toBe('');
+    expect(reason('Imobilizador')).toBe('Exige Força 13+.');
+    expect(reason('Conjurador de Ritual')).toBe('');
+    expect(reason('Proteção Moderada')).toBe('');
+    expect(reason('Proteção Pesada')).toBe('Exige proficiência em armadura média.');
+    expect(reason('Conjurador de Guerra')).toContain('conjurar');
+    const trained = planDnd5eLevelUp(sheet, 0, ['Proteção Moderada', 'Iniciado em Magia (Mago)']);
+    expect(trained.feats.some((feat) => feat.name === 'Proteção Pesada')).toBe(true);
+    expect(trained.feats.some((feat) => feat.name === 'Conjurador de Guerra')).toBe(true);
+  });
+
+  it('usa o nível da escolha e os atributos anteriores ao talento', () => {
+    const imported = buildDnd5eBookContent([
+      {
+        book: BOOK,
+        entries: [
+          {
+            kind: 'feat',
+            key: 'talento-futuro',
+            name: 'Talento futuro',
+            data: { minLevel: 8, description: 'Exemplo.' },
+          },
+        ],
+      },
+    ]);
+    setActiveDnd5eBookContent(imported);
+    const draft = createDnd5eDraft({ classId: 'fighter', level: 8 });
+    const specs = listDnd5eChoices(draft);
+    const reason = (id: string) => {
+      const spec = specs.find((item) => item.id === id);
+      return spec?.kind === 'option'
+        ? spec.options.find((option) => option.name === 'Talento futuro')?.disabledReason
+        : undefined;
+    };
+    expect(reason('asi.4')).toBe('Exige 8º nível.');
+    expect(reason('asi.8')).toBeUndefined();
+  });
+
+  it('permite repetir Adepto Elemental somente com outro tipo de dano', () => {
+    const imported = buildDnd5eBookContent([
+      {
+        book: BOOK,
+        entries: [
+          {
+            kind: 'feat',
+            key: 'adepto-elemental',
+            name: 'Adepto Elemental',
+            data: {
+              prerequisite: 'Capacidade de conjurar pelo menos uma',
+              description: 'magia Escolha um tipo diferente de dano.',
+              repeatable: false,
+            },
+          },
+        ],
+      },
+    ]);
+    setActiveDnd5eBookContent(imported);
+    const sheet = parseDnd5eSheet({
+      identity: { classes: [{ name: 'Mago', subclass: 'Evocador', level: 3, hitDie: 'd6' }] },
+    });
+    const plan = planDnd5eLevelUp(sheet, 0, ['Adepto Elemental (Fogo)']);
+    const feat = plan.feats.find((item) => item.name === 'Adepto Elemental');
+    expect(feat?.repeatable).toBe(true);
+    expect(feat?.damageTypes).toEqual(['Ácido', 'Elétrico', 'Frio', 'Trovão']);
+    const result = applyDnd5eLevelUp(sheet, plan, {
+      hitPoints: { method: 'average' },
+      improvement: { kind: 'feat', featId: feat!.id },
+      featDamage: 'Fogo',
+      cantrips: [],
+      spells: [],
+      invocations: [],
+      metamagic: [],
+    });
+    expect(result.issues.join(' ')).toContain('tipo de dano ainda não adquirido');
+  });
+
   it('cria um mago com subclasse, espécie, antecedente, talento e magia do livro', () => {
     setActiveDnd5eBookContent(content);
     const draft = createDnd5eDraft({

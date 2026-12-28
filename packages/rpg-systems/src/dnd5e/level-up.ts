@@ -33,7 +33,8 @@ import {
 } from './srd/classes';
 import { landOptionsFor } from './srd/class-options';
 import { MUSICAL_INSTRUMENTS } from './srd/equipment';
-import { findFeat, listFeats } from './srd/feats';
+import { epicBoonAbilities, featRequirement, findFeat, listFeats } from './srd/feats';
+import { spellNameEn } from './srd/spell-names-pt';
 import { findSpell, listSpells } from './srd/spells';
 import { activeDnd5eBookContent, type BookSpell, type ClassOptionDefinition } from './books/active';
 import type {
@@ -206,6 +207,8 @@ export interface Dnd5eLevelUpPlan {
   /** 19º nível: Dádiva Épica (os talentos épicos entram nas opções). */
   epicBoon: boolean;
   feats: FeatDefinition[];
+  featOptions: (FeatDefinition & { disabledReason: string })[];
+  initiateLists: MagicInitiateList[];
   newCantrips: number;
   newSpells: number;
   maxSpellCircle: number;
@@ -300,13 +303,39 @@ export function planDnd5eLevelUp(
   // No 19º nível toda classe ganha uma Dádiva Épica (ou outro talento em que se qualifique).
   const epicBoon = Boolean(classDef) && newClassLevel === 19;
   const abilityScoreImprovement = Boolean(classDef?.asiLevels.includes(newClassLevel)) || epicBoon;
-  const qualifies = (feat: FeatDefinition) =>
-    (feat.minLevel ?? 0) <= newTotalLevel &&
-    (!feat.minScore ||
-      feat.minScore.abilities.some(
-        (ability) => sheet.abilities[ability] >= (feat.minScore?.value ?? 0),
-      )) &&
-    (feat.repeatable || !known.has(normalize(feat.name)));
+  const initiateLists = MAGIC_INITIATE_LISTS.filter(
+    (list) =>
+      !knownNames.some(
+        (name) =>
+          /iniciado em magia|magic initiate/i.test(name) &&
+          normalize(name).includes(normalize(`(${magicInitiateListLabels[list]})`)),
+      ),
+  );
+  const definitions = classes.map((item) => findClassByName(item.name));
+  const subclassFeaturesKnown = classes.flatMap((item, position) => {
+    const definition = definitions[position];
+    if (!definition || !item.subclass) return [];
+    const subclass = listSubclasses(definition).find(
+      (option) => normalize(option.name) === normalize(item.subclass),
+    );
+    return (subclass?.features ?? []).filter((feature) => feature.level <= item.level);
+  });
+  const featContext = {
+    level: newTotalLevel,
+    scores: sheet.abilities,
+    armor: [
+      sheet.proficiencies.armor,
+      definitions[0]?.armorLabel ?? '',
+      ...definitions.slice(1).map((item) => (item ? MULTICLASS_TRAINING[item.id]?.armor : '')),
+    ].join(' '),
+    canCast: Boolean(
+      sheet.spellcasting.ability ||
+      definitions.some((definition) => definition?.spellcasting) ||
+      knownNames.some((name) => findSpell(spellNameEn(name))),
+    ),
+    knownNames,
+    features: subclassFeaturesKnown,
+  };
   // Regras de 2024: no aumento de atributo vale qualquer talento em que o personagem se qualifique
   // (gerais, de origem, de estilo de luta para quem tem Estilo de Luta e, no 19º, dádivas épicas),
   // inclusive os dos livros liberados.
@@ -317,18 +346,30 @@ export function planDnd5eLevelUp(
     ),
   );
   const featOrder: FeatDefinition['category'][] = ['general', 'origin', 'fighting_style', 'epic'];
-  const feats = abilityScoreImprovement
+  const featOptions = abilityScoreImprovement
     ? listFeats()
         .filter(
           (feat) =>
-            (feat.category === 'general' ||
-              feat.category === 'origin' ||
-              (hasFightingStyle && feat.category === 'fighting_style') ||
-              (epicBoon && feat.category === 'epic')) &&
-            qualifies(feat),
+            (feat.repeatable || !known.has(normalize(feat.name))) &&
+            (feat.id !== 'magic_initiate' || initiateLists.length > 0),
         )
+        .map((feat) => {
+          const damageTypes = feat.damageTypes?.filter(
+            (type) => !known.has(normalize(`${feat.name} (${type})`)),
+          );
+          let disabledReason = featRequirement(feat, featContext);
+          if (feat.category === 'fighting_style' && !hasFightingStyle)
+            disabledReason = 'Exige a habilidade Estilo de Luta.';
+          if (feat.category === 'epic' && !epicBoon && !disabledReason)
+            disabledReason = 'Exige a escolha de Dádiva Épica no 19º nível da classe.';
+          if (feat.id === 'skilled' && skilledFeatOptions(sheet).length < 3)
+            disabledReason = 'Exige três perícias disponíveis.';
+          return { ...feat, ...(damageTypes ? { damageTypes } : {}), disabledReason };
+        })
+        .filter((feat) => !feat.damageTypes || feat.damageTypes.length > 0)
         .sort((a, b) => featOrder.indexOf(a.category) - featOrder.indexOf(b.category))
     : [];
+  const feats = featOptions.filter((feat) => !feat.disabledReason);
 
   const casting = classDef?.spellcasting;
   // Na classe nova (nível 0 → 1), tudo o que o 1º nível dá é novo.
@@ -442,26 +483,28 @@ export function planDnd5eLevelUp(
     knownNames,
     optionalFeatures: classDef
       ? activeDnd5eBookContent().classOptions.filter(
-          (option) => option.classId === classDef.id && option.level === newClassLevel,
+          (option) =>
+            option.classId === classDef.id &&
+            option.level === newClassLevel &&
+            !known.has(normalize(option.name)),
         )
       : [],
     subclassOptions: subclassArrives && !singleSubclass ? subclasses : [],
     abilityScoreImprovement,
     epicBoon,
     feats,
+    featOptions,
+    initiateLists,
     newCantrips,
     newSpells,
     maxSpellCircle,
     spellOptions: fromList.filter((spell) => spell.level > 0 && spell.level <= maxSpellCircle),
     cantripOptions: fromList.filter((spell) => spell.level === 0),
     newInvocations,
-    invocationOptions:
-      newInvocations > 0
-        ? SRD_INVOCATIONS.filter(
-            (invocation) =>
-              invocation.minLevel <= newClassLevel && !known.has(normalize(invocation.name)),
-          )
-        : [],
+    invocationOptions: dnd5eInvocationOptions(
+      { newClassLevel, newInvocations, knownNames },
+      { invocations: [], cantrips: [] },
+    ).filter((option) => !option.disabledReason),
     newMetamagic,
     metamagicOptions:
       newMetamagic > 0 ? SRD_METAMAGIC.filter((option) => !known.has(normalize(option.name))) : [],
@@ -500,7 +543,7 @@ export function featAbilityIncrease(
   if (!feat) return null;
   if (feat.id === 'grappler') return { abilities: ['str', 'dex'], cap: 20 };
   if (feat.abilityIncrease?.length) return { abilities: feat.abilityIncrease, cap: 20 };
-  if (feat.category === 'epic') return { abilities: ABILITIES, cap: 30 };
+  if (feat.category === 'epic') return { abilities: epicBoonAbilities(feat.id), cap: 30 };
   return null;
 }
 
@@ -534,6 +577,7 @@ export interface Dnd5eLevelUpChoices {
   multiclassInstrument?: string;
   /** Talento Habilidoso: as 3 perícias. */
   featSkills?: readonly Skill[];
+  featDamage?: string;
   /** Talento Iniciado em Magia: lista, 2 truques, 1 magia de 1º círculo e o atributo de conjuração. */
   magicInitiate?: MagicInitiateChoice;
   /** Subclasse escolhida quando o plano oferece mais de uma. */
@@ -574,6 +618,60 @@ export function magicInitiateOptions(
     cantrips: fromList.filter((spell) => spell.level === 0),
     spells: fromList.filter((spell) => spell.level === 1),
   };
+}
+
+/** Considera também os pactos e truques escolhidos nesta subida. */
+export function dnd5eInvocationOptions(
+  plan: Pick<Dnd5eLevelUpPlan, 'newClassLevel' | 'newInvocations' | 'knownNames'>,
+  choices: Pick<Dnd5eLevelUpChoices, 'invocations' | 'cantrips'>,
+): (InvocationDefinition & { disabledReason: string })[] {
+  if (!plan.newInvocations) return [];
+  const known = new Set(plan.knownNames.map(normalize));
+  const cantrips = [...plan.knownNames, ...choices.cantrips]
+    .map((name) => findSpell(spellNameEn(name)))
+    .filter((spell): spell is BookSpell =>
+      Boolean(spell && spell.level === 0 && spell.classes.includes('warlock')),
+    );
+  return SRD_INVOCATIONS.filter((option) => !known.has(normalize(option.name))).map((option) => {
+    const missing: string[] = [];
+    if (option.minLevel > plan.newClassLevel) missing.push(`${option.minLevel}º nível de bruxo`);
+    const required = SRD_INVOCATIONS.find((entry) => entry.id === option.requires);
+    if (
+      required &&
+      !known.has(normalize(required.name)) &&
+      !choices.invocations.includes(required.id)
+    )
+      missing.push(required.name);
+    if (option.requiresDamageCantrip) {
+      const attack = option.requiresDamageCantrip === 'attack';
+      const ranged = option.id === 'eldritch_spear';
+      const eligible = cantrips.some((spell) => {
+        const text = spell.description?.join(' ') ?? '';
+        const damage =
+          ['Chill Touch', 'Eldritch Blast', 'Poison Spray', 'True Strike'].includes(spell.name) ||
+          /(?:sofre|causa|recebe|provoca)\b[^.]{0,60}\bdano\b/i.test(text);
+        if (!damage) return false;
+        if (
+          attack &&
+          !['Chill Touch', 'Eldritch Blast', 'Poison Spray', 'True Strike'].includes(spell.name) &&
+          !/ataque|attack/i.test(text)
+        )
+          return false;
+        if (!ranged) return true;
+        const distance = Number.parseFloat(spell.range.replace(',', '.'));
+        return Number.isFinite(distance) && distance >= 3;
+      });
+      if (!eligible)
+        missing.push(
+          ranged
+            ? 'um truque de bruxo que cause dano com alcance de 3 m ou mais'
+            : attack
+              ? 'um truque de bruxo com jogada de ataque'
+              : 'um truque de bruxo que cause dano',
+        );
+    }
+    return { ...option, disabledReason: missing.length ? `Exige ${missing.join(' e ')}.` : '' };
+  });
 }
 
 /** Perícias que o talento Habilidoso pode dar (as que o personagem ainda não domina). */
@@ -657,7 +755,20 @@ export function applyDnd5eLevelUp(
   pick(plan.newCantrips, choices.cantrips, 'truque', 'truques');
   pick(plan.newSpells, choices.spells, 'magia', 'magias');
   pick(plan.newInvocations, choices.invocations, 'invocação', 'invocações');
+  const invocationOptions = dnd5eInvocationOptions(plan, choices);
+  if (new Set(choices.invocations).size !== choices.invocations.length)
+    issues.push('Não repita invocações.');
+  for (const id of choices.invocations) {
+    const option = invocationOptions.find((entry) => entry.id === id);
+    if (!option) issues.push('Escolha uma invocação disponível.');
+    else if (option.disabledReason) issues.push(`${option.name}: ${option.disabledReason}`);
+  }
   pick(plan.newMetamagic, choices.metamagic, 'opção de Metamagia', 'opções de Metamagia');
+  if (
+    new Set(choices.metamagic).size !== choices.metamagic.length ||
+    choices.metamagic.some((id) => !plan.metamagicOptions.some((option) => option.id === id))
+  )
+    issues.push('Escolha opções de Metamagia diferentes e disponíveis.');
   if (plan.abilityScoreImprovement && !choices.improvement)
     issues.push('Escolha o aumento de atributo ou um talento.');
   if (
@@ -683,6 +794,21 @@ export function applyDnd5eLevelUp(
     plan.abilityScoreImprovement && choices.improvement?.kind === 'feat'
       ? choices.improvement.featId
       : '';
+  const selectedFeat = plan.featOptions.find((feat) => feat.id === chosenFeatId);
+  if (choices.improvement?.kind === 'feat') {
+    if (!selectedFeat) issues.push('Escolha um talento disponível.');
+    else if (selectedFeat.disabledReason)
+      issues.push(`${selectedFeat.name}: ${selectedFeat.disabledReason}`);
+    const increase = featAbilityIncrease(choices.improvement.featId);
+    if (
+      increase &&
+      choices.improvement.ability &&
+      !increase.abilities.includes(choices.improvement.ability)
+    )
+      issues.push('Escolha um atributo permitido pelo talento.');
+    if (selectedFeat?.damageTypes && !selectedFeat.damageTypes.includes(choices.featDamage ?? ''))
+      issues.push('Escolha um tipo de dano ainda não adquirido para Adepto Elemental.');
+  }
   const skilledOptions = skilledFeatOptions(sheet);
   const featSkills =
     chosenFeatId === 'skilled'
@@ -698,6 +824,7 @@ export function applyDnd5eLevelUp(
     else {
       const listLabel = magicInitiateListLabels[initiate.list];
       if (
+        !plan.initiateLists.includes(initiate.list) ||
         knownFeatures.some(
           (name) =>
             name.includes(`(${listLabel})`) && /iniciado em magia|magic initiate/i.test(name),
@@ -948,6 +1075,7 @@ export function applyDnd5eLevelUp(
     const feat = findFeat(improvement.featId);
     if (feat) {
       const listLabel = initiate?.list ? magicInitiateListLabels[initiate.list] : '';
+      const detail = feat.damageTypes ? choices.featDamage : listLabel;
       const extra = [
         improvement.ability ? `Atributo aumentado: ${ABILITY_SHORT[improvement.ability]} +1.` : '',
         featSkills.length
@@ -958,7 +1086,7 @@ export function applyDnd5eLevelUp(
       ].filter(Boolean);
       entries.push({
         kind: 'feat',
-        name: listLabel ? `${feat.name} (${listLabel})` : feat.name,
+        name: detail ? `${feat.name} (${detail})` : feat.name,
         source: levelSource,
         description: [feat.description, ...extra].join(' '),
         data: {},

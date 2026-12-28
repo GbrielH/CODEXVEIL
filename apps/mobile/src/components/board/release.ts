@@ -7,7 +7,13 @@ import {
   type CodexveilClient,
 } from '@codexveil/database';
 import { AppError } from '@codexveil/domain';
-import { boardReleaseFields, ownHandoutId, personIdOf, type BoardItem, type BoxItem } from './items';
+import {
+  boardReleaseFields,
+  ownHandoutId,
+  personIdOf,
+  type BoardItem,
+  type BoxItem,
+} from './items';
 import type { BoardPerson } from './people';
 import { editBoard, patchCard } from './save';
 
@@ -33,7 +39,11 @@ export function isReleased(item: BoxItem, { people, handouts }: ReleaseContext):
 }
 
 /** Título e aviso da confirmação: diz exatamente o que chega ao jogador. */
-export function releaseConfirm(item: BoxItem, context: ReleaseContext) {
+export function releaseConfirm(
+  item: BoxItem,
+  context: ReleaseContext,
+  items: readonly BoardItem[],
+) {
   const person = personOf(item, context.people);
   if (person)
     return {
@@ -44,21 +54,24 @@ export function releaseConfirm(item: BoxItem, context: ReleaseContext) {
           : 'Aparece na hora na Biblioteca deles, com nome, foto e descrição. Os números e os segredos continuam só seus.',
       confirmLabel: 'Liberar',
     };
+  // Cartão copiado cria uma Revelação nova, para todos: a antiga (e quem a vê) não vale para ele.
+  const own = ownHandoutId(item, items);
+  const old = own ? context.handouts.get(own) : undefined;
+  const { title, body } = boardReleaseFields(item, items);
   const parts = [
-    'Este bloco não está marcado para os jogadores. Ele aparece na hora para eles, na aba Sessão (Revelações e anexos).',
+    old?.audience === 'characters'
+      ? 'Só os personagens escolhidos nas Revelações vão ver agora:'
+      : 'Todos os jogadores vão ver agora:',
+    body && body !== title ? `${title}\n${body}` : title,
   ];
-  const old = item.handoutId ? context.handouts.get(item.handoutId) : undefined;
-  if (old?.audience === 'characters')
-    parts.push('Só os personagens escolhidos nas Revelações recebem este bloco.');
-  if (item.type === 'speech')
-    parts.push(
-      `Eles leem a fala com o nome “${item.speaker.trim() || 'Alguém fala'}”, sem a foto.`,
-    );
+  if (item.type === 'image') parts.push('A imagem deste cartão vai inteira.');
+  if (item.type === 'speech') parts.push('A foto de quem fala não aparece para eles.');
   if (item.type === 'pdf')
     parts.push('Eles abrem o arquivo inteiro: confira se não há segredo nele.');
+  parts.push('Fica na aba Sessão, em Revelações. O resto do quadro continua só seu.');
   return {
     title: 'Liberar este bloco para os jogadores?',
-    message: parts.join(' '),
+    message: parts.join('\n\n'),
     confirmLabel: 'Liberar',
   };
 }

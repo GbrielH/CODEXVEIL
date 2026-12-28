@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { colors, radii, spacing } from '@/lib/theme';
 import { Button } from './button';
 import { AppText, Divider } from './primitives';
@@ -23,6 +23,7 @@ const DialogContext = createContext<Confirm | null>(null);
  */
 export function DialogProvider({ children }: { children: ReactNode }) {
   const [current, setCurrent] = useState<ConfirmOptions | null>(null);
+  const { height } = useWindowDimensions();
   const resolver = useRef<((confirmed: boolean) => void) | null>(null);
 
   const confirm = useCallback<Confirm>(
@@ -67,7 +68,10 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                 {current.title}
               </AppText>
               <Divider style={{ marginVertical: 0 }} />
-              <AppText style={styles.message}>{current.message}</AppText>
+              {/* Texto longo rola; os botões ficam sempre à vista. */}
+              <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.5 }}>
+                <AppText style={styles.message}>{current.message}</AppText>
+              </ScrollView>
               <View style={styles.actions}>
                 <Button
                   label={current.cancelLabel ?? 'Cancelar'}

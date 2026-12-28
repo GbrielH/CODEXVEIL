@@ -6,12 +6,14 @@ import {
   campaignMapPath,
   createLibraryFolder,
   deleteLibraryFolder,
+  libraryEntryId,
   removeLibraryEntry,
   updateLibraryEntry,
   updateLibraryFolder,
   type LibraryEntry,
   type LibraryEntryInput,
   type LibraryFolder,
+  type LibraryShares,
 } from '@codexveil/database';
 import { IMAGE_EXTENSIONS } from '@codexveil/validation';
 import {
@@ -43,6 +45,7 @@ import { failureMessage } from '@/lib/client-errors';
 import { prepareImage } from '@/lib/images';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { NameForm, ShelfSection, useOpenSections } from './npc-shelf';
+import { useQuickShare } from './quick-share';
 
 export type ShelfSourceKind = 'npc' | 'ficha' | 'item' | 'mapa';
 /** Algo da campanha que pode ir para uma pasta. */
@@ -76,11 +79,13 @@ export function CustomShelf({
   folders,
   sources,
   images,
+  shares,
   canManage,
 }: {
   campaignId: string;
   folders: LibraryFolder[];
   sources: ShelfSource[];
+  shares: LibraryShares;
   /** Endereços assinados das imagens soltas. */
   images: Record<string, string>;
   canManage: boolean;
@@ -89,6 +94,7 @@ export function CustomShelf({
   const { toast } = useToast();
   const [confirm, dialog] = useConfirm();
   const { isOpen, toggle } = useOpenSections(`pastas:${campaignId}`);
+  const sharing = useQuickShare(campaignId);
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState<LibraryFolder | null>(null);
@@ -126,7 +132,7 @@ export function CustomShelf({
         title: `Tirar “${name}” da pasta?`,
         description: sourceOf(entry)
           ? 'Sai só desta pasta. O original continua na Biblioteca.'
-          : 'Isto existe só nesta pasta: será apagado.',
+          : 'O original será apagado. Uma cópia já liberada continua em Revelações.',
         confirmLabel: 'Tirar',
       }))
     )
@@ -182,7 +188,7 @@ export function CustomShelf({
           event.dataTransfer.setData('text/codexveil', entry.id);
           event.dataTransfer.effectAllowed = 'move';
         }}
-        className="flex items-start gap-1 rounded-lg border border-line bg-card shadow-card hover:border-parchment-400/40"
+        className="flex flex-wrap items-start gap-1 rounded-lg border border-line bg-card shadow-card hover:border-parchment-400/40"
       >
         {source ? (
           <Link href={source.href as Route} className="flex min-w-0 flex-1 gap-3 p-3">
@@ -218,6 +224,7 @@ export function CustomShelf({
             />
           </div>
         ) : null}
+        {canManage ? sharing.control(shares[libraryEntryId(entry)], name) : null}
       </li>
     );
   };
@@ -225,9 +232,10 @@ export function CustomShelf({
   return (
     <div className="flex flex-col gap-3">
       {dialog}
+      {sharing.dialog}
       <p className="text-sm text-fg-muted">
-        Suas pastas, do seu jeito: junte ficha, item, mapa, imagem e anotação de uma cena no mesmo
-        lugar. Só você vê, e nada sai de onde estava: a pasta guarda um atalho.
+        Só você vê estas pastas e anotações. Os cartões liberados aparecem na Biblioteca dos
+        jogadores. As cópias de imagens e mapas aparecem em Revelações, na aba Sessão.
       </p>
       {canManage ? (
         creating ? (
@@ -317,7 +325,7 @@ export function CustomShelf({
                           void confirm({
                             title: `Apagar a pasta “${folder.name}”?`,
                             description:
-                              'As fichas, os itens e os mapas continuam na Biblioteca. Imagens e anotações que só existem nesta pasta são apagadas.',
+                              'As fichas, os itens e os mapas continuam na Biblioteca. As imagens e anotações desta pasta serão apagadas. As cópias já liberadas continuam em Revelações.',
                             confirmLabel: 'Apagar a pasta',
                           }).then(async (ok) => {
                             if (!ok) return;
@@ -336,6 +344,9 @@ export function CustomShelf({
               ) : null
             }
           >
+            {canManage
+              ? sharing.batch(folder.entries.map((entry) => shares[libraryEntryId(entry)]))
+              : null}
             {folder.entries.length ? (
               <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {folder.entries.map((entry) => renderEntry(entry, folder))}

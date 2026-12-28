@@ -1,7 +1,7 @@
 import { createCharacterAbility, type CharacterAbility } from '@codexveil/database';
 import type { AbilityEntryTemplate } from '@codexveil/rpg-systems';
 import { listDnd5ePendingUpdates } from '@codexveil/rpg-systems/dnd5e';
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/lib/storage';
 import { useEffect, useRef } from 'react';
 import { useConfirm } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/toast';

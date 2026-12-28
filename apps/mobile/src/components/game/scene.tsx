@@ -2,6 +2,7 @@ import { addSceneEntity, removeSceneEntity, type SceneEntity } from '@codexveil/
 import { creatureKindLabels } from '@codexveil/validation';
 import { Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
+import { useUnsavedDraft } from '@/lib/campaign-nav';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Chip, ChipRow } from '@/components/ui/controls';
@@ -125,6 +126,7 @@ function AddEntity({ onClose }: { onClose: () => void }) {
   const [creatureId, setCreatureId] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [quick, setQuick] = useState(emptyQuick);
+  useUnsavedDraft({ creatureId, quantity, quick });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 

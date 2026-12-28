@@ -8,7 +8,7 @@ import {
 } from '@codexveil/database';
 import { parseDnd5eStatBlock, type Dnd5eStatBlock } from '@codexveil/rpg-systems/dnd5e';
 import { parseOrdem2CampaignRules } from '@codexveil/rpg-systems/ordem2';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Image } from 'react-native';
 import { CreatureEditor, NewCreature } from '@/components/library/creature-form';
 import { StatParts } from '@/components/library/stat-parts';
@@ -16,6 +16,7 @@ import { libraryTerms } from '@/components/library/terms';
 import { StatBlockView } from '@/components/library/stat-block';
 import { ImageUploadButtons } from '@/components/ui/image-upload';
 import { AppText, Card } from '@/components/ui/primitives';
+import { CampaignHeader } from '@/components/campaign/campaign-header';
 import { Screen } from '@/components/ui/screen';
 import { useCampaignTheme } from '@/components/ui/system-theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
@@ -61,7 +62,12 @@ export default function CreatureScreen() {
   }, `${id}:${creatureId}:${userId}`);
 
   if (loading) return <LoadingState />;
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (error && !data)
+    return (
+      <Screen theme={theme}>
+        <ErrorState message={error} onRetry={reload} />
+      </Screen>
+    );
   if (!data) {
     return (
       <Screen theme={theme}>
@@ -76,8 +82,8 @@ export default function CreatureScreen() {
   const terms = libraryTerms(campaign.systemId);
   if (!creature)
     return (
-      <Screen theme={theme} eyebrow={campaign.name} title="Novo registro">
-        <Stack.Screen options={{ title: 'Novo registro' }} />
+      <Screen theme={theme}>
+        <CampaignHeader title="Novo registro" campaign={campaign.name} theme={theme} />
         <NewCreature
           campaignId={campaign.id}
           systemId={campaign.systemId}
@@ -110,7 +116,7 @@ export default function CreatureScreen() {
       refreshing={refreshing}
       onRefresh={reload}
     >
-      <Stack.Screen options={{ title: creature.name }} />
+      <CampaignHeader title="Biblioteca" campaign={campaign.name} theme={theme} />
       {imageUrl ? (
         <Image
           source={{ uri: imageUrl }}
@@ -153,12 +159,7 @@ export default function CreatureScreen() {
       {canManage ? (
         <>
           <CreatureEditor
-            key={JSON.stringify([
-              creature.name,
-              creature.updatedAt,
-              creature.visibility,
-              creature.gm,
-            ])}
+            key={creature.id}
             systemId={campaign.systemId}
             creature={creature}
             onSaved={reload}

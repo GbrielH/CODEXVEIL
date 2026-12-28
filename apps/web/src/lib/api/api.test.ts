@@ -86,8 +86,11 @@ describe('API do Muse: rotas', () => {
 
   it('toda rota que escreve exige permissão e registra auditoria', () => {
     for (const route of API_ROUTES) {
-      if (route.method === 'GET') expect(route.scope === 'ler' || route.scope === null).toBe(true);
-      else {
+      if (route.method === 'GET') {
+        const books = /^(livros|regras)(\/|$)/.test(route.path);
+        if (books) expect(route.scope, route.path).toBe('livros');
+        else expect(route.scope === 'ler' || route.scope === null, route.path).toBe(true);
+      } else {
         expect(route.scope, route.path).not.toBeNull();
         expect(route.audit, `${route.method} ${route.path}`).toBeDefined();
       }
@@ -97,6 +100,186 @@ describe('API do Muse: rotas', () => {
   it('não há duas rotas com o mesmo método e caminho', () => {
     const seen = API_ROUTES.map((route) => `${route.method} ${route.path}`);
     expect(new Set(seen).size).toBe(seen.length);
+  });
+});
+
+describe('API do Muse: livros e regras', () => {
+  const packId = '11111111-1111-4111-8111-111111111111';
+  const userId = '22222222-2222-4222-8222-222222222222';
+  const campaignId = '33333333-3333-4333-8333-333333333333';
+  const ownerId = '44444444-4444-4444-8444-444444444444';
+
+  const entry = {
+    id: '55555555-5555-4555-8555-555555555555',
+    pack_id: packId,
+    kind: 'spell',
+    key: 'conjurar-monstro',
+    name: 'Conjurar Monstro',
+    sort_order: 1,
+    data: {
+      circle: 1,
+      type: 'arcana',
+      page: 42,
+      text: '20 pontos de vida. Deslocamento 9 m. For 2, Des 3. Mover: anda. Atacar: causa dano.',
+    },
+  };
+
+  const pack = {
+    id: packId,
+    owner_id: ownerId,
+    system_id: 'tormenta20',
+    book_key: 'teste',
+    name: 'Livro de teste',
+    category: 'core',
+    is_ready: true,
+    book_entry_counts: [
+      { kind: 'spell', total: 1 },
+      { kind: 'monster', total: 5 },
+    ],
+  };
+
+  function clientFor(role: 'player' | 'gm' = 'player') {
+    const campaign = {
+      id: campaignId,
+      owner_id: ownerId,
+      system_id: 'tormenta20',
+      status: 'active',
+      character_rules: { sourcebooks: ['teste'] },
+      membership: [{ role, user_id: userId }],
+      members: [{ count: 2 }],
+    };
+    return {
+      from: (table: string) => {
+        const query: Record<string, unknown> = {
+          data: table === 'campaigns' ? [campaign] : table === 'book_packs' ? [pack] : [entry],
+          error: null,
+        };
+        for (const step of ['select', 'order', 'range', 'in']) query[step] = () => query;
+        query.eq = (column: string, value: string) => {
+          if (column === 'owner_id' && value !== ownerId) query.data = [];
+          return query;
+        };
+        query.maybeSingle = () => ({ data: entry, error: null });
+        return query;
+      },
+      rpc: (name: string, args: { p_kinds: string[]; p_offset: number; p_limit: number }) => {
+        expect(name).toBe('search_book_entries_page');
+        expect(args.p_kinds).not.toContain('monster');
+        return {
+          data: args.p_offset >= 23 ? [] : [{ ...entry, total: 23 }],
+          error: null,
+        };
+      },
+    };
+  }
+
+  const get = async (path: string, query = '', client = clientFor()) => {
+    const found = matchRoute('GET', path);
+    if (!found.route) throw new Error(`Rota ausente: ${path}`);
+    const reply = await found.route.handler({
+      context: { client, userId, key: { scopes: ['ler', 'livros'] } } as unknown as ApiContext,
+      params: found.params,
+      query: new URLSearchParams(query),
+      body: undefined,
+    });
+    return reply.body;
+  };
+
+  it('exige livros em todas as rotas novas e não aceita escrita', () => {
+    for (const path of [
+      'livros',
+      'livros/busca',
+      'regras/tormenta20',
+      'regras/tormenta20/guia',
+      'regras/tormenta20/base:condition:abalado',
+    ]) {
+      expect(matchRoute('GET', path).route?.scope).toBe('livros');
+      for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+        expect(matchRoute(method, path).route).toBeNull();
+      }
+    }
+    const old = { key: { scopes: ['ler'] } } as unknown as ApiContext;
+    expect(() => requireScope(old, 'livros')).toThrow(/livros/i);
+    expect(matchRoute('GET', 'regras/tormenta20/guia').route?.path).toBe('regras/:sistema/guia');
+  });
+
+  it('lista os livros da campanha sem contar as ameaças para o jogador', async () => {
+    expect(await get('livros')).toMatchObject({
+      total: 1,
+      itens: [{ id: packId, chave: 'teste', entradas: 1, por_tipo: { spell: 1 } }],
+    });
+    expect(JSON.stringify(await get('livros'))).not.toContain('monster');
+    expect(await get('livros', '', clientFor('gm'))).toMatchObject({
+      itens: [{ entradas: 6 }],
+    });
+    await expect(get('livros', `campanha=${userId}`)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('não abre uma entrada de mestre pela chave direta nem pela busca', async () => {
+    await expect(get(`regras/tormenta20/${packId}:monster:fera`)).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(await get('livros/busca', 'termo=monstro&limite=1&a_partir_de=20')).toMatchObject({
+      total: 23,
+      proximo_cursor: '21',
+      itens: [{ secao: 'Conjurar Monstro', pagina: 42, livro_id: packId }],
+    });
+  });
+
+  it('filtra magias por círculo e devolve o resumo sem números de ficha', async () => {
+    const key = `${packId}:spell:conjurar-monstro`;
+    expect(await get('regras/tormenta20', 'tipo=magias&circulo=1&busca=MONSTRO')).toMatchObject({
+      total: 1,
+      itens: [{ chave: key, nome: 'Conjurar Monstro', custo: 1, dados: { circle: 1 } }],
+    });
+    expect(await get(`regras/tormenta20/${key}`)).toMatchObject({
+      custo: 1,
+      pre_requisitos: '',
+      pre_requisitos_lista: [],
+      resumo: {
+        pv: 20,
+        deslocamento: '9 m',
+        atributos: { for: 2, des: 3 },
+        ordens: [{ nome: 'Mover' }, { nome: 'Atacar' }],
+      },
+    });
+    expect(await get('regras/tormenta20', 'tipo=magia&circulo=2')).toMatchObject({ total: 0 });
+  });
+
+  it('consulta condições, perícias e guia sem depender de livro importado', async () => {
+    expect(await get('regras/tormenta20', 'tipo=condicoes&busca=abalado')).toMatchObject({
+      itens: [{ nome: 'Abalado', tipo: 'condition' }],
+    });
+    expect(await get('regras/tormenta20', 'tipo=pericias&busca=atuacao')).toMatchObject({
+      itens: [{ nome: 'Atuação' }],
+    });
+    expect(await get('regras/tormenta20/guia', 'limite=1')).toMatchObject({
+      itens: [expect.objectContaining({ title: expect.any(String) as string })],
+    });
+    expect(await get('regras/tormenta20/base:condition:abalado')).toMatchObject({
+      nome: 'Abalado',
+      dados: { key: 'abalado' },
+    });
+  });
+
+  it('inclui o SRD e aceita o nome da classe em português', async () => {
+    const body = (await get('regras/dnd5e', 'tipo=magias&classe=mago&circulo=1&limite=1')) as {
+      itens: { chave: string; dados: { classes: string[]; level: number } }[];
+    };
+    expect(body.itens).toHaveLength(1);
+    expect(body.itens[0]?.dados.classes).toContain('wizard');
+    expect(body.itens[0]?.dados.level).toBe(1);
+    expect(body.itens[0]?.chave).toMatch(/^base:spell:/);
+  });
+
+  it('valida termo, sistema, círculo, limite e posição', async () => {
+    await expect(get('livros/busca', 'termo=')).rejects.toMatchObject({ status: 422 });
+    await expect(get('regras/desconhecido')).rejects.toMatchObject({ status: 404 });
+    await expect(get('regras/tormenta20', 'circulo=x')).rejects.toMatchObject({ status: 422 });
+    await expect(get('livros', 'limite=101')).rejects.toMatchObject({ status: 422 });
+    await expect(get('regras/tormenta20/guia', 'a_partir_de=-1')).rejects.toMatchObject({
+      status: 422,
+    });
   });
 });
 

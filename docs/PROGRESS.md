@@ -1,5 +1,83 @@
 # Progresso do Codexveil
 
+## 2026-12-27 (noite) — Defesa, engenhocas, guia do sistema, pré-requisitos e livros na API
+
+Cinco prompts do Gabriel, mais a verificação do app em localhost, numa publicação só.
+
+- **Defesa (Tormenta20):** a conta sai dos poderes ativos a cada leitura, no site, no app e na API, e "como somou" mostra a origem de
+  cada parcela. Couraceiro usa Inteligência no lugar da Destreza sem armadura pesada. Com armadura pesada nenhum atributo entra, como
+  no livro; a exceção é Blindagem (Int) e Armadura Brilhante (Car). O monstro do Conjurar Monstro usa a Defesa e os Reflexos do
+  personagem. A penalidade de Defesa de várias condições passou a valer só a maior, como no livro.
+- **Engenhocas:** descrição livre no cartão, resumo com os números da mesa, texto completo recolhido e o limite com a origem
+  ("4 de 5: Inteligência 5"; Manutenção Eficiente soma 3). Na API, `GET/POST/PATCH/DELETE /personagens/:id/engenhocas`.
+- **Guia rápido:** "Guia do sistema" virou a aba principal, com os sete sistemas, busca e índice por assunto. "Como usar o Codexveil"
+  ficou na segunda aba. Também abre fora da campanha, em `/guia`, antes de criar o personagem.
+- **Pré-requisitos ao subir de nível:** a tela mostra só o que falta. No Tormenta20, 35 requisitos estavam errados ou presos no
+  meio do texto por uma quebra de linha do PDF ("Pré- -requisitos"), e por isso Mestre Alquimista aparecia livre. Também foram
+  corrigidos talentos de D&D, papel novo no Cyberpunk, mutações da Assimilação, manobras do Som das Seis e medidores do Triangle.
+- **Livros na API:** `GET /livros`, `/livros/busca`, `/regras/:sistema`, `/regras/:sistema/:chave` e `/regras/:sistema/guia`, com a
+  permissão nova `livros`. Chaves antigas continuam fazendo tudo o que já faziam.
+- **Biblioteca:** a foto do cartão volta a abrir em tela cheia no site. A auditoria de 2026-12-26 tinha tirado. No app, agora também.
+- **App:** o login no navegador não trava mais com duas abas abertas. A verificação em localhost corrigiu também anotação de NPC
+  que se perdia, item ocultado que não sumia para o jogador, prévia do Quadro e aviso de sem conexão.
+- **Spotify:** passo a passo para cada jogador conectar a conta, no site e no app.
+- **Revisão final:** no app, liberar a cópia de um cartão com revelação restrita prometia "só os escolhidos" e mostrava a todos; o aviso agora
+  diz a verdade. Usar uma engenhoca com a tela velha não apaga mais a descrição escrita em outro aparelho. Compra no Cyberpunk não
+  desfaz mais mudança feita no inventário enquanto a confirmação estava aberta. Couraceiro conta como proficiência para os poderes
+  que pedem armadura pesada.
+- **Livros atualizados para quem já importou:** regra do Gabriel. Quem já enviou um livro, mesmo num arquivo antigo, recebe sozinho
+  o conteúdo novo quando sai um arquivo melhor: textos, tabelas e entradas que faltavam. Quem nunca enviou continua precisando enviar
+  a primeira vez. Antes, só correções de leitura e erratas chegavam. Nada é removido, as fichas não mudam e cada pessoa pode voltar a
+  versão. Detalhes em `ARCHITECTURE.md`.
+- **Cyberpunk, espaços do membro cibernético:** as coberturas (Realskinn, Supercromo, Plástico) exigem o membro, mas não ocupam
+  espaço (p. 116). A conta já estava certa, mas a tela misturava tudo e "2/4" com quatro itens parecia erro. Agora cada opção
+  diz quanto ocupa, e o que não ocupa vem num grupo à parte. Site e app.
+- **Cyberpunk, prompt da imagem:** conferido que as cibernéticas iniciais entram no texto, nas dez funções. Só ficam de fora as que não
+  aparecem no corpo; o Lawman começa apenas com duas dessas.
+- **App, campanha e Painel redesenhados:** dentro da campanha há uma barra fixa: Início, Ficha, Jogo, Mapa e Mais para o jogador;
+  Início, Jogo, Mapa, Quadro e Mais para o mestre. Em tela larga ela vira uma lateral. O Início mostra a sessão em andamento, o
+  personagem com a vida e os companheiros; o resto fica em três grupos (Na sessão, Consultar, Guardar). O Painel mostra a sessão da
+  vez, o que espera a pessoa, a agenda e quatro atalhos, sem repetir as listas de Campanhas e Personagens.
+- **Livros, falha de segurança fechada:** a primeira versão da regra, no ar por algumas horas em 2026-12-27 e só com o Tormenta20,
+  deixava um jogador copiar o que lê na mesa e receber o livro inteiro. Agora é preciso já ter a parte do mestre. Nenhum uso indevido
+  foi encontrado.
+- **App, texto não salvo:** sair pela barra, pela seta, pelo Voltar do Android ou trocando de aba no Jogo avisa antes de descartar o
+  que foi escrito, com uma confirmação só. Vale também para iniciativa digitada, troca de uma anotação por outra e notas da Assimilação.
+- **Biblioteca, "Mostrar aos jogadores":** cada foto, mapa, item, NPC e criatura da pasta tem o botão no próprio cartão, com
+  "Escondida" ou "Jogadores veem", e a pasta tem "Mostrar todas" e "Esconder todas". Site e app. Usa a visibilidade e as Revelações
+  que já existiam, sem migração. NPC e criatura vão só com o cartão público, sem ficha, atributos ou segredos; o mapa vai inteiro, sem
+  névoa, e o texto avisa. Imagem que já era só para alguns jogadores continua assim. O jogador vê fotos e mapas em Revelações.
+- **App, efeito de crítico:** já aparecia, com defeitos. Corrigidos: letra e nome cortados, texto que faltava para quem rolava no
+  navegador, "Desligados" ignorado, posição errada com a tela deitada e dois críticos seguidos juntos.
+- **Efeito de capa por sistema:** cada campanha ganha sozinha o efeito do próprio sistema, com desenho próprio: runas arcanas (D&D),
+  tempestade rubra (Tormenta20), mutação (Assimilação), anomalia (Triangle Agency), velas e símbolos (Ordem Paranormal 2), sol e
+  poeira (O Som das Seis) e glitch (Cyberpunk), agora bem visível. O mestre troca ou escolhe "Sem efeito" em Configurações. No
+  celular, com os efeitos em "Automático", o desenho fica parado; em "Todos", ele se mexe.
+- **Banco:** `20261230100000_api_scope_livros.sql`, `20261230110000_book_editions.sql`,
+  `20261230120000_campaign_aura_none.sql` e `20261230130000_book_edition_proof.sql`.
+
+### Verificações
+
+- **Testes:** 1.496 sem falha: 646 de regras, 408 do banco, 213 do site, 133 de domínio, 43 de interface, 19 de validação e 34 do app. Lint e tipos sem erro. Build do site e pacote Android (Hermes) gerados. O fingerprint nativo é o mesmo:
+  não precisa de APK novo.
+- **Site compilado, contas descartáveis:** ficha copiada do Gambiarra (o livro também) subindo do nível 3 ao 4 com Couraceiro: a Defesa
+  vai de 13 a 17 sem recarregar, o golem acompanha, "4 de 5" aparece e Mestre Alquimista fica bloqueado com o que falta. Tirar a
+  armadura muda a Defesa na hora. Descrição salva, e a tela velha não a apaga. Foto da Biblioteca em tela cheia. Guia dos sete
+  sistemas como jogador: busca por defesa, teste e turno, também em 390 px.
+- **App em localhost:** subir de nível, golem, guia dos sete sistemas, foto da Biblioteca, revelação que some quando o mestre oculta
+  (8 s), aviso de sem conexão, anotação de NPC e passos do Spotify.
+- **"Mostrar aos jogadores", clicando:** no site, como mestre e como jogador: foto, mapa, criatura e NPC começam escondidos, um toque
+  mostra, o jogador vê a foto sem o título nem a nota do mestre, esconder some, e "Mostrar todas" e "Esconder todas" funcionam. No
+  app em localhost, mostrar e esconder como mestre.
+- **Texto não salvo no app:** a barra avisa, continuar mantém o rascunho, sair não pergunta de novo, e sem texto não há aviso. A seta,
+  o Voltar do Android e a troca de aba não foram clicados.
+- **API com chave descartável:** "Conjurar Monstro" devolve PV, deslocamento, atributos e ordens; "Pacote de Baterias" não existe em
+  nenhum livro importado; o jogador não lista nem abre ameaça (404); chave antiga segue lendo as engenhocas.
+- **Pré-requisito do "Pacote de Baterias":** não há como dizer, porque o poder não está no livro. Os vizinhos: Autômato exige só Engenhoqueiro;
+  Manutenção Eficiente, Engenhoqueiro e Inventor 5.
+- **Não verificado:** a ficha real do Gambiarra clicando na conta do Gabriel e a chave real dele (a conferência foi numa cópia), Android
+  de verdade, Safari, microfone e Spotify tocando com duas contas.
+
 ## 2026-12-27 — Veículos por quarto iguais ao livro
 
 - **Compra por quarto:** o Iate cobra no mínimo 4 quartos (200.000eb), e a Lancha com Cabine e o Aerozep, 2 (60.000eb). A loja deixa

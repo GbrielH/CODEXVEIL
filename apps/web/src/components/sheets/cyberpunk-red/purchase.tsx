@@ -7,6 +7,8 @@ import {
   chromeLook,
   humanitySign,
   purchaseCost,
+  purchaseDetail,
+  rebaseSheet,
   withPieceSide,
   type CpCartLine,
   type CpCatalogItem,
@@ -50,6 +52,8 @@ export function usePurchase(api: CpSheetApi): {
           );
           return;
         }
+        const choice = purchaseDetail(book, line);
+        const chosen = choice?.options.find((option) => option.value === line.detail)?.label;
         const copy = chrome
           ? chromeConfirmCopy(item.name, check)
           : { title: `Comprar ${item.name}?`, warning: '', confirmLabel: 'Comprar' };
@@ -59,6 +63,11 @@ export function usePurchase(api: CpSheetApi): {
             title: copy.title,
             description: (
               <div className="flex flex-col gap-2">
+                {choice && chosen ? (
+                  <p>
+                    {choice.label}: <strong className="text-fg">{chosen}</strong>.
+                  </p>
+                ) : null}
                 {cost > 0 ? (
                   <p>
                     Custa <strong className="text-fg">{eb(cost)}</strong>, que saem do seu dinheiro
@@ -74,7 +83,9 @@ export function usePurchase(api: CpSheetApi): {
                     ))}
                   </ul>
                 ) : null}
-                {!chrome || api.showHumanity || line.grade === 'medica' ? null : <p>{CP_CHROME_WARNING}</p>}
+                {!chrome || api.showHumanity || line.grade === 'medica' ? null : (
+                  <p>{CP_CHROME_WARNING}</p>
+                )}
               </div>
             ),
             confirmLabel: cost > 0 ? `${copy.confirmLabel} por ${eb(cost)}` : copy.confirmLabel,
@@ -89,7 +100,22 @@ export function usePurchase(api: CpSheetApi): {
           quality,
           free,
         );
-        if (!bought || !(await api.update(() => bought.sheet))) return;
+        if (!bought) return;
+        // A conta é feita sobre a ficha do momento: outra mudança pode ter entrado com a janela aberta.
+        let left = sheet.money;
+        const saved = await api.update((current) => {
+          left = current.money;
+          return bought.cost > left ? current : rebaseSheet(sheet, bought.sheet, current);
+        });
+        if (!saved) return;
+        if (bought.cost > left) {
+          api.notify(
+            'warning',
+            'Dinheiro insuficiente',
+            `${item.name} custa ${eb(bought.cost)} e você tem ${eb(left)}. Nada foi cobrado.`,
+          );
+          return;
+        }
         const before = new Set(sheet.cyberware.map((piece) => piece.id));
         const fresh = bought.sheet.cyberware.find(
           (piece) => !before.has(piece.id) && chromeLook(piece),

@@ -1,5 +1,11 @@
-import { listMoneyLog, recordMoney, type CharacterResource, type MoneyLogEntry } from '@codexveil/database';
+import {
+  listMoneyLog,
+  recordMoney,
+  type CharacterResource,
+  type MoneyLogEntry,
+} from '@codexveil/database';
 import { useEffect, useState } from 'react';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Chip, ChipRow } from '@/components/ui/controls';
@@ -38,10 +44,12 @@ export function MoneyPanel({
   const [key, setKey] = useState(currencies[0]?.key ?? '');
   const [value, setValue] = useState('');
   const [description, setDescription] = useState('');
+  useUnsavedWork(value !== '' || description.trim() !== '');
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<MoneyLogEntry[] | null>(null);
   const [showLog, setShowLog] = useState(false);
-  const labelOf = (resourceKey: string) => currencies.find((currency) => currency.key === resourceKey)?.label ?? resourceKey;
+  const labelOf = (resourceKey: string) =>
+    currencies.find((currency) => currency.key === resourceKey)?.label ?? resourceKey;
 
   useEffect(() => {
     listMoneyLog(getSupabase(), characterId)
@@ -53,15 +61,34 @@ export function MoneyPanel({
   const ready = amount > 0 && description.trim().length > 0;
   const submit = async (sign: 1 | -1) => {
     if (!ready) return;
+    const have = currencies.find((currency) => currency.key === key)?.amount ?? 0;
+    if (sign < 0 && amount > have) {
+      toast({
+        tone: 'warning',
+        title: 'Dinheiro insuficiente',
+        description: `Você tem ${have.toLocaleString('pt-BR')} ${labelOf(key)}. Nada foi gasto.`,
+      });
+      return;
+    }
     setBusy(true);
     try {
       if (ensure) await ensure(key);
-      const saved = await recordMoney(getSupabase(), characterId, key, sign * amount, description.trim());
+      const saved = await recordMoney(
+        getSupabase(),
+        characterId,
+        key,
+        sign * amount,
+        description.trim(),
+      );
       onChanged(saved);
       setLog(await listMoneyLog(getSupabase(), characterId));
       setValue('');
       setDescription('');
-      toast({ tone: 'success', title: sign > 0 ? `Recebeu ${amount} ${labelOf(key)}.` : `Gastou ${amount} ${labelOf(key)}.` });
+      toast({
+        tone: 'success',
+        title:
+          sign > 0 ? `Recebeu ${amount} ${labelOf(key)}.` : `Gastou ${amount} ${labelOf(key)}.`,
+      });
     } catch (error) {
       toast({ tone: 'danger', title: failureMessage(error) });
     } finally {
@@ -85,7 +112,13 @@ export function MoneyPanel({
           {currencies.length > 1 ? (
             <ChipRow>
               {currencies.map((currency) => (
-                <Chip key={currency.key} label={currency.label} selected={key === currency.key} role="radio" onPress={() => setKey(currency.key)} />
+                <Chip
+                  key={currency.key}
+                  label={currency.label}
+                  selected={key === currency.key}
+                  role="radio"
+                  onPress={() => setKey(currency.key)}
+                />
               ))}
             </ChipRow>
           ) : null}
@@ -103,23 +136,53 @@ export function MoneyPanel({
               value={description}
               onChangeText={setDescription}
               maxLength={200}
-              placeholder="Descrição"
+              placeholder="Com o quê? (obrigatório)"
               placeholderTextColor={colors.fgMuted}
               accessibilityLabel="Descrição"
               style={[styles.input, { flex: 1 }]}
             />
           </View>
           <View style={{ flexDirection: 'row', gap: spacing[2] }}>
-            <Button compact variant="secondary" label="Gastar" disabled={!ready} loading={busy} onPress={() => void submit(-1)} />
-            <Button compact variant="secondary" label="Receber" disabled={!ready} loading={busy} onPress={() => void submit(1)} />
+            <Button
+              compact
+              variant="secondary"
+              label="Gastar"
+              disabled={!ready}
+              loading={busy}
+              onPress={() => void submit(-1)}
+            />
+            <Button
+              compact
+              variant="secondary"
+              label="Receber"
+              disabled={!ready}
+              loading={busy}
+              onPress={() => void submit(1)}
+            />
           </View>
+          {ready ? null : (
+            <AppText variant="small">
+              Preencha o valor e a descrição para gastar ou receber.
+            </AppText>
+          )}
         </View>
       ) : null}
-      <Button compact variant="ghost" label={showLog ? 'Esconder histórico' : `Histórico${log?.length ? ` (${log.length})` : ''}`} onPress={() => setShowLog(!showLog)} />
+      <Button
+        compact
+        variant="ghost"
+        label={showLog ? 'Esconder histórico' : `Histórico${log?.length ? ` (${log.length})` : ''}`}
+        onPress={() => setShowLog(!showLog)}
+      />
       {showLog
         ? (log ?? []).map((entry) => (
             <View key={entry.id} style={{ flexDirection: 'row', gap: spacing[2] }}>
-              <AppText variant="small" style={{ color: entry.amount > 0 ? colors.fgAccent : colors.fgSecondary, minWidth: 70 }}>
+              <AppText
+                variant="small"
+                style={{
+                  color: entry.amount > 0 ? colors.fgAccent : colors.fgSecondary,
+                  minWidth: 70,
+                }}
+              >
                 {entry.amount > 0 ? '+' : '−'}
                 {Math.abs(entry.amount)} {labelOf(entry.resourceKey)}
               </AppText>

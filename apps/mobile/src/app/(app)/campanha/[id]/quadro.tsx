@@ -1,6 +1,7 @@
 import { getCampaign, listSessions } from '@codexveil/database';
-import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { BoardView } from '@/components/board/board-view';
+import { CampaignHeader } from '@/components/campaign/campaign-header';
 import { Screen } from '@/components/ui/screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { useCampaignTheme } from '@/components/ui/system-theme';
@@ -27,7 +28,12 @@ export default function BoardScreen() {
   }, `${id}:${userId}`);
 
   if (loading) return <LoadingState />;
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (error && !data)
+    return (
+      <Screen theme={theme}>
+        <ErrorState message={error} onRetry={reload} />
+      </Screen>
+    );
   if (!data)
     return (
       <Screen theme={theme}>
@@ -41,8 +47,8 @@ export default function BoardScreen() {
     return <Redirect href={{ pathname: '/campanha/[id]/revelacoes', params: { id } }} />;
 
   return (
-    <Screen theme={theme} eyebrow={data.campaign.name} title="Quadro" scroll={false}>
-      <Stack.Screen options={{ title: 'Quadro' }} />
+    <Screen theme={theme} scroll={false}>
+      <CampaignHeader title="Quadro" campaign={data.campaign.name} theme={theme} />
       <BoardView campaign={data.campaign} sessions={data.sessions} />
     </Screen>
   );

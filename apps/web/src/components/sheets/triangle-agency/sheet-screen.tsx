@@ -14,6 +14,7 @@ import {
   triangleChaosExplanation,
   triangleQualityLabels,
   triangleTimeRemaining,
+  triangleTimeRequirement,
   type TriangleAgencySheet,
   type TriangleQuality,
   type TriangleRoll,
@@ -393,10 +394,12 @@ function TriangleSheetBody({ character, sheet: initial, permissions, deleteCard 
                     key={track}
                     size="sm"
                     variant="secondary"
-                    disabled={triangleTimeRemaining(sheet) <= 0}
+                    disabled={Boolean(triangleTimeRequirement(sheet, track))}
                     onClick={() => void save(spendTime(sheet, track))}
                   >
-                    Gastar 1 de Tempo em {label}
+                    {triangleTimeRequirement(sheet, track)
+                      ? `${label} · ${triangleTimeRequirement(sheet, track)}`
+                      : `Gastar 1 de Tempo em ${label}`}
                   </Button>
                 ))}
               </div>

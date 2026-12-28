@@ -11,30 +11,20 @@ import {
   updateLibraryFolder,
   type LibraryEntry,
   type LibraryFolder,
+  type LibraryShare,
 } from '@codexveil/database';
-import type { SharedVisibility } from '@codexveil/domain';
-import {
-  ChevronDown,
-  EyeOff,
-  FolderPlus,
-  Package,
-  Pencil,
-  Skull,
-  Trash2,
-  UserRound,
-} from 'lucide-react';
+import { ChevronDown, FolderPlus, Package, Pencil, Skull, Trash2, UserRound } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react';
-import { ItemVisibilityToggle } from '@/components/library/item-editor';
-import { NpcSheetRelease } from '@/components/library/npc-sheet-release';
-import { VisibilityToggle } from '@/components/library/visibility-toggle';
+import { useQuickShare } from '@/components/library/quick-share';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { MenuButton, type MenuItem } from '@/components/ui/menu';
 import { useConfirm } from '@/components/ui/use-confirm';
 import { useToast } from '@/components/ui/toast';
+import { ZoomableImage } from '@/components/ui/zoomable-image';
 import { failureMessage } from '@/lib/client-errors';
 import { cx } from '@/lib/cx';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
@@ -51,9 +41,7 @@ export interface ShelfCard {
   imageUrl: string | null;
   href: string;
   archived: boolean;
-  visibility: SharedVisibility;
-  /** Cartão público da ficha completa, quando já foi liberada. */
-  publicCardId: string | null;
+  share: LibraryShare;
 }
 
 /** Ficha ou item que a entrada do grupo guarda. */
@@ -265,6 +253,7 @@ export function NpcShelf({
   const { toast } = useToast();
   const [confirm, dialog] = useConfirm();
   const { isOpen, toggle } = useOpenSections(`estante:${campaignId}`);
+  const sharing = useQuickShare(campaignId);
   /** Criando um grupo: `''` = principal; id = subgrupo dele. */
   const [creating, setCreating] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -409,7 +398,7 @@ export function NpcShelf({
           event.dataTransfer.effectAllowed = 'move';
         }}
         className={cx(
-          'relative flex h-full items-start gap-1 rounded-lg border bg-card shadow-card transition-colors hover:bg-raised',
+          'relative flex h-full flex-wrap items-start gap-1 rounded-lg border bg-card shadow-card transition-colors hover:bg-raised',
           picked.has(card.id)
             ? 'border-parchment-300'
             : 'border-line hover:border-parchment-400/40',
@@ -433,15 +422,27 @@ export function NpcShelf({
             event.preventDefault();
             pick(card);
           }}
-          // O `after` estende o link ao cartão inteiro. Os botões vêm depois e ficam por cima sem
-          // z-index: com ele, o menu aberto passaria por baixo dos botões do cartão seguinte.
+          // O `before` estende o link ao cartão inteiro. A foto e os botões vêm depois e ficam por
+          // cima sem z-index: com ele, o menu aberto passaria por baixo dos do cartão seguinte.
           className={cx(
-            "flex min-w-0 flex-1 gap-3 rounded-lg p-3 after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-parchment-300",
+            "flex min-w-0 flex-1 gap-3 rounded-lg p-3 before:absolute before:inset-0 before:rounded-lg before:content-[''] focus-visible:outline-none focus-visible:before:outline-2 focus-visible:before:outline-parchment-300",
             card.archived && 'opacity-70',
           )}
         >
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-wine-950 text-parchment-300">
-            {card.imageUrl ? (
+          <span
+            className={cx(
+              'flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-wine-950 text-parchment-300',
+              card.imageUrl && !selecting && 'relative',
+            )}
+          >
+            {card.imageUrl && !selecting ? (
+              // Tocar na foto amplia; o resto do cartão abre a ficha.
+              <ZoomableImage
+                src={card.imageUrl}
+                alt={card.name}
+                className={cx('h-full w-full object-cover', card.archived && 'grayscale')}
+              />
+            ) : card.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- URL assinada e temporária do Storage.
               <img
                 src={card.imageUrl}
@@ -472,13 +473,7 @@ export function NpcShelf({
               ))}
               {card.full ? <Badge tone="neutral">Ficha completa</Badge> : null}
               {card.archived ? <Badge tone="danger">Morto/arquivado</Badge> : null}
-              {card.visibility === 'gm' ? (
-                <Badge tone="warning" icon={<EyeOff className="h-3 w-3" aria-hidden="true" />}>
-                  Oculto
-                </Badge>
-              ) : card.full ? (
-                <Badge tone="success">Liberado (só nome e descrição)</Badge>
-              ) : null}
+              {null}
             </span>
           </span>
         </Link>
@@ -487,30 +482,9 @@ export function NpcShelf({
             {menuOf(card).length ? (
               <MenuButton label={`Opções de ${card.name}`} items={menuOf(card)} />
             ) : null}
-            {card.kind === 'item' ? (
-              <ItemVisibilityToggle
-                itemId={card.id}
-                name={card.name}
-                visibility={card.visibility}
-              />
-            ) : card.full ? (
-              <NpcSheetRelease
-                campaignId={campaignId}
-                characterId={card.id}
-                name={card.name}
-                subtitle={card.subtitle}
-                creatureId={card.publicCardId}
-                released={card.visibility === 'members'}
-              />
-            ) : (
-              <VisibilityToggle
-                creatureId={card.id}
-                name={card.name}
-                visibility={card.visibility}
-              />
-            )}
           </div>
         ) : null}
+        {canManage && !selecting ? sharing.control(card.share, card.name) : null}
       </div>
     </li>
   );
@@ -650,6 +624,9 @@ export function NpcShelf({
         }
       >
         <div className="flex flex-col gap-3">
+          {canManage && !selecting && !searching
+            ? sharing.batch(inside.map((card) => card.share))
+            : null}
           {inside.length || !children.length
             ? grid(
                 inside,
@@ -668,6 +645,7 @@ export function NpcShelf({
   return (
     <div className="flex flex-col gap-3">
       {dialog}
+      {sharing.dialog}
       {canManage ? (
         <div className="flex flex-wrap items-center gap-2">
           {creating === '' ? (

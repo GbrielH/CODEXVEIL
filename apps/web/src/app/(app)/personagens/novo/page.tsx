@@ -20,6 +20,7 @@ import { SomDasSeisCreationWizard } from '@/components/characters/som-das-seis-w
 import { SystemSymbol } from '@/components/brand/symbol-svg';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
+import { ButtonLink } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { requireSessionUser } from '@/lib/auth';
 import {
@@ -277,6 +278,11 @@ function ChooseStart({
         eyebrow="Personagens"
         title="Novo personagem"
         description="Primeiro, escolha onde o personagem vai jogar. Em seguida aparecem as regras e os livros disponíveis para a criação."
+        actions={
+          <ButtonLink href={routes.guides} variant="secondary">
+            Conhecer as regras antes
+          </ButtonLink>
+        }
       />
       <Card ornate>
         <CardHeader

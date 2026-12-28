@@ -130,6 +130,27 @@ function armorLabel(armor: readonly string[]): string {
   return parts.join(' e ');
 }
 
+/** Requisitos que os livros antigos trazem apenas em texto. */
+function bookFeatRequirements(text: string): Partial<FeatDefinition> {
+  const requirement = normalizeBookName(text);
+  const score = /^(.+) (\d+) ou maior$/.exec(requirement);
+  if (score) {
+    const names = score[1]!.split(' ou ');
+    const abilities = ABILITIES.filter((ability) =>
+      names.includes(normalizeBookName(abilityLabels[ability].name)),
+    );
+    if (abilities.length === names.length)
+      return { minScore: { abilities, value: Number(score[2]) } };
+  }
+  for (const armor of ['leve', 'média', 'pesada'] as const) {
+    if (requirement === `proficiencia em armadura ${normalizeBookName(armor)}`)
+      return { requiredArmor: armor };
+  }
+  if (/^capacidade de conjurar pelo menos uma(?: magia)?$/.test(requirement))
+    return { requiresSpell: true };
+  return {};
+}
+
 /** Conjunto padrão sugerido: 15 e 14 nos atributos principais, Constituição em seguida. */
 function suggestedArray(primary: readonly Ability[]): Record<Ability, number> {
   const order = [...new Set<Ability>([...primary, 'con', 'dex', 'wis', 'str', 'cha', 'int'])];
@@ -335,16 +356,30 @@ export function buildDnd5eBookContent(sources: readonly BookContentSource[]): Dn
         case 'feat': {
           const data = safeBookEntryData('feat', entry.data);
           if (!data) break;
-          const minLevel = data.minLevel ?? (data.category === 'general' ? 4 : undefined);
+          const minLevel =
+            data.minLevel ??
+            (data.category === 'general' ? 4 : data.category === 'epic' ? 19 : undefined);
+          const requirements = bookFeatRequirements(data.prerequisite);
+          const elemental =
+            normalizeBookName(entry.name) === 'adepto elemental' &&
+            /tipo diferente de dano/i.test(data.description);
+          const description = requirements.requiresSpell
+            ? data.description.replace(/^magia\b\s*/i, '')
+            : data.description;
+          const prerequisite = requirements.requiresSpell
+            ? 'Capacidade de conjurar pelo menos uma magia'
+            : data.prerequisite;
           feats.push({
             id,
             name: entry.name,
             book: book.name,
             category: data.category,
-            description: data.prerequisite
-              ? `Pré-requisito: ${data.prerequisite}. ${data.description}`
-              : data.description,
-            ...(data.repeatable ? { repeatable: true } : {}),
+            description: prerequisite
+              ? `Pré-requisito: ${prerequisite}. ${description}`
+              : description,
+            ...requirements,
+            ...(data.repeatable || elemental ? { repeatable: true } : {}),
+            ...(elemental ? { damageTypes: ['Ácido', 'Elétrico', 'Fogo', 'Frio', 'Trovão'] } : {}),
             ...(minLevel ? { minLevel } : {}),
             ...(data.minScore ? { minScore: data.minScore } : {}),
             ...(data.abilityIncrease.length ? { abilityIncrease: data.abilityIncrease } : {}),

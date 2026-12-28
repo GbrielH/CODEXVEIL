@@ -65,12 +65,12 @@ export function StatBlockView({ name, statBlock }: { name: string; statBlock: Dn
       </AppText>
       <View style={styles.rule} />
       <AppText style={styles.ink}>
-        <AppText style={styles.label}>CA </AppText>
+        <AppText style={styles.label}>Classe de Armadura (CA) </AppText>
         {statBlock.armorClass}
         {statBlock.armorNote ? ` (${statBlock.armorNote})` : ''}
       </AppText>
       <AppText style={styles.ink}>
-        <AppText style={styles.label}>PV </AppText>
+        <AppText style={styles.label}>Pontos de Vida (PV) </AppText>
         {statBlock.hitPoints}
         {statBlock.hitPointFormula ? ` (${statBlock.hitPointFormula})` : ''}
       </AppText>
@@ -102,10 +102,14 @@ export function StatBlockView({ name, statBlock }: { name: string; statBlock: Dn
           </AppText>
         ))}
       <AppText style={styles.ink}>
-        <AppText style={styles.label}>ND </AppText>
+        <AppText style={styles.label}>Nível de Desafio (ND) </AppText>
         {statBlock.challengeRating}
-        {xp !== null ? ` (${xp.toLocaleString('pt-BR')} XP` : ''}
-        {proficiency !== null ? `; BP ${formatModifier(proficiency)})` : xp !== null ? ')' : ''}
+        {xp !== null ? ` (${xp.toLocaleString('pt-BR')} pontos de experiência` : ''}
+        {proficiency !== null
+          ? `; bônus de proficiência ${formatModifier(proficiency)})`
+          : xp !== null
+            ? ')'
+            : ''}
       </AppText>
       {SECTIONS.map(([key, label]) =>
         statBlock[key].length > 0 ? (

@@ -20,7 +20,6 @@ export function itemShelfCard(campaignId: string, item: CampaignItem, isGm: bool
     imageUrl: null,
     href: campaignPath(campaignId, `/biblioteca/itens/${item.id}`),
     archived: false,
-    visibility: isGm ? item.visibility : 'members',
-    publicCardId: null,
+    share: { id: item.id, kind: 'item', visible: !isGm || item.visibility === 'members' },
   };
 }

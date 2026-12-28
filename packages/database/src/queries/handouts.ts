@@ -143,12 +143,18 @@ export async function setCampaignHandoutRevealed(
   client: CodexveilClient,
   handoutId: string,
   revealed: boolean,
+  libraryImage?: string,
 ): Promise<CampaignHandout> {
-  const { data, error } = await client
+  let query = client
     .from('campaign_handouts')
     .update({ is_revealed: revealed })
-    .eq('id', handoutId)
-    .select(COLUMNS);
+    .eq('id', handoutId);
+  if (libraryImage !== undefined) {
+    query = query.eq('image_path', libraryImage);
+    // Uma edição nas Revelações pode ter acrescentado texto ou um anexo privado.
+    if (revealed) query = query.eq('body', '').is('file_path', null).is('speech_color', null);
+  }
+  const { data, error } = await query.select(COLUMNS);
   if (error) throw toAppError(error);
   const row = data[0];
   if (!row) throw new AppError('forbidden');
@@ -202,6 +208,8 @@ export async function releaseBoardItem(
     body: string;
     speechColor?: SpeechColor | null | undefined;
     imagePath?: string | null | undefined;
+    /** Nome estável da cópia de uma imagem da Biblioteca. */
+    imageName?: string | undefined;
     /** PDF: a Revelação aponta para o mesmo arquivo, sem cópia. */
     file?: { path: string; name: string } | null | undefined;
   },
@@ -239,7 +247,7 @@ export async function releaseBoardItem(
   });
   try {
     if (item.imagePath) {
-      const fileName = item.imagePath.split('/').pop() ?? 'imagem.webp';
+      const fileName = item.imageName ?? item.imagePath.split('/').pop() ?? 'imagem.webp';
       const target = handoutImagePath(campaignId, handout.id, fileName);
       const { error } = await client.storage
         .from(CAMPAIGN_MEDIA_BUCKET)

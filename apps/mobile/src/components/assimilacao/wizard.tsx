@@ -20,7 +20,7 @@ import {
   ASSIM_TERMS,
 } from '@codexveil/rpg-systems/assimilacao';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { withAssimSymbols } from '@/components/assimilacao/symbols';
 import { Button } from '@/components/ui/button';
@@ -71,6 +71,7 @@ export function AssimilacaoMobileWizard({
   });
   const [answers, setAnswers] = useState<string[]>(() => (campaign?.questions ?? []).map(() => ''));
   const [busy, setBusy] = useState(false);
+  const scroll = useRef<ScrollView>(null);
   const catalog = useMemo(
     () =>
       sources.flatMap((source) =>
@@ -181,15 +182,24 @@ export function AssimilacaoMobileWizard({
     );
   };
 
+  const position = STEPS.findIndex((entry) => entry.value === step);
+  const goTo = (index: number) => {
+    const target = STEPS[index];
+    if (!target) return;
+    setStep(target.value);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+
   return (
     <ScrollView
+      ref={scroll}
       style={{ flex: 1, backgroundColor: colors.canvas }}
       contentContainerStyle={{ padding: spacing[4], gap: spacing[4] }}
     >
       <AppText variant="eyebrow">
         {campaign ? `Campanha: ${campaign.name}` : 'Ficha pessoal · Assimilação RPG'}
       </AppText>
-      <Segmented value={step} onChange={setStep} options={STEPS} accessibilityLabel="Passos" />
+      <Segmented value={step} onChange={setStep} options={STEPS} wrap accessibilityLabel="Passos" />
 
       {step === 'conceito' ? (
         <Card>
@@ -419,6 +429,20 @@ export function AssimilacaoMobileWizard({
           />
         </Card>
       ) : null}
+
+      <View style={{ flexDirection: 'row', gap: spacing[2] }}>
+        {position > 0 ? (
+          <Button
+            label="Voltar"
+            variant="ghost"
+            onPress={() => goTo(position - 1)}
+            style={{ flex: 1 }}
+          />
+        ) : null}
+        {position < STEPS.length - 1 ? (
+          <Button label="Próximo" onPress={() => goTo(position + 1)} style={{ flex: 1 }} />
+        ) : null}
+      </View>
     </ScrollView>
   );
 }

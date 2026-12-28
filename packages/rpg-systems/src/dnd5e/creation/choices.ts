@@ -34,7 +34,7 @@ import {
   SRD_WEAPONS,
   findTool,
 } from '../srd/equipment';
-import { epicBoonAbilities, findFeat, listFeats } from '../srd/feats';
+import { epicBoonAbilities, featRequirement, findFeat, listFeats } from '../srd/feats';
 import { ALIGNMENTS, CLASS_ONLY_LANGUAGES, SRD_LANGUAGES, languageName } from '../srd/languages';
 import { findSpecies } from '../srd/species';
 import { findSpell, listSpells } from '../srd/spells';
@@ -477,6 +477,23 @@ function featChoiceSpecs(draft: Dnd5eDraft, feat: FeatInstance, step: Dnd5eStep)
   const prefix = feat.specId;
   const source = `${definition.name} (${feat.source})`;
   const specs: ChoiceSpec[] = [];
+  if (definition.damageTypes) {
+    const used = new Set(
+      draftFeats(draft)
+        .filter((other) => other.featId === feat.featId && other.specId !== prefix)
+        .map((other) => selectionText(draft, `${other.specId}.damage`)),
+    );
+    specs.push({
+      kind: 'option',
+      id: `${prefix}.damage`,
+      step,
+      label: 'Tipo de dano do Adepto Elemental',
+      source,
+      options: definition.damageTypes
+        .filter((type) => !used.has(type))
+        .map((type) => ({ id: type, name: type })),
+    });
+  }
   switch (definition.id) {
     case 'magic_initiate': {
       if (!feat.fixedList) {
@@ -982,8 +999,38 @@ function featOptionsFor(
   scoresBefore: Record<Ability, number> | null,
 ): ChoiceOption[] {
   const taken = draftFeats(draft).filter((feat) => feat.specId !== specId);
+  const level = /^(?:asi|epic)\.(\d+)$/.exec(specId);
+  const at = level ? Number(level[1]) : specId === 'species.book_feat' ? 1 : draft.level;
+  const currentDraft = { ...draft, level: at };
+  const classDef = draftClass(currentDraft);
+  const subclass = draftSubclass(currentDraft);
+  const armor = [classDef?.armorLabel ?? ''];
+  if (classDef?.id === 'cleric' && selectionText(draft, 'class.divine_order') === 'protector')
+    armor.push('pesada');
+  if (classDef?.id === 'druid' && selectionText(draft, 'class.primal_order') === 'warden')
+    armor.push('média');
+  const context = {
+    level: at,
+    scores: scoresBefore ?? abilityScoresBefore(draft, at),
+    armor: armor.join(' '),
+    canCast: Boolean(classDef?.spellcasting || fixedSpells(currentDraft).length),
+    knownNames: taken
+      .filter((entry) => entry.level < at)
+      .map((entry) => findFeat(entry.featId)?.name ?? ''),
+    features: (subclass?.features ?? []).filter((feature) => feature.level <= at),
+  };
   const ordered = listFeats()
     .filter((feat) => categories.includes(feat.category))
+    .filter((feat) => {
+      if (!feat.damageTypes) return true;
+      return feat.damageTypes.some(
+        (type) =>
+          !taken.some(
+            (entry) =>
+              entry.featId === feat.id && selectionText(draft, `${entry.specId}.damage`) === type,
+          ),
+      );
+    })
     .sort((a, b) => categories.indexOf(a.category) - categories.indexOf(b.category));
   return ordered.map((feat) => {
     let disabledReason: string | undefined;
@@ -994,14 +1041,8 @@ function featOptionsFor(
       taken.filter((entry) => entry.featId === 'magic_initiate').length >= 3
     ) {
       disabledReason = 'Você já usou as três listas de magia.';
-    } else if (feat.minLevel && draft.level < feat.minLevel)
-      disabledReason = `Exige ${feat.minLevel}º nível.`;
-    else if (
-      feat.minScore &&
-      scoresBefore &&
-      !feat.minScore.abilities.some((ability) => scoresBefore[ability] >= feat.minScore!.value)
-    ) {
-      disabledReason = `Exige ${feat.minScore.abilities.map((ability) => abilityLabels[ability].abbreviation).join(' ou ')} ${feat.minScore.value}+.`;
+    } else {
+      disabledReason = featRequirement(feat, context) || undefined;
     }
     const description = feat.book ? `${feat.book}. ${feat.description}` : feat.description;
     return {

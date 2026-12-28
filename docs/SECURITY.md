@@ -18,6 +18,10 @@
   `api_key_id` (sessão normal); o gancho também recusa escrita em `api_*`.
 - **Somar permissão** (`add_api_key_scopes`): só pela sessão normal do dono, só em chave ativa e só soma. Com o
   bilhete da chave, a função recusa.
+- **Permissão `livros` (2026-12-27):** as rotas `/livros` e `/regras` exigem `livros`, conferido no servidor do site. No banco, ler as
+  tabelas de livros continua pedindo só `ler`, porque criar ficha e comprar veículo ou cromo já consultavam o livro com as chaves
+  antigas. Quem decide **qual** livro e quais tipos de entrada a pessoa lê é a RLS, igual à tela: o jogador não recebe
+  ameaças nem outras páginas do mestre, nem a contagem delas.
 - **Quadro:** o vínculo de um balão com o personagem e o elenco da sessão são só do mestre. A Revelação criada a
   partir da fala leva o nome escrito e o texto, sem a foto nem o id.
 - **Revogar e expirar valem na hora**, inclusive para bilhetes já emitidos (o `api_ticket_owner`
@@ -210,6 +214,10 @@ lê. Testado com duas pessoas em `packages/database/test/rls/book-dedupe.test.ts
 - O arquivo original fica no bucket privado `book-sources`, em `{usuário}/{livro}.json`. Só o dono
   lê; outros mestres e a mesa não têm acesso, nem quando o livro está liberado na campanha.
 - O reprocessamento usa a sessão do dono e o arquivo dele. O servidor não envia conteúdo de livro.
+- A edição de cada livro fica em `private.book_editions`, sem acesso para nenhum usuário. O banco só a
+  copia para quem já importou o livro e passa na conferência de conteúdo
+  (`private.proves_book_ownership`); saber o id não basta. Só `service_role` e a conta de criador
+  publicam.
 - A errata não fica no repositório nem vai nos apps, e nenhum usuário lê `book_patches`. O banco só
   a aplica em livros prontos, sobre entradas que já existem com o valor esperado.
 - O banco recusa texto corrido na errata: aceita números, listas pequenas e textos de até 40

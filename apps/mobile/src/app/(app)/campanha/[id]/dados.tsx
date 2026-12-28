@@ -1,6 +1,7 @@
 import { getCampaign, getSessionState, listCampaignCharacters } from '@codexveil/database';
 import { characterSkillBonuses } from '@codexveil/rpg-systems';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { CampaignHeader } from '@/components/campaign/campaign-header';
 import { DicePanel, DiceProvider } from '@/components/dice/dice';
 import { RollFeed } from '@/components/dice/roll-feed';
 import { AppText, Card } from '@/components/ui/primitives';
@@ -32,10 +33,19 @@ export default function CampaignDiceScreen() {
     };
   }, `${id}:${userId}`);
   // O mestre inicia ou encerra a sessão: a tela libera (ou trava) as rolagens sozinha.
-  useRealtimeRefresh(`dados-sessao:${id}`, [{ table: 'sessions', filter: `campaign_id=eq.${id}` }], reload);
+  useRealtimeRefresh(
+    `dados-sessao:${id}`,
+    [{ table: 'sessions', filter: `campaign_id=eq.${id}` }],
+    reload,
+  );
 
   if (loading) return <LoadingState />;
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  if (error && !data)
+    return (
+      <Screen theme={theme}>
+        <ErrorState message={error} onRetry={reload} />
+      </Screen>
+    );
   if (!data) {
     return (
       <Screen theme={theme}>
@@ -52,8 +62,8 @@ export default function CampaignDiceScreen() {
   const ownCharacter = isGm ? null : own;
 
   return (
-    <Screen theme={theme} eyebrow={campaign.name} title="Dados" refreshing={refreshing} onRefresh={reload}>
-      <Stack.Screen options={{ title: 'Dados' }} />
+    <Screen theme={theme} refreshing={refreshing} onRefresh={reload}>
+      <CampaignHeader title="Dados" campaign={campaign.name} theme={theme} />
       {campaign.status === 'active' ? (
         <Card ornate>
           <AppText variant="muted">
@@ -68,27 +78,36 @@ export default function CampaignDiceScreen() {
             </AppText>
           ) : isGm || playing ? (
             <>
-              <DiceProvider systemId={campaign.systemId} campaignId={campaign.id} characterId={ownCharacter?.id ?? null}>
+              <DiceProvider
+                systemId={campaign.systemId}
+                campaignId={campaign.id}
+                characterId={ownCharacter?.id ?? null}
+              >
                 <DicePanel
                   isGm={isGm}
                   characterName={ownCharacter?.name ?? null}
-                  skills={ownCharacter ? characterSkillBonuses(campaign.systemId, ownCharacter.sheet) : []}
-                systemId={campaign.systemId}
+                  skills={
+                    ownCharacter ? characterSkillBonuses(campaign.systemId, ownCharacter.sheet) : []
+                  }
+                  systemId={campaign.systemId}
                 />
               </DiceProvider>
             </>
           ) : (
             <AppText style={{ color: colors.warning }}>
               A sessão ainda não começou. As rolagens da mesa ficam liberadas quando o mestre
-              iniciar (a tela atualiza sozinha). Para testar, role na ficha: lá os dados são
-              locais.
+              iniciar (a tela atualiza sozinha). Para testar, role na ficha: lá os dados são locais.
             </AppText>
           )}
         </Card>
       ) : null}
       <Card>
         <AppText variant="heading">Mural de rolagens</AppText>
-        <RollFeed systemId={campaign.systemId} campaignId={campaign.id} canClear={isGm && campaign.status === 'active'} />
+        <RollFeed
+          systemId={campaign.systemId}
+          campaignId={campaign.id}
+          canClear={isGm && campaign.status === 'active'}
+        />
       </Card>
     </Screen>
   );

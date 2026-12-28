@@ -46,7 +46,7 @@ export interface BookEntryRow {
 }
 
 const PACK_COLUMNS =
-  'id, owner_id, system_id, book_key, name, category, edition, origin, is_ready, updated_at, parser_version, data_version, held_parser_version, held_patch_version, book_entry_counts(kind, total)' as const;
+  'id, owner_id, system_id, book_key, name, category, edition, origin, is_ready, updated_at, parser_version, data_version, held_parser_version, held_patch_version, held_edition_version, book_entry_counts(kind, total)' as const;
 
 type PackRow = Pick<
   Tables<'book_packs'>,
@@ -64,6 +64,7 @@ type PackRow = Pick<
   | 'data_version'
   | 'held_parser_version'
   | 'held_patch_version'
+  | 'held_edition_version'
 > & { book_entry_counts: Pick<Tables<'book_entry_counts'>, 'kind' | 'total'>[] };
 
 function toPack(row: PackRow): BookPackSummary {
@@ -82,7 +83,10 @@ function toPack(row: PackRow): BookPackSummary {
     parserVersion: row.parser_version,
     dataVersion: row.data_version,
     heldParserVersion: row.held_parser_version,
-    updatesHeld: row.held_parser_version !== null || row.held_patch_version !== null,
+    updatesHeld:
+      row.held_parser_version !== null ||
+      row.held_patch_version !== null ||
+      row.held_edition_version !== null,
   };
 }
 
@@ -297,6 +301,8 @@ export interface BookPassage {
   kind: string;
   name: string;
   data: unknown;
+  /** Total antes do recorte, quando a busca pede uma página. */
+  total?: number;
 }
 
 /** Entradas dos livros que mais falam da pergunta, da mais próxima à menos. */
@@ -306,23 +312,35 @@ export async function searchBookEntries(
   kinds: readonly string[],
   question: string,
   limit = 6,
+  offset?: number,
 ): Promise<BookPassage[]> {
   if (packIds.length === 0 || kinds.length === 0 || !question.trim()) return [];
   const map = await contentPackIds(client, packIds);
-  const { data, error } = await client.rpc('search_book_entries', {
+  const args = {
     p_pack_ids: [...new Set(map.values())],
     p_kinds: [...kinds],
     p_question: question,
     p_limit: limit,
-  });
+  };
+  const { data, error } =
+    offset === undefined
+      ? await client.rpc('search_book_entries', args)
+      : await client.rpc('search_book_entries_page', { ...args, p_offset: offset });
   if (error) throw toAppError(error);
   // O gerador de tipos não descreve funções que devolvem tabela: o formato é o da migração.
-  const rows = data as { pack_id: string; kind: string; name: string; data: Json }[];
+  const rows = data as {
+    pack_id: string;
+    kind: string;
+    name: string;
+    data: Json;
+    total?: number;
+  }[];
   return rows.map((row) => ({
     packId: row.pack_id,
     kind: row.kind,
     name: fixBookOrdinals(row.name),
     data: fixBookOrdinalsDeep(row.data),
+    ...(row.total === undefined ? {} : { total: Number(row.total) }),
   }));
 }
 
@@ -365,6 +383,24 @@ export interface BookImportInput {
   parserVersion?: number;
   /** Arquivo original, guardado na área privada do usuário para reprocessar depois. */
   source?: BookSourceFile;
+}
+
+/** O banco aplica uma edição por chamada. O restante fica para a próxima visita. */
+export async function applyMyBookPatches(
+  client: CodexveilClient,
+): Promise<{ changed: number; failed: number }> {
+  const result = { changed: 0, failed: 0 };
+  for (let round = 0; round < 12; round += 1) {
+    const { data, error } = await client.rpc('apply_my_book_patches');
+    if (error) {
+      console.warn('[codexveil] as atualizações publicadas não foram aplicadas', error);
+      result.failed += 1;
+      break;
+    }
+    if (data <= 0) break;
+    result.changed += data;
+  }
+  return result;
 }
 
 /** Tamanho máximo aproximado de cada lote enviado (o corpo das requisições tem limite). */
@@ -457,6 +493,9 @@ export async function importBookPack(
     p_parser_version: input.parserVersion ?? 1,
   });
   if (finishError) throw toAppError(finishError);
+  // Arquivo antigo: o banco já troca pela edição mais nova do livro. Se falhar, a próxima visita
+  // tenta de novo (`updateMyBooks`); o livro importado continua valendo.
+  await applyMyBookPatches(client);
   const ready = await getBookPack(client, pack.id);
   if (!ready) throw toAppError(new Error('Livro não encontrado depois da importação.'));
   return ready;

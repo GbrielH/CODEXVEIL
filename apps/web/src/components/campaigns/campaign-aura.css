@@ -1,289 +1,922 @@
 /*
- * Auras dos cartões de campanha (2026-12-21). Só transform, opacity e clip-path, para não pesar numa
- * lista de cartões. "Leves" deixa a cor parada; "Desligados" e reduzir movimento também.
+ * Auras das campanhas: um desenho por sistema (2026-12-27). Só transform, opacity e clip-path, para
+ * não pesar numa lista de cartões. O estilo de base de cada peça é o desenho parado, discreto; o
+ * movimento entra por cima e sai inteiro em "Leves", "Desligados" e reduzir movimento (fim do
+ * arquivo). Nenhum clarão passa de dois por segundo.
  */
 .campaign-aura {
   position: absolute;
   inset: 0;
+  container-type: size;
+  /* Cartão fora da tela não desenha nem anima. */
+  content-visibility: auto;
   overflow: hidden;
   border-radius: inherit;
   pointer-events: none;
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--aura-a) 55%, transparent),
-    inset 0 0 34px -6px color-mix(in srgb, var(--aura-a) 60%, transparent);
+    inset 0 0 34px -6px color-mix(in srgb, var(--aura-a) 55%, transparent);
 }
-.campaign-aura i {
+.campaign-aura :is(i, span, svg) {
   position: absolute;
   display: block;
 }
-/* Luz que respira por baixo, comum a todas. */
-.campaign-aura::before {
-  content: '';
-  position: absolute;
-  inset: 45% -10% -25%;
-  background: radial-gradient(closest-side, var(--aura-a), transparent);
-  opacity: 0.35;
-  animation: aura-breathe 4.5s ease-in-out infinite;
+.campaign-aura .aura-art {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--aura-a);
+  stroke-width: 1.6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-@keyframes aura-breathe {
-  50% {
-    opacity: 0.6;
-    transform: scale(1.08);
+.campaign-aura .aura-art path {
+  vector-effect: non-scaling-stroke;
+}
+.campaign-aura .aura-under {
+  stroke: color-mix(in srgb, var(--aura-a) 35%, black);
+  stroke-width: 4.5px;
+  opacity: 0.45;
+}
+@keyframes aura-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes aura-light-up {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  45%,
+  60% {
+    opacity: 1;
   }
 }
 
-/* Sopro do dragão: brasas. */
-.aura-dragao i {
-  bottom: -8px;
-  left: calc(var(--n) * 12% + 2%);
+/* --- Runas arcanas: círculo mágico, runas soltas e poucas brasas. --- */
+.aura-circle {
+  inset: -14% 5% -14% auto;
+  height: 128%;
+  max-height: 26rem;
+  aspect-ratio: 1;
+  margin-block: auto;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--aura-a) 26%, transparent),
+    color-mix(in srgb, var(--aura-a) 10%, transparent) 70%,
+    transparent
+  );
+}
+.campaign-aura .aura-ring {
+  opacity: 0.6;
+  animation: aura-light-up 7s ease-in-out infinite;
+}
+.campaign-aura .aura-star {
+  opacity: 0.6;
+  animation:
+    aura-turn 46s linear infinite reverse,
+    aura-light-up 7s -2.4s ease-in-out infinite;
+}
+.aura-orbit {
+  inset: 0;
+  animation: aura-turn 60s linear infinite;
+}
+.aura-orbit-rune {
+  inset: 0;
+  transform: rotate(calc(var(--n) * 45deg));
+}
+.campaign-aura .aura-orbit-rune .aura-art {
+  inset: 2.6% auto auto 45.8%;
+  width: 8.4%;
+  height: 8.4%;
+  stroke: color-mix(in srgb, var(--aura-a) 45%, white);
+  opacity: 0.6;
+  animation: aura-light-up 7s calc(var(--n) * 0.45s - 7s) ease-in-out infinite;
+}
+.aura-rune {
+  top: calc(12% + var(--p) * 1%);
+  left: calc(5% + var(--n) * 11%);
+  width: clamp(18px, 6%, 34px);
+  aspect-ratio: 1;
+  opacity: 0.45;
+  animation: aura-rune 7.5s calc(var(--n) * -1.5s) ease-in-out infinite;
+}
+@keyframes aura-rune {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.85);
+  }
+  25%,
+  55% {
+    opacity: 0.95;
+    transform: none;
+  }
+  80% {
+    opacity: 0;
+    transform: translateY(-8px) scale(1.05);
+  }
+}
+.aura-ember {
+  bottom: -6px;
+  left: calc(var(--n) * 24% + 9%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--aura-b);
+  box-shadow: 0 0 9px 2px var(--aura-b);
+  opacity: 0;
+  animation: aura-ember calc(4.5s + var(--n) * 0.6s) calc(var(--n) * -1.7s) linear infinite;
+}
+@keyframes aura-ember {
+  12% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(16px, -190px) scale(0.3);
+  }
+}
+
+/* --- Tempestade rubra: nuvens, chuva inclinada e raio. --- */
+.aura-cloud {
+  inset: -30% -18% auto;
+  height: 96%;
+  max-height: 15rem;
+  --cloud: color-mix(in srgb, var(--aura-a) 58%, black);
+  background:
+    radial-gradient(16% 34% at 12% 34%, var(--cloud) 30%, transparent),
+    radial-gradient(13% 40% at 27% 40%, var(--cloud) 25%, transparent),
+    radial-gradient(18% 32% at 43% 30%, var(--cloud) 35%, transparent),
+    radial-gradient(12% 42% at 58% 42%, var(--cloud) 25%, transparent),
+    radial-gradient(19% 34% at 74% 32%, var(--cloud) 35%, transparent),
+    radial-gradient(13% 38% at 90% 40%, var(--cloud) 25%, transparent);
+  opacity: 0.68;
+  animation: aura-cloud 17s ease-in-out infinite alternate;
+}
+.aura-cloud-back {
+  height: 124%;
+  max-height: 19rem;
+  --cloud: color-mix(in srgb, var(--aura-a) 86%, black);
+  opacity: 0.42;
+  animation-duration: 26s;
+  animation-direction: alternate-reverse;
+}
+@keyframes aura-cloud {
+  from {
+    transform: translateX(-9%);
+  }
+  to {
+    transform: translateX(9%);
+  }
+}
+.campaign-aura .aura-bolt {
+  inset: 16% auto auto 66%;
+  width: auto;
+  height: 88%;
+  aspect-ratio: 0.5;
+  stroke: color-mix(in srgb, var(--aura-b) 25%, white);
+  stroke-width: 2.2px;
+  opacity: 0.6;
+  animation: aura-bolt 7s infinite;
+}
+.campaign-aura .aura-bolt .aura-under {
+  stroke: var(--aura-a);
+  stroke-width: 9px;
+  opacity: 0.55;
+}
+.campaign-aura .aura-bolt-2 {
+  left: 44%;
+  height: 66%;
+  opacity: 0;
+  animation-delay: -3.5s;
+}
+/* Um raio a cada 3,5 s: acende, enfraquece, reacende e some devagar. */
+@keyframes aura-bolt {
+  0%,
+  60% {
+    opacity: 0;
+  }
+  62% {
+    opacity: 1;
+  }
+  67% {
+    opacity: 0.3;
+  }
+  71% {
+    opacity: 0.95;
+  }
+  88%,
+  100% {
+    opacity: 0;
+  }
+}
+.aura-flash {
+  inset: 0;
+  background: radial-gradient(
+    75% 100% at 72% 0,
+    color-mix(in srgb, var(--aura-b) 80%, white),
+    transparent
+  );
+  opacity: 0.14;
+  animation: aura-flash 3.5s ease-out infinite;
+}
+@keyframes aura-flash {
+  0%,
+  20%,
+  84%,
+  100% {
+    opacity: 0.08;
+  }
+  26% {
+    opacity: 0.36;
+  }
+}
+.aura-rain {
+  top: -26%;
+  left: calc(var(--n) * 15% + 6%);
+  width: 1.5px;
+  height: 24%;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--aura-a) 45%, white));
+  opacity: 0.55;
+  transform: rotate(16deg) translateY(calc(150% + var(--m) * 90%));
+  animation: aura-rain calc(1.1s + var(--m) * 0.25s) calc(var(--n) * -0.37s) linear infinite;
+}
+@keyframes aura-rain {
+  from {
+    transform: rotate(16deg) translateY(0);
+  }
+  to {
+    transform: rotate(16deg) translateY(560%);
+  }
+}
+
+/* --- Mutação: ramos que crescem dos cantos, células e esporos. --- */
+.aura-vine {
+  top: -2%;
+  left: -1%;
+  width: min(34%, 18rem);
+  aspect-ratio: 200 / 120;
+  transform-origin: 0 0;
+  animation: aura-grow 11s -5s ease-in-out infinite alternate;
+}
+.aura-vine-main {
+  inset: -2% -1% auto auto;
+  width: min(52%, 27rem);
+  transform-origin: 100% 0;
+  animation-delay: 0s;
+}
+@keyframes aura-grow {
+  0% {
+    transform: scale(0.45);
+  }
+  80%,
+  100% {
+    transform: scale(1.06);
+  }
+}
+.campaign-aura .aura-vine .aura-art {
+  transform: scaleY(-1);
+  stroke-width: 2.4px;
+}
+.campaign-aura .aura-vine-main .aura-art {
+  transform: rotate(180deg);
+}
+.campaign-aura .aura-vine .aura-under {
+  stroke: color-mix(in srgb, var(--aura-b) 60%, black);
+  stroke-width: 7px;
+  opacity: 0.6;
+}
+.campaign-aura .aura-buds {
+  fill: color-mix(in srgb, var(--aura-a) 55%, white);
+  stroke-width: 1px;
+}
+.aura-cell {
+  top: calc(16% + var(--p) * 1%);
+  left: calc(36% + var(--n) * 14%);
+  height: calc(26% + var(--m) * 14%);
+  max-height: 7rem;
+  aspect-ratio: 1;
+  border: 1.5px solid color-mix(in srgb, var(--aura-a) 85%, white);
+  border-radius: 47% 53% 61% 39% / 54% 43% 57% 46%;
+  background: radial-gradient(
+    circle at 42% 56%,
+    color-mix(in srgb, var(--aura-a) 70%, white) 0 13%,
+    color-mix(in srgb, var(--aura-b) 80%, transparent) 15% 26%,
+    color-mix(in srgb, var(--aura-a) 26%, transparent) 60%
+  );
+  opacity: 0.5;
+  animation: aura-cell calc(5s + var(--n) * 0.9s) calc(var(--n) * -1.6s) ease-in-out infinite;
+}
+@keyframes aura-cell {
+  0%,
+  100% {
+    transform: scale(0.86, 1.06);
+  }
+  35% {
+    transform: translate(7%, -5%) scale(1.16, 0.9) rotate(16deg);
+  }
+  70% {
+    transform: translate(-6%, 7%) scale(0.94, 1.14) rotate(-10deg);
+  }
+}
+.aura-spore {
+  bottom: 6%;
+  left: calc(var(--n) * 16% + 8%);
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--aura-b);
-  box-shadow: 0 0 10px 3px var(--aura-a);
+  background: color-mix(in srgb, var(--aura-a) 60%, white);
+  box-shadow: 0 0 8px 2px var(--aura-a);
   opacity: 0;
-  animation: aura-ember calc(3s + var(--n) * 0.35s) calc(var(--n) * -0.9s) linear infinite;
+  animation: aura-spore calc(6s + var(--n) * 0.7s) calc(var(--n) * -1.9s) ease-in-out infinite;
 }
-@keyframes aura-ember {
-  10% {
-    opacity: 0.95;
+@keyframes aura-spore {
+  20% {
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate(18px, -60px);
   }
   100% {
     opacity: 0;
-    transform: translate(18px, -260px) scale(0.3);
+    transform: translate(-10px, -150px) scale(0.5);
   }
 }
 
-/* Tempestade rubra: nuvens e raio. */
-.aura-tempestade i {
-  top: calc(-14% + var(--n) * 4%);
-  left: -40%;
-  width: 70%;
-  height: 40%;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--aura-a) 70%, black),
-    transparent
-  );
-  opacity: 0.55;
-  animation: aura-cloud calc(11s + var(--n) * 2s) calc(var(--n) * -3s) linear infinite;
+/* --- Anomalia: triângulo impossível, ondas e estilhaços. --- */
+.aura-rift {
+  inset: 0 12% 0 auto;
+  height: 100%;
+  max-height: 17rem;
+  aspect-ratio: 1;
+  margin-block: auto;
 }
-@keyframes aura-cloud {
-  to {
-    transform: translateX(250%);
+.campaign-aura .aura-impossible {
+  inset: 10%;
+  width: 80%;
+  height: 80%;
+  overflow: visible;
+  stroke: rgb(0 0 0 / 0.65);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  opacity: 0.74;
+  animation: aura-turn 30s linear infinite;
+}
+.aura-impossible path:nth-child(1) {
+  fill: var(--aura-a);
+}
+.aura-impossible path:nth-child(2) {
+  fill: var(--aura-b);
+}
+.aura-impossible path:nth-child(3) {
+  fill: color-mix(in srgb, var(--aura-a) 35%, white);
+}
+.aura-wave {
+  inset: 0;
+  transform: scale(calc(1.35 + var(--n) * 0.7));
+  opacity: calc(0.5 - var(--n) * 0.12);
+  animation: aura-wave 6s calc(var(--n) * -2s) linear infinite;
+}
+.campaign-aura .aura-wave:nth-child(2) .aura-art {
+  stroke: var(--aura-b);
+}
+@keyframes aura-wave {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  20% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(4.4) rotate(14deg);
   }
 }
-.aura-tempestade::after {
+.aura-shard {
+  top: calc(12% + var(--p) * 1%);
+  left: calc(4% + var(--n) * 12%);
+  width: calc(12px + var(--m) * 6px);
+  aspect-ratio: 1.15;
+  background: linear-gradient(var(--aura-a), var(--aura-b));
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  opacity: 0.55;
+  animation: aura-shard calc(6s + var(--n) * 0.8s) calc(var(--n) * -1.7s) ease-in-out infinite;
+}
+@keyframes aura-shard {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: none;
+  }
+  50% {
+    opacity: 0.85;
+    transform: translate(10px, -14px) rotate(180deg);
+  }
+}
+
+/* --- Luz de vela: velas no canto, sombra em volta e símbolos rabiscados. --- */
+.aura-shade {
+  inset: 0;
+  background: radial-gradient(
+    90% 130% at 82% 100%,
+    transparent 35%,
+    color-mix(in srgb, var(--aura-b) 30%, black)
+  );
+  opacity: 0.5;
+  animation: aura-shade 6s ease-in-out infinite;
+}
+@keyframes aura-shade {
+  50% {
+    opacity: 0.68;
+  }
+}
+.aura-candles {
+  right: 5%;
+  bottom: -2px;
+  height: 62%;
+  max-height: 10rem;
+  aspect-ratio: 1.15;
+}
+.aura-halo {
+  inset: -70% -55% -45%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--aura-a) 75%, transparent),
+    color-mix(in srgb, var(--aura-a) 22%, transparent) 55%,
+    transparent
+  );
+  opacity: 0.6;
+  animation: aura-halo 3.8s ease-in-out infinite;
+}
+@keyframes aura-halo {
+  0%,
+  100% {
+    opacity: 0.62;
+  }
+  25% {
+    opacity: 0.45;
+  }
+  45% {
+    opacity: 0.72;
+    transform: scale(1.04) translateX(1%);
+  }
+  75% {
+    opacity: 0.52;
+    transform: translateX(-1%);
+  }
+}
+.aura-candle {
+  bottom: 0;
+  left: calc(var(--n) * 31%);
+  height: calc(74% + var(--m) * 13%);
+  aspect-ratio: 1 / 2;
+}
+.campaign-aura .aura-wax {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #e9d9b8;
+  stroke: rgb(30 14 10 / 0.7);
+  stroke-width: 1.5;
+}
+.campaign-aura .aura-wax .aura-wick {
+  fill: none;
+  stroke: #2a1a14;
+  stroke-width: 2.5;
+}
+.campaign-aura .aura-flame {
+  top: 1%;
+  left: 32%;
+  width: 36%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  overflow: visible;
+  fill: var(--aura-a);
+  transform-origin: 50% 100%;
+  animation: aura-flame calc(2.6s + var(--n) * 0.5s) calc(var(--n) * -0.9s) ease-in-out infinite;
+}
+.aura-flame .aura-flame-core {
+  fill: #fff6dd;
+}
+@keyframes aura-flame {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  22% {
+    transform: scale(0.9, 1.14) skewX(5deg);
+  }
+  48% {
+    transform: scale(1.07, 0.9) skewX(-6deg);
+  }
+  74% {
+    transform: scale(0.95, 1.08) skewX(3deg);
+  }
+}
+.aura-sigil {
+  top: calc(10% + var(--p) * 0.6%);
+  left: calc(5% + var(--n) * 15%);
+  height: 38%;
+  max-height: 5.5rem;
+  aspect-ratio: 1;
+  opacity: 0.6;
+  animation: aura-scribble 10s calc(var(--n) * -2.5s) linear infinite;
+}
+.campaign-aura .aura-sigil .aura-art {
+  stroke: color-mix(in srgb, var(--aura-b) 45%, white);
+  stroke-width: 2px;
+}
+.campaign-aura .aura-sigil .aura-under {
+  stroke: color-mix(in srgb, var(--aura-b) 80%, black);
+  stroke-width: 6px;
+  opacity: 0.6;
+}
+/* O traço aparece da esquerda para a direita, como quem rabisca, fica e se apaga. */
+@keyframes aura-scribble {
+  0% {
+    opacity: 0.95;
+    clip-path: inset(-10% 110% -10% -10%);
+  }
+  16% {
+    clip-path: inset(-10%);
+  }
+  62% {
+    opacity: 0.9;
+    clip-path: inset(-10%);
+  }
+  82%,
+  100% {
+    opacity: 0;
+    clip-path: inset(-10%);
+  }
+}
+
+/* --- Poeira do meio-dia: sol, dunas, areia no vento e mato seco rolando. --- */
+.aura-sun {
+  inset: -52% 2% auto auto;
+  height: 136%;
+  max-height: 26rem;
+  aspect-ratio: 1;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--aura-a) 60%, transparent),
+    color-mix(in srgb, var(--aura-b) 24%, transparent) 62%,
+    transparent
+  );
+}
+.campaign-aura .aura-sun svg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.aura-disc {
+  fill: color-mix(in srgb, var(--aura-a) 65%, white);
+  opacity: 0.55;
+}
+.aura-rays {
+  fill: var(--aura-a);
+  opacity: 0.6;
+  animation: aura-turn 48s linear infinite;
+}
+.campaign-aura .aura-dunes {
+  right: -2%;
+  bottom: -1px;
+  left: -2%;
+  width: 104%;
+  height: 26%;
+  max-height: 5rem;
+  fill: color-mix(in srgb, var(--aura-b) 80%, black);
+  opacity: 0.45;
+}
+.aura-sand {
+  top: calc(12% + var(--n) * 12%);
+  left: calc(4% + var(--p) * 1%);
+  width: 34%;
+  height: 2.5px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in srgb, var(--aura-a) 70%, white),
+    transparent
+  );
+  opacity: 0.4;
+  animation: aura-sand calc(3.2s + var(--m) * 0.7s) calc(var(--n) * -1.3s) linear infinite;
+}
+@keyframes aura-sand {
+  0% {
+    opacity: 0;
+    transform: translateX(-190%);
+  }
+  25%,
+  70% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(280%, 22px);
+  }
+}
+/* A faixa inteira anda (o deslocamento segue a largura do cartão); a bola gira dentro dela. */
+.aura-weed {
+  inset: auto 0 3%;
+  height: 27%;
+  max-height: 4rem;
+  transform: translateX(52%);
+  animation: aura-weed 9s linear infinite;
+}
+.campaign-aura .aura-weed .aura-art {
+  inset: 0 auto auto 0;
+  width: auto;
+  aspect-ratio: 1;
+  stroke: color-mix(in srgb, var(--aura-a) 70%, white);
+  stroke-width: 1.4px;
+  animation: aura-turn 1.9s linear infinite;
+}
+.campaign-aura .aura-weed .aura-under {
+  stroke: #3a1c0e;
+  opacity: 0.75;
+}
+/* Só da metade para a direita: no topo da campanha o nome fica à esquerda. */
+@keyframes aura-weed {
+  0% {
+    opacity: 0;
+    transform: translateX(26%);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(38%, -26%);
+  }
+  28% {
+    transform: translateX(50%);
+  }
+  43% {
+    transform: translate(64%, -18%);
+  }
+  56% {
+    transform: translateX(76%);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(91%, -30%);
+  }
+  86%,
+  100% {
+    opacity: 0;
+    transform: translateX(106%);
+  }
+}
+
+/* --- Sinal corrompido: fatias da própria capa com as cores separadas, em pulsos curtos. --- */
+.campaign-aura.aura-glitch {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--aura-a) 55%, transparent),
+    inset 9px 0 22px -14px var(--aura-a),
+    inset -9px 0 22px -14px var(--aura-b);
+}
+.aura-slices {
+  inset: 0;
+  isolation: isolate;
+  clip-path: polygon(0 60%, 100% 60%, 100% 68%, 0 68%);
+  transform: translateX(8px) scaleX(1.12);
+  animation: aura-slices 4.6s steps(1, end) infinite;
+}
+.aura-slices::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    200deg,
-    color-mix(in srgb, var(--aura-b) 75%, white),
-    transparent 60%
-  );
-  opacity: 0;
-  animation: aura-lightning 7s steps(1, end) infinite;
+  background: linear-gradient(to right, var(--aura-a), transparent 45% 60%, var(--aura-b));
+  opacity: 0.22;
 }
-@keyframes aura-lightning {
-  0%,
-  62%,
-  66%,
-  72% {
-    opacity: 0;
-  }
-  60%,
-  64% {
-    opacity: 0.5;
-  }
-  68% {
-    opacity: 0.25;
-  }
+.aura-channel {
+  inset: 0;
+  isolation: isolate;
+  transform: translateX(-6px);
 }
-
-/* Mutação: manchas vivas nas bordas. */
-.aura-mutacao i {
-  top: calc(var(--n) * 13% - 12%);
-  left: calc((var(--n) - 1) * 14% - 12%);
-  width: 34%;
-  aspect-ratio: 1;
-  background: radial-gradient(closest-side, var(--aura-a), var(--aura-b) 55%, transparent);
-  opacity: 0.32;
-  mix-blend-mode: screen;
-  animation: aura-blob calc(6s + var(--n) * 0.8s) calc(var(--n) * -1.4s) ease-in-out infinite;
-}
-@keyframes aura-blob {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(0.7, 1);
-  }
-  50% {
-    transform: translate(26%, -18%) scale(1.25, 0.8) rotate(24deg);
-  }
-}
-
-/* Anomalia: triângulos abrindo do centro. */
-.aura-anomalia i {
-  top: 50%;
-  left: 50%;
-  width: 46%;
-  aspect-ratio: 1.15;
-  margin: -20% 0 0 -23%;
-  background: linear-gradient(to bottom, var(--aura-a), var(--aura-b));
-  clip-path: polygon(50% 0, 100% 100%, 0 100%, 50% 0, 50% 8%, 6% 96%, 94% 96%, 50% 8%);
-  opacity: 0;
-  animation: aura-triangle 6s calc(var(--n) * -0.75s) ease-out infinite;
-}
-@keyframes aura-triangle {
-  0% {
-    opacity: 0;
-    transform: scale(0.1);
-  }
-  25% {
-    opacity: 0.55;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(3.2) rotate(8deg);
-  }
-}
-
-/* Luz de vela: chama trêmula e sombras. */
-.aura-vela::before {
-  animation: aura-candle 2.6s ease-in-out infinite;
-}
-@keyframes aura-candle {
-  0%,
-  100% {
-    opacity: 0.5;
-  }
-  18% {
-    opacity: 0.32;
-  }
-  30% {
-    opacity: 0.6;
-    transform: scale(1.05) translateX(1%);
-  }
-  55% {
-    opacity: 0.4;
-    transform: translateX(-1%);
-  }
-  72% {
-    opacity: 0.65;
-    transform: scale(1.09);
-  }
-}
-.aura-vela i {
-  bottom: 10%;
-  left: calc(var(--n) * 12% + 1%);
-  width: 3px;
-  height: 14px;
-  border-radius: 50% 50% 40% 40%;
-  background: linear-gradient(to top, var(--aura-b), var(--aura-a));
-  filter: blur(0.5px);
-  opacity: 0;
-  animation: aura-wisp calc(4s + var(--n) * 0.4s) calc(var(--n) * -1.1s) ease-in infinite;
-}
-@keyframes aura-wisp {
-  20% {
-    opacity: 0.8;
-  }
-  60% {
-    transform: translate(6px, -90px) scaleY(1.5);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-6px, -170px) scaleY(0.4);
-  }
-}
-
-/* Poeira do meio-dia: areia no vento. */
-.aura-poeira i {
-  top: calc(var(--n) * 12%);
-  left: -45%;
-  width: 45%;
-  height: 2px;
-  background: linear-gradient(to right, transparent, var(--aura-a), transparent);
-  opacity: 0.7;
-  animation: aura-dust calc(3.4s + var(--n) * 0.45s) calc(var(--n) * -1.2s) linear infinite;
-}
-@keyframes aura-dust {
-  to {
-    transform: translate(330%, 34px);
-  }
-}
-.aura-poeira::after {
+.aura-channel::after {
   content: '';
   position: absolute;
-  top: -45%;
-  right: -20%;
-  width: 70%;
-  aspect-ratio: 1;
-  background: radial-gradient(closest-side, var(--aura-a), var(--aura-b) 45%, transparent);
-  opacity: 0.4;
-  animation: aura-breathe 6s ease-in-out infinite;
+  inset: 0;
+  background: #14f1ff;
+  mix-blend-mode: multiply;
 }
-
-/*
- * Sinal corrompido: a imagem continua na frente. Só um contorno fino e, de vez em quando, poucos
- * pixels falhados num canto; nada cobre a capa nem sobe da borda.
- */
-.campaign-aura.aura-glitch {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aura-a) 28%, transparent);
+.aura-channel-red {
+  mix-blend-mode: screen;
+  transform: translateX(6px);
 }
-.aura-glitch::before {
-  display: none;
+.aura-channel-red::after {
+  background: #ff2348;
 }
-.aura-glitch i {
-  top: calc(var(--n) * 21% - 9%);
-  left: calc(var(--n) * 37% - 28%);
-  width: calc(10px + var(--n) * 4px);
-  height: 2px;
-  background: var(--aura-a);
-  box-shadow: 7px 3px 0 -0.5px var(--aura-b);
-  opacity: 0;
-  animation: aura-pixel calc(6s + var(--n) * 1.7s) calc(var(--n) * -2.3s) steps(1, end) infinite;
-}
-.aura-glitch i:nth-child(n + 4) {
-  display: none;
-}
-@keyframes aura-pixel {
+/* A largura sobra 12% para o desvio não abrir buraco na borda. Entre os pulsos fica uma fatia fina; cada pulso troca as fatias de lugar três vezes. */
+@keyframes aura-slices {
   0%,
-  94% {
+  100% {
+    clip-path: polygon(0 60%, 100% 60%, 100% 68%, 0 68%);
+    transform: translateX(8px) scaleX(1.12);
+  }
+  22% {
+    clip-path: polygon(0 24%, 100% 24%, 100% 30%, 0 30%);
+    transform: translateX(-8px) scaleX(1.12);
+  }
+  44% {
+    clip-path: polygon(
+      0 8%,
+      100% 8%,
+      100% 27%,
+      0 27%,
+      0 46%,
+      100% 46%,
+      100% 55%,
+      0 55%,
+      0 74%,
+      100% 74%,
+      100% 90%,
+      0 90%
+    );
+    transform: translateX(-13px) scaleX(1.12);
+  }
+  50% {
+    clip-path: polygon(
+      0 16%,
+      100% 16%,
+      100% 22%,
+      0 22%,
+      0 34%,
+      100% 34%,
+      100% 60%,
+      0 60%,
+      0 82%,
+      100% 82%,
+      100% 88%,
+      0 88%
+    );
+    transform: translateX(14px) scaleX(1.12);
+  }
+  56% {
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% 14%,
+      0 14%,
+      0 40%,
+      100% 40%,
+      100% 47%,
+      0 47%,
+      0 62%,
+      100% 62%,
+      100% 80%,
+      0 80%
+    );
+    transform: translateX(-9px) scaleX(1.12);
+  }
+  62% {
+    clip-path: polygon(0 78%, 100% 78%, 100% 84%, 0 84%);
+    transform: translateX(-7px) scaleX(1.12);
+  }
+  82% {
+    clip-path: polygon(0 30%, 100% 30%, 100% 50%, 0 50%, 0 70%, 100% 70%, 100% 76%, 0 76%);
+    transform: translateX(13px) scaleX(1.12);
+  }
+  89% {
+    clip-path: polygon(0 60%, 100% 60%, 100% 68%, 0 68%);
+    transform: translateX(8px) scaleX(1.12);
+  }
+}
+.aura-scanlines {
+  inset: 0;
+  background: repeating-linear-gradient(
+    rgb(0 0 0 / 0.26) 0 1px,
+    transparent 1px 2px,
+    color-mix(in srgb, var(--aura-a) 12%, transparent) 2px 3px,
+    transparent 3px 4px
+  );
+}
+.aura-sweep {
+  inset: 0;
+  background: linear-gradient(
+    transparent 44%,
+    color-mix(in srgb, var(--aura-a) 30%, transparent) 49.5%,
+    color-mix(in srgb, var(--aura-a) 75%, white) 50% calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+  opacity: 0;
+  animation: aura-sweep 5.5s linear infinite;
+}
+@keyframes aura-sweep {
+  0% {
+    opacity: 0.6;
+    transform: translateY(-55%);
+  }
+  100% {
+    opacity: 0.6;
+    transform: translateY(55%);
+  }
+}
+.aura-block {
+  top: calc(10% + var(--p) * 1%);
+  left: calc(6% + var(--n) * 19%);
+  width: calc(16px + var(--m) * 14px);
+  height: calc(3px + var(--m) * 3px);
+  background: var(--aura-a);
+  box-shadow: 9px 5px 0 -1px var(--aura-b);
+  opacity: 0.6;
+  animation: aura-block 4.6s calc(var(--n) * -0.3s) steps(1, end) infinite;
+}
+.aura-block:nth-of-type(odd) {
+  background: var(--aura-b);
+  box-shadow: -9px 5px 0 -1px var(--aura-a);
+}
+@keyframes aura-block {
+  0% {
+    opacity: 0.75;
+    transform: none;
+  }
+  30% {
+    transform: translateX(26px);
+  }
+  44% {
+    opacity: 0.95;
+    transform: translate(-18px, 14px) scaleX(2.2);
+  }
+  58% {
     opacity: 0;
   }
-  95% {
-    opacity: 0.5;
+  84%,
+  100% {
+    opacity: 0.75;
+    transform: translate(12px, -10px);
   }
-  96.5% {
-    opacity: 0.25;
-    transform: translateX(5px);
+}
+.aura-corner {
+  top: 8px;
+  left: 8px;
+  width: 18px;
+  height: 18px;
+  border: solid var(--aura-a);
+  border-width: 2px 0 0 2px;
+  opacity: 0.85;
+}
+.aura-corner-end {
+  inset: auto 8px 8px auto;
+  border-color: var(--aura-b);
+  transform: rotate(180deg);
+}
+
+/* Topo da campanha no celular: o texto ocupa a largura toda, então o desenho sobe e o pé escurece. */
+@container (max-width: 640px) and (min-height: 170px) {
+  .campaign-aura::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgb(9 8 13 / 0.82) 30%, transparent 85%);
   }
-  98% {
-    opacity: 0;
+  .aura-circle,
+  .aura-rift {
+    top: 0;
+    max-height: 46cqw;
+    margin-block: 0 auto;
+  }
+  .aura-sun {
+    max-height: 62cqw;
+    top: -26cqw;
+  }
+  .aura-candles {
+    bottom: 24%;
+    max-height: 5.5rem;
+  }
+  .aura-sigil {
+    top: calc(5% + var(--m) * 9%);
+    max-height: 3rem;
+  }
+  .aura-cell {
+    max-height: 4.5rem;
+  }
+}
+/* Faixa baixa das outras abas: as peças soltas saem de trás do nome. */
+@container (max-height: 90px) {
+  .aura-rune,
+  .aura-sigil,
+  .aura-shard,
+  .aura-block {
+    left: calc(44% + var(--n) * 9%);
   }
 }
 
-/* Efeitos leves: só a cor, parada. O `Desligados` já é parado pela regra geral do site. */
-[data-motion='light'] .campaign-aura::before,
-[data-motion='light'] .campaign-aura::after,
-[data-motion='light'] .campaign-aura i,
-[data-motion='reduce'] .campaign-aura::before,
-[data-motion='reduce'] .campaign-aura::after,
-[data-motion='reduce'] .campaign-aura i {
-  animation: none;
-}
-[data-motion='light'] .campaign-aura i,
-[data-motion='reduce'] .campaign-aura i {
-  display: none;
+/* Leves, Desligados e reduzir movimento: só o desenho parado, um pouco mais discreto. */
+[data-motion='light'] .campaign-aura *,
+[data-motion='light'] .campaign-aura *::after,
+[data-motion='reduce'] .campaign-aura *,
+[data-motion='reduce'] .campaign-aura *::after {
+  animation: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  .campaign-aura::before,
-  .campaign-aura::after {
-    animation: none;
-  }
-  .campaign-aura i {
-    display: none;
+  .campaign-aura *,
+  .campaign-aura *::after {
+    animation: none !important;
   }
 }

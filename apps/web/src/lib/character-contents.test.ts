@@ -61,6 +61,33 @@ describe('o que a tela mostra também vai para a API e para o Tomo', () => {
     expect(calculatedNumbers('dnd5e', {}, [], [])).toBeNull();
   });
 
+  it('Tormenta 20: Couraceiro e o monstro conjurado saem da mesma conta da tela', () => {
+    const inventor = parseT20Sheet({
+      identity: { classes: [{ name: 'Inventor', level: 4 }] },
+      attributes: { des: 1, int: 5 },
+      powers: [{ name: 'Couraceiro' }],
+    });
+    const items = [
+      item('Armadura de couro', {
+        category: 'armor',
+        description: 'Defesa +2, penalidade 0',
+        isEquipped: true,
+      }),
+    ];
+    const entries = [ability('Conjurar Monstro', 'class_feature')];
+    expect(calculatedNumbers('tormenta20', inventor, items, [], entries)).toMatchObject({
+      defense: 17,
+      conjuredMonster: { defense: 17 },
+      armorProficiencies: ['leves', 'pesadas', 'escudos'],
+    });
+    expect(calculatedNumbers('tormenta20', inventor, items, [])).not.toHaveProperty(
+      'conjuredMonster',
+    );
+    const lines = contentsForTomo('tormenta20', inventor, items, entries, []).join('\n');
+    expect(lines).toContain('Defesa 17 (Base 10, Inteligência +5');
+    expect(lines).toContain('Monstro do Conjurar Monstro: Defesa 17');
+  });
+
   it('história longa não tira os atributos do que o Tomo lê', () => {
     const text = sheetForTomo({ identity: sheet.identity, attributes: sheet.attributes });
     expect(text.length).toBeLessThan(2000);

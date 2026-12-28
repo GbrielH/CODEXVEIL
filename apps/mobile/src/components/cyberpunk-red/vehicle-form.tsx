@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { AppText } from '@/components/ui/primitives';
@@ -16,6 +17,7 @@ export function VehicleForm({
   onClose: () => void;
 }) {
   const [model, setModel] = useState('');
+  useUnsavedWork(model.trim() !== '');
   return (
     <Box>
       <AppText accessibilityRole="header" style={{ fontFamily: fonts.sansSemiBold }}>

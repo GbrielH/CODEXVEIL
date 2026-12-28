@@ -1,36 +1,189 @@
 /**
- * Guia rápido do Cyberpunk RED: nove cartões de consulta para tirar dúvida no meio da sessão, sem
+ * Guia rápido do Cyberpunk RED: doze cartões de consulta para tirar dúvida no meio da sessão, sem
  * abrir o livro. Escritos pelo Codexveil com palavras nossas; os números foram conferidos no livro
  * importado. É do sistema, não da campanha: nenhum segredo de mesa entra aqui. O site, o app e o
  * Tomo leem daqui.
  */
 
-export type CpGuideBlock =
-  | { type: 'texto'; text: string }
-  | { type: 'lista'; title?: string; items: readonly string[] }
-  | { type: 'passos'; title?: string; items: readonly string[] }
-  | {
-      type: 'tabela';
-      title: string;
-      head: readonly string[];
-      rows: readonly (readonly string[])[];
-      note?: string;
-    }
-  | { type: 'dica'; text: string };
+import type { QuickGuide } from '../quick-guide';
 
-export interface CpGuideCard {
-  key: string;
-  title: string;
-  /** Uma frase: quando abrir este cartão. */
-  summary: string;
-  /** Palavras que a busca também aceita. */
-  tags: string;
-  blocks: readonly CpGuideBlock[];
-}
-
-export const CP_QUICK_GUIDE: readonly CpGuideCard[] = [
+const CP_GUIDE_CARDS: QuickGuide['cards'] = [
+  {
+    key: 'testes',
+    section: 'testes',
+    title: 'Como funciona um teste',
+    summary: 'Qual dado rolar, o que somar e quanto precisa tirar para conseguir.',
+    tags: 'dados rolagem jogar perícia atributo dificuldade DV crítico falha empate ajudar bônus penalidade',
+    blocks: [
+      {
+        type: 'numeros',
+        items: [
+          { value: 'ATRIBUTO + perícia', label: 'sua base' },
+          { value: '+ 1d10', label: 'um dado de dez faces' },
+          { value: 'Acima da DV', label: 'sucesso contra a dificuldade (DV)' },
+          { value: 'Empate', label: 'vence quem se defende' },
+        ],
+      },
+      {
+        type: 'passos',
+        title: 'Da ideia ao resultado',
+        items: [
+          'Diga o que quer fazer. Escolha com o mestre a perícia que serve para isso.',
+          'Some o atributo ligado à perícia e o nível dela. Sem a perícia, use só o atributo.',
+          'Antes de rolar, diga quantos pontos de Sorte vai gastar. Cada ponto soma 1 ao total.',
+          'Role 1d10 e some à base, junto com os bônus e as penalidades.',
+          'Contra uma dificuldade, precisa passar da DV. Se igualar ou ficar abaixo, falhou.',
+          'Contra outra pessoa, cada lado faz seu teste. Quem começou a disputa precisa passar do total de quem se defende.',
+        ],
+      },
+      {
+        type: 'tabela',
+        title: 'Quanto vale cada dificuldade',
+        head: ['Dificuldade', 'DV', 'Exemplo'],
+        rows: [
+          ['Simples', '9', 'Consertar um item barato'],
+          ['Comum', '13', 'Fazer uma curva fechada'],
+          ['Difícil', '15', 'Estabilizar alguém à beira da morte'],
+          ['Profissional', '17', 'Dar um cavalo de pau'],
+          ['Heroico', '21', 'Consertar um item caro'],
+          ['Incrível', '24', 'Consertar um item muito caro'],
+          ['Lendário', '29', 'Consertar um item luxuoso'],
+        ],
+        note: 'Com atributo 6 e perícia 4, sua base é 10. Contra DV 15, tirar 5 empata e falha. Tirar 6 dá 16 e resolve.',
+      },
+      {
+        type: 'tabela',
+        title: 'Quando o primeiro dado cai em 10 ou 1',
+        head: ['Resultado natural', 'O que fazer', 'Exemplo com base 10'],
+        rows: [
+          ['10, sucesso crítico', 'Role mais 1d10 e some', '10 + 10 + 7 = 27'],
+          ['1, falha crítica', 'Role mais 1d10 e subtraia', '10 + 1 − 7 = 4'],
+        ],
+        note: 'Só o primeiro dado dispara o crítico. Mesmo que o segundo dê 10 ou 1, pare por aí. Ainda vale comparar o total com a dificuldade.',
+      },
+      {
+        type: 'tabela',
+        title: 'O que ajuda ou atrapalha',
+        head: ['Situação', 'Na rolagem'],
+        rows: [
+          ['Gastar Sorte antes de rolar', '+1 por ponto'],
+          ['Levar quatro vezes o tempo normal', '+1 uma vez'],
+          ['Acertar uma perícia que ajude na tarefa', '+1 na próxima tentativa'],
+          ['Pouca luz', '−1'],
+          ['Nunca fez isso antes', '−1'],
+          ['Faltam as ferramentas certas', '−2'],
+        ],
+        note: 'O mestre decide quais condições se aplicam. As penalidades se somam.',
+      },
+      {
+        type: 'lista',
+        title: 'Ajudar e tentar de novo',
+        items: [
+          'Você ou um colega pode fazer um teste de outra perícia que ajude na tarefa. Se o mestre aceitar e der certo, ganha o +1 de ajuda.',
+          'A ajuda vale uma vez. Várias ajudas não somam vários pontos.',
+          'Falhou? Para repetir, melhore suas chances. Pode ser com mais tempo, uma ferramenta melhor ou a ajuda de alguém.',
+        ],
+      },
+      {
+        type: 'dica',
+        text: 'O Codexveil mostra a conta da rolagem, com os bônus e as penalidades. Se sair 10 ou 1 natural, ele rola o segundo dado e mostra o resultado.',
+      },
+    ],
+  },
+  {
+    key: 'turno',
+    section: 'combate',
+    title: 'Turno, dano e ferimento',
+    summary: 'O que cabe no seu turno e o que acontece quando os pontos de vida (PV) caem.',
+    tags: 'iniciativa ação movimento MOVE morte ferido estabilizar correr levantar rodada',
+    blocks: [
+      {
+        type: 'numeros',
+        items: [
+          { value: 'Reflexos + 1d10', label: 'iniciativa, do maior para o menor' },
+          { value: '3 segundos', label: 'duração aproximada do turno' },
+          { value: '1 movimento + 1 Ação', label: 'o que você pode fazer' },
+        ],
+      },
+      {
+        type: 'lista',
+        title: 'O seu turno',
+        items: [
+          'Na iniciativa, role Reflexos (REF) + 1d10. Quem empatar rola de novo até desempatar.',
+          'Seu Movimento (MOVE) dá a quantidade de quadrados que pode andar. Cada quadrado tem 2 metros.',
+          'Dá para andar, agir e continuar andando até gastar o movimento. Com MOVE 5, são 10 metros no total.',
+        ],
+      },
+      {
+        type: 'tabela',
+        title: 'Ações comuns',
+        head: ['O que fazer', 'Quanto custa'],
+        rows: [
+          ['Atacar ou agarrar', '1 Ação'],
+          ['Correr depois de se mover', '1 Ação para mover de novo'],
+          ['Recarregar ou guardar uma arma', '1 Ação'],
+          ['Sacar uma arma à mão ou largá-la', 'Não gasta Ação'],
+          ['Equipar ou soltar um escudo', '1 Ação'],
+          ['Usar uma perícia ou um objeto', '1 Ação'],
+          ['Estabilizar alguém', '1 Ação'],
+          ['Levantar depois de cair', '1 Ação'],
+          ['Entrar num veículo', '1 Ação'],
+          ['Esperar um gatilho para agir', 'Reserve a sua Ação'],
+        ],
+        note: 'Caído, você não pode usar o movimento até se levantar. Para sacar uma arma, precisa de uma mão livre.',
+      },
+      {
+        type: 'texto',
+        text: 'Para agir mais tarde na rodada, diga o que vai fazer, contra quem e em que momento ou situação. Quando chegar a hora, faça o combinado ou desista. A Ação não passa para a rodada seguinte.',
+      },
+      {
+        type: 'lista',
+        title: 'Todo teste de perícia',
+        items: [
+          'Atributo (STAT) + perícia + 1d10. Precisa passar da dificuldade (DV). Empate falha.',
+          'Tirou 10 no dado? Role outro dado de dez faces e some. Tirou 1? Role outro e subtraia. Só uma vez.',
+          'Sorte (LUCK) entra antes de rolar. Cada ponto gasto soma 1. Os pontos voltam na sessão seguinte.',
+        ],
+      },
+      {
+        type: 'tabela',
+        title: 'Estados de ferimento',
+        head: ['Estado', 'Quando', 'O que muda', 'DV para estabilizar'],
+        rows: [
+          ['Levemente ferido', 'Perdeu algum PV', 'Nada', '10'],
+          ['Gravemente ferido', 'Menos da metade dos PV', '−2 em todas as Ações', '13'],
+          [
+            'Mortalmente ferido',
+            'Menos de 1 PV',
+            '−4 em todas as Ações, −6 no MOVE (mínimo 1) e Teste de Morte no começo de cada turno',
+            '15',
+          ],
+        ],
+        note: 'Vale só o estado mais grave em que você se encontra. O Codexveil aplica as penalidades nas rolagens e no limite de movimento do mapa, e mostra a conta.',
+      },
+      {
+        type: 'lista',
+        title: 'Teste de Morte',
+        items: [
+          'Role 1d10 e some as penalidades de morte. Precisa dar MENOS que o seu CORPO. Dez natural sempre falha. Falhou uma vez, morreu.',
+          'Cada teste que você passa soma +1 na rolagem do próximo.',
+          'Levar dano de ataque estando mortalmente ferido causa uma lesão crítica e soma +1 no Teste de Morte.',
+        ],
+      },
+      {
+        type: 'lista',
+        title: 'Voltar a ficar de pé',
+        items: [
+          'Estabilizar custa 1 Ação. Role Técnica (TECH) + Primeiros Socorros ou Paramédico + 1d10 contra a DV do estado.',
+          'Mortalmente ferido e estabilizado, você volta com 1 PV e fica 1 minuto desacordado.',
+          'Depois disso, cada dia inteiro de descanso devolve PV iguais ao seu CORPO.',
+        ],
+      },
+    ],
+  },
   {
     key: 'distancia',
+    section: 'combate',
     title: 'Combate à distância',
     summary: 'Como atirar, o que muda com a distância e os modos de tiro.',
     tags: 'tiro arma pistola rifle automático supressivo granada explosivo mira cabeça escopeta DV',
@@ -107,6 +260,7 @@ export const CP_QUICK_GUIDE: readonly CpGuideCard[] = [
   },
   {
     key: 'corpo-a-corpo',
+    section: 'combate',
     title: 'Corpo a corpo',
     summary: 'Lâminas, socos, artes marciais, agarrar e derrubar.',
     tags: 'faca espada soco briga artes marciais agarrar estrangular derrubar evasão',
@@ -137,7 +291,7 @@ export const CP_QUICK_GUIDE: readonly CpGuideCard[] = [
         title: 'Dano de Briga e Artes Marciais',
         head: ['CORPO', '4 ou menos', '5 a 6', '7 a 10', '11 ou mais'],
         rows: [['Dano', '1d6', '2d6', '3d6', '4d6']],
-        note: 'Briga: a armadura inteira protege, e quem tem Cyberbraço causa pelo menos 2d6. Artes Marciais: ignora metade da armadura.',
+        note: 'Briga: a armadura inteira protege, e quem tem Cyberbraço (prótese médica não conta) causa pelo menos 2d6. Artes Marciais: ignora metade da armadura.',
       },
       {
         type: 'lista',
@@ -157,69 +311,186 @@ export const CP_QUICK_GUIDE: readonly CpGuideCard[] = [
     ],
   },
   {
-    key: 'turno',
-    title: 'Turno, dano e ferimento',
-    summary: 'O que cabe no seu turno e o que acontece quando os PV caem.',
-    tags: 'iniciativa ação movimento MOVE PV SP armadura teste de morte ferido estabilizar descanso cura sorte',
+    key: 'defesa',
+    section: 'combate',
+    title: 'Defesa: como não levar tiro nem pancada',
+    summary: 'Quando se esquivar, quando procurar cobertura e quanto a armadura segura.',
+    tags: 'esquiva desviar bala bloquear proteção escudo cobertura esconder reflexos destreza',
     blocks: [
       {
-        type: 'lista',
-        title: 'O seu turno',
-        items: [
-          'Iniciativa: REF + 1d10. O maior age primeiro.',
-          'Cada turno dura uns 3 segundos e tem 1 Ação de Movimento + 1 Ação.',
-          'Movimento: até MOVE × 2 metros (MOVE em quadrados de 2 m). Dá para andar, agir e continuar andando.',
-          'Correr: gaste a sua Ação para mover de novo.',
-          'Ações comuns: atacar, recarregar, agarrar, usar uma perícia, estabilizar alguém, levantar, usar um objeto, entrar num veículo ou esperar um gatilho.',
-        ],
+        type: 'texto',
+        text: 'Não existe um número fixo de Defesa. Quem ataca precisa passar de uma dificuldade (DV) ou da sua rolagem. Se acertar, a armadura reduz o dano.',
       },
       {
-        type: 'lista',
-        title: 'Todo teste',
+        type: 'numeros',
         items: [
-          'STAT + perícia + 1d10, e precisa passar da Dificuldade (DV). Empate falha.',
-          'Tirou 10 no dado: role outro d10 e some. Tirou 1: role outro e subtraia. Só uma vez.',
-          'Sorte (LUCK): diga antes de rolar quantos pontos vai gastar; cada um soma 1. Voltam na sessão seguinte.',
+          { value: 'DEX + Evasão + 1d10', label: 'esquiva com sua Destreza (DEX)' },
+          { value: 'REF 8 ou mais', label: 'Reflexos (REF) para tentar desviar de bala' },
+          { value: 'Empate', label: 'o ataque erra' },
         ],
       },
       {
         type: 'tabela',
-        title: 'Estados de ferimento',
-        head: ['Estado', 'Quando', 'O que muda', 'DV para estabilizar'],
+        title: 'O que o atacante precisa superar',
+        head: ['Ataque', 'Como você se defende'],
         rows: [
-          ['Levemente ferido', 'Perdeu algum PV', 'Nada', '10'],
-          ['Gravemente ferido', 'Menos da metade dos PV', '−2 em todas as Ações', '13'],
-          [
-            'Mortalmente ferido',
-            'Menos de 1 PV',
-            '−4 em todas as Ações, −6 no MOVE (mínimo 1) e Teste de Morte no começo de cada turno',
-            '15',
-          ],
+          ['Tiro com REF abaixo de 8', 'DV da arma pela distância'],
+          ['Tiro com REF 8 ou mais', 'Escolha a DV da tabela ou sua esquiva'],
+          ['Soco, faca ou golpe de artes marciais', 'Role a esquiva, mesmo com REF baixo'],
+          ['Tentativa de agarrar', 'Role DEX + Briga + 1d10'],
         ],
-        note: 'O Codexveil aplica isso sozinho nas rolagens e no limite de movimento do mapa, e mostra a conta.',
+        note: 'Se escolher esquivar do tiro, sua rolagem substitui a DV da tabela. Vale o resultado dos dados, mesmo que fique abaixo da DV original.',
       },
       {
-        type: 'lista',
-        title: 'Teste de Morte',
+        type: 'passos',
+        title: 'Exemplo de uma esquiva',
         items: [
-          'Role 1d10: precisa sair MENOS que o seu CORPO. Dez é falha automática. Falhou uma vez, morreu.',
-          'Cada teste que você passa soma +1 na rolagem do próximo.',
-          'Levar dano de ataque estando mortalmente ferido causa uma lesão crítica e soma +1 no Teste de Morte.',
+          'Alguém dispara uma pistola a 5 metros. Pela distância, o tiro precisa passar de 13.',
+          'Você tem REF 8 e escolhe desviar. Sua DEX é 7 e sua Evasão é 5.',
+          'Sai 6 no dado. Sua esquiva dá 7 + 5 + 6 = 18.',
+          'Com 18, o atacante empata e erra. Com 19, acerta e rola o dano.',
         ],
       },
       {
+        type: 'tabela',
+        title: 'Se acertar, quanto a armadura segura?',
+        head: ['Ataque', 'Proteção (SP) que vale'],
+        rows: [
+          ['Tiro ou golpe de Briga', 'SP inteiro'],
+          ['Arma branca ou Artes Marciais', 'Metade do SP, arredondada para cima'],
+          ['Estrangulamento, fogo ou veneno', 'Ignora a armadura'],
+        ],
+        note: 'Use a proteção do local atingido. Um golpe de faca contra SP 11 enfrenta SP 6. Se causar 9 de dano, passam 3 e a proteção cai de 11 para 10.',
+      },
+      {
         type: 'lista',
-        title: 'Voltar a ficar de pé',
+        title: 'Cobertura',
         items: [
-          'Estabilizar: 1 Ação, TECH + Primeiros Socorros ou Paramédico + 1d10 contra a DV do estado.',
-          'Mortalmente ferido e estabilizado: volta com 1 PV e fica 1 minuto desacordado.',
-          'Depois disso, cada dia inteiro de descanso devolve PV iguais ao seu CORPO.',
+          'Fique atrás de algo que pare uma bala e esconda você do atirador. Se ele consegue ver você, não há cobertura parcial.',
+          'A cobertura tem pontos de vida (PV) próprios. O inimigo pode mudar de posição para enxergar você ou atacar a barreira.',
+          'Quando os PV da barreira acabam, ela cai. O dano que sobrou daquele tiro se perde. O próximo já pode acertar você.',
+          'Explosões são a exceção. Se a explosão destruir a cobertura, você sofre o dano inteiro. Se a cobertura aguentar, ela protege você.',
+        ],
+      },
+      {
+        type: 'lista',
+        title: 'Escudo balístico',
+        items: [
+          'Tem 10 PV, ocupa uma mão e serve de cobertura móvel. Equipar ou soltar custa 1 Ação.',
+          'Se puder ver quem ataca, você pode pôr o escudo na frente. Nesse ataque, abre mão da esquiva.',
+          'Um tiro ainda precisa passar da DV pela distância. Se acertar, o escudo recebe todo o dano.',
+          'Com 0 PV, o escudo deixa de proteger até ser consertado. Ainda ocupa a mão até você soltá-lo.',
         ],
       },
     ],
   },
   {
+    key: 'recursos',
+    section: 'recursos',
+    title: 'PV, Sorte, armadura e recuperação',
+    summary: 'Quanto você aguenta, o que pode gastar e como recuperar os pontos de vida (PV).',
+    tags: 'vida saúde cura curar descanso dormir recuperar limite máximo blindagem SP reparo consertar LUCK',
+    blocks: [
+      {
+        type: 'numeros',
+        items: [
+          { value: '10 + 5 × média', label: 'PV máximos pela média de Corpo e Vontade' },
+          { value: '+1 por ponto', label: 'Sorte gasta antes de rolar' },
+          { value: 'CORPO em PV', label: 'cura por dia inteiro de descanso após estabilizar' },
+        ],
+      },
+      {
+        type: 'passos',
+        title: 'Quantos PV você tem',
+        items: [
+          'Some Corpo (BODY) e Vontade (WILL) e divida por 2. Arredonde a média para cima.',
+          'Multiplique essa média por 5 e some 10. Esse é o máximo de PV.',
+          'Com Corpo 6 e Vontade 7, a média de 6,5 vira 7. Você começa com 10 + 5 × 7 = 45 PV.',
+        ],
+      },
+      {
+        type: 'tabela',
+        title: 'O que gastar e quando volta',
+        head: ['Recurso', 'Como diminui', 'Como volta'],
+        rows: [
+          ['PV', 'Dano sofrido', 'Cura até o máximo'],
+          ['Sorte (LUCK)', 'Bônus na rolagem', 'Cheia no início da sessão'],
+          ['Proteção (SP) da roupa', 'Dano que atravessa', 'Conserto'],
+          ['SP da blindagem implantada', 'Dano que atravessa', '1 por dia de descanso'],
+        ],
+        note: 'Sua reserva de Sorte é igual ao atributo Sorte. Com 6 pontos, se gastar 2 para somar +2 na rolagem, sobram 4 para a sessão.',
+      },
+      {
+        type: 'lista',
+        title: 'Como a armadura se desgasta',
+        items: [
+          'Cabeça e corpo têm proteção separada. Sem um ataque mirado na cabeça, use a proteção do corpo.',
+          'Se houver mais de uma proteção no mesmo lugar, use só o maior SP. Some as peças separadamente apenas para saber o que precisa de conserto.',
+          'Com munição comum, se o dano passar do SP, tire a diferença dos PV. Todas as proteções daquele local perdem 1 de SP.',
+          'Se a proteção segurar todo o dano, não perde SP. Uma lesão crítica ainda pode causar dano direto.',
+          'Com SP 11 e um tiro de 15 no corpo, você perde 4 PV e o SP do corpo cai para 10. O da cabeça continua como estava.',
+        ],
+      },
+      {
+        type: 'tabela',
+        title: 'Proteção nova e peso da armadura',
+        head: ['Armadura', 'SP', 'Penalidade'],
+        rows: [
+          ['Couro', '4', 'Nenhuma'],
+          ['Kevlar', '7', 'Nenhuma'],
+          ['Blindagem Leve ou Traje Corporal', '11', 'Nenhuma'],
+          ['Blindagem Média', '12', '−2'],
+          ['Blindagem Pesada', '13', '−2'],
+          ['Flak', '15', '−4'],
+          ['Metalgear', '18', '−4'],
+        ],
+        note: 'A penalidade reduz Reflexos, Destreza e Movimento. Se usar peças diferentes na cabeça e no corpo, aplique só a maior penalidade.',
+      },
+      {
+        type: 'tabela',
+        title: 'Primeiro, estabilize o ferimento',
+        head: ['Estado', 'Dificuldade (DV)', 'Quando consegue'],
+        rows: [
+          ['Leve', '10', 'Pode começar a recuperação'],
+          ['Grave', '13', 'Pode começar a recuperação'],
+          ['Mortal', '15', 'Volta a 1 PV e desmaia por 1 minuto'],
+        ],
+        note: 'Gaste 1 Ação. Role Técnica + Primeiros Socorros ou Paramédico + 1d10 e passe da DV. Você pode estabilizar outra pessoa ou a si mesmo.',
+      },
+      {
+        type: 'lista',
+        title: 'Descanso e cura',
+        items: [
+          'Depois de estabilizado, descanse um dia inteiro para recuperar PV iguais ao seu Corpo, sem passar do máximo.',
+          'Com Corpo 6 e 20 de 45 PV, um dia de descanso leva você a 26 PV. Com Anticorpos Reforçados, a cura dobra e você chega a 32.',
+          'Se sofrer dano de novo, precisa se estabilizar outra vez para voltar a se recuperar.',
+          'A Malha Subdérmica e a Armadura Subdérmica recuperam 1 de SP por dia de descanso, até o máximo de cada uma.',
+          'Recuperar PV não resolve uma lesão crítica. O socorro rápido suspende o efeito pelo resto do dia. O tratamento remove o efeito de vez.',
+        ],
+      },
+      {
+        type: 'tabela',
+        title: 'Consertar uma peça de armadura',
+        head: ['Peça', 'DV', 'Tempo'],
+        rows: [
+          ['Couro', '9', '1 hora'],
+          ['Kevlar', '13', '6 horas'],
+          ['Blindagem Leve ou Média', '17', '1 dia'],
+          ['Blindagem Pesada ou Flak', '21', '1 semana'],
+          ['Traje Corporal', '24', '2 semanas'],
+          ['Metalgear', '29', '1 mês'],
+        ],
+        note: 'O conserto depende da faixa de preço da peça. Use Técnica + Tecnologia Básica + 1d10. Se falhar, você percebe na metade do tempo e precisa recomeçar.',
+      },
+      {
+        type: 'dica',
+        text: 'O Codexveil calcula os PV máximos, o estado de ferimento e a proteção de cada local. Ao aplicar um dia de descanso, calcula a cura e recupera a proteção dos implantes.',
+      },
+    ],
+  },
+  {
     key: 'trauma-team',
+    section: 'recursos',
     title: 'Trauma Team',
     summary: 'A ambulância armada: planos, chamada, chegada e preço do hospital.',
     tags: 'médico ambulância hospital plano prata executivo resgate preço tratamento',
@@ -272,6 +543,7 @@ export const CP_QUICK_GUIDE: readonly CpGuideCard[] = [
   },
   {
     key: 'netrunning',
+    section: 'especial',
     title: 'Netrunning',
     summary: 'Como o Netrunner invade um sistema enquanto o resto da equipe segura a porta.',
     tags: 'hacker net rede arquitetura interface programa black ice cyberdeck vírus senha arquivo',
@@ -327,6 +599,7 @@ export const CP_QUICK_GUIDE: readonly CpGuideCard[] = [
   },
   {
     key: 'veiculos',
+    section: 'especial',
     title: 'Veículos e Reputação',
     summary: 'Dirigir sob tiro, bater o carro e o quanto o seu nome pesa.',
     tags: 'carro moto direção manobra colisão batida fama facedown encarada',
@@ -387,6 +660,7 @@ export const CP_QUICK_GUIDE: readonly CpGuideCard[] = [
   },
   {
     key: 'lesoes',
+    section: 'combate',
     title: 'Lesões críticas',
     summary: 'O que acontece quando dois dados de dano caem em 6.',
     tags: 'crítico braço perna olho cabeça ferimento tratamento cirurgia paramédico',
@@ -504,6 +778,7 @@ export const CP_QUICK_GUIDE: readonly CpGuideCard[] = [
   },
   {
     key: 'humanidade',
+    section: 'especial',
     title: 'Humanidade e cyberpsicose',
     summary: 'Por que o cromo cobra um preço e como cuidar da cabeça.',
     tags: 'sanidade empatia EMP terapia cromo cyberware ciberpsicose classe médica trauma',
@@ -548,6 +823,7 @@ export const CP_QUICK_GUIDE: readonly CpGuideCard[] = [
   },
   {
     key: 'economia',
+    section: 'recursos',
     title: 'Economia dos edinhos',
     summary: 'Quanto custa viver em Night City e o que dá para comprar.',
     tags: 'dinheiro eurodólar eb aluguel estilo de vida mercado noturno fixer preço trabalho pagamento',
@@ -613,37 +889,8 @@ export const CP_QUICK_GUIDE: readonly CpGuideCard[] = [
   },
 ];
 
-/** Texto corrido de um cartão (busca e Tomo). */
-export function cpGuideText(card: CpGuideCard): string {
-  const lines = card.blocks.map((block) => {
-    switch (block.type) {
-      case 'texto':
-      case 'dica':
-        return block.text;
-      case 'lista':
-      case 'passos':
-        return `${block.title ? `${block.title}: ` : ''}${block.items.join(' ')}`;
-      case 'tabela':
-        return `${block.title} [${block.head.join(' | ')}]: ${block.rows
-          .map((row) => row.join(' | '))
-          .join('; ')}.${block.note ? ` ${block.note}` : ''}`;
-    }
-  });
-  return `${card.title}. ${card.summary}\n${lines.join('\n')}`;
-}
-
-const plain = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLocaleLowerCase('pt-BR');
-
-/** Cartões que falam de tudo o que foi digitado, em qualquer ordem e sem acento. */
-export function searchCpGuide(query: string): readonly CpGuideCard[] {
-  const words = plain(query).split(/\s+/).filter(Boolean);
-  if (!words.length) return CP_QUICK_GUIDE;
-  return CP_QUICK_GUIDE.filter((card) => {
-    const text = plain(`${cpGuideText(card)} ${card.tags}`);
-    return words.every((word) => text.includes(word));
-  });
-}
+export const CP_QUICK_GUIDE: QuickGuide = {
+  source: 'Cyberpunk RED',
+  examples: 'tiro na cabeça, aluguel, perna quebrada',
+  cards: CP_GUIDE_CARDS,
+};

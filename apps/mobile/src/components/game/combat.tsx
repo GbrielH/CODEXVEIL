@@ -61,6 +61,7 @@ import { HealthBar } from '@/components/ui/health-bar';
 import { PickerField } from '@/components/ui/picker';
 import { AppText, Badge, Card, CardTitle } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
+import { useUnsavedWork } from '@/lib/campaign-nav';
 import { getSupabase } from '@/lib/supabase';
 import { colors, fonts, radii, spacing } from '@/lib/theme';
 import { useGmTable } from './gm-table';
@@ -93,32 +94,56 @@ export function Combat() {
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [newMode, setNewMode] = useState<TurnMode>(campaign.turnSettings.defaultMode);
-  // Iniciativa em digitação: sai daqui ao fechar o teclado ou antes de qualquer ação do combate.
   const [typed, setTyped] = useState<Record<string, string>>({});
-  const saving = useRef<Promise<void> | null>(null);
+  const [writing, setWriting] = useState(false);
+  const saving = useRef<{ input: typeof typed; job: Promise<void> } | null>(null);
 
   const roster = buildRoster(table);
   const orderMode: TurnOrderMode = encounter?.orderMode ?? 'initiative';
   const ordered = orderTurns(roster, orderMode);
+  const drafts = new Map<string, number | null>();
+  let invalid = false;
+  for (const [id, text] of Object.entries(typed)) {
+    const entry = roster.find((item) => item.id === id);
+    if (!entry) continue;
+    const value = parseInitiative(text);
+    if (value === undefined) invalid = true;
+    else if (entry.initiative !== value) drafts.set(id, value);
+  }
+  useUnsavedWork(writing || invalid || drafts.size > 0);
 
   /** Grava as iniciativas digitadas e devolve a ordem já com elas. */
   const flushInitiatives = async (): Promise<RosterEntry[]> => {
-    await saving.current;
-    const drafts = new Map<string, number | null>();
-    for (const [id, text] of Object.entries(typed)) {
-      const value = parseInitiative(text);
-      const entry = roster.find((item) => item.id === id);
-      if (value !== undefined && entry && entry.initiative !== value) drafts.set(id, value);
+    const previous = saving.current;
+    if (previous?.input === typed) {
+      await previous.job;
+      return orderTurns(withDrafts(roster, drafts), orderMode);
     }
-    setTyped({});
-    if (!drafts.size) return ordered;
-    const client = getSupabase();
+    if (!Object.keys(typed).length) return ordered;
+
     const job = (async () => {
+      if (previous) await previous.job;
+      const client = getSupabase();
       for (const [id, initiative] of drafts) await updateCombatant(client, id, { initiative });
     })();
-    saving.current = job.catch(() => undefined);
-    await job;
-    return orderTurns(withDrafts(roster, drafts), orderMode);
+    saving.current = { input: typed, job };
+    if (drafts.size) setWriting(true);
+    try {
+      await job;
+      setTyped((current) => {
+        const remaining = { ...current };
+        for (const [id, text] of Object.entries(typed)) {
+          if (remaining[id] === text && parseInitiative(text) !== undefined) delete remaining[id];
+        }
+        return remaining;
+      });
+      return orderTurns(withDrafts(roster, drafts), orderMode);
+    } finally {
+      if (saving.current?.job === job) {
+        saving.current = null;
+        setWriting(false);
+      }
+    }
   };
 
   const run = async (title: string, action: (order: RosterEntry[]) => Promise<unknown>) => {
@@ -561,7 +586,7 @@ function CombatantRow({
   onPatch: (value: { isHidden?: boolean; isDefeated?: boolean }) => void;
   onRemove: () => void;
 }) {
-  const { canManage, systemId } = useGmTable();
+  const { campaign, canManage, systemId } = useGmTable();
   const router = useRouter();
   const [toggled, setToggled] = useState<boolean | null>(null);
   // Quem está na vez abre sozinho: é nele que o mestre mexe.
@@ -633,7 +658,9 @@ function CombatantRow({
               label="Abrir a ficha"
               variant="ghost"
               icon={<Dices size={16} color={colors.fgSecondary} />}
-              onPress={() => router.push(`/personagem/${entry.source.characterId}`)}
+              onPress={() =>
+                router.push(`/personagem/${entry.source.characterId}?campanha=${campaign.id}`)
+              }
             />
           ) : null}
           {canManage ? (

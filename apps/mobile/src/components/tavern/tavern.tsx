@@ -24,8 +24,8 @@ import {
   UserRound,
   X,
 } from 'lucide-react-native';
-import Storage from 'expo-sqlite/kv-store';
-import { useRouter, useSegments } from 'expo-router';
+import Storage from '@/lib/storage';
+import { useRouter } from 'expo-router';
 import { pickImage } from '@/lib/images';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -94,15 +94,11 @@ export function openTavern() {
   for (const listener of tavernListeners) listener();
 }
 
-/** Total de não lidas, para o botão do topo mostrar o mesmo número do flutuante. */
+/** Total de não lidas, que o botão do topo mostra. */
 let unreadTotal = 0;
 const unreadListeners = new Set<(total: number) => void>();
 
-/**
- * Botão da Taverna no topo das telas internas (ficha, campanha, sessão...). Ali o botão flutuante
- * cobria chips e botões do conteúdo (achado de 20/12: o chip "Corpo inteiro" do Cromo), então ele
- * só flutua nas abas principais.
- */
+/** Botão da Taverna no topo de todas as telas. Flutuando, ele cobria botões do conteúdo. */
 export function TavernHeaderButton() {
   const [total, setTotal] = useState(unreadTotal);
   useEffect(() => {
@@ -118,12 +114,11 @@ export function TavernHeaderButton() {
       accessibilityLabel={
         total ? `Abrir a Taverna (${total} mensagens não lidas)` : 'Abrir a Taverna'
       }
-      hitSlop={8}
-      style={{ paddingHorizontal: 6, paddingVertical: 4 }}
+      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
     >
       <Beer size={20} color={colors.fgAccent} />
       {total ? (
-        <View style={[styles.badge, { top: -4, right: -4 }]}>
+        <View style={[styles.badge, { top: 2, right: 0 }]}>
           <AppText style={styles.badgeText}>{total > 99 ? '99+' : total}</AppText>
         </View>
       ) : null}
@@ -131,11 +126,7 @@ export function TavernHeaderButton() {
   );
 }
 
-export function TavernFloating({ userId }: { userId: string }) {
-  const insets = useSafeAreaInsets();
-  const segments = useSegments() as string[];
-  // Flutua só nas abas principais; nas telas internas o botão fica no topo (TavernHeaderButton).
-  const floating = segments[0] === '(app)' && segments[1] === '(tabs)';
+export function TavernHost({ userId }: { userId: string }) {
   const [open, setOpen] = useState(false);
   const [initialDraft, setInitialDraft] = useState('');
   useEffect(() => {
@@ -188,23 +179,6 @@ export function TavernFloating({ userId }: { userId: string }) {
 
   return (
     <>
-      {floating ? (
-        <Pressable
-          onPress={() => setOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel={
-            total ? `Abrir a Taverna (${total} mensagens não lidas)` : 'Abrir a Taverna'
-          }
-          style={[styles.fab, { bottom: insets.bottom + 76 }]}
-        >
-          <Beer size={22} color={colors.fgAccent} />
-          {total ? (
-            <View style={styles.badge}>
-              <AppText style={styles.badgeText}>{total > 99 ? '99+' : total}</AppText>
-            </View>
-          ) : null}
-        </Pressable>
-      ) : null}
       {open ? (
         <TavernModal
           userId={userId}
@@ -890,20 +864,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: palette.ember[400],
-  },
-  fab: {
-    position: 'absolute',
-    left: 14,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.raised,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    elevation: 8,
-    zIndex: 1000,
   },
   badge: {
     position: 'absolute',
