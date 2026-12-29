@@ -67,6 +67,8 @@ export function transferBody(
   const joined = joinMindAndBody(player, vessel.sheet);
   const moved: CyberpunkSheet = {
     ...joined,
+    // Corpo novo, conta nova: a máxima manual era do corpo antigo e volta ao desfazer.
+    humanity: { ...joined.humanity, maxOverride: null },
     cyberware: joined.cyberware.map(({ humanityDice: _dice, ...piece }) => ({
       ...piece,
       humanityLost: 0,
@@ -102,6 +104,10 @@ export function revertBody(
   const joined: CyberpunkSheet = {
     ...joinMindAndBody(current, before.sheet),
     vessel: before.sheet.vessel,
+    humanity: {
+      ...current.humanity,
+      maxOverride: before.sheet.humanity.maxOverride ?? null,
+    },
   };
   const lost = Math.max(0, humanityMax(current) - current.humanity.current);
   const value = Math.max(-200, Math.min(humanityMax(joined), before.sheet.humanity.current - lost));

@@ -17,6 +17,14 @@ mecânica (fórmulas, limites e nomes curtos de atributos, perícias e papéis) 
 exemplar de cada pessoa e importados na conta dela. O cenário neon da interface é desenho próprio. O
 Codexveil não tem vínculo com a editora.
 
+### Capturas de Cyberpunk 2077 (só no site)
+
+Seis veículos usam capturas oficiais de _Cyberpunk 2077_, da CD PROJEKT RED, em `apps/web/public/cyberpunk/veiculos/`, pelas
+[regras de conteúdo de fã](https://www.cdprojektred.com/en/fan-content) (lidas em 2026-12-28): site gratuito e aviso à vista. A
+origem de cada uma está em `CP_VEHICLE_PHOTOS`
+(`packages/rpg-systems/src/cyberpunk-red/vehicle-art.ts`). As imagens não vão para o aplicativo de celular, porque as
+regras não permitem. Aviso: _This is an unofficial fan work and is not approved/endorsed by CD PROJEKT RED._
+
 ## O Som das Seis
 
 | Campo    | Valor                                                                   |

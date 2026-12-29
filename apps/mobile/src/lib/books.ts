@@ -181,3 +181,17 @@ export async function sheetCyberpunkBook(
       : await packsFor(client, userId, character),
   );
 }
+
+/** Programas do livro liberado na campanha (com o Black ICE), para montar os sistemas da Biblioteca. */
+export async function campaignCyberpunkPrograms(
+  client: CodexveilClient,
+  campaign: { ownerId: string; characterRules: unknown },
+) {
+  const packs = await listCampaignBookPacks(
+    client,
+    campaign.ownerId,
+    campaignSourcebooks(campaign.characterRules),
+  );
+  const sources = await sourcesFor(client, packsOfSystem(packs, 'cyberpunk-red'), ['cp_program']);
+  return buildCpBook(sources.flatMap((source) => source.entries)).programs;
+}

@@ -5,6 +5,7 @@
  */
 import {
   CP_CREATION,
+  type CP_NET_ACTIONS,
   CP_SOLO_OPTIONS,
   CP_STATS,
   cpSoloLabels,
@@ -19,8 +20,10 @@ import {
 import {
   computeCyberpunkDerived,
   humanityMax,
+  netActions,
   pieceSide,
   roleRank,
+  roleUpgradeCost,
   seriousThreshold,
   skillValue,
   slotsOf,
@@ -200,6 +203,11 @@ export const cpRoleHelp: Record<CpRole, CpRoleHelp> = {
         placeholder: 'Ex.: polícia do distrito, segurança privada',
       },
       { key: 'partner', label: 'Parceiro ou chefe', placeholder: 'Ex.: Sargento Ruiz' },
+      {
+        key: 'backup',
+        label: 'Quem vem como reforço',
+        placeholder: 'Ex.: quatro patrulheiros do distrito',
+      },
     ],
   },
   exec: {
@@ -247,6 +255,233 @@ export function roleNotesText(role: CpRole, values: Readonly<Record<string, stri
     .filter(Boolean)
     .join('\n');
 }
+
+const everyRoleNote = Object.values(cpRoleHelp).flatMap((role) => role.notes);
+const noteLabel = (line: string) =>
+  everyRoleNote.find((field) => line.trimStart().startsWith(`${field.label}:`))?.label ?? '';
+const noteLines = (notes: string) => notes.split('\n').filter((line) => line.trim());
+
+export interface CpRoleNoteField {
+  key: string;
+  label: string;
+  placeholder: string;
+  value: string;
+}
+/** Anotações da habilidade, só os campos deste papel. O texto dos outros papéis fica guardado. */
+export function roleNoteFields(role: CpRole, notes: string): CpRoleNoteField[] {
+  const lines = noteLines(notes);
+  return cpRoleHelp[role].notes.map((field) => ({
+    ...field,
+    value: lines
+      .filter((line) => noteLabel(line) === field.label)
+      .map((line) =>
+        line
+          .trimStart()
+          .slice(field.label.length + 1)
+          .trim(),
+      )
+      .join('; '),
+  }));
+}
+/** Grava um campo do papel sem tocar nas outras linhas. */
+export function setRoleNote(notes: string, label: string, value: string): string {
+  const text = value.replace(/\s+/g, ' ').trim();
+  const lines = noteLines(notes);
+  const index = lines.findIndex((line) => noteLabel(line) === label);
+  const rest = lines.filter((line) => noteLabel(line) !== label);
+  if (text)
+    rest.splice(index < 0 ? rest.length : Math.min(index, rest.length), 0, `${label}: ${text}`);
+  return rest.join('\n');
+}
+/** Texto livre escrito antes dos campos por papel: continua à vista. */
+export const looseRoleNotes = (notes: string): string =>
+  noteLines(notes)
+    .filter((line) => !noteLabel(line))
+    .join('\n');
+export const setLooseRoleNotes = (notes: string, text: string): string =>
+  [...noteLines(notes).filter((line) => noteLabel(line)), text.trim()].filter(Boolean).join('\n');
+
+/** Quanto custa o próximo posto do papel, para mostrar ao lado da habilidade. */
+export function nextRankText(sheet: CyberpunkSheet, role: CpRole): string {
+  const rank = roleRank(sheet, role);
+  if (rank >= 10) return 'Posto 10: é o máximo.';
+  const cost = roleUpgradeCost(rank + 1);
+  return `Próximo posto: ${rank + 1}, por ${cost.toLocaleString('pt-BR')} Pontos de Melhoria. Você tem ${sheet.improvementPoints.toLocaleString('pt-BR')}.`;
+}
+
+// --- Netrunning: textos curtos da aba Net ----------------------------------------------------------
+
+type CpNetAction = (typeof CP_NET_ACTIONS)[number];
+/** O que cada habilidade de Interface faz, contra o que rola e quanto gasta. */
+export const cpNetActionHelp: Record<CpNetAction, { term: string; text: string; cost: string }> = {
+  Backdoor: {
+    term: 'arrombar',
+    text: 'Passa por uma senha ou bloqueio que fecha o caminho.',
+    cost: '1 Ação NET, contra a DV da senha.',
+  },
+  Cloak: {
+    term: 'camuflar',
+    text: 'Esconde seus rastros e seus vírus antes de sair.',
+    cost: '1 Ação NET. Anote o resultado: quem investigar precisa superá-lo.',
+  },
+  Control: {
+    term: 'controlar',
+    text: 'Toma câmera, porta, torreta ou drone ligado ao sistema.',
+    cost: '1 Ação NET, contra a DV do nó. Cada uso depois gasta mais 1.',
+  },
+  'Eye-Dee': {
+    term: 'identificar',
+    text: 'Diz o que é um arquivo encontrado e quanto ele vale.',
+    cost: '1 Ação NET, contra a DV do arquivo, se houver.',
+  },
+  Pathfinder: {
+    term: 'mapear',
+    text: 'Mostra os próximos andares, até a primeira senha acima do seu resultado.',
+    cost: '1 Ação NET. Quanto maior o resultado, mais andares.',
+  },
+  Scanner: {
+    term: 'procurar',
+    text: 'Acha os pontos de acesso por perto, no mundo real.',
+    cost: '1 Ação comum, não Ação NET. O mestre diz o alcance.',
+  },
+  Slide: {
+    term: 'escapar',
+    text: 'Foge de um Black ICE, o programa que caça invasores, para um andar vizinho.',
+    cost: '1 Ação NET, contra a Percepção dele + 1d10. Uma vez por turno.',
+  },
+  Virus: {
+    term: 'deixar um vírus',
+    text: 'No último andar, deixa até 2 mudanças que continuam depois que você sai.',
+    cost: 'O mestre define a DV e quantas Ações NET.',
+  },
+  Zap: {
+    term: 'choque',
+    text: 'Ataque sem programa: 1d6 no REZ de um programa ou direto na cabeça do rival.',
+    cost: '1 Ação NET, contra a DEF do programa ou a Interface do rival + 1d10.',
+  },
+};
+
+/** Como ler um programa. */
+export const CP_PROGRAM_TERMS = [
+  'REZ: a vida do programa. "REZ atual" é quanto resta; em 0, ele desliga e para de funcionar.',
+  'ATK: quanto o programa soma no seu ataque.',
+  'DEF: quanto o programa soma na defesa quando ele é o alvo.',
+  'Ativar: liga o programa e gasta 1 Ação NET. Desativar também gasta 1.',
+  'Cada cópia só pode ser ativada uma vez por rodada.',
+] as const;
+
+/** O que cada programa faz, com palavras próprias (chave do livro → texto). */
+export const cpProgramHelp: Readonly<Record<string, string>> = {
+  eraser: 'Ligado, soma 2 em Cloak (esconder rastros). Já entra na conta acima.',
+  'see-ya': 'Ligado, soma 2 em Pathfinder (ver o mapa). Já entra na conta acima.',
+  worm: 'Ligado, soma 2 em Backdoor (passar por senhas). Já entra na conta acima.',
+  'speedy-gonzalvez':
+    'Ligado, soma 2 na sua Velocidade ao topar com um Black ICE. Some você mesmo nessa rolagem.',
+  armor:
+    'Ligado, tira 4 de todo dano no cérebro. Uma cópia por vez, e cada uma vale uma só vez por invasão.',
+  flak: 'Ligado, zera o ATK dos programas de ataque rivais (menos Black ICE). Uma cópia por vez, uma vez por invasão.',
+  shield:
+    'Ligado, barra o primeiro dano no cérebro causado por um programa (menos Black ICE) e desliga. Uma cópia por vez, uma vez por invasão.',
+  sword: 'Fere programas: 3d6 de REZ em Black ICE, 2d6 nos outros.',
+  banhammer: 'Fere programas: 2d6 de REZ em Black ICE, 3d6 nos outros.',
+  deckkrash: 'Expulsa o netrunner rival do sistema, que sai sofrendo os Black ICE que encontrou.',
+  hellbolt:
+    '2d6 direto no cérebro do rival e põe fogo no deck dele: 2 de dano no fim de cada turno até ele se apagar.',
+  nervescrub: 'Tira 1d6 de INT, REF e DEX do netrunner rival por uma hora.',
+  'poison-flatline': 'Destrói um programa sorteado do deck do rival (menos Black ICE).',
+  superglue:
+    'Prende o rival por 1d6 rodadas: ele não avança nem sai em segurança. Cada cópia vale uma vez por invasão.',
+  vrizzbolt: '1d6 direto no cérebro do rival e tira 1 Ação NET do próximo turno dele (mínimo 2).',
+};
+
+export type CpProgramKind = 'reforco' | 'defesa' | 'ataque' | 'ice' | 'outro';
+type SheetProgram = CyberpunkSheet['netrunning']['programs'][number];
+/** Tipo, efeito e o que acontece ao ativar um programa da ficha. */
+export function programInfo(program: Pick<SheetProgram, 'key' | 'class' | 'text'>): {
+  kind: CpProgramKind;
+  label: string;
+  text: string;
+  activate: string;
+} {
+  const kind: CpProgramKind = /black ice/i.test(program.class)
+    ? 'ice'
+    : /ataque|attack/i.test(program.class)
+      ? 'ataque'
+      : /defen/i.test(program.class)
+        ? 'defesa'
+        : /booster/i.test(program.class)
+          ? 'reforco'
+          : 'outro';
+  // A tradução do livro chama o Sword de "Antipessoal", mas ele fere programas (p. 204 e 369).
+  const target = ['sword', 'banhammer'].includes(program.key) ? 'programas' : 'netrunners';
+  return {
+    kind,
+    label: {
+      ataque: `Ataque contra ${target}`,
+      defesa: 'Defesa',
+      reforco: 'Reforço',
+      ice: 'Black ICE',
+      outro: program.class || 'Programa',
+    }[kind],
+    text: cpProgramHelp[program.key] ?? program.text,
+    activate:
+      kind === 'ataque'
+        ? 'Ativar e atacar é um passo só: gasta 1 Ação NET, rola Interface + ATK + 1d10 e o programa desliga sozinho. Cada cópia ataca uma vez por rodada.'
+        : 'Ativar gasta 1 Ação NET. O efeito vale até você desligar ou o REZ chegar a 0.',
+  };
+}
+
+/** Programa a 0 de REZ: volta inteiro gastando 2 Ações NET (desativar e ativar). */
+export const CP_PROGRAM_DOWN =
+  'REZ em 0: parou de funcionar. Reativar gasta 2 Ações NET e devolve o REZ inteiro.';
+
+/** O que sobe com o posto de Interface, quando e quanto custa. */
+export function interfaceEvolution(sheet: CyberpunkSheet): {
+  rank: number;
+  lines: string[];
+  /** Faixas de posto e Ações NET, com a faixa atual marcada. */
+  steps: { ranks: string; actions: number; current: boolean }[];
+  next: string;
+} {
+  const rank = roleRank(sheet, 'netrunner');
+  const steps = [
+    [1, 3],
+    [4, 6],
+    [7, 9],
+    [10, 10],
+  ].map(([from, to]) => ({
+    ranks: from === to ? `${from}` : `${from} a ${to}`,
+    actions: netActions(from!),
+    current: rank >= from! && rank <= to!,
+  }));
+  const gain =
+    rank < 10 && netActions(rank + 1) > netActions(rank)
+      ? ` e passa a ter ${netActions(rank + 1)} Ações NET por turno`
+      : '';
+  return {
+    rank,
+    steps,
+    lines: [
+      'Interface é o posto do Netrunner. Cada posto soma 1 em todas as rolagens desta aba.',
+      'Nos postos 4, 7 e 10 você ganha mais uma Ação NET por turno.',
+      'Os slots do deck não sobem com o posto: vêm do modelo do cyberdeck.',
+    ],
+    next:
+      rank >= 10
+        ? 'Você está no posto 10, o máximo.'
+        : `${nextRankText(sheet, 'netrunner')} Com ele, você soma ${rank + 1} nas rolagens${gain}.`,
+  };
+}
+
+/** Quanto há no inventário. O livro não traz limite de peso nem de quantidade. */
+export function inventorySummary(sheet: Pick<CyberpunkSheet, 'inventory'>): string {
+  const total = sheet.inventory.reduce((sum, item) => sum + item.quantity, 0);
+  const kinds = sheet.inventory.length;
+  if (!kinds) return 'Inventário vazio.';
+  return `${total.toLocaleString('pt-BR')} ${total === 1 ? 'unidade' : 'unidades'} de ${kinds} ${kinds === 1 ? 'item' : 'itens diferentes'}.`;
+}
+export const CP_INVENTORY_LIMIT_HELP =
+  'Sem limite: o livro não conta peso nem espaço do que você carrega. Slots só existem no cyberdeck e nos implantes.';
 
 // --- Habilidade do Solo (grau = efeito; cada grau tem um custo em pontos) ------------------------
 
@@ -796,6 +1031,7 @@ export function maskHumanity(sheet: CyberpunkSheet): CyberpunkSheet {
     humanity: {
       current: current < 0 ? -1 : Math.floor(current / 10) * 10,
       permanentLoss: 0,
+
       log: [],
       band: humanityBand(sheet),
       healable: current < humanityMax(sheet),

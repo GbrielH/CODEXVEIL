@@ -4,11 +4,13 @@ import { listVehicleRecipients, signedMediaUrls, type VehicleRecipient } from '@
 import {
   CP_MAX_VEHICLES,
   newVehicle,
+  vehicleModelPhoto,
   type CpCatalogItem,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CyberpunkCatalog } from '@/components/cyberpunk-red/catalog';
+import { VehiclePhotoNotice } from '@/components/cyberpunk-red/vehicle-picture';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/use-confirm';
@@ -26,10 +28,13 @@ export function VehiclesTab({ api }: { api: CpSheetApi }) {
   const { vehicles } = sheet;
   /** Quem só vê a ficha não compra: o mercado fica de fora. */
   const hasShop = canPlay && api.book.gear.length > 0;
+  const [shopOpen, setShopOpen] = useState(false);
+  const models = api.book.gear.filter((item) => item.data.type === 'vehicle').length;
+  /** Alguma captura do jogo na tela: o aviso da CD PROJEKT RED precisa aparecer junto. */
+  const showsGame = vehicles.some((item) => !item.image && vehicleModelPhoto(item));
   const full = vehicles.length >= CP_MAX_VEHICLES;
   const purchase = usePurchase(api);
   const [confirm, dialog] = useConfirm();
-  const [shopOpen, setShopOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [recipients, setRecipients] = useState<VehicleRecipient[]>([]);
   /** Endereços assinados das fotos e para qual lista eles foram pedidos. */
@@ -140,7 +145,7 @@ export function VehiclesTab({ api }: { api: CpSheetApi }) {
         <Card>
           <CardHeader
             title="Comprar veículo"
-            description={`Desconta do dinheiro (${sheet.money.toLocaleString('pt-BR')}eb) e já entra nesta aba.`}
+            description={`Desconta do dinheiro (${sheet.money.toLocaleString('pt-BR')}eb) e já entra nesta aba. O livro tem ${models} modelos; carro que só existe no videogame entra por “Veículo à mão”.`}
             action={
               <Button
                 size="sm"
@@ -164,6 +169,7 @@ export function VehiclesTab({ api }: { api: CpSheetApi }) {
           ) : null}
         </Card>
       ) : null}
+      {showsGame ? <VehiclePhotoNotice /> : null}
     </div>
   );
 }

@@ -8,8 +8,6 @@ import {
   chromeRoots,
   chromeSides,
   cyberwareIssues,
-  gmAdjustHumanity,
-  humanityGmLine,
   optionsForHost,
   pieceSideLabel,
   slotsOf,
@@ -19,11 +17,9 @@ import {
   type CpCyberware,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useMemo, useState, type ComponentProps } from 'react';
-import { useUnsavedWork } from '@/lib/campaign-nav';
 import { View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { CheckRow, Chip, ChipRow } from '@/components/ui/controls';
-import { Field } from '@/components/ui/field';
 import { AppText } from '@/components/ui/primitives';
 import { Notice } from '@/components/ui/states';
 import { fonts } from '@/lib/theme';
@@ -31,8 +27,9 @@ import { BodyMap } from './body-map';
 import { CyberpunkCatalog } from './catalog';
 import { ChromePromptCard } from './chrome-image';
 import { ChromePiece } from './chrome-piece';
+import { HumanityCard } from './humanity-card';
 import { usePurchase } from './purchase';
-import { NeonCard, Row, SavedNumberField, Stepper, eb, type CpMobileApi } from './ui';
+import { NeonCard, eb, type CpMobileApi } from './ui';
 
 /** A loja só com o que interessa: a região do corpo tocada ou o que cabe no espaço da peça. */
 function ChromeCatalog({
@@ -63,10 +60,7 @@ function ChromeCatalog({
  * Humanidade são só da vista do mestre.
  */
 export function CromoTab({ api, band = 0 }: { api: CpMobileApi; band?: number }) {
-  const { sheet, derived, book, canPlay, busy, showHumanity } = api;
-  const [amount, setAmount] = useState(1);
-  const [reason, setReason] = useState('');
-  useUnsavedWork(reason.trim() !== '');
+  const { sheet, book, canPlay, busy, showHumanity } = api;
   const [region, setRegion] = useState<CpBodyRegion | 'all'>('all');
   const [photo, setPhoto] = useState<{ piece: CpCyberware; mode: 'add' | 'remove' } | null>(null);
   /** Loja aberta: a região escolhida (ou tudo), ou um espaço de uma peça. */
@@ -90,13 +84,6 @@ export function CromoTab({ api, band = 0 }: { api: CpMobileApi; band?: number })
         .map((item) => item.key)
         .join('|')
     : null;
-  // Todo ajuste do mestre passa pelo registro, com motivo obrigatório, igual ao site.
-  const noReason = !reason.trim();
-  const adjustHumanity = (change: { current?: number; max?: number }) =>
-    void api.run(async () => {
-      if (await api.update((current) => gmAdjustHumanity(current, { ...change, reason })))
-        setReason('');
-    });
 
   const store =
     shop && (host || !shop.host) ? (
@@ -219,88 +206,7 @@ export function CromoTab({ api, band = 0 }: { api: CpMobileApi; band?: number })
           message="Os implantes à venda vêm do livro do Cyberpunk RED: a loja abre aqui quando ele estiver importado e liberado para esta ficha."
         />
       ) : null}
-      {showHumanity ? (
-        <NeonCard
-          title={humanityGmLine(sheet)}
-          description="Vista do mestre: o jogador nunca vê estes números, só a frase no topo da ficha."
-        >
-          <Stepper
-            label="Quantidade"
-            value={amount}
-            min={1}
-            max={100}
-            disabled={!canPlay}
-            onChange={setAmount}
-          />
-          <Row>
-            <Button
-              compact
-              variant="secondary"
-              label="Perder"
-              disabled={locked || noReason}
-              onPress={() => adjustHumanity({ current: Math.max(-200, derived.humanity - amount) })}
-            />
-            <Button
-              compact
-              variant="ghost"
-              label="Recuperar"
-              disabled={locked || noReason || derived.humanity >= derived.humanityMax}
-              onPress={() =>
-                adjustHumanity({
-                  current: Math.min(derived.humanityMax, derived.humanity + amount),
-                })
-              }
-            />
-          </Row>
-          <AppText variant="small">
-            Perder: quando a cena pedir (trauma, ver algo horrível, drogas, implante novo fora da
-            loja). Recuperar: correções do mestre; a terapia fica na aba Jogo. EMP atual{' '}
-            {derived.stats.emp} de {sheet.stats.emp}.
-          </AppText>
-          <Field
-            label="Motivo do ajuste (obrigatório, vai para o registro)"
-            value={reason}
-            maxLength={200}
-            onChangeText={setReason}
-            editable={canPlay}
-          />
-          <SavedNumberField
-            label="Atual (valor exato)"
-            value={sheet.humanity.current}
-            min={-200}
-            max={derived.humanityMax}
-            disabled={locked || noReason}
-            onSave={(value) => adjustHumanity({ current: value })}
-          />
-          <SavedNumberField
-            label="Máxima"
-            value={derived.humanityMax}
-            max={derived.humanityMax + sheet.humanity.permanentLoss}
-            disabled={locked || noReason}
-            onSave={(value) => adjustHumanity({ max: value })}
-          />
-          <AppText variant="small">
-            A máxima vem da EMP e do cromo; aqui o mestre baixa (perda permanente) ou devolve o que
-            já tinha tirado, até {derived.humanityMax + sheet.humanity.permanentLoss}.
-          </AppText>
-          {sheet.humanity.log.length ? (
-            <View style={{ gap: 2 }}>
-              <AppText style={{ fontFamily: fonts.sansSemiBold }}>
-                Registro de ajustes ({sheet.humanity.log.length})
-              </AppText>
-              {sheet.humanity.log.slice(0, 10).map((entry, index) => (
-                <AppText key={`${entry.at}-${index}`} variant="small">
-                  {new Date(entry.at).toLocaleString('pt-BR', {
-                    dateStyle: 'short',
-                    timeStyle: 'short',
-                  })}{' '}
-                  · {entry.text}
-                </AppText>
-              ))}
-            </View>
-          ) : null}
-        </NeonCard>
-      ) : null}
+      {showHumanity ? <HumanityCard api={api} /> : null}
     </>
   );
 }

@@ -1,5 +1,6 @@
 import {
   CP_CHROME_EFFECTS,
+  CP_DECK_ITEM,
   CP_ITEM_TERMS,
   CP_MEDICAL_HELP,
   CP_MEDICAL_SEAL,
@@ -179,7 +180,9 @@ export function CyberpunkCatalog({
         const itemId = `${item.kind}:${item.key}`;
         // Comprada por um espaço: o lado já é o da peça.
         const fixed = host && sheet ? detailForHost(sheet, book, host, item.key) : undefined;
-        const need = fixed ? null : purchaseDetail(book, item);
+        const isDeck = item.key === CP_DECK_ITEM;
+        // Na criação o livro só vende o deck básico.
+        const need = fixed || (isDeck && sections) ? null : purchaseDetail(book, item);
         const detail =
           fixed ?? details[itemId] ?? (need ? suggestedDetail(sheet, book, item) : undefined);
         const isChrome = item.kind === 'cp_cyberware';
@@ -202,7 +205,7 @@ export function CyberpunkCatalog({
               )
             : null;
         const total =
-          item.group === 'vehicle'
+          item.group === 'vehicle' || isDeck
             ? lineCost(book, {
                 kind: item.kind,
                 key: item.key,
@@ -235,7 +238,7 @@ export function CyberpunkCatalog({
               ) : null}
               <AppText style={{ flex: 1 }}>
                 {item.name} ·{' '}
-                {asMedical ? 'incluída no tratamento' : eb(isVehicle ? total : item.cost)}
+                {asMedical ? 'incluída no tratamento' : eb(isVehicle || isDeck ? total : item.cost)}
               </AppText>
             </View>
             <AppText

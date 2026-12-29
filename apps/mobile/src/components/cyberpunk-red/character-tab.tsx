@@ -27,11 +27,16 @@ import {
   improveRole,
   improveSkill,
   lifepathLabel,
+  looseRoleNotes,
   missingLifepath,
+  nextRankText,
   roleAbilityIssues,
+  roleNoteFields,
   roleRank,
   roleUpgradeCost,
   roleUpgradeIssues,
+  setLooseRoleNotes,
+  setRoleNote,
   skillUpgradeCost,
   soloLevel,
   type CpRole,
@@ -44,7 +49,7 @@ import { Field } from '@/components/ui/field';
 import { PickerField } from '@/components/ui/picker';
 import { AppText, Badge } from '@/components/ui/primitives';
 import { Notice } from '@/components/ui/states';
-import { CollapsibleCard, useCollapsed } from './collapsible';
+import { CollapsibleCard, useOpenSections } from './collapsible';
 import { Box, NeonCard, SavedField, SavedNumberField, Stepper, type CpMobileApi } from './ui';
 
 type PointField = 'solo' | 'tech' | 'medtech';
@@ -64,10 +69,16 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
     .map((item) => `${item.specialty} ${item.level}`);
   const missing = missingLifepath(sheet, book);
   const issues = roleAbilityIssues(sheet);
-  const [closed, setClosed] = useCollapsed(api.characterId);
+  const setNotes = (change: (notes: string) => string) =>
+    void api.update((current) => ({
+      ...current,
+      abilities: { ...current.abilities, notes: change(current.abilities.notes).slice(0, 8000) },
+    }));
+  const loose = looseRoleNotes(sheet.abilities.notes);
+  const [opened, setOpen] = useOpenSections(api.characterId);
   const fold = (key: string) => ({
-    closed: Boolean(closed[key]),
-    onToggle: (value: boolean) => setClosed(key, value),
+    open: Boolean(opened[key]),
+    onToggle: (value: boolean) => setOpen(key, value),
   });
   const firstLine = (text: string) => text.trim().split('\n')[0] ?? '';
   const identity = (key: keyof CyberpunkSheet['identity'], value: string) =>
@@ -114,7 +125,7 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
     <>
       <CollapsibleCard
         title="Habilidade do papel"
-        description="O posto é a força da habilidade: sobe com Pontos de Melhoria, na aba Evolução. O Solo pode redistribuir os pontos em jogo, com uma Ação fora de combate."
+        description={`O posto é a força da habilidade: sobe com Pontos de Melhoria, na aba Evolução.${roleRank(sheet, 'solo') ? ' O Solo pode redistribuir os pontos em jogo, com uma Ação fora de combate.' : ''}`}
         preview={sheet.roles
           .map(
             (item) =>
@@ -131,6 +142,17 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
               label={`${cpRoleLabels[item.role].name}: ${cpRoleLabels[item.role].ability}, posto ${item.rank}`}
             />
             <AppText variant="small">{cpRoleHelp[item.role].ability}</AppText>
+            <AppText variant="small">{nextRankText(sheet, item.role)}</AppText>
+            {roleNoteFields(item.role, sheet.abilities.notes).map((field) => (
+              <SavedField
+                key={field.key}
+                label={field.label}
+                value={field.value}
+                max={1000}
+                disabled={!canPlay}
+                onSave={(value) => setNotes((notes) => setRoleNote(notes, field.label, value))}
+              />
+            ))}
           </Box>
         ))}
         {points(
@@ -141,19 +163,17 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
         {points('tech', CP_TECH_OPTIONS, specialtyName)}
         {points('medtech', CP_MEDTECH_OPTIONS, specialtyName)}
         {issues.length ? <Notice tone="warning" message={issues.join(' ')} /> : null}
-        <SavedField
-          label="Equipe, reforços, contatos, veículos da família"
-          multiline
-          value={sheet.abilities.notes}
-          max={8000}
-          disabled={!canPlay}
-          onSave={(notes) =>
-            void api.update((current) => ({
-              ...current,
-              abilities: { ...current.abilities, notes },
-            }))
-          }
-        />
+        {/* Texto escrito antes dos campos por papel: continua à vista e editável. */}
+        {loose ? (
+          <SavedField
+            label="Outras anotações da habilidade"
+            multiline
+            value={loose}
+            max={6000}
+            disabled={!canPlay}
+            onSave={(text) => setNotes((notes) => setLooseRoleNotes(notes, text))}
+          />
+        ) : null}
       </CollapsibleCard>
 
       <CollapsibleCard

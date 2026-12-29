@@ -1,5 +1,7 @@
+import { statSync } from 'node:fs';
 import {
   CP_PLATE_COST,
+  CP_VEHICLE_PHOTOS,
   cyberpunkSheetSchema,
   newVehicle,
   type CyberpunkSheet,
@@ -90,10 +92,10 @@ describe('trocar a placa pela ficha', () => {
 });
 
 describe('card do veículo', () => {
-  const html = (canPlay: boolean) =>
+  const html = (canPlay: boolean, shown = vehicle) =>
     renderToStaticMarkup(
       createElement(VehicleCard, {
-        vehicle,
+        vehicle: shown,
         api: table(500, canPlay).api,
         photo: undefined,
         photoLoading: false,
@@ -107,6 +109,22 @@ describe('card do veículo', () => {
     for (const text of ['Quadra Type-66', 'Fantasma', 'XUS-7108', 'Do Venn.'])
       expect(view).toContain(text);
     expect(view).not.toMatch(/<(button|input|textarea|select)/);
+  });
+
+  it('modelo do livro mostra a captura com legenda; pintado, volta o desenho', () => {
+    const bike = newVehicle({ key: 'vehicle-superbike', name: 'Superbike' });
+    const factory = html(false, bike);
+    expect(factory).toContain('/cyberpunk/veiculos/superbike.webp');
+    expect(factory).toContain('Na imagem: Yaiba Kusanagi CT-3X, de Cyberpunk 2077');
+    const painted = html(false, { ...bike, look: { ...bike.look, color: '#1f56b0' } });
+    expect(painted).toContain('data:image/svg+xml');
+    expect(painted).not.toMatch(/webp|Na imagem/);
+    expect(html(false)).not.toContain('Na imagem');
+  });
+
+  it('toda captura tem o arquivo no site, com até 80 KB', () => {
+    for (const { src } of Object.values(CP_VEHICLE_PHOTOS))
+      expect(statSync(`public${src}`).size, src).toBeLessThan(80 * 1024);
   });
 
   it('o dono tem apelido e notas em campos, e o modelo só como título', () => {

@@ -42,6 +42,7 @@ import { AssimilacaoDecks } from '@/components/gm/assimilacao-decks';
 import { ConflictObjectivesCard } from '@/components/gm/conflict-objectives';
 import {
   GmCombat,
+  GmMoney,
   GmNotes,
   GmParty,
   GmSanity,
@@ -396,6 +397,7 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
             title: 'Humanidade',
             content: <GmSanity />,
           },
+          { id: 'edinhos', title: 'Edinhos', content: <GmMoney /> },
         ]
       : []),
     {

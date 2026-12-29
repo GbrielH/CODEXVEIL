@@ -145,6 +145,7 @@ import { ApiError, invalid, notFound, paginate, parseWith } from './http';
 import { imageUrl, uploadImage } from './images';
 import { bookRoutes } from './book-routes';
 import { gadgetRoutes } from './gadget-routes';
+import { cyberpunkRoutes } from './cyberpunk-routes';
 import { libraryRoutes } from './library-routes';
 import { guarded, videoRoutes } from './video-routes';
 
@@ -223,7 +224,7 @@ const NOTE_SEAL = { author: 'Só você', gm: 'Só mestre', members: 'Compartilha
 const routes: ApiRoute[] = [];
 const route = (definition: ApiRoute) => routes.push(definition);
 // Rotas da rodada de 21/12/2026 (organização da Biblioteca, cromo de NPC, ramificações, vídeos).
-routes.push(...libraryRoutes, ...gadgetRoutes, ...videoRoutes, ...bookRoutes);
+routes.push(...libraryRoutes, ...cyberpunkRoutes, ...gadgetRoutes, ...videoRoutes, ...bookRoutes);
 
 // Quem é a chave (o "Testar conexão" do assistente e do Muse).
 route({

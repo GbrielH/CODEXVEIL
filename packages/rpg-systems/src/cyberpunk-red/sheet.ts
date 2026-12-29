@@ -199,6 +199,11 @@ const sheetShape = z.object({
     .object({
       current: z.number().int().min(-200).max(200).default(50),
       permanentLoss: count(100),
+      /**
+       * Máxima definida à mão pelo mestre: vale no lugar do cálculo do livro. `null` ou ausente =
+       * cálculo. Só o mestre lê (fica em `character_secrets`, como os outros números).
+       */
+      maxOverride: z.number().int().min(0).max(200).nullish(),
       /** Ajustes manuais do mestre (o mais novo primeiro). Só a vista do mestre mostra. */
       log: z
         .array(
@@ -256,6 +261,8 @@ const sheetShape = z.object({
   netrunning: z
     .object({
       deckName: text(120),
+      /** Chave do deck no catálogo do livro ('' = deck antigo, só com o nome). */
+      deckKey: text(80),
       deckSlots: count(20),
       programs: z
         .array(
@@ -290,6 +297,14 @@ const sheetShape = z.object({
     .max(200)
     .default([]),
   money: z.number().int().min(-10_000_000).max(1_000_000_000).default(0),
+  /**
+   * Só na gravação: do que é a mudança no dinheiro. O banco passa para o histórico
+   * (`character_money_log`) e apaga o campo. Quem escreve é `logMoneyChange`.
+   */
+  moneyNote: z
+    .object({ text: z.string().trim().max(200), amount: z.number().int() })
+    .optional()
+    .catch(undefined),
   improvementPoints: count(1_000_000),
   reputation: count(10),
   lifestyle: text(200),

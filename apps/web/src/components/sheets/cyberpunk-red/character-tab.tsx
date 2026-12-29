@@ -29,11 +29,16 @@ import {
   improveRole,
   improveSkill,
   lifepathLabel,
+  looseRoleNotes,
   missingLifepath,
+  nextRankText,
   roleAbilityIssues,
+  roleNoteFields,
   roleRank,
   roleUpgradeCost,
   roleUpgradeIssues,
+  setLooseRoleNotes,
+  setRoleNote,
   skillUpgradeCost,
   soloLevel,
   type CpRole,
@@ -47,7 +52,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { SelectField, TextField } from '@/components/ui/field';
 import { SavedNumber, SavedText, type CpSheetApi } from './api';
-import { CollapsibleCard, useCollapsed } from './collapsible';
+import { CollapsibleCard, useOpenSections } from './collapsible';
 
 type PointField = 'solo' | 'tech' | 'medtech';
 
@@ -65,13 +70,19 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
     .filter((item) => item.skill === 'language' && item.specialty)
     .map((item) => `${item.specialty} ${item.level}`);
   const missing = missingLifepath(sheet, book);
-  const [closed, setClosed] = useCollapsed(api.characterId);
+  const [opened, setOpen] = useOpenSections(api.characterId);
   const fold = (key: string) => ({
-    closed: Boolean(closed[key]),
-    onToggle: (value: boolean) => setClosed(key, value),
+    open: Boolean(opened[key]),
+    onToggle: (value: boolean) => setOpen(key, value),
   });
   const firstLine = (text: string) => text.trim().split('\n')[0] ?? '';
   const issues = roleAbilityIssues(sheet);
+  const setNotes = (change: (notes: string) => string) =>
+    void api.update((current) => ({
+      ...current,
+      abilities: { ...current.abilities, notes: change(current.abilities.notes).slice(0, 8000) },
+    }));
+  const loose = looseRoleNotes(sheet.abilities.notes);
   const setPoints = (field: PointField, key: string, value: number) =>
     void api.update((current) => ({
       ...current,
@@ -119,7 +130,7 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
     <div className="flex flex-col gap-6">
       <CollapsibleCard
         title="Habilidade do papel"
-        description="O posto é a força da habilidade: sobe com Pontos de Melhoria, na aba Evolução. O Solo pode redistribuir os pontos em jogo, com uma Ação fora de combate."
+        description={`O posto é a força da habilidade: sobe com Pontos de Melhoria, na aba Evolução.${roleRank(sheet, 'solo') ? ' O Solo pode redistribuir os pontos em jogo, com uma Ação fora de combate.' : ''}`}
         preview={sheet.roles
           .map(
             (item) =>
@@ -129,13 +140,32 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
         incomplete={issues.length > 0}
         {...fold('papel')}
       >
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-4">
           {sheet.roles.map((item) => (
             <div key={item.role}>
               <Badge tone="parchment">
                 {cpRoleLabels[item.role].name}: {cpRoleLabels[item.role].ability}, posto {item.rank}
               </Badge>
               <p className="mt-1 text-sm text-fg-secondary">{cpRoleHelp[item.role].ability}</p>
+              <p className="mt-1 text-xs text-fg-muted">{nextRankText(sheet, item.role)}</p>
+              {cpRoleHelp[item.role].notes.length ? (
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {roleNoteFields(item.role, sheet.abilities.notes).map((field) => (
+                    <SavedText
+                      key={field.key}
+                      id={`${id}-note-${field.key}`}
+                      label={field.label}
+                      hint={field.placeholder}
+                      value={field.value}
+                      max={1000}
+                      disabled={!canPlay}
+                      onSave={(value) =>
+                        setNotes((notes) => setRoleNote(notes, field.label, value))
+                      }
+                    />
+                  ))}
+                </div>
+              ) : null}
             </div>
           ))}
         </div>
@@ -159,22 +189,20 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
             {issues.join(' ')}
           </Alert>
         ) : null}
-        <div className="mt-4">
-          <SavedText
-            id={`${id}-ability-notes`}
-            label="Equipe, reforços, contatos, veículos da família"
-            area
-            value={sheet.abilities.notes}
-            max={8000}
-            disabled={!canPlay}
-            onSave={(notes) =>
-              void api.update((current) => ({
-                ...current,
-                abilities: { ...current.abilities, notes },
-              }))
-            }
-          />
-        </div>
+        {/* Texto escrito antes dos campos por papel: continua à vista e editável. */}
+        {loose ? (
+          <div className="mt-4">
+            <SavedText
+              id={`${id}-ability-notes`}
+              label="Outras anotações da habilidade"
+              area
+              value={loose}
+              max={6000}
+              disabled={!canPlay}
+              onSave={(text) => setNotes((notes) => setLooseRoleNotes(notes, text))}
+            />
+          </div>
+        ) : null}
       </CollapsibleCard>
 
       <CollapsibleCard

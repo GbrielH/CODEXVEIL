@@ -428,20 +428,41 @@ Passar adiante não mexe em dinheiro. Chamar o carro autônomo é narrativo.
   modelo.
 - **Imagem:** a foto que o dono envia vale mais que o desenho do modelo. Trocar a foto também é só visual.
 
-**Imagem de cada modelo: arte própria do Codexveil** (decidido pelo Gabriel em 2026-12-22), no site e no app, no
-mesmo padrão dos cromos, com as cores da corporação e um emblema próprio no lugar do logo.
+**Imagem de cada modelo: captura oficial do jogo no site, arte própria no resto** (decidido pelo Gabriel em 2026-12-28;
+revoga a decisão de 2026-12-22, que era só arte própria).
 
-- **Arte própria (o que está feito):** serve para os 14 veículos do catálogo, no site e no app.
-- **Capturas oficiais (descartadas):** a pesquisa achou imagem da CD PROJEKT RED para 8 dos 14, e 3 delas são só parecidas
-  (High Performance Groundcar, AV-4 e Aerozep). Jetski, Lancha, Lancha com Cabine, Iate, Gyrocóptero e AV-9 não têm. Esses
-  6, e o app inteiro, ficariam com a arte própria.
+| Veículo do livro           | Captura no site (modelo do jogo)                | Origem                    |
+| -------------------------- | ----------------------------------------------- | ------------------------- |
+| Motocicleta Estradeira     | Yaiba Kusanagi "Akashita" (parecida)            | Notícia 2.1 na Steam      |
+| Superbike                  | Yaiba Kusanagi CT-3X                            | Loja da Steam             |
+| Compact Groundcar          | Thorton Galena                                  | Loja da Steam             |
+| High Performance Groundcar | Quadra Turbo-R V-Tech (parecido: leva 2, não 4) | Loja da Steam             |
+| Super Groundcar            | Rayfield Caliburn                               | Loja da Steam             |
+| Helicóptero                | Helicóptero sem nome no jogo                    | Site oficial do Cyberpunk |
 
-O que as páginas dizem, lido em 2026-12-22 (não é parecer jurídico):
+- **Sem captura que sirva (fica a arte própria):** Jetski, Lancha, Lancha com Cabine, Iate, Gyrocóptero e AV-9 não aparecem
+  no material oficial. AV-4 e Aerozep só aparecem ao longe, borrados ou em aeronave de outro tipo.
+- **Arquivos:** `apps/web/public/cyberpunk/veiculos/`, recorte 16:9 em 960×540, até 80 KB. Modelo, legenda e endereço de
+  origem ficam em `CP_VEHICLE_PHOTOS` (`vehicle-art.ts`).
+- **Cor do dono:** a captura tem cor fixa. Com cor, emblema ou "Descaracterizado", a ficha troca para o desenho pintado.
+  Foto enviada pelo dono vale mais que tudo.
+- **App:** só arte própria, nos 14. A regra da CD PROJEKT RED não permite aplicativo de celular com material dos jogos.
+- **Aviso:** a legenda diz o modelo do jogo, e o aviso de trabalho de fã aparece na aba Veículos e em `/licencas`.
 
-- [CD PROJEKT RED](https://www.cdprojektred.com/en/fan-content): permite capturas em site de fãs gratuito, com o aviso "This is an
-  unofficial fan work and is not approved/endorsed by CD PROJEKT RED" à vista. Pede para não fazer aplicativo de celular
-  baseado nos jogos dela, e o Codexveil tem app Android.
-- [R. Talsorian](https://rtalsoriangames.com/homebrew-content-policy/): logos e arte dos livros só com permissão por escrito.
+O que as páginas dizem, relido em 2026-12-28 (não é parecer jurídico):
+
+- [CD PROJEKT RED](https://www.cdprojektred.com/en/fan-content): permite capturas e site de fãs gratuito, com o aviso "This is an
+  unofficial fan work and is not approved/endorsed by CD PROJEKT RED" à vista. Não permite jogo nem aplicativo de celular
+  baseado nos jogos dela.
+- [Central de imprensa](https://regulations.cdprojektred.com/en/press_regulations): só para jornalistas e parceiros. Nada de lá foi
+  usado.
+- [R. Talsorian](https://rtalsoriangames.com/homebrew-content-policy/) (lido em 2026-12-22): logos e arte dos livros só com
+  permissão por escrito.
+
+**Catálogo completo:** o livro básico tem 14 veículos (p. 190 e 191), e a loja mostra os 14, com preço, SDP, lugares, MOVE e
+velocidade. A tabela da Oficina da Família do Nômade usa os mesmos 14. Os carros do videogame (Quadra, Rayfield, Thorton,
+Archer, Mizutani, Porsche e outros) não têm preço nem números no livro: entram por "Veículo à mão". As melhorias de
+veículo do Nômade (chassi blindado, NOS, metralhadora…) não são veículos e ainda não são compráveis na ficha.
 
 ## Regras da casa e leituras da regra
 

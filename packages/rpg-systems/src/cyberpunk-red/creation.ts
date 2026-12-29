@@ -23,6 +23,7 @@ import {
   installCyberware,
   cyberwareLimb,
   limbSideLabel,
+  qualityCost,
   roleAbilityIssues,
   roleRank,
   weaponFromBook,
@@ -278,6 +279,8 @@ export function lineCost(book: CpBook, line: CpCartLine): number {
   const max = chip ? book.cyberware.find((item) => item.key === line.key)?.data.costMax : 0;
   const pair = line.kind === 'cp_cyberware' && line.detail === 'par' ? 2 : 1;
   const gear = line.kind === 'cp_gear' && book.gear.find((item) => item.key === line.key);
+  if (gear && gear.key === CP_DECK_ITEM)
+    return qualityCost(offer.cost, deckModel(line.detail).quality) * line.quantity;
   const rooms =
     gear && gear.data.type === 'vehicle' ? vehicleRooms(gear.data.text, line.detail) : 1;
   return Math.max(offer.cost, max ?? 0) * line.quantity * pair * rooms;
@@ -350,7 +353,7 @@ export function acquireItem(
             : {}),
       });
     const deck = /^cyberdeck/.test(item.key) && !next.netrunning.deckSlots;
-    return deck ? withDeck(next, book, item.name) : next;
+    return deck ? withDeck(next, { key: item.key, name: item.name, slots: 7 }) : next;
   }
   if (line.kind === 'cp_program') {
     const item = book.programs.find((entry) => entry.key === line.key);
@@ -429,14 +432,17 @@ export function acquireItem(
       ],
     };
   }
-  if (item.key === 'gear-cyberdeck' && !next.netrunning.deckSlots) {
-    next = withDeck(next, book, item.name);
+  const deck = item.key === CP_DECK_ITEM ? deckModel(line.detail) : null;
+  if (deck && left > 0 && !next.netrunning.deckSlots) {
+    next = withDeck(next, deck);
     left -= 1;
   }
   if (left <= 0) return next;
   const caliber = CP_CALIBERS.find((entry) => entry.name === line.detail);
   const name =
-    line.name ?? (caliber && data.type === 'ammo' ? `${item.name} (${caliber.name})` : item.name);
+    deck?.name ??
+    line.name ??
+    (caliber && data.type === 'ammo' ? `${item.name} (${caliber.name})` : item.name);
   const quantity = left * (data.type === 'ammo' && !line.name ? (caliber?.lot ?? 1) : 1);
   const index = next.inventory.findIndex((entry) => entry.name === name);
   return {
@@ -450,25 +456,259 @@ export function acquireItem(
             ...next.inventory,
             {
               name,
-              key: item.key,
+              key: deck?.key ?? item.key,
               type: data.type,
               quantity,
-              cost: data.cost,
-              notes: data.type === 'fashion' ? '' : data.text.slice(0, 1000),
+              cost: deck ? qualityCost(data.cost, deck.quality) : data.cost,
+              notes: deck
+                ? `${deck.slots} slots. Para usar, escolha este deck na aba Net.`
+                : data.type === 'fashion'
+                  ? ''
+                  : data.text.slice(0, 1000),
             },
           ],
   };
 }
 
-/** O deck básico tem 7 slots; o número vem do texto do item ("Dec básico de 7 slots"). */
-function withDeck(sheet: CyberpunkSheet, book: CpBook, name: string): CyberpunkSheet {
-  const text = book.gear.find((item) => item.key === 'gear-cyberdeck')?.data.text ?? '';
+// --- Cyberdeck: os slots vêm do modelo ---------------------------------------------------------------
+
+/** Item de equipamento do livro que é o cyberdeck; o modelo é a escolha da compra. */
+export const CP_DECK_ITEM = 'gear-cyberdeck';
+/** Modelos à venda (p. 351 e 353). O preço sai do livro importado, pela categoria da qualidade. */
+export const CP_DECKS = [
+  { key: CP_DECK_ITEM, quality: 'padrao', name: 'Cyberdeck', label: 'Padrão', slots: 7 },
+  {
+    key: 'gear-cyberdeck-ruim',
+    quality: 'ruim',
+    name: 'Cyberdeck (má qualidade)',
+    label: 'Má qualidade',
+    slots: 5,
+  },
+  {
+    key: 'gear-cyberdeck-excelente',
+    quality: 'excelente',
+    name: 'Cyberdeck (excelente)',
+    label: 'Excelente',
+    slots: 9,
+  },
+] as const;
+type CpDeckModel = (typeof CP_DECKS)[number];
+const deckModel = (quality: string | undefined): CpDeckModel =>
+  CP_DECKS.find((deck) => deck.quality === quality) ?? CP_DECKS[0];
+
+/** Implante de cyberdeck no cyberbraço: não sai do corpo ao trocar de deck. */
+const CHROME_DECK = 'cyberdeck';
+/** Deck escrito à mão antes da lista: guardado no inventário, a chave leva os slots que ele tinha. */
+const OLD_DECK = /^gear-cyberdeck-antigo-(\d{1,2})$/;
+
+export interface CpDeck {
+  key: string;
+  name: string;
+  slots: number;
+}
+export interface CpOwnedDeck extends CpDeck {
+  place: 'uso' | 'inventario' | 'implante';
+}
+
+function withDeck(sheet: CyberpunkSheet, deck: CpDeck): CyberpunkSheet {
   return {
     ...sheet,
     netrunning: {
       ...sheet.netrunning,
-      deckName: name,
-      deckSlots: Number(/(\d+) slots/i.exec(text)?.[1] ?? 7),
+      deckKey: deck.key,
+      deckName: deck.name,
+      deckSlots: deck.slots,
+    },
+  };
+}
+
+/** O deck em uso. O de antes da lista (sem chave) continua com o nome e os slots que tinha. */
+export function currentDeck(sheet: CyberpunkSheet): CpDeck | null {
+  const { deckKey, deckName, deckSlots } = sheet.netrunning;
+  if (!deckSlots) return null;
+  const model = CP_DECKS.find((deck) => deck.slots === deckSlots);
+  const known = model && /^cyberdeck\b/i.test(deckName.trim());
+  return {
+    key: deckKey || (known ? model.key : `gear-cyberdeck-antigo-${deckSlots}`),
+    name: deckName || 'Cyberdeck',
+    slots: deckSlots,
+  };
+}
+
+function deckFromItem(item: CyberpunkSheet['inventory'][number]): CpDeck | null {
+  if (item.quantity < 1) return null;
+  const model =
+    CP_DECKS.find((deck) => deck.key === item.key) ??
+    // Item antigo, escrito à mão: sem o modelo no nome, vale o básico.
+    (!item.key && /^cyberdeck$/i.test(item.name.trim()) ? CP_DECKS[0] : undefined);
+  if (model) return { key: model.key, name: item.name, slots: model.slots };
+  const old = OLD_DECK.exec(item.key);
+  return old ? { key: item.key, name: item.name, slots: Number(old[1]) } : null;
+}
+
+/** Decks que o personagem tem: o em uso, os guardados no inventário e o do cyberbraço. */
+export function ownedDecks(sheet: CyberpunkSheet): CpOwnedDeck[] {
+  const current = currentDeck(sheet);
+  const decks: CpOwnedDeck[] = current ? [{ ...current, place: 'uso' }] : [];
+  const add = (deck: CpOwnedDeck) => {
+    if (!decks.some((item) => item.key === deck.key)) decks.push(deck);
+  };
+  for (const item of sheet.inventory) {
+    const deck = deckFromItem(item);
+    if (deck) add({ ...deck, place: 'inventario' });
+  }
+  const chrome = sheet.cyberware.find((piece) => piece.key === CHROME_DECK);
+  if (chrome)
+    add({ key: CHROME_DECK, name: `${chrome.name} (no cyberbraço)`, slots: 7, place: 'implante' });
+  return decks;
+}
+
+/**
+ * Troca o deck em uso por outro que o personagem tem: os slots mudam junto e o antigo volta para o
+ * inventário (o do cyberbraço fica no corpo). Nenhum programa é apagado, mesmo que não caiba.
+ */
+export function switchDeck(sheet: CyberpunkSheet, key: string): CyberpunkSheet {
+  const current = currentDeck(sheet);
+  const chosen = ownedDecks(sheet).find((deck) => deck.key === key && deck.place !== 'uso');
+  if (!chosen) return sheet;
+  let inventory = sheet.inventory;
+  if (chosen.place === 'inventario') {
+    const index = inventory.findIndex((item) => deckFromItem(item)?.key === key);
+    inventory = inventory.flatMap((item, position) =>
+      position !== index
+        ? [item]
+        : item.quantity > 1
+          ? [{ ...item, quantity: item.quantity - 1 }]
+          : [],
+    );
+  }
+  if (current && current.key !== CHROME_DECK) {
+    const index = inventory.findIndex((item) => deckFromItem(item)?.key === current.key);
+    inventory =
+      index >= 0
+        ? inventory.map((item, position) =>
+            position === index ? { ...item, quantity: item.quantity + 1 } : item,
+          )
+        : [
+            ...inventory,
+            {
+              name: current.name,
+              key: current.key,
+              type: 'gear',
+              quantity: 1,
+              cost: 0,
+              notes: `${current.slots} slots. Para usar, escolha este deck na aba Net.`,
+            },
+          ];
+  }
+  return { ...withDeck(sheet, chosen), inventory };
+}
+
+/** Aviso de programas que não cabem ('' = cabem). Nada é apagado: a pessoa escolhe o que tirar. */
+export function deckOverflow(sheet: CyberpunkSheet): string {
+  const used = sheet.netrunning.programs.reduce((total, program) => total + program.slots, 0);
+  const { deckSlots } = sheet.netrunning;
+  if (used <= deckSlots) return '';
+  if (!deckSlots) return 'Os programas precisam de um cyberdeck para rodar. Nada foi apagado.';
+  return `Os programas ocupam ${used} slots e este deck tem ${deckSlots}. Nada foi apagado: remova programas ou use um deck maior.`;
+}
+
+const CP_SINGLE_PROGRAMS: readonly string[] = ['armor', 'flak', 'shield'];
+
+/** Avisos antes de comprar um programa: repetido ou sem espaço no deck (lista vazia = nenhum). */
+export function programPurchaseWarnings(
+  sheet: CyberpunkSheet,
+  book: CpBook,
+  line: Pick<CpCartLine, 'kind' | 'key' | 'quantity'>,
+): string[] {
+  const program =
+    line.kind === 'cp_program' ? book.programs.find((item) => item.key === line.key) : undefined;
+  if (!program) return [];
+  const { programs, deckSlots } = sheet.netrunning;
+  const copies = programs.filter((item) => item.key === program.key).length;
+  const used = programs.reduce((total, item) => total + item.slots, 0);
+  const after = used + program.data.slots * line.quantity;
+  const use = CP_SINGLE_PROGRAMS.includes(program.key)
+    ? 'Só uma cópia fica ligada por vez; a outra serve de reserva na mesma invasão.'
+    : /ataque|attack/i.test(program.data.class)
+      ? 'Outra cópia serve para atacar mais uma vez na mesma rodada.'
+      : '';
+  return [
+    ...(copies
+      ? [
+          `Você já tem ${copies === 1 ? '1 cópia' : `${copies} cópias`} de ${program.name}.${use ? ` ${use}` : ''}`,
+        ]
+      : []),
+    ...(!deckSlots
+      ? ['Você ainda não tem um cyberdeck: sem ele, o programa não roda.']
+      : after > deckSlots
+        ? [`Não cabe no deck: os programas ocupariam ${after} slots e ele tem ${deckSlots}.`]
+        : []),
+  ];
+}
+
+/** Programas em mais de uma cópia ('' = nenhum): alguns pacotes do livro trazem o mesmo duas vezes. */
+export function repeatedProgramsText(sheet: CyberpunkSheet): string {
+  const names = sheet.netrunning.programs.map((program) => program.name);
+  const repeated = [...new Set(names.filter((name, index) => names.indexOf(name) !== index))];
+  if (!repeated.length) return '';
+  return `Você leva mais de uma cópia de ${repeated.join(' e ')}. O pacote do livro permite: cada cópia pode ser ativada uma vez por rodada e ocupa o próprio slot. Se preferir, troque numa das escolhas acima.`;
+}
+
+// --- Item posto à mão (achado, presente do mestre): sai do catálogo, sem cobrar -----------------------
+
+export interface CpHandItem {
+  key: string;
+  quantity: number;
+  /** Escolha que o item exige: calibre, local da armadura ou modelo do deck. */
+  detail?: string;
+  notes: string;
+}
+
+/** Onde o item foi parar: arma vai para Armas, armadura é vestida se o local está livre. */
+export type CpHandPlace = 'armas' | 'armadura' | 'deck' | 'inventario';
+
+/** Põe um item do livro na ficha sem cobrar. `null`: item desconhecido ou lista cheia. */
+export function addHandItem(
+  sheet: CyberpunkSheet,
+  book: CpBook,
+  hand: CpHandItem,
+): { sheet: CyberpunkSheet; place: CpHandPlace } | null {
+  const item = book.gear.find((entry) => entry.key === hand.key);
+  const quantity = Math.trunc(hand.quantity);
+  if (!item || item.data.type === 'vehicle' || !(quantity >= 1 && quantity <= 100000)) return null;
+  if (item.data.weapon && sheet.weapons.length + quantity > 40) return null;
+  const next = acquireItem(sheet, book, {
+    kind: 'cp_gear',
+    key: item.key,
+    quantity,
+    ...(hand.detail ? { detail: hand.detail } : {}),
+    // Munição à mão conta por bala, não por lote.
+    ...(item.data.type === 'ammo' && hand.detail ? { name: `${item.name} (${hand.detail})` } : {}),
+  });
+  if (next.inventory.length > 200) return null;
+  const notes = hand.notes.trim().slice(0, 1000);
+  const place: CpHandPlace =
+    next.weapons.length > sheet.weapons.length
+      ? 'armas'
+      : next.inventory !== sheet.inventory
+        ? 'inventario'
+        : next.netrunning !== sheet.netrunning
+          ? 'deck'
+          : 'armadura';
+  if (!notes) return { sheet: next, place };
+  return {
+    place,
+    sheet: {
+      ...next,
+      weapons: next.weapons.map((weapon, index) =>
+        index >= sheet.weapons.length ? { ...weapon, notes } : weapon,
+      ),
+      inventory: next.inventory.map((entry, index) =>
+        entry === sheet.inventory[index] || next.inventory === sheet.inventory
+          ? entry
+          : { ...entry, notes },
+      ),
     },
   };
 }
@@ -902,6 +1142,7 @@ export function buildCpCatalog(book: CpBook): CpCatalogItem[] {
           weapon?.magazine ? `${weapon.magazine} balas` : '',
           armor && (armor.hp ? `${armor.hp} PV` : `SP ${armor.sp}`),
           armor?.penalty ? `−${armor.penalty} REF/DEX/MOVE` : '',
+          item.key === CP_DECK_ITEM ? `${CP_DECKS[0].slots} slots no modelo padrão` : '',
           item.data.exotic ? 'exótica' : '',
         ]
           .filter(Boolean)
@@ -1023,6 +1264,14 @@ export function purchaseDetail(
       options: CP_SKILLS.map((item) => ({ value: item.key, label: item.label })),
     };
   const gear = line.kind === 'cp_gear' ? book.gear.find((item) => item.key === line.key) : null;
+  if (gear?.key === CP_DECK_ITEM)
+    return {
+      label: 'Modelo',
+      options: CP_DECKS.map((deck) => ({
+        value: deck.quality,
+        label: `${deck.label}: ${deck.slots} slots`,
+      })),
+    };
   const rooms = gear?.data.type === 'vehicle' ? vehicleRoomOptions(gear.data.text) : [];
   if (rooms.length) return { label: 'Quartos', options: rooms };
   if (gear?.data.type === 'ammo')

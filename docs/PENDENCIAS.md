@@ -72,7 +72,7 @@ Fica aberto no projeto:
 
 Perguntas ao Gabriel. Nada muda até a resposta:
 
-- [x] **Imagens dos veículos:** arte própria, no site e no app, decidido em 2026-12-22. As regras de uso estão em
+- [x] **Imagens dos veículos:** capturas oficiais no site quando existem, decidido em 2026-12-28; no app e nos demais modelos, arte própria. As regras de uso estão em
       [`CYBERPUNK_RED.md`](CYBERPUNK_RED.md#veículos).
 - [x] **Preço da troca de placa:** fica em 100eb (decidido em 2026-12-27).
 - [x] **Veículo com quartos:** igual ao livro (decidido em 2026-12-27).

@@ -13,6 +13,7 @@ export type LibraryTab =
   | 'srd-items'
   | 'books'
   | 'custom'
+  | 'systems'
   | 'videos';
 
 /**
@@ -42,6 +43,8 @@ export function LibraryNav({
       { key: 'custom', href: `${base}/personalizada`, label: 'Personalizada' },
       { key: 'videos', href: `${base}/videos`, label: 'Vídeos' },
     );
+  if (isGm && systemId === 'cyberpunk-red')
+    tabs.push({ key: 'systems', href: `${base}/sistemas`, label: 'Sistemas' });
   // O SRD é de D&D 5e; nas outras mesas, ameaças e itens vêm dos livros liberados na campanha.
   if (isGm && systemId !== 'dnd5e') {
     tabs.push({

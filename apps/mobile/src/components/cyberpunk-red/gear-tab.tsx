@@ -1,23 +1,31 @@
 import {
+  CP_DECK_ITEM,
   CP_GEAR_TYPES,
+  CP_INVENTORY_LIMIT_HELP,
   CP_QUALITIES,
+  addHandItem,
   cpGearTypeLabels,
   cpQualityLabels,
   findCpSkill,
+  inventorySummary,
+  purchaseDetail,
   type CpCatalogItem,
+  type CpGearType,
+  type CpHandPlace,
   type CpQuality,
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState } from 'react';
-import { View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { PickerField } from '@/components/ui/picker';
 import { AppText, Badge } from '@/components/ui/primitives';
-import { fonts, spacing } from '@/lib/theme';
+import { fonts } from '@/lib/theme';
 import { CyberpunkCatalog } from './catalog';
+import { CollapsibleGroup, useOpenSections } from './collapsible';
+import { MoneyPanel } from './money-panel';
 import { usePurchase } from './purchase';
-import { Box, NeonCard, Row, SavedField, SavedNumberField, eb, type CpMobileApi } from './ui';
+import { Box, NeonCard, Row, SavedField, SavedNumberField, type CpMobileApi } from './ui';
 
 type Weapon = CyberpunkSheet['weapons'][number];
 type Item = CyberpunkSheet['inventory'][number];
@@ -29,10 +37,10 @@ const magazineNames = ['padrão', 'estendido', 'tambor'];
 export function GearTab({ api }: { api: CpMobileApi }) {
   const { sheet, canPlay, busy } = api;
   const purchase = usePurchase(api);
-  const [text, setText] = useState('');
   const [quality, setQuality] = useState<CpQuality>('padrao');
   const [shopOpen, setShopOpen] = useState(false);
-  const cash = Math.min(1_000_000, Math.max(0, Math.trunc(Number(text) || 0)));
+  const [adding, setAdding] = useState(false);
+  const [opened, setOpen] = useOpenSections(api.characterId);
   const locked = !canPlay || busy;
   const setWeapon = (index: number, values: Partial<Weapon>) =>
     void api.update((current) => ({
@@ -53,39 +61,11 @@ export function GearTab({ api }: { api: CpMobileApi }) {
       ...current,
       armor: { ...current.armor, [location]: value },
     }));
-  const pay = (sign: 1 | -1) => {
-    setText('');
-    void api.update((current) => ({ ...current, money: current.money + sign * cash }));
-  };
 
   return (
     <>
-      <NeonCard title={eb(sheet.money)} description="Eurodólares (eb), o dinheiro do personagem.">
-        <Field
-          label="Valor"
-          keyboardType="number-pad"
-          maxLength={7}
-          value={text}
-          editable={canPlay}
-          onChangeText={setText}
-        />
-        <Row>
-          <Button
-            compact
-            variant="secondary"
-            label="Receber"
-            disabled={locked || !cash}
-            onPress={() => pay(1)}
-          />
-          <Button
-            compact
-            variant="ghost"
-            label="Gastar"
-            disabled={locked || !cash}
-            onPress={() => pay(-1)}
-          />
-        </Row>
-      </NeonCard>
+      {purchase.extras}
+      <MoneyPanel api={api} />
 
       <NeonCard
         title="Armas"
@@ -207,41 +187,43 @@ export function GearTab({ api }: { api: CpMobileApi }) {
         ) : null}
       </NeonCard>
 
-      <NeonCard title="Inventário">
-        <Button
-          compact
-          variant="secondary"
-          label="Item à mão"
-          disabled={locked || sheet.inventory.length >= 200}
-          onPress={() =>
-            void api.update((current) => ({
-              ...current,
-              inventory: [
-                ...current.inventory,
-                { name: 'Novo item', key: '', type: 'gear', quantity: 1, cost: 0, notes: '' },
-              ],
-            }))
-          }
-        />
+      <NeonCard
+        title="Inventário"
+        description={`${inventorySummary(sheet)} ${CP_INVENTORY_LIMIT_HELP}`}
+      >
+        {adding ? (
+          <HandItemForm
+            api={api}
+            onDone={(type) => {
+              setAdding(false);
+              if (type) setOpen(`inv-${type}`, true);
+            }}
+          />
+        ) : (
+          <Button
+            compact
+            variant="secondary"
+            label="Item à mão"
+            disabled={locked || sheet.inventory.length >= 200}
+            onPress={() => setAdding(true)}
+          />
+        )}
         {CP_GEAR_TYPES.map((type) => {
           const items = sheet.inventory
             .map((item, index) => ({ item, index }))
             .filter(({ item }) => item.type === type);
           if (!items.length) return null;
           return (
-            <View key={type} style={{ gap: spacing[2] }}>
-              <AppText variant="eyebrow">{cpGearTypeLabels[type]}</AppText>
+            <CollapsibleGroup
+              key={type}
+              title={cpGearTypeLabels[type]}
+              count={`${items.length} ${items.length === 1 ? 'item' : 'itens'}`}
+              open={Boolean(opened[`inv-${type}`])}
+              onToggle={(open) => setOpen(`inv-${type}`, open)}
+            >
               {items.map(({ item, index }) => (
                 <Box key={index}>
-                  <SavedField
-                    label="Nome"
-                    value={item.name}
-                    max={160}
-                    disabled={locked}
-                    onSave={(name) => {
-                      if (name.trim()) setItem(index, { name: name.trim() });
-                    }}
-                  />
+                  <AppText style={{ fontFamily: fonts.sansSemiBold }}>{item.name}</AppText>
                   <SavedNumberField
                     label="Quantidade"
                     value={item.quantity}
@@ -250,7 +232,7 @@ export function GearTab({ api }: { api: CpMobileApi }) {
                     onSave={(quantity) => setItem(index, { quantity })}
                   />
                   <SavedField
-                    label="Notas"
+                    label="Nota"
                     value={item.notes}
                     max={1000}
                     disabled={locked}
@@ -271,7 +253,7 @@ export function GearTab({ api }: { api: CpMobileApi }) {
                   />
                 </Box>
               ))}
-            </View>
+            </CollapsibleGroup>
           );
         })}
       </NeonCard>
@@ -314,5 +296,134 @@ export function GearTab({ api }: { api: CpMobileApi }) {
         </NeonCard>
       ) : null}
     </>
+  );
+}
+
+/** Onde achar o item que acabou de entrar. */
+const PLACE_TEXT: Record<CpHandPlace, string> = {
+  armas: 'Está em Armas, nesta aba.',
+  armadura: 'Está vestida, em Armadura, nesta aba.',
+  deck: 'Já é o deck em uso, na aba Net.',
+  inventario: 'Está no Inventário, nesta aba.',
+};
+
+/** Item achado ou ganho: escolhido no catálogo e só entra na ficha ao confirmar (igual ao site). */
+function HandItemForm({
+  api,
+  onDone,
+}: {
+  api: CpMobileApi;
+  /** Grupo do inventário em que o item entrou, para abrir a lista certa. */
+  onDone: (type: CpGearType | null) => void;
+}) {
+  const { book } = api;
+  const [key, setKey] = useState('');
+  const [picked, setPicked] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const [notes, setNotes] = useState('');
+  const items = book.gear.filter((item) => item.data.type !== 'vehicle');
+  const chosen = items.find((item) => item.key === key);
+  const choice = chosen ? purchaseDetail(book, { kind: 'cp_gear', key }) : null;
+  const detail = choice ? picked || choice.options[0]!.value : '';
+  const hasNotes = Boolean(chosen) && chosen!.data.type !== 'armor' && key !== CP_DECK_ITEM;
+  const amount = Number(quantity);
+  const valid = Number.isInteger(amount) && amount >= 1 && amount <= 100000;
+  const save = async () => {
+    const item = {
+      key,
+      quantity: amount,
+      notes: hasNotes ? notes : '',
+      ...(detail ? { detail } : {}),
+    };
+    let place: CpHandPlace | null = null;
+    const saved = await api.update((current) => {
+      const added = addHandItem(current, book, item);
+      place = added?.place ?? null;
+      return added?.sheet ?? current;
+    });
+    if (!saved) return;
+    if (!place) {
+      api.notify(
+        'warning',
+        'O item não entrou',
+        'A lista está cheia. Remova algo e tente de novo.',
+      );
+      return;
+    }
+    api.notify('success', `${chosen?.name ?? 'Item'} na ficha`, PLACE_TEXT[place]);
+    onDone(place === 'inventario' ? (chosen?.data.type ?? null) : null);
+  };
+
+  return (
+    <Box>
+      <AppText variant="small">
+        Para o que você achou ou ganhou: não desconta dinheiro. Para pagar, use o Mercado noturno.
+      </AppText>
+      {items.length ? (
+        <>
+          <PickerField
+            label="Item"
+            placeholder="Escolha no catálogo"
+            value={key}
+            options={items.map((item) => ({
+              value: item.key,
+              label: item.name,
+              description: cpGearTypeLabels[item.data.type],
+            }))}
+            onChange={(value) => {
+              setKey(value);
+              setPicked('');
+            }}
+          />
+          {chosen?.data.text ? (
+            <AppText variant="small" numberOfLines={3}>
+              {chosen.data.text}
+            </AppText>
+          ) : null}
+          {choice ? (
+            <PickerField
+              label={choice.label}
+              value={detail}
+              options={choice.options.map((option) => ({
+                value: option.value,
+                label: chosen?.data.type === 'ammo' ? option.value : option.label,
+              }))}
+              onChange={setPicked}
+            />
+          ) : null}
+          <Field
+            label={chosen?.data.type === 'ammo' ? 'Quantidade (por bala)' : 'Quantidade'}
+            keyboardType="number-pad"
+            maxLength={6}
+            value={quantity}
+            error={valid ? undefined : 'Use um número inteiro a partir de 1.'}
+            onChangeText={setQuantity}
+          />
+          {hasNotes ? (
+            <Field
+              label="Nota (opcional)"
+              placeholder="Ex.: presente do Rico"
+              maxLength={1000}
+              value={notes}
+              onChangeText={setNotes}
+            />
+          ) : null}
+        </>
+      ) : (
+        <AppText variant="muted">
+          O catálogo vem do livro de Cyberpunk RED. Peça ao mestre para liberar o livro na campanha
+          ou importe o seu no site, em Meus livros.
+        </AppText>
+      )}
+      <Row>
+        <Button
+          compact
+          label="Pôr na ficha"
+          disabled={!chosen || !valid || api.busy}
+          onPress={() => void save()}
+        />
+        <Button compact variant="ghost" label="Cancelar" onPress={() => onDone(null)} />
+      </Row>
+    </Box>
   );
 }

@@ -19,8 +19,9 @@ import { useGmTable } from './gm-table';
 import { Humanity } from './humanity';
 import { Party } from './party';
 import { Scene } from './scene';
+import { SendMoney } from './send-money';
 
-type Tab = 'combate' | 'grupo' | 'cena' | 'humanidade' | 'dados';
+type Tab = 'combate' | 'grupo' | 'cena' | 'humanidade' | 'edinhos' | 'dados';
 
 /** Mesa do mestre: as mesmas consultas e regras do Jogo do site, uma aba por vez no celular. */
 export function GmGame() {
@@ -63,7 +64,10 @@ export function GmGame() {
           { value: 'grupo', label: 'Grupo' },
           { value: 'cena', label: 'Cena' },
           ...(systemId === 'cyberpunk-red'
-            ? [{ value: 'humanidade' as const, label: 'Humanidade' }]
+            ? [
+                { value: 'humanidade' as const, label: 'Humanidade' },
+                { value: 'edinhos' as const, label: 'Edinhos' },
+              ]
             : []),
           { value: 'dados', label: 'Dados' },
         ]}
@@ -78,6 +82,7 @@ export function GmGame() {
         {tab === 'grupo' ? <Party /> : null}
         {tab === 'cena' ? session ? <Scene /> : <NoSession /> : null}
         {tab === 'humanidade' ? <Humanity /> : null}
+        {tab === 'edinhos' ? <SendMoney /> : null}
       </UnsavedTabContext.Provider>
       {tab === 'dados' ? (
         <>

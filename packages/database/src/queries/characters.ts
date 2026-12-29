@@ -1317,6 +1317,8 @@ export interface MoneyLogEntry {
   balance: number;
   description: string;
   createdAt: string;
+  /** O mestre mexeu na ficha de um jogador. */
+  byGm: boolean;
 }
 
 /** Gasta (valor negativo) ou recebe (positivo) e registra com a descrição; devolve a trilha. */
@@ -1344,7 +1346,7 @@ export async function listMoneyLog(
 ): Promise<MoneyLogEntry[]> {
   const { data, error } = await client
     .from('character_money_log')
-    .select('id, resource_key, amount, balance, description, created_at')
+    .select('id, resource_key, amount, balance, description, created_at, by_gm')
     .eq('character_id', characterId)
     .order('created_at', { ascending: false })
     .limit(limit);
@@ -1356,6 +1358,7 @@ export async function listMoneyLog(
     balance: row.balance,
     description: row.description,
     createdAt: row.created_at,
+    byGm: row.by_gm,
   }));
 }
 

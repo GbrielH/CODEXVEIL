@@ -432,6 +432,21 @@ Só o mestre. `grupo` junta NPCs, inimigos e itens na lista; `pasta` é da aba P
 **NPC ↔ inimigo:** trocar `tipo` não recria a ficha. Grupo, retrato, morto, arquivado e liberação continuam como estavam.
 O cartão público de uma ficha completa não troca sozinho: a API responde 422 e aponta `/personagens/:id/npc`.
 
+### Sistemas NET (Cyberpunk RED, só o mestre)
+
+Arquiteturas que o netrunner invade: andares em ordem, com ramos. A leitura pede `ler` e a escrita, `biblioteca`. Chave de jogador
+recebe 403.
+
+| Método e rota                                                                                                 | O que faz                                                   |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `GET /campanhas/{id}/sistemas`                                                                                | lista os sistemas da campanha                               |
+| `GET /campanhas/{id}/sistemas/opcoes`                                                                         | tudo que pode entrar num andar, com a `chave` de cada opção |
+| `POST /campanhas/{id}/sistemas`                                                                               | cria um sistema                                             |
+| `GET`, `PATCH` e `DELETE /sistemas/{id}`                                                                      | lê, edita e apaga                                           |
+| `POST /sistemas/{id}/andares`, `PATCH` e `DELETE /sistemas/{id}/andares/{andar}`                              | andares                                                     |
+| `POST /sistemas/{id}/ramos`, `DELETE /sistemas/{id}/ramos/{ramo}`                                             | ramos                                                       |
+| `POST /sistemas/{id}/andares/{andar}/componentes`, `PATCH` e `DELETE /sistemas/{id}/componentes/{componente}` | senha, arquivo, nó de controle, Black ICE e demônio         |
+
 ### Vídeos (cutscenes)
 
 Só o mestre. Para dar play pela API, ponha o vídeo num quadro (ver "Vídeo" em Itens do quadro). MP4 (H.264) ou WebM, até 500 MB; 10 GB no total.
@@ -614,6 +629,10 @@ personagem: saem da resposta `humanity` (atual, histórico) e a perda de cada pe
 (`humanityLost`). No lugar vêm `emp_atual` e `como_voce_se_sente`, a mesma frase da tela. Ao salvar a
 ficha pela chave (`PATCH`), o que o jogador mandar nesses campos é ignorado e o valor guardado fica
 como estava. O **mestre** da campanha continua vendo tudo pela chave dele.
+
+**Edinhos (Cyberpunk RED).** `GET /personagens/{id}/edinhos` devolve `saldo` e `historico`. `POST /personagens/{id}/edinhos` recebe
+`{ "valor": -120, "descricao": "Aluguel" }`: positivo entra, negativo sai, e a descrição é obrigatória. O saldo só fica negativo com
+`"permitir_divida": true`.
 
 ### Anotações e revelações
 

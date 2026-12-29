@@ -106,17 +106,81 @@ export function vehicleArtSvg(key: CpVehicleArtKey, look?: CpVehicleLook): strin
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="1600" height="900">${defsOf(ink)}${drawing}</svg>`;
 }
 
-/**
- * Foto por modelo, se um dia houver uma liberada para uso: `chave do catálogo → caminho no site`.
- * Vazio de propósito: hoje todo modelo usa o desenho próprio. Só vale para o veículo sem
- * personalização, porque a foto não muda de cor.
- */
-export const CP_VEHICLE_PHOTOS: Readonly<Record<string, string>> = {};
+export interface CpVehiclePhoto {
+  /** Caminho no site (`apps/web/public`). */
+  src: string;
+  /** Modelo do jogo que aparece na captura. */
+  model: string;
+  /** Diferença em relação ao modelo do livro, quando o do jogo é só parecido. */
+  similar?: string;
+  /** De onde a captura foi baixada em 2026-12-28; a nossa é um recorte 16:9. */
+  source: string;
+}
 
+/** Aviso que a CD PROJEKT RED pede à vista, em português e com o texto original dela. */
+export const CP_VEHICLE_PHOTO_NOTICE =
+  'As capturas de Cyberpunk 2077 são da CD PROJEKT RED. Este é um trabalho de fã, não oficial, sem aprovação nem apoio dela.';
+export const CP_VEHICLE_PHOTO_NOTICE_EN =
+  'This is an unofficial fan work and is not approved/endorsed by CD PROJEKT RED.';
+
+const STEAM = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/';
+
+/**
+ * Capturas oficiais de Cyberpunk 2077, por chave do catálogo. **Só o site pode mostrá-las:** as
+ * regras de fã da CD PROJEKT RED não permitem aplicativo de celular com material dos jogos, e o app
+ * fica com o desenho próprio. Quem não está aqui também: não há captura oficial que sirva.
+ */
+export const CP_VEHICLE_PHOTOS: Readonly<Record<string, CpVehiclePhoto>> = {
+  'vehicle-motocicleta-estradeira': {
+    src: '/cyberpunk/veiculos/motocicleta-estradeira.webp',
+    model: 'Yaiba Kusanagi “Akashita”',
+    similar: 'a do livro é mais simples e lenta',
+    source:
+      'https://clan.akamai.steamstatic.com/images/35210272/f7aef5ff4a6a735301fca8fc1addf11b038c6ef7.jpg',
+  },
+  'vehicle-superbike': {
+    src: '/cyberpunk/veiculos/superbike.webp',
+    model: 'Yaiba Kusanagi CT-3X',
+    source: `${STEAM}2138330/ss_36dd158f7fb3d6a0ac30ad67dae3ce6cddfe1ac9.1920x1080.jpg`,
+  },
+  'vehicle-compact-groundcar': {
+    src: '/cyberpunk/veiculos/compact-groundcar.webp',
+    model: 'Thorton Galena',
+    source: `${STEAM}1091500/ss_e5a94665dbfa5a30931cff2f45cdc0ebea9fcebb.1920x1080.jpg`,
+  },
+  'vehicle-high-performance-groundcar': {
+    src: '/cyberpunk/veiculos/high-performance-groundcar.webp',
+    model: 'Quadra Turbo-R V-Tech',
+    similar: 'o do livro leva 4 pessoas',
+    source: `${STEAM}1091500/ss_526123764d1c628caa1eb62c596f1b732f416c8c.1920x1080.jpg`,
+  },
+  'vehicle-super-groundcar': {
+    src: '/cyberpunk/veiculos/super-groundcar.webp',
+    model: 'Rayfield Caliburn',
+    source: `${STEAM}1091500/ss_7924f64b6e5d586a80418c9896a1c92881a7905b.1920x1080.jpg`,
+  },
+  'vehicle-helicoptero': {
+    src: '/cyberpunk/veiculos/helicoptero.webp',
+    model: 'helicóptero sem nome no jogo',
+    source:
+      'https://cdn-l-cyberpunk.cdprojektred.com/cyberpunk2077/nightcity/Cyberpunk2077_No_regrets_RGB@2x.jpg',
+  },
+};
+
+/**
+ * Captura do modelo, só para o veículo sem personalização: a foto não muda de cor, então quem
+ * escolheu cor, emblema ou “Descaracterizado” vê o desenho pintado do jeito dele.
+ */
 export const vehicleModelPhoto = (vehicle: {
   key: string;
   look?: CpVehicleLook;
-}): string | undefined =>
+}): CpVehiclePhoto | undefined =>
   vehicle.look?.color || vehicle.look?.emblem || vehicle.look?.plain
     ? undefined
-    : CP_VEHICLE_PHOTOS[vehicle.key];
+    : Object.hasOwn(CP_VEHICLE_PHOTOS, vehicle.key)
+      ? CP_VEHICLE_PHOTOS[vehicle.key]
+      : undefined;
+
+/** Legenda da captura: "Na imagem: Quadra Turbo-R V-Tech, de Cyberpunk 2077 (parecido: …)". */
+export const vehiclePhotoCaption = (photo: CpVehiclePhoto): string =>
+  `Na imagem: ${photo.model}, de Cyberpunk 2077${photo.similar ? ` (parecido: ${photo.similar})` : ''}.`;

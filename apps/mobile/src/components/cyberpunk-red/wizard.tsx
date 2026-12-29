@@ -66,7 +66,9 @@ import {
   lifepathTables,
   lineCost,
   parseCyberpunkSheet,
+  programPurchaseWarnings,
   purchaseDetail,
+  repeatedProgramsText,
   rollLifepath,
   skillPointsSpent,
   soloLevel,
@@ -761,6 +763,15 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       if (!ok) return;
       setChromeWarned(true);
     }
+    const warnings = sheet ? programPurchaseWarnings(sheet, book, line) : [];
+    if (warnings.length) {
+      const ok = await confirm({
+        title: `Comprar ${itemName}?`,
+        message: warnings.join('\n'),
+        confirmLabel: 'Comprar mesmo assim',
+      });
+      if (!ok) return;
+    }
     setCreation((current) => {
       const same = current.cart.findIndex(
         (own) => own.kind === line.kind && own.key === line.key && own.detail === line.detail,
@@ -777,6 +788,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     });
     toast({ tone: 'success', title: `${itemName} na compra` });
   };
+  const repeatedPrograms = sheet ? repeatedProgramsText(sheet) : '';
   const gearStep = (
     <>
       <NeonCard
@@ -827,6 +839,9 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                     />
                   );
                 })}
+                {field === 'gear' && repeatedPrograms ? (
+                  <AppText variant="small">{repeatedPrograms}</AppText>
+                ) : null}
               </NeonCard>
             ) : null,
           )

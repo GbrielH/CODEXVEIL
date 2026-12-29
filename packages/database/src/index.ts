@@ -28,6 +28,7 @@ export * from './queries/campaign-files';
 export * from './queries/characters';
 export * from './queries/sessions';
 export * from './queries/library';
+export * from './queries/cp-net-systems';
 export * from './queries/cyberpunk-transfers';
 export * from './queries/library-folders';
 export * from './queries/library-sharing';

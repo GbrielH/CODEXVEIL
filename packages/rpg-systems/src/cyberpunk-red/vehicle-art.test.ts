@@ -4,11 +4,15 @@ import type { CpVehicleLook } from './sheet';
 import {
   CP_PLAIN_COLOR,
   CP_VEHICLE_ART_KEYS,
+  CP_VEHICLE_PHOTOS,
+  CP_VEHICLE_PHOTO_NOTICE_EN,
   cpVehicleEmblemColors,
   cpVehicleEmblemLabels,
   vehicleArtKey,
   vehicleArtSvg,
+  vehicleModelPhoto,
   vehiclePaint,
+  vehiclePhotoCaption,
 } from './vehicle-art';
 import { CP_VEHICLE_EMBLEMS } from './vehicle-plate';
 
@@ -164,6 +168,36 @@ describe('desenho dos veículos', () => {
       expect(vehicleArtKey({ key: '', name }), name).toBe(art);
     for (const [key, name] of Object.entries(CATALOG))
       expect(vehicleArtKey({ key: '', name }), name).toBe(key);
+  });
+});
+
+describe('captura oficial do modelo', () => {
+  it('só existe para veículo do catálogo, de fonte oficial e com legenda', () => {
+    for (const [key, photo] of Object.entries(CP_VEHICLE_PHOTOS)) {
+      expect(CATALOG).toHaveProperty(key);
+      expect(photo.source).toMatch(
+        /^https:\/\/((shared|clan)\.akamai\.steamstatic\.com|cdn-l-cyberpunk\.cdprojektred\.com)\//,
+      );
+      expect(vehiclePhotoCaption(photo)).toContain(photo.model);
+    }
+    expect(CP_VEHICLE_PHOTO_NOTICE_EN).toContain('unofficial fan work');
+  });
+
+  it('sai de cena quando o dono muda a cor, a marca ou descaracteriza', () => {
+    const key = 'vehicle-superbike';
+    expect(vehicleModelPhoto({ key })?.model).toBe('Yaiba Kusanagi CT-3X');
+    expect(vehicleModelPhoto({ key, look: look() })).toBeDefined();
+    for (const change of [{ color: '#112233' }, { emblem: 'arasaka' as const }, { plain: true }])
+      expect(vehicleModelPhoto({ key, look: look(change) })).toBeUndefined();
+    for (const other of ['', 'vehicle-iate', 'constructor'])
+      expect(vehicleModelPhoto({ key: other })).toBeUndefined();
+  });
+
+  it('a legenda avisa quando o modelo é só parecido', () => {
+    expect(vehiclePhotoCaption(CP_VEHICLE_PHOTOS['vehicle-high-performance-groundcar']!)).toBe(
+      'Na imagem: Quadra Turbo-R V-Tech, de Cyberpunk 2077 (parecido: o do livro leva 4 pessoas).',
+    );
+    expect(vehiclePhotoCaption(CP_VEHICLE_PHOTOS['vehicle-superbike']!)).not.toContain('parecido');
   });
 });
 

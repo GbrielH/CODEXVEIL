@@ -67,7 +67,9 @@ import {
   lifepathLabel,
   lifepathTables,
   lineCost,
+  programPurchaseWarnings,
   purchaseDetail,
+  repeatedProgramsText,
   rollLifepath,
   skillPointsSpent,
   soloLevel,
@@ -988,6 +990,15 @@ function WizardSteps({
       if (!ok) return;
       setChromeWarned(true);
     }
+    const warnings = sheet ? programPurchaseWarnings(sheet, book, line) : [];
+    if (warnings.length) {
+      const ok = await confirm({
+        title: `Comprar ${findOffer(book, line)?.name ?? 'o programa'}?`,
+        description: warnings.join(' '),
+        confirmLabel: 'Comprar mesmo assim',
+      });
+      if (!ok) return;
+    }
     const same = creation.cart.findIndex(
       (item) => item.kind === line.kind && item.key === line.key && item.detail === line.detail,
     );
@@ -1000,6 +1011,7 @@ function WizardSteps({
             ),
     });
   };
+  const repeatedPrograms = sheet ? repeatedProgramsText(sheet) : '';
   const gearStep = (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1 text-sm text-fg-secondary">
@@ -1059,6 +1071,9 @@ function WizardSteps({
                     );
                   })}
                 </ul>
+                {field === 'gear' && repeatedPrograms ? (
+                  <p className="mt-2 text-sm text-fg-muted">{repeatedPrograms}</p>
+                ) : null}
               </section>
             ) : null,
           )

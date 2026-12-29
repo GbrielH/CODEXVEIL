@@ -1,4 +1,9 @@
 import { listSystems, type SystemId } from '@codexveil/rpg-systems';
+import {
+  CP_VEHICLE_PHOTOS,
+  CP_VEHICLE_PHOTO_NOTICE,
+  CP_VEHICLE_PHOTO_NOTICE_EN,
+} from '@codexveil/rpg-systems/cyberpunk-red';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Wordmark } from '@/components/brand/emblem';
@@ -32,7 +37,10 @@ const thirdParty = [
   { name: 'Lucide (ícones de interface)', license: 'ISC' },
   { name: 'Next.js, React, Expo e React Native', license: 'MIT' },
   { name: 'Supabase JS', license: 'MIT' },
-  { name: 'RNNoise (redução de ruído na call), via web-noise-suppressor', license: 'BSD-3-Clause / MIT' },
+  {
+    name: 'RNNoise (redução de ruído na call), via web-noise-suppressor',
+    license: 'BSD-3-Clause / MIT',
+  },
 ];
 
 export default function LicensesPage() {
@@ -83,18 +91,63 @@ export default function LicensesPage() {
           </Card>
         ))}
         <Card>
+          <h2 className="text-lg">Capturas de Cyberpunk 2077</h2>
+          <p className="mt-2 text-sm text-fg-secondary">
+            Alguns veículos da ficha de Cyberpunk RED aparecem no site com uma captura oficial do
+            jogo, recortada e sem outra mudança. {CP_VEHICLE_PHOTO_NOTICE} Seguimos as{' '}
+            <a
+              href="https://www.cdprojektred.com/en/fan-content"
+              className="underline underline-offset-4"
+              rel="noreferrer"
+            >
+              regras de conteúdo de fã
+            </a>{' '}
+            dela. O aplicativo de celular não usa essas imagens.
+          </p>
+          <blockquote
+            lang="en"
+            className="mt-3 border-l-2 border-parchment-400/50 pl-4 font-serif text-sm italic text-fg-secondary"
+          >
+            {CP_VEHICLE_PHOTO_NOTICE_EN}
+          </blockquote>
+          <ul className="mt-3 divide-y divide-line text-sm">
+            {Object.values(CP_VEHICLE_PHOTOS).map((photo) => (
+              <li key={photo.src} className="flex flex-wrap items-center justify-between gap-x-4">
+                <span className="first-letter:uppercase">{photo.model}</span>
+                <a
+                  href={photo.source}
+                  className="inline-flex min-h-11 items-center underline underline-offset-4"
+                  rel="noreferrer"
+                  aria-label={`Imagem original: ${photo.model}`}
+                >
+                  Imagem original
+                </a>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card>
           <h2 className="text-lg">Ícones de classes e espécies</h2>
           <p className="mt-2 text-sm text-fg-secondary">
             Ícones de{' '}
-            <a href="https://game-icons.net" className="underline underline-offset-4" rel="noreferrer">
+            <a
+              href="https://game-icons.net"
+              className="underline underline-offset-4"
+              rel="noreferrer"
+            >
               game-icons.net
             </a>
             , de Lorc e Delapouite, sob a licença{' '}
-            <a href="https://creativecommons.org/licenses/by/3.0/" className="underline underline-offset-4" rel="noreferrer">
+            <a
+              href="https://creativecommons.org/licenses/by/3.0/"
+              className="underline underline-offset-4"
+              rel="noreferrer"
+            >
               CC BY 3.0
             </a>
-            . Usados sem alteração do desenho, com a cor do tema do Codexveil. As ilustrações oficiais de D&amp;D são da Wizards of the
-            Coast e não são reproduzidas aqui; a ficha leva ao D&amp;D Beyond para vê-las.
+            . Usados sem alteração do desenho, com a cor do tema do Codexveil. As ilustrações
+            oficiais de D&amp;D são da Wizards of the Coast e não são reproduzidas aqui; a ficha
+            leva ao D&amp;D Beyond para vê-las.
           </p>
         </Card>
         <Card>

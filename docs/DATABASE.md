@@ -187,6 +187,7 @@ expiram em três minutos. As duas migrações estão aplicadas no Supabase de pr
 | `20261230110000_book_editions.sql` | Edição mais nova de cada livro para quem já importou: `private.book_editions`, `private.book_edition_entries`, versões em `book_packs` e `book_revisions`, `publish_book_edition` e `apply_book_edition_to` |
 | `20261230120000_campaign_aura_none.sql` | `campaigns.aura` aceita `nenhuma`; vazio passa a valer o efeito do sistema |
 | `20261230130000_book_edition_proof.sql` | a prova de posse do livro passa a exigir a parte do mestre; um livro com erro não trava os outros |
+| `20261231100000_cp_net_systems_money.sql` | `cp_net_systems` (só o mestre), Humanidade máxima manual em `character_secrets` e histórico de edinhos em toda mudança de saldo |
 | `20261216100000_book_updates.sql` | Atualização automática de livros: `book_sources` (bucket `book-sources`), `book_patches`, `book_revisions`, versões em `book_packs` e as RPCs de atualizar, voltar e publicar errata |
 | `20261026110000_orphan_media.sql` | `list_orphan_media`: arquivos do `campaign-media` que nenhuma linha usa (só `service_role`; usada pela Edge Function `cleanup-orphans`) |
 

@@ -3,10 +3,10 @@ import { ChevronDown } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Badge, Card } from '@/components/ui/primitives';
-import { fonts, spacing } from '@/lib/theme';
+import { fonts, minTouchTarget, spacing } from '@/lib/theme';
 import { neon } from './ui';
 
-const storageKey = (characterId: string) => `codexveil:cp-recolhidos:${characterId}`;
+const storageKey = (characterId: string) => `codexveil:cp-abertos:${characterId}`;
 
 function read(characterId: string): Record<string, boolean> {
   try {
@@ -19,27 +19,27 @@ function read(characterId: string): Record<string, boolean> {
   }
 }
 
-/** Cards recolhidos da ficha, lembrados por personagem neste aparelho (igual ao site). */
-export function useCollapsed(characterId: string) {
-  const [closed, setState] = useState(() => read(characterId));
-  const setClosed = (section: string, value: boolean) => {
-    const next = { ...closed, [section]: value };
+/** Seções que a pessoa abriu, lembradas neste aparelho. Tudo começa fechado (igual ao site). */
+export function useOpenSections(characterId: string) {
+  const [opened, setState] = useState(() => read(characterId));
+  const setOpen = (section: string, value: boolean) => {
+    const next = { ...opened, [section]: value };
     setState(next);
     void Storage.setItem(storageKey(characterId), JSON.stringify(next)).catch(() => undefined);
   };
-  return [closed, setClosed] as const;
+  return [opened, setOpen] as const;
 }
 
 /**
- * Card que recolhe com um toque. Recolhido, mostra o título e um resumo. Card com algo obrigatório
- * faltando fica aberto (`incomplete`), para a pendência não sumir.
+ * Card que abre com um toque. Fechado, mostra o título, um resumo e o selo "Falta preencher" quando
+ * há algo obrigatório em branco (`incomplete`).
  */
 export function CollapsibleCard({
   title,
   description,
   preview,
   incomplete = false,
-  closed,
+  open,
   onToggle,
   children,
 }: {
@@ -47,19 +47,17 @@ export function CollapsibleCard({
   description?: string;
   preview?: string;
   incomplete?: boolean;
-  closed: boolean;
-  onToggle: (closed: boolean) => void;
+  open: boolean;
+  onToggle: (open: boolean) => void;
   children: ReactNode;
 }) {
-  const open = incomplete || !closed;
   return (
     <Card style={{ backgroundColor: neon.card, borderColor: neon.line, gap: spacing[3] }}>
       <Pressable
-        onPress={() => onToggle(open)}
-        disabled={incomplete}
+        onPress={() => onToggle(!open)}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${title}. ${open ? 'Recolher' : 'Abrir'}`}
+        accessibilityLabel={`${title}${incomplete ? ', falta preencher' : ''}. ${open ? 'Recolher' : 'Abrir'}`}
         hitSlop={6}
         style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] }}
       >
@@ -84,15 +82,55 @@ export function CollapsibleCard({
             </AppText>
           ) : null}
         </View>
-        {incomplete ? null : (
-          <ChevronDown
-            size={18}
-            color={neon.cyan}
-            style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}
-          />
-        )}
+        <ChevronDown
+          size={18}
+          color={neon.cyan}
+          style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}
+        />
       </Pressable>
       {open ? children : null}
     </Card>
+  );
+}
+
+/** Grupo de uma lista que abre na setinha, com a contagem sempre à vista (inventário). */
+export function CollapsibleGroup({
+  title,
+  count,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  count: string;
+  open: boolean;
+  onToggle: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <View style={{ borderWidth: 1, borderColor: neon.line, borderRadius: 8 }}>
+      <Pressable
+        onPress={() => onToggle(!open)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${title}, ${count}. ${open ? 'Recolher' : 'Abrir'}`}
+        style={{
+          minHeight: minTouchTarget,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing[2],
+          paddingHorizontal: spacing[3],
+        }}
+      >
+        <AppText style={{ flex: 1, fontFamily: fonts.sansSemiBold }}>{title}</AppText>
+        <AppText variant="small">{count}</AppText>
+        <ChevronDown
+          size={18}
+          color={neon.cyan}
+          style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}
+        />
+      </Pressable>
+      {open ? <View style={{ gap: spacing[2], padding: spacing[2] }}>{children}</View> : null}
+    </View>
   );
 }

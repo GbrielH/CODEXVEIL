@@ -10,7 +10,8 @@ import {
   CYBERPUNK_RESOURCE_KEYS,
   computeCyberpunkDerived,
   cyberpunkSheetSchema,
-  gmAdjustHumanity,
+  gmSetHumanity,
+  humanityAccount,
   humanityBand,
   humanityBandsForGm,
   humanitySign,
@@ -21,6 +22,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
+import { HumanityAccountView } from '@/components/sheets/cyberpunk-red/humanity-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NumberInput } from '@/components/ui/number-input';
@@ -161,6 +163,7 @@ function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolea
   const derived = computeCyberpunkDerived(sheet);
   const hp = character.resources.find((item) => item.key === CYBERPUNK_RESOURCE_KEYS.health);
   const luck = character.resources.find((item) => item.key === CYBERPUNK_RESOURCE_KEYS.luck);
+  const account = humanityAccount(sheet);
   const band = humanityBand(sheet);
   const sign = humanitySign(sheet);
   const bands = humanityBandsForGm(sheet.stats.emp);
@@ -168,7 +171,8 @@ function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolea
   const shown = shownHumanity(sheet);
   const changed = current !== shown || wantedMax !== derived.humanityMax;
 
-  const apply = async () => {
+  /** `byBook`: apaga a máxima escolhida por você e volta à conta do livro. */
+  const apply = async (byBook = false) => {
     const client = getSupabaseBrowserClient();
     setBusy(true);
     try {
@@ -176,11 +180,13 @@ function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolea
       const state = await getCharacterSheetState(client, character.id);
       const fresh = state ? parse(state.sheet) : null;
       if (!state || !fresh) throw new Error('Ficha não encontrada.');
-      const next = gmAdjustHumanity(fresh, {
-        ...(current === null ? {} : { current }),
-        ...(max === null ? {} : { max }),
+      const next = gmSetHumanity(
+        fresh,
+        byBook
+          ? { max: null }
+          : { ...(current === null ? {} : { current }), ...(max === null ? {} : { max }) },
         reason,
-      });
+      );
       if (next === fresh) {
         toast({ tone: 'info', title: 'Nada mudou', description: 'Os valores já eram esses.' });
         return;
@@ -284,6 +290,14 @@ function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolea
               <li>Abaixo de 0: cyberpsicose (o mestre conduz o personagem).</li>
             </ol>
           </details>
+          <details className="mt-2 text-xs">
+            <summary className="cursor-pointer text-fg-secondary">
+              A conta da máxima e o que a terapia devolve
+            </summary>
+            <div className="mt-2">
+              <HumanityAccountView sheet={sheet} />
+            </div>
+          </details>
           {canManage ? (
             <fieldset className="mt-3 flex flex-wrap items-end gap-2 rounded-md border border-line p-2">
               <legend className="px-1 text-xs text-fg-muted">Ajuste manual do mestre</legend>
@@ -309,7 +323,7 @@ function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolea
                   id={`${id}-max`}
                   value={wantedMax}
                   min={0}
-                  max={derived.humanityMax + sheet.humanity.permanentLoss}
+                  max={200}
                   onCommit={(value) => setMax(value)}
                 />
               </label>
@@ -336,6 +350,18 @@ function SanityRow({ entry, canManage }: { entry: SanityEntry; canManage: boolea
               >
                 {busy ? 'Salvando…' : 'Aplicar'}
               </Button>
+              {account.manual ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy || !reason.trim()}
+                  title={!reason.trim() ? 'Escreva o motivo do ajuste' : undefined}
+                  onClick={() => void apply(true)}
+                >
+                  Voltar ao cálculo do livro ({account.book})
+                </Button>
+              ) : null}
+              <p className="basis-full text-xs text-fg-muted">{account.origin}</p>
             </fieldset>
           ) : null}
           <details

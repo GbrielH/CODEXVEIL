@@ -2,10 +2,14 @@
 
 import {
   CP_CHROME_WARNING,
+  CP_DECK_ITEM,
+  CP_MONEY_TEXT_MAX,
   buyItem,
   chromeConfirmCopy,
   chromeLook,
   humanitySign,
+  logMoneyChange,
+  programPurchaseWarnings,
   purchaseCost,
   purchaseDetail,
   rebaseSheet,
@@ -17,6 +21,7 @@ import {
   type CpQuality,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState, type ReactNode } from 'react';
+import { TextField } from '@/components/ui/field';
 import { useConfirm } from '@/components/ui/use-confirm';
 import type { CpSheetApi } from './api';
 import { ChromePromptCard } from './chrome-prompt';
@@ -54,9 +59,23 @@ export function usePurchase(api: CpSheetApi): {
         }
         const choice = purchaseDetail(book, line);
         const chosen = choice?.options.find((option) => option.value === line.detail)?.label;
+        const copies =
+          line.kind === 'cp_program' &&
+          sheet.netrunning.programs.some((program) => program.key === line.key);
+        const warnings = programPurchaseWarnings(sheet, book, line);
         const copy = chrome
           ? chromeConfirmCopy(item.name, check)
-          : { title: `Comprar ${item.name}?`, warning: '', confirmLabel: 'Comprar' };
+          : {
+              title: copies ? `Comprar outra cópia de ${item.name}?` : `Comprar ${item.name}?`,
+              warning: '',
+              confirmLabel: copies ? 'Comprar outra cópia' : 'Comprar',
+            };
+        // Descrição do movimento no histórico de edinhos: já vem escrita e pode ser trocada.
+        const fallback = `Compra: ${item.name}${chosen ? ` (${chosen})` : ''}`.slice(
+          0,
+          CP_MONEY_TEXT_MAX,
+        );
+        const note = { text: fallback };
         if (
           (chrome || cost > 0) &&
           !(await confirm({
@@ -75,6 +94,11 @@ export function usePurchase(api: CpSheetApi): {
                     {eb(sheet.money - cost)}.
                   </p>
                 ) : null}
+                {warnings.map((text) => (
+                  <p key={text} className="font-medium text-fg-brand">
+                    {text}
+                  </p>
+                ))}
                 {copy.warning ? <p className="font-medium text-fg-brand">{copy.warning}</p> : null}
                 {check?.lines.length ? (
                   <ul className="list-disc pl-5">
@@ -86,6 +110,18 @@ export function usePurchase(api: CpSheetApi): {
                 {!chrome || api.showHumanity || line.grade === 'medica' ? null : (
                   <p>{CP_CHROME_WARNING}</p>
                 )}
+                {cost > 0 ? (
+                  <TextField
+                    id="cp-compra-descricao"
+                    label="Descrição no histórico de edinhos"
+                    hint="Aparece para o mestre e para você. Ex.: de quem comprou."
+                    defaultValue={note.text}
+                    maxLength={CP_MONEY_TEXT_MAX}
+                    onChange={(event) => {
+                      note.text = event.target.value;
+                    }}
+                  />
+                ) : null}
               </div>
             ),
             confirmLabel: cost > 0 ? `${copy.confirmLabel} por ${eb(cost)}` : copy.confirmLabel,
@@ -105,7 +141,11 @@ export function usePurchase(api: CpSheetApi): {
         let left = sheet.money;
         const saved = await api.update((current) => {
           left = current.money;
-          return bought.cost > left ? current : rebaseSheet(sheet, bought.sheet, current);
+          return bought.cost > left
+            ? current
+            : logMoneyChange(current, rebaseSheet(sheet, bought.sheet, current), {
+                text: note.text.trim() || fallback,
+              });
         });
         if (!saved) return;
         if (bought.cost > left) {
@@ -132,7 +172,9 @@ export function usePurchase(api: CpSheetApi): {
               : humanitySign(bought.sheet).text
             : bought.sheet.cyberware.some((piece) => piece.humanityDice)
               ? 'Já está no seu corpo. O preço na mente aparece em "Como você se sente", no topo da ficha.'
-              : undefined,
+              : line.key === CP_DECK_ITEM && sheet.netrunning.deckSlots
+                ? 'Está no inventário. Para usar, escolha este deck na aba Net.'
+                : undefined,
         );
       }),
     extras: (

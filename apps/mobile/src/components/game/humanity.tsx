@@ -8,7 +8,8 @@ import {
   CYBERPUNK_RESOURCE_KEYS,
   computeCyberpunkDerived,
   cyberpunkSheetSchema,
-  gmAdjustHumanity,
+  gmSetHumanity,
+  humanityAccount,
   humanityBand,
   humanityBandsForGm,
   humanitySign,
@@ -19,6 +20,7 @@ import { ChevronDown, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
 import { useUnsavedDraft, useUnsavedWork } from '@/lib/campaign-nav';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { HumanityAccountView } from '@/components/cyberpunk-red/humanity-card';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { AppText, Badge, Card, CardTitle } from '@/components/ui/primitives';
@@ -31,6 +33,9 @@ import { NumberInput } from './number-input';
 import { parseWhole } from './roster';
 
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Teto do campo da máxima: folga acima do maior valor possível pelo livro. */
+const MAX_HUMANITY = 200;
 
 interface Entry {
   character: PartyCharacter;
@@ -194,14 +199,17 @@ function HumanityDetail({
             .join(' · ')}
         </AppText>
       ) : null}
+      <Fold title="A conta da máxima e o que a terapia devolve">
+        <HumanityAccountView sheet={sheet} />
+      </Fold>
       {canManage ? (
         <Adjust
           // Outro valor gravado (aqui, no site ou pela ficha): os campos recomeçam dele.
-          key={`${sheet.humanity.current}/${derived.humanityMax}`}
+          key={`${sheet.humanity.current}/${derived.humanityMax}/${sheet.humanity.maxOverride ?? ''}`}
           character={character}
           current={sheet.humanity.current}
           max={derived.humanityMax}
-          ceiling={derived.humanityMax + sheet.humanity.permanentLoss}
+          account={humanityAccount(sheet)}
           onSaved={refresh}
         />
       ) : null}
@@ -249,13 +257,13 @@ function Adjust({
   character,
   current,
   max,
-  ceiling,
+  account,
   onSaved,
 }: {
   character: PartyCharacter;
   current: number;
   max: number;
-  ceiling: number;
+  account: ReturnType<typeof humanityAccount>;
   onSaved: () => Promise<void>;
 }) {
   const toast = useToast();
@@ -266,18 +274,19 @@ function Adjust({
   const markSaved = useUnsavedDraft({ currentText, maxText });
   useUnsavedWork(reason.trim() !== '');
   const [busy, setBusy] = useState(false);
-  const wantedMax = parseWhole(maxText, 0, ceiling) ?? undefined;
+  const wantedMax = parseWhole(maxText, 0, MAX_HUMANITY) ?? undefined;
   const wanted = parseWhole(currentText, -200, wantedMax ?? max) ?? undefined;
   const changed = wanted !== current || wantedMax !== max;
   const problem =
     wantedMax === undefined
-      ? `A máxima vai de 0 a ${ceiling}.`
+      ? `A máxima vai de 0 a ${MAX_HUMANITY}.`
       : wanted === undefined
         ? `A atual vai de −200 a ${wantedMax}.`
         : null;
 
-  const apply = async () => {
-    if (wanted === undefined || wantedMax === undefined) return;
+  /** `byBook`: apaga a máxima escolhida por você e volta à conta do livro. */
+  const apply = async (byBook = false) => {
+    if (!byBook && (wanted === undefined || wantedMax === undefined)) return;
     Keyboard.dismiss();
     setBusy(true);
     try {
@@ -286,11 +295,16 @@ function Adjust({
       const state = await getCharacterSheetState(client, character.id);
       const fresh = cyberpunkSheetSchema.safeParse(state?.sheet).data;
       if (!state || !fresh) throw new Error('Ficha não encontrada.');
-      const next = gmAdjustHumanity(fresh, {
-        ...(wanted === current ? {} : { current: wanted }),
-        ...(wantedMax === max ? {} : { max: wantedMax }),
+      const next = gmSetHumanity(
+        fresh,
+        byBook
+          ? { max: null }
+          : {
+              ...(wanted === undefined || wanted === current ? {} : { current: wanted }),
+              ...(wantedMax === undefined || wantedMax === max ? {} : { max: wantedMax }),
+            },
         reason,
-      });
+      );
       if (next !== fresh) {
         // `full`: o mestre manda os números de verdade (sem ele o banco mantém os guardados).
         await saveCharacterSheet(client, character.id, state.version, {
@@ -328,6 +342,7 @@ function Adjust({
           width={80}
         />
       </View>
+      <AppText variant="small">{account.origin}</AppText>
       {problem ? (
         <AppText variant="small" style={{ color: '#EC9384' }} accessibilityLiveRegion="polite">
           {problem}
@@ -346,6 +361,14 @@ function Adjust({
         disabled={!reason.trim() || !changed || problem !== null}
         onPress={() => void apply()}
       />
+      {account.manual ? (
+        <Button
+          variant="ghost"
+          label={`Voltar ao cálculo do livro (${account.book})`}
+          disabled={busy || !reason.trim()}
+          onPress={() => void apply(true)}
+        />
+      ) : null}
     </View>
   );
 }

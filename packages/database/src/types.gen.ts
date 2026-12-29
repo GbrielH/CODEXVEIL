@@ -1753,6 +1753,7 @@ export type Database = {
           amount: number;
           author_id: string | null;
           balance: number;
+          by_gm: boolean;
           character_id: string;
           created_at: string;
           description: string;
@@ -1763,6 +1764,7 @@ export type Database = {
           amount: number;
           author_id?: string | null;
           balance: number;
+          by_gm?: boolean;
           character_id: string;
           created_at?: string;
           description: string;
@@ -1773,6 +1775,7 @@ export type Database = {
           amount?: number;
           author_id?: string | null;
           balance?: number;
+          by_gm?: boolean;
           character_id?: string;
           created_at?: string;
           description?: string;
@@ -2098,6 +2101,54 @@ export type Database = {
             columns: ['campaign_id'];
             isOneToOne: false;
             referencedRelation: 'campaigns';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      cp_net_systems: {
+        Row: {
+          campaign_id: string;
+          created_at: string;
+          created_by: string | null;
+          data: Json;
+          id: string;
+          name: string;
+          updated_at: string;
+          version: number;
+        };
+        Insert: {
+          campaign_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          data?: Json;
+          id?: string;
+          name: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          campaign_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          data?: Json;
+          id?: string;
+          name?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'cp_net_systems_campaign_id_fkey';
+            columns: ['campaign_id'];
+            isOneToOne: false;
+            referencedRelation: 'campaigns';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cp_net_systems_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
             referencedColumns: ['id'];
           },
         ];
@@ -4540,6 +4591,15 @@ export type Database = {
           p_action: string;
         };
         Returns: undefined;
+      };
+      cp_move_money: {
+        Args: {
+          p_character_id: string;
+          p_amount: number;
+          p_description: string;
+          p_allow_debt?: boolean;
+        };
+        Returns: Json;
       };
       create_call_room: {
         Args: {

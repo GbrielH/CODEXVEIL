@@ -1,5 +1,30 @@
 # Progresso do Codexveil
 
+## 2026-12-29 — Cyberpunk RED: Net, Sistemas, Humanidade, edinhos, inventário e veículos
+
+- **Net:** as nove habilidades de Interface, REZ, ATK, DEF, Ativar, os programas e a evolução por posto têm explicação curta. O deck vem do
+  catálogo e define os slots. Programa repetido pede confirmação antes de cobrar. As duas cópias de Sword de um Netrunner novo vêm do
+  pacote inicial do livro (p. 103), não de erro.
+- **Sistemas:** aba nova na Biblioteca do mestre, com andares, ramos, senhas, arquivos, nós de controle, Black ICE e demônios escolhidos em
+  lista com busca. O Black ICE tem ficha própria. O jogador não vê, nem pela API.
+- **Humanidade:** o teto segue o livro (cada implante que tira Humanidade baixa 2; borgware, 4). O mestre vê cada parcela e pode definir a
+  máxima à mão, com motivo, e voltar ao cálculo.
+- **Edinhos:** entrada e saída pedem descrição; o histórico mostra valor, data e saldo. O mestre envia e retira na aba Jogo.
+- **Inventário:** o livro não tem limite de carga, e a tela diz isso. Categorias recolhíveis, nome vindo do catálogo e "Item à mão" em
+  formulário. Corrigida a compra que ficava parada em Equipamento, no site, por falta da janela de confirmação.
+- **Personagem:** seções começam fechadas, e o papel mostra só os seus campos.
+- **Veículos:** 6 dos 14 modelos ganharam captura oficial do Cyberpunk 2077, só no site, com o aviso da CD PROJEKT RED. O catálogo já tinha
+  todos os 14 modelos do livro. Detalhes em `CYBERPUNK_RED.md`.
+- **Banco e API:** `20261231100000_cp_net_systems_money.sql`; rotas de sistemas e de edinhos em `API.md`.
+
+### Verificações
+
+- **Testes:** 681 de regras, 222 do site, 133 de domínio, 43 de interface, 19 de validação, 34 do app e os 111 do banco que tocam no que
+  mudou. Lint e tipos sem erro. Build do site e do app para o navegador.
+- **Clicando no site, contas descartáveis:** aba Net, gasto com descrição, formulário do item, sistema com Black ICE, envio e retirada pelo
+  mestre, máxima manual, e jogador sem acesso à máxima, ao custo do implante e aos sistemas (página e API).
+- **Não verificado:** estas telas no app, Android de verdade e a ficha real do Kalleb.
+
 ## 2026-12-27 (noite) — Defesa, engenhocas, guia do sistema, pré-requisitos e livros na API
 
 Cinco prompts do Gabriel, mais a verificação do app em localhost, numa publicação só.

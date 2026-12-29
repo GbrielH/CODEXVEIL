@@ -32,6 +32,7 @@ import { CombatTracker } from './combat-tracker';
 import { PartyStatus } from './party-status';
 import { RevealPanel, type RevealBlock } from './reveal-panel';
 import { SanityPanel } from './sanity-panel';
+import { SendMoney } from './send-money';
 import { ScenePanel } from './scene-panel';
 
 export interface LibraryOption {
@@ -220,6 +221,23 @@ export function GmSanity() {
             kind: 'npc' as const,
             now: fighting.has(character.id) || featured.includes(character.id),
           })),
+      ]}
+    />
+  );
+}
+
+/** Edinhos (Cyberpunk RED): o mestre envia e retira de qualquer ficha da campanha. */
+export function GmMoney() {
+  const { party, npcSheets, canManage, reload } = useGmTable();
+  return (
+    <SendMoney
+      canManage={canManage}
+      onSaved={reload}
+      characters={[
+        ...party.map((character) => ({ character, npc: false })),
+        ...npcSheets
+          .filter((character) => !character.archivedAt)
+          .map((character) => ({ character, npc: true })),
       ]}
     />
   );

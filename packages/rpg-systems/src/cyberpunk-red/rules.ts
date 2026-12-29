@@ -72,10 +72,10 @@ export function roleAbilityIssues(sheet: CyberpunkSheet): string[] {
 // --- Humanidade (p. 80, 108-109 e 230-231) ------------------------------------------------------
 
 /**
- * Cada peça com perda reduz o máximo em 2 (borgware, 4); peças sem perda não reduzem. O corpo
- * projetado (`vessel`) pode somar ao limite. A mesma conta existe no banco (`cp_humanity_max`).
+ * Máxima pela regra do livro (p. 230 impressa): EMP × 10, menos 2 por peça que tirou Humanidade
+ * (borgware, 4); peças sem perda não reduzem. O corpo projetado (`vessel`) pode somar ao limite.
  */
-export function humanityMax(sheet: CyberpunkSheet): number {
+export function humanityMaxByBook(sheet: CyberpunkSheet): number {
   const chrome = sheet.cyberware.reduce(
     (total, piece) => total + (piece.humanityLost > 0 ? (piece.group === 'borgware' ? 4 : 2) : 0),
     0,
@@ -83,6 +83,9 @@ export function humanityMax(sheet: CyberpunkSheet): number {
   const vessel = sheet.vessel?.humanityBonus ?? 0;
   return Math.max(0, sheet.stats.emp * 10 + vessel - chrome - sheet.humanity.permanentLoss);
 }
+/** O valor manual do mestre, quando existe, ou a conta do livro (no banco, `cp_humanity_cap`). */
+export const humanityMax = (sheet: CyberpunkSheet): number =>
+  sheet.humanity.maxOverride ?? humanityMaxByBook(sheet);
 /** A EMP atual é a dezena da Humanidade. */
 export const currentEmp = (humanity: number): number => Math.max(0, Math.floor(humanity / 10));
 export const isCyberpsycho = (humanity: number): boolean => humanity < 0;

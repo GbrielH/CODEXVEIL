@@ -2,6 +2,7 @@
 
 import {
   CP_CHROME_EFFECTS,
+  CP_DECK_ITEM,
   CP_ITEM_TERMS,
   CP_MEDICAL_HELP,
   CP_MEDICAL_SEAL,
@@ -30,7 +31,7 @@ import { Button } from '@/components/ui/button';
 import { SelectField, TextField } from '@/components/ui/field';
 import { Badge } from '@/components/ui/badge';
 import { chromeItemSrc } from '@/components/sheets/cyberpunk-red/body-map';
-import { VehiclePicture } from './vehicle-picture';
+import { VehiclePhotoCredit, VehiclePhotoNotice, VehiclePicture } from './vehicle-picture';
 
 const PAGE = 24;
 
@@ -188,7 +189,9 @@ export function CyberpunkCatalog({
       <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
         {found.slice(0, shown).map((item) => {
           const itemId = `${item.kind}:${item.key}`;
-          const all = purchaseDetail(book, item);
+          const isDeck = item.key === CP_DECK_ITEM;
+          // Na criação o livro só vende o deck básico.
+          const all = isDeck && sections ? null : purchaseDetail(book, item);
           // Comprada por um espaço: o lado já é o da peça.
           const fixed = host && sheet ? detailForHost(sheet, book, host, item.key) : undefined;
           const need = fixed ? null : all;
@@ -210,7 +213,7 @@ export function CyberpunkCatalog({
                 )
               : null;
           const total =
-            item.group === 'vehicle'
+            item.group === 'vehicle' || isDeck
               ? lineCost(book, {
                   kind: item.kind,
                   key: item.key,
@@ -260,7 +263,7 @@ export function CyberpunkCatalog({
                   <span className="tabular font-normal text-fg-accent">
                     {asMedical
                       ? 'incluída no tratamento'
-                      : `${(isVehicle ? total : item.cost).toLocaleString('pt-BR')}eb`}
+                      : `${(isVehicle || isDeck ? total : item.cost).toLocaleString('pt-BR')}eb`}
                   </span>
                 </p>
                 <div className="mt-0.5 flex flex-wrap gap-1">
@@ -285,6 +288,7 @@ export function CyberpunkCatalog({
                   ) : null}
                 </div>
                 {facts ? <p className="text-xs text-fg-muted">{facts}</p> : null}
+                {isVehicle ? <VehiclePhotoCredit vehicle={{ key: item.key }} /> : null}
                 {item.kind === 'cp_cyberware' && CP_CHROME_EFFECTS[item.key] && !asMedical ? (
                   <p className="text-xs text-fg-secondary">{CP_CHROME_EFFECTS[item.key]!.text}</p>
                 ) : null}
@@ -376,6 +380,9 @@ export function CyberpunkCatalog({
           );
         })}
       </ul>
+      {found.slice(0, shown).some((item) => item.group === 'vehicle') ? (
+        <VehiclePhotoNotice />
+      ) : null}
       {found.length > shown ? (
         <Button
           size="sm"

@@ -23,6 +23,7 @@ import {
   cpWoundLabels,
   deathSave,
   initiativeBreakdown,
+  logMoneyChange,
   listSkills,
   moveNow,
   partsText,
@@ -461,7 +462,13 @@ function TherapyCard({ api }: { api: CpMobileApi }) {
       }
       const before = sheet.humanity.current;
       const next = await rollTherapy(showHumanity ? api.roll : api.hiddenRoll, sheet, kind);
-      if (!next || !(await api.update((current) => rebaseSheet(sheet, next, current)))) return;
+      const text = `Terapia ${kind === 'extrema' ? 'extrema' : 'padrão'}`;
+      const saved =
+        next &&
+        (await api.update((current) =>
+          logMoneyChange(current, rebaseSheet(sheet, next, current), { text }),
+        ));
+      if (!next || !saved) return;
       const paid = `Pago: ${CP_THERAPY_COST[kind].toLocaleString('pt-BR')}eb. `;
       setNote(
         showHumanity

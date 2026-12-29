@@ -54,6 +54,7 @@ import {
   chromePurchaseCheck,
   computeCyberpunkDerived,
   isCpBookReady,
+  logMoneyChange,
   newVehicle,
   parseCyberpunkSheet,
   removeCyberware,
@@ -524,7 +525,11 @@ route({
     if (!bought) throw invalid('O dinheiro da ficha não cobre a peça. Mande `"cobrar": false`.');
     return ok(
       {
-        ...(await saveChrome(call, character, bought.sheet)),
+        ...(await saveChrome(
+          call,
+          character,
+          logMoneyChange(sheet, bought.sheet, { text: `Compra: ${item.name}` }),
+        )),
         humanidade_perdida: bought.humanity,
         custo: bought.cost,
       },
@@ -767,13 +772,12 @@ route({
         'O dinheiro da ficha não cobre o veículo. Mande `"cobrar": false` para dar de graça.',
       );
     const newest = bought.sheet.vehicles.at(-1)!;
+    const paid = logMoneyChange(sheet, bought.sheet, { text: `Compra: ${item.name}` });
     return ok(
       await saveGarage(
         call,
         character,
-        input.notas === undefined
-          ? bought.sheet
-          : updateVehicle(bought.sheet, newest.id, { notes: input.notas }),
+        input.notas === undefined ? paid : updateVehicle(paid, newest.id, { notes: input.notas }),
       ),
       201,
       character.id,
@@ -867,7 +871,13 @@ route({
       throw invalid(
         `A troca de placa custa ${CP_PLATE_COST}eb e a ficha tem ${sheet.money}eb. Nada foi trocado.`,
       );
-    const { versao } = await saveGarage(call, character, change.sheet);
+    const { versao } = await saveGarage(
+      call,
+      character,
+      logMoneyChange(sheet, change.sheet, {
+        text: `Placa nova: ${change.plate} (${vehicle!.nickname || vehicle!.name})`,
+      }),
+    );
     const changed = change.sheet.vehicles.find((item) => item.id === vehicle!.id)!;
     return ok(
       { placa_anterior: change.before, ...plateView(versao, change.sheet, changed) },

@@ -3,12 +3,13 @@
 import {
   CP_VEHICLE_EMBLEMS,
   cpVehicleEmblemLabels,
+  vehicleModelPhoto,
   type CpVehicle,
   type CpVehicleLook,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { Check, ImagePlus, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { VehiclePicture } from '@/components/cyberpunk-red/vehicle-picture';
+import { VehiclePhotoCredit, VehiclePicture } from '@/components/cyberpunk-red/vehicle-picture';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/field';
 
@@ -99,9 +100,13 @@ export function VehicleLookPanel({
         </div>
         <figcaption className="text-xs text-fg-muted">
           {vehicle.image
-            ? 'Desenho do modelo. Na ficha aparece a sua foto; para usar o desenho, tire a foto.'
+            ? 'Imagem do modelo. Na ficha aparece a sua foto; para usar esta, tire a foto.'
             : 'É assim que o veículo aparece na ficha.'}
+          {vehicleModelPhoto(vehicle)
+            ? ' Esta captura do jogo tem cor fixa. Ao escolher cor, emblema ou “Descaracterizado”, entra um desenho pintado do seu jeito.'
+            : ''}
         </figcaption>
+        <VehiclePhotoCredit vehicle={vehicle} />
       </figure>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-medium text-fg">Cor</legend>
@@ -210,7 +215,7 @@ export function VehicleLookPanel({
           ) : null}
         </div>
         <p className="text-xs text-fg-muted">
-          PNG, JPG ou WebP. A foto aparece no lugar do desenho do modelo.
+          PNG, JPG ou WebP. A foto aparece no lugar da imagem do modelo.
         </p>
       </div>
       {changed ? (

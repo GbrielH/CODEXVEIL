@@ -1,5 +1,12 @@
 # Próximos passos
 
+## 2026-12-29 — Cyberpunk RED e acampamento de O Som das Seis
+
+1. [x] Primeira rodada do Cyberpunk RED de 2026-12-28 (Net, Sistemas, Humanidade, edinhos, inventário, veículos). Testes em `PROGRESS.md`.
+2. [ ] Segunda rodada: ficha, Contatos, PM do mestre, aba Jogo, guia rápido e automações.
+3. [ ] Árvore de melhorias do acampamento em O Som das Seis, pedida pelo Diego.
+4. [ ] Reimportar um livro sem apagar a cópia antiga antes.
+
 ## 2026-12-27 (noite) — Defesa, engenhocas, guia do sistema, pré-requisitos e livros na API
 
 1. [x] Os cinco prompts de 2026-12-27 e a foto ampliável na Biblioteca. Resumo e testes em `PROGRESS.md`.

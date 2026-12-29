@@ -1,12 +1,19 @@
 'use client';
 
 import {
+  CP_DECK_ITEM,
   CP_GEAR_TYPES,
+  CP_INVENTORY_LIMIT_HELP,
   CP_QUALITIES,
+  addHandItem,
   cpGearTypeLabels,
   cpQualityLabels,
   findCpSkill,
+  inventorySummary,
+  purchaseDetail,
   type CpCatalogItem,
+  type CpGearType,
+  type CpHandPlace,
   type CpQuality,
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
@@ -18,6 +25,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { SelectField, TextField } from '@/components/ui/field';
 import { SavedNumber, SavedText, type CpSheetApi } from './api';
+import { CollapsibleGroup, useOpenSections } from './collapsible';
+import { MoneyPanel } from './money-panel';
 import { usePurchase } from './purchase';
 
 type Weapon = CyberpunkSheet['weapons'][number];
@@ -27,9 +36,10 @@ const notChrome = (item: CpCatalogItem) => item.kind !== 'cp_cyberware';
 export function GearTab({ api }: { api: CpSheetApi }) {
   const id = useId();
   const { sheet, canPlay, busy } = api;
-  const [cash, setCash] = useState(0);
   const [quality, setQuality] = useState<CpQuality>('padrao');
   const [shopOpen, setShopOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [opened, setOpen] = useOpenSections(api.characterId);
   const locked = !canPlay || busy;
   const purchase = usePurchase(api);
   const setWeapon = (index: number, values: Partial<Weapon>) =>
@@ -51,37 +61,11 @@ export function GearTab({ api }: { api: CpSheetApi }) {
       ...current,
       armor: { ...current.armor, [location]: value },
     }));
-  const pay = (sign: 1 | -1) =>
-    void api.update((current) => ({ ...current, money: current.money + sign * cash }));
 
   return (
     <div className="flex flex-col gap-6">
-      <Card ornate>
-        <CardHeader
-          title={`${sheet.money.toLocaleString('pt-BR')}eb`}
-          description="Eurodólares (eb), o dinheiro do personagem."
-        />
-        <div className="flex flex-wrap items-end gap-3">
-          <TextField
-            id={`${id}-cash`}
-            label="Valor"
-            type="number"
-            min={0}
-            max={1_000_000}
-            value={cash}
-            onChange={(event) =>
-              setCash(Math.min(1_000_000, Math.max(0, Math.trunc(Number(event.target.value) || 0))))
-            }
-            fieldClassName="w-36"
-          />
-          <Button variant="secondary" disabled={locked || !cash} onClick={() => pay(1)}>
-            Receber
-          </Button>
-          <Button variant="ghost" disabled={locked || !cash} onClick={() => pay(-1)}>
-            Gastar
-          </Button>
-        </div>
-      </Card>
+      {purchase.extras}
+      <MoneyPanel api={api} />
 
       <Card>
         <CardHeader
@@ -237,86 +221,95 @@ export function GearTab({ api }: { api: CpSheetApi }) {
       <Card>
         <CardHeader
           title="Inventário"
+          description={
+            <>
+              <strong className="text-fg">{inventorySummary(sheet)}</strong>{' '}
+              {CP_INVENTORY_LIMIT_HELP}
+            </>
+          }
           action={
             <Button
               size="sm"
               variant="secondary"
-              disabled={locked || sheet.inventory.length >= 200}
+              disabled={locked || adding || sheet.inventory.length >= 200}
               icon={<Plus className="h-4 w-4" aria-hidden="true" />}
-              onClick={() =>
-                void api.update((current) => ({
-                  ...current,
-                  inventory: [
-                    ...current.inventory,
-                    { name: 'Novo item', key: '', type: 'gear', quantity: 1, cost: 0, notes: '' },
-                  ],
-                }))
-              }
+              onClick={() => setAdding(true)}
             >
               Item à mão
             </Button>
           }
         />
-        {CP_GEAR_TYPES.map((type) => {
-          const items = sheet.inventory
-            .map((item, index) => ({ item, index }))
-            .filter(({ item }) => item.type === type);
-          if (!items.length) return null;
-          return (
-            <section key={type} className="mb-4">
-              <h3 className="eyebrow mb-2">{cpGearTypeLabels[type]}</h3>
-              <ul className="flex flex-col gap-2">
-                {items.map(({ item, index }) => (
-                  <li
-                    key={index}
-                    className="grid grid-cols-1 items-end gap-3 rounded-md border border-line p-3 sm:grid-cols-[1fr_6rem_1fr_auto]"
-                  >
-                    <SavedText
-                      id={`${id}-item-${index}`}
-                      label="Nome"
-                      value={item.name}
-                      max={160}
-                      disabled={locked}
-                      onSave={(name) => {
-                        if (name.trim()) setItem(index, { name: name.trim() });
-                      }}
-                    />
-                    <SavedNumber
-                      id={`${id}-quantity-${index}`}
-                      label="Quantidade"
-                      value={item.quantity}
-                      max={100000}
-                      disabled={locked}
-                      onSave={(quantity) => setItem(index, { quantity })}
-                    />
-                    <SavedText
-                      id={`${id}-item-notes-${index}`}
-                      label="Notas"
-                      value={item.notes}
-                      max={1000}
-                      disabled={locked}
-                      onSave={(notes) => setItem(index, { notes })}
-                    />
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      aria-label={`Remover ${item.name}`}
-                      disabled={locked}
-                      onClick={() =>
-                        void api.update((current) => ({
-                          ...current,
-                          inventory: current.inventory.filter((_, position) => position !== index),
-                        }))
-                      }
+        {adding ? (
+          <HandItemForm
+            api={api}
+            onDone={(type) => {
+              setAdding(false);
+              if (type) setOpen(`inv-${type}`, true);
+            }}
+          />
+        ) : null}
+        <div className="flex flex-col gap-2">
+          {CP_GEAR_TYPES.map((type) => {
+            const items = sheet.inventory
+              .map((item, index) => ({ item, index }))
+              .filter(({ item }) => item.type === type);
+            if (!items.length) return null;
+            return (
+              <CollapsibleGroup
+                key={type}
+                title={cpGearTypeLabels[type]}
+                count={`${items.length} ${items.length === 1 ? 'item' : 'itens'}`}
+                open={Boolean(opened[`inv-${type}`])}
+                onToggle={(open) => setOpen(`inv-${type}`, open)}
+              >
+                <ul className="flex flex-col gap-2">
+                  {items.map(({ item, index }) => (
+                    <li
+                      key={index}
+                      className="grid grid-cols-1 items-end gap-3 rounded-md border border-line p-3 sm:grid-cols-[1fr_6rem_1fr_auto]"
                     >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+                      <p className="min-w-0 self-center font-medium break-words text-fg">
+                        {item.name}
+                      </p>
+                      <SavedNumber
+                        id={`${id}-quantity-${index}`}
+                        label="Quantidade"
+                        value={item.quantity}
+                        max={100000}
+                        disabled={locked}
+                        onSave={(quantity) => setItem(index, { quantity })}
+                      />
+                      <SavedText
+                        id={`${id}-item-notes-${index}`}
+                        label="Nota"
+                        value={item.notes}
+                        max={1000}
+                        disabled={locked}
+                        onSave={(notes) => setItem(index, { notes })}
+                      />
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Remover ${item.name}`}
+                        disabled={locked}
+                        onClick={() =>
+                          void api.update((current) => ({
+                            ...current,
+                            inventory: current.inventory.filter(
+                              (_, position) => position !== index,
+                            ),
+                          }))
+                        }
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </CollapsibleGroup>
+            );
+          })}
+        </div>
       </Card>
 
       {api.book.gear.length ? (
@@ -368,5 +361,150 @@ export function GearTab({ api }: { api: CpSheetApi }) {
         </Card>
       ) : null}
     </div>
+  );
+}
+
+/** Onde achar o item que acabou de entrar. */
+const PLACE_TEXT: Record<CpHandPlace, string> = {
+  armas: 'Está em Armas, nesta aba.',
+  armadura: 'Está vestida, em Armadura, nesta aba.',
+  deck: 'Já é o deck em uso, na aba Net.',
+  inventario: 'Está no Inventário, nesta aba.',
+};
+
+/** Item achado ou ganho: escolhido no catálogo e só entra na ficha ao confirmar. */
+function HandItemForm({
+  api,
+  onDone,
+}: {
+  api: CpSheetApi;
+  /** Grupo do inventário em que o item entrou, para abrir a lista certa. */
+  onDone: (type: CpGearType | null) => void;
+}) {
+  const id = useId();
+  const { book } = api;
+  const [key, setKey] = useState('');
+  const [picked, setPicked] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const [notes, setNotes] = useState('');
+  const items = book.gear.filter((item) => item.data.type !== 'vehicle');
+  const chosen = items.find((item) => item.key === key);
+  const choice = chosen ? purchaseDetail(book, { kind: 'cp_gear', key }) : null;
+  const detail = choice ? picked || choice.options[0]!.value : '';
+  const hasNotes = Boolean(chosen) && chosen!.data.type !== 'armor' && key !== CP_DECK_ITEM;
+  const amount = Number(quantity);
+  const valid = Number.isInteger(amount) && amount >= 1 && amount <= 100000;
+  const save = async () => {
+    const item = {
+      key,
+      quantity: amount,
+      notes: hasNotes ? notes : '',
+      ...(detail ? { detail } : {}),
+    };
+    let place: CpHandPlace | null = null;
+    const saved = await api.update((current) => {
+      const added = addHandItem(current, book, item);
+      place = added?.place ?? null;
+      return added?.sheet ?? current;
+    });
+    if (!saved) return;
+    if (!place) {
+      api.notify(
+        'warning',
+        'O item não entrou',
+        'A lista está cheia. Remova algo e tente de novo.',
+      );
+      return;
+    }
+    api.notify('success', `${chosen?.name ?? 'Item'} na ficha`, PLACE_TEXT[place]);
+    onDone(place === 'inventario' ? (chosen?.data.type ?? null) : null);
+  };
+
+  return (
+    <form
+      aria-label="Pôr item à mão"
+      className="mb-4 flex flex-col gap-3 rounded-md border border-line-strong bg-sunken p-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (chosen && valid && !api.busy) void save();
+      }}
+    >
+      <p className="text-sm text-fg-secondary">
+        Para o que você achou ou ganhou: não desconta dinheiro. Para pagar, use o Mercado noturno.
+      </p>
+      {items.length ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <SelectField
+            id={`${id}-item`}
+            label="Item"
+            value={key}
+            hint={
+              chosen?.data.text ? chosen.data.text.slice(0, 160) : 'Digite na lista para buscar.'
+            }
+            onChange={(event) => {
+              setKey(event.target.value);
+              setPicked('');
+            }}
+          >
+            <option value="" disabled>
+              Escolha no catálogo
+            </option>
+            {items.map((item) => (
+              <option key={item.key} value={item.key}>
+                {item.name} ({cpGearTypeLabels[item.data.type]})
+              </option>
+            ))}
+          </SelectField>
+          {choice ? (
+            <SelectField
+              id={`${id}-detail`}
+              label={choice.label}
+              value={detail}
+              onChange={(event) => setPicked(event.target.value)}
+            >
+              {choice.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {chosen?.data.type === 'ammo' ? option.value : option.label}
+                </option>
+              ))}
+            </SelectField>
+          ) : null}
+          <TextField
+            id={`${id}-quantity`}
+            label="Quantidade"
+            type="number"
+            min={1}
+            max={100000}
+            value={quantity}
+            error={valid ? undefined : 'Use um número inteiro a partir de 1.'}
+            hint={chosen?.data.type === 'ammo' ? 'Conta por bala.' : undefined}
+            onChange={(event) => setQuantity(event.target.value)}
+          />
+          {hasNotes ? (
+            <TextField
+              id={`${id}-notes`}
+              label="Nota (opcional)"
+              placeholder="Ex.: presente do Rico"
+              maxLength={1000}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+            />
+          ) : null}
+        </div>
+      ) : (
+        <p className="text-sm text-fg-muted">
+          O catálogo vem do livro de Cyberpunk RED. Peça ao mestre para liberar o livro na campanha
+          ou importe o seu em Meus livros.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="sm" disabled={!chosen || !valid || api.busy}>
+          Pôr na ficha
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => onDone(null)}>
+          Cancelar
+        </Button>
+      </div>
+    </form>
   );
 }

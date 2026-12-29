@@ -10,8 +10,6 @@ import {
   chromeRoots,
   chromeSides,
   cyberwareIssues,
-  gmAdjustHumanity,
-  humanityGmLine,
   optionsForHost,
   pieceSideLabel,
   slotsOf,
@@ -26,12 +24,13 @@ import { CyberpunkCatalog } from '@/components/cyberpunk-red/catalog';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
-import { CheckboxField, TextField } from '@/components/ui/field';
+import { CheckboxField } from '@/components/ui/field';
 import { useConfirm } from '@/components/ui/use-confirm';
-import { SavedNumber, type CpSheetApi } from './api';
+import type { CpSheetApi } from './api';
 import { BodyMap } from './body-map';
 import { ChromePiece } from './chrome-piece';
 import { ChromePromptCard } from './chrome-prompt';
+import { HumanityCard } from './humanity-card';
 import { usePurchase } from './purchase';
 
 /**
@@ -41,9 +40,7 @@ import { usePurchase } from './purchase';
  */
 export function CromoTab({ api }: { api: CpSheetApi }) {
   const id = useId();
-  const { sheet, derived, book, canPlay, busy, showHumanity } = api;
-  const [amount, setAmount] = useState(1);
-  const [reason, setReason] = useState('');
+  const { sheet, book, canPlay, busy, showHumanity } = api;
   const [region, setRegion] = useState<CpBodyRegion | 'all'>('all');
   const [photo, setPhoto] = useState<{ piece: CpCyberware; mode: 'add' | 'remove' } | null>(null);
   /** Loja aberta: a região escolhida (ou tudo), ou um espaço de uma peça. */
@@ -86,12 +83,6 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
       50,
     );
   };
-  // Todo ajuste do mestre passa pelo registro com motivo obrigatório, para a mesa saber o que mudou.
-  const adjustHumanity = (change: { current?: number; max?: number }) =>
-    void api.run(async () => {
-      if (await api.update((current) => gmAdjustHumanity(current, { ...change, reason })))
-        setReason('');
-    });
 
   return (
     <div className="flex flex-col gap-6">
@@ -237,113 +228,7 @@ export function CromoTab({ api }: { api: CpSheetApi }) {
           </Card>
         </div>
       ) : null}
-      {showHumanity ? (
-        <Card>
-          <CardHeader
-            title={`Humanidade (só o mestre vê): ${humanityGmLine(sheet)}`}
-            description="Vista do mestre: o jogador nunca vê estes números, só a frase no topo da ficha. O painel com o grupo inteiro fica na aba Jogo da campanha, no botão Humanidade."
-          />
-          <TextField
-            id={`${id}-reason`}
-            label="Motivo do ajuste (obrigatório, vai para o registro)"
-            value={reason}
-            maxLength={200}
-            placeholder="Ex.: trauma na cena do porto"
-            onChange={(event) => setReason(event.target.value)}
-            disabled={!canPlay}
-            fieldClassName="mb-3"
-          />
-          {!reason.trim() ? (
-            <p className="mb-3 text-xs text-fg-muted">
-              Escreva o motivo para liberar os botões de ajuste.
-            </p>
-          ) : null}
-          <div className="flex flex-wrap items-end gap-3">
-            <SavedNumber
-              id={`${id}-amount`}
-              label="Quantidade"
-              value={amount}
-              min={1}
-              max={100}
-              disabled={!canPlay}
-              onSave={setAmount}
-              className="w-28"
-            />
-            <Button
-              variant="secondary"
-              disabled={!canPlay || busy || !reason.trim()}
-              onClick={() => adjustHumanity({ current: Math.max(-200, derived.humanity - amount) })}
-            >
-              Perder
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={
-                !canPlay || busy || !reason.trim() || derived.humanity >= derived.humanityMax
-              }
-              onClick={() =>
-                adjustHumanity({
-                  current: Math.min(derived.humanityMax, derived.humanity + amount),
-                })
-              }
-            >
-              Recuperar
-            </Button>
-            <p className="basis-full text-xs text-fg-muted">
-              Perder: quando a cena pedir (trauma, ver algo horrível, drogas, implante novo fora da
-              loja). Recuperar: correções do mestre; a terapia fica na aba Jogo. EMP atual{' '}
-              {derived.stats.emp} de {sheet.stats.emp}.
-            </p>
-          </div>
-          <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4">
-            <SavedNumber
-              id={`${id}-current`}
-              label="Atual (valor exato)"
-              value={sheet.humanity.current}
-              min={-200}
-              max={derived.humanityMax}
-              disabled={!canPlay || busy || !reason.trim()}
-              onSave={(value) => adjustHumanity({ current: value })}
-              className="w-36"
-            />
-            <SavedNumber
-              id={`${id}-max`}
-              label="Máxima"
-              value={derived.humanityMax}
-              min={0}
-              max={derived.humanityMax + sheet.humanity.permanentLoss}
-              disabled={!canPlay || busy || !reason.trim()}
-              onSave={(value) => adjustHumanity({ max: value })}
-              className="w-36"
-            />
-            <p className="basis-full text-xs text-fg-muted">
-              A máxima vem da EMP e do cromo; aqui o mestre baixa (perda permanente) ou devolve o
-              que já tinha tirado, até {derived.humanityMax + sheet.humanity.permanentLoss}.
-            </p>
-          </div>
-          {sheet.humanity.log.length ? (
-            <details className="mt-3">
-              <summary className="cursor-pointer text-sm text-fg-secondary">
-                Registro de ajustes ({sheet.humanity.log.length})
-              </summary>
-              <ul className="mt-2 flex flex-col gap-1 text-xs text-fg-muted">
-                {sheet.humanity.log.map((entry, index) => (
-                  <li key={`${entry.at}-${index}`}>
-                    <span className="tabular">
-                      {new Date(entry.at).toLocaleString('pt-BR', {
-                        dateStyle: 'short',
-                        timeStyle: 'short',
-                      })}
-                    </span>
-                    {' · '}
-                    {entry.text}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-        </Card>
-      ) : null}
+      {showHumanity ? <HumanityCard api={api} /> : null}
     </div>
   );
 }

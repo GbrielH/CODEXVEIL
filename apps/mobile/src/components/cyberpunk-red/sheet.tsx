@@ -5,6 +5,7 @@ import {
   listCharacterResources,
   saveCharacterSheet,
   setCharacterPortrait,
+  subscribeToChanges,
   type CharacterResource,
 } from '@codexveil/database';
 import {
@@ -24,15 +25,17 @@ import {
   cpSheetTabs,
   cpWoundLabels,
   humanitySign,
+  onlyNumbersMoved,
   usesNet,
+  withoutMoneyNote,
   woundState,
   type CpBook,
   type CpSheetTab,
   type CpStat,
   type CyberpunkSheet,
 } from '@codexveil/rpg-systems/cyberpunk-red';
-import { rollDiceLocally } from '@codexveil/domain';
-import { useRef, useState, type ReactNode } from 'react';
+import { isAppError, rollDiceLocally } from '@codexveil/domain';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
 import { DiceProvider, useDice } from '@/components/dice/dice';
 import { Chip, ChipRow } from '@/components/ui/controls';
@@ -145,35 +148,82 @@ function Body({
       if (resource && resource.max !== max) await adjust(key, 'set_max', max);
     }
   };
-  const update: CpMobileApi['update'] = (change) => {
-    const task = queue.current.then(async () => {
-      const before = saved.current.sheet;
-      const next = change(before);
-      if (next === before) return true;
-      setSheet(next);
-      try {
-        const result = await saveCharacterSheet(
-          getSupabase(),
-          character.id,
-          saved.current.version,
-          { sheet: next },
-        );
-        // O banco rola a perda do implante em segredo e devolve a ficha como ficou.
-        const stored = result.sheet === undefined ? next : cyberpunkSheetSchema.parse(result.sheet);
-        saved.current.sheet = stored;
-        saved.current.version = result.version;
-        if (stored !== next) setSheet(stored);
-        await syncMaximums(stored);
-        return true;
-      } catch (error) {
-        setSheet(before);
-        fail('A ficha não foi salva', error);
-        return false;
+  /** Adota a ficha e as trilhas do banco. `false` quando ela não existe mais para esta pessoa. */
+  const pull = async (): Promise<boolean> => {
+    const client = getSupabase();
+    const [state, fresh] = await Promise.all([
+      getCharacterSheetState(client, character.id),
+      listCharacterResources(client, character.id),
+    ]);
+    if (!state) return false;
+    const current = cyberpunkSheetSchema.parse(state.sheet);
+    saved.current = { sheet: current, version: state.version, resources: fresh };
+    setSheet(current);
+    setResources(fresh);
+    return true;
+  };
+  const save = async (
+    change: (current: CyberpunkSheet) => CyberpunkSheet,
+    retry: boolean,
+  ): Promise<boolean> => {
+    const before = saved.current.sheet;
+    const next = change(before);
+    if (next === before) return true;
+    setSheet(next);
+    try {
+      const result = await saveCharacterSheet(getSupabase(), character.id, saved.current.version, {
+        sheet: next,
+      });
+      // O banco rola a perda do implante em segredo e devolve a ficha como ficou.
+      const stored = withoutMoneyNote(
+        result.sheet === undefined ? next : cyberpunkSheetSchema.parse(result.sheet),
+      );
+      saved.current.sheet = stored;
+      saved.current.version = result.version;
+      if (stored !== next) setSheet(stored);
+      await syncMaximums(stored);
+      return true;
+    } catch (error) {
+      setSheet(before);
+      // Chegou dinheiro (ou outra mudança) com a ficha aberta: a mudança vale sobre a ficha nova.
+      if (isAppError(error) && error.code === 'conflict') {
+        const found = await pull().catch(() => false);
+        if (found && retry && onlyNumbersMoved(before, saved.current.sheet))
+          return save(change, false);
+        if (found) {
+          toast({
+            tone: 'warning',
+            title: 'A ficha mudou em outro lugar',
+            description: 'Ela já está atualizada aqui. Refaça a última mudança.',
+          });
+          return false;
+        }
       }
-    });
+      fail('A ficha não foi salva', error);
+      return false;
+    }
+  };
+  const update: CpMobileApi['update'] = (change) => {
+    const task = queue.current.then(() => save(change, true));
     queue.current = task;
     return task;
   };
+  // O mestre mandou edinhos ou mexeu na ficha: ela se atualiza sozinha.
+  const onRemoteChange = useEffectEvent(async () => {
+    await queue.current;
+    const state = await getCharacterSheetState(getSupabase(), character.id);
+    if (state && state.version > saved.current.version) await pull();
+  });
+  useEffect(
+    () =>
+      subscribeToChanges(
+        getSupabase(),
+        `ficha-cp:${character.id}`,
+        [{ table: 'characters', filter: `id=eq.${character.id}` }],
+        { onChange: () => void onRemoteChange().catch(() => undefined) },
+      ),
+    [character.id],
+  );
 
   const derived = computeCyberpunkDerived(sheet);
   const track = (key: string) => resources.find((item) => item.key === key) ?? null;
@@ -208,15 +258,7 @@ function Body({
     adjust,
     refresh: async () => {
       await queue.current;
-      const [state, fresh] = await Promise.all([
-        getCharacterSheetState(getSupabase(), character.id),
-        listCharacterResources(getSupabase(), character.id),
-      ]);
-      if (!state) return;
-      const current = cyberpunkSheetSchema.parse(state.sheet);
-      saved.current = { sheet: current, version: state.version, resources: fresh };
-      setSheet(current);
-      setResources(fresh);
+      await pull();
     },
     run: async (action) => {
       if (busy) return;

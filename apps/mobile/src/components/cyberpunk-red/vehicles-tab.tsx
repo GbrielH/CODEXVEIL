@@ -71,6 +71,7 @@ export function VehiclesTab({ api }: { api: CpMobileApi }) {
 
   return (
     <>
+      {purchase.extras}
       <NeonCard title="Veículos">
         {canPlay && !adding ? (
           <Button
@@ -122,7 +123,7 @@ export function VehiclesTab({ api }: { api: CpMobileApi }) {
       {hasShop ? (
         <NeonCard
           title="Comprar veículo"
-          description={`Desconta do dinheiro (${eb(sheet.money)}) e já entra nesta aba.`}
+          description={`Desconta do dinheiro (${eb(sheet.money)}) e já entra nesta aba. O livro tem ${api.book.gear.filter((item) => item.data.type === 'vehicle').length} modelos; carro que só existe no videogame entra por “Veículo à mão”.`}
         >
           <Button
             compact

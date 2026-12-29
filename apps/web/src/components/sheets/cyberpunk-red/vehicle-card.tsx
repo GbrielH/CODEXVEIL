@@ -15,7 +15,7 @@ import {
 import { IMAGE_EXTENSIONS } from '@codexveil/validation';
 import { Palette, Send, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
-import { VehiclePicture } from '@/components/cyberpunk-red/vehicle-picture';
+import { VehiclePhotoCredit, VehiclePicture } from '@/components/cyberpunk-red/vehicle-picture';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import type { useConfirm } from '@/components/ui/use-confirm';
@@ -82,11 +82,11 @@ export function VehicleCard({
     const ok = await confirm({
       title: 'Tirar a foto?',
       description:
-        'Volta a aparecer o desenho do modelo, com a cor e o emblema escolhidos. Para usar a foto de novo, será preciso enviar outra vez.',
+        'Volta a aparecer a imagem do modelo ou, se você escolheu cor ou emblema, o desenho pintado assim. Para usar a foto de novo, será preciso enviar outra vez.',
       confirmLabel: 'Tirar a foto',
       tone: 'danger',
     });
-    if (ok && (await change({ image: '' }))) api.notify('success', 'O desenho do modelo voltou.');
+    if (ok && (await change({ image: '' }))) api.notify('success', 'A imagem do modelo voltou.');
   };
   const resetLook = async () => {
     const ok = await confirm({
@@ -144,6 +144,7 @@ export function VehicleCard({
         )}
       </div>
       <div className="min-w-0">
+        <VehiclePhotoCredit vehicle={vehicle} hasPhoto={Boolean(vehicle.image)} />
         <h3 className="text-lg leading-tight [overflow-wrap:anywhere]">{vehicle.name}</h3>
         {vehicle.nickname ? (
           <p className="mt-0.5 text-sm text-fg-accent [overflow-wrap:anywhere]">

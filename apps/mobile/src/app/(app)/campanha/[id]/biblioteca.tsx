@@ -22,6 +22,7 @@ import { CampaignHeader } from '@/components/campaign/campaign-header';
 import { ZoomImage } from '@/components/board/zoom-image';
 import { GroupTools, NewGroup, type GroupItem } from '@/components/library/group-tools';
 import { libraryTerms } from '@/components/library/terms';
+import { CampaignNetSystems } from '@/components/library/net-systems';
 import { CampaignVideos } from '@/components/library/videos';
 import { Button } from '@/components/ui/button';
 import { ListRow } from '@/components/ui/list-row';
@@ -36,7 +37,7 @@ import { useUserId } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
 import { colors, fonts, palette, radii, spacing } from '@/lib/theme';
 
-type Tab = 'all' | 'npc' | 'monster' | 'items' | 'videos';
+type Tab = 'all' | 'npc' | 'monster' | 'items' | 'videos' | 'systems';
 
 interface Entry {
   id: string;
@@ -356,12 +357,17 @@ export default function LibraryScreen() {
           { value: 'monster', label: terms.monsters },
           { value: 'items', label: 'Itens' },
           ...(isGm ? [{ value: 'videos' as const, label: 'Vídeos' }] : []),
+          ...(isGm && campaign.systemId === 'cyberpunk-red'
+            ? [{ value: 'systems' as const, label: 'Sistemas' }]
+            : []),
         ]}
         onChange={setTab}
         accessibilityLabel="Seções da biblioteca"
       />
       {tab === 'videos' ? (
         <CampaignVideos campaignId={campaign.id} readOnly={!canManage} />
+      ) : tab === 'systems' && isGm ? (
+        <CampaignNetSystems campaign={campaign} readOnly={!canManage} />
       ) : (
         <>
           <AppText variant="muted">

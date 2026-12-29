@@ -1,9 +1,13 @@
 import {
   CP_CHROME_WARNING,
+  CP_DECK_ITEM,
+  CP_MONEY_TEXT_MAX,
   buyItem,
   chromeConfirmCopy,
   chromeLook,
   humanitySign,
+  logMoneyChange,
+  programPurchaseWarnings,
   purchaseCost,
   purchaseDetail,
   rebaseSheet,
@@ -14,10 +18,119 @@ import {
   type CpCyberware,
   type CpQuality,
 } from '@codexveil/rpg-systems/cyberpunk-red';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field';
+import { AppText } from '@/components/ui/primitives';
+import { spacing } from '@/lib/theme';
 import { ChromePromptCard } from './chrome-image';
-import { eb, type CpMobileApi } from './ui';
+import { eb, neon, type CpMobileApi } from './ui';
+
+interface PurchaseRequest {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  /** Descrição do movimento no histórico (`null`: nada a pagar). */
+  note: { text: string; onChange: (text: string) => void } | null;
+}
+
+/** Diz a `usePurchase` que a tela mostra os diálogos dele. */
+function Shown({ shownRef }: { shownRef: RefObject<boolean> }) {
+  useEffect(() => {
+    shownRef.current = true;
+    return () => {
+      shownRef.current = false;
+    };
+  }, [shownRef]);
+  return null;
+}
+
+/** Confirmação da compra com a descrição do histórico, que o diálogo comum do app não tem. */
+function PurchaseDialog({
+  request,
+  onFinish,
+}: {
+  request: PurchaseRequest;
+  onFinish: (confirmed: boolean) => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const [text, setText] = useState(request.note?.text ?? '');
+  return (
+    <Modal
+      visible
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={() => onFinish(false)}
+    >
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{
+          flex: 1,
+          justifyContent: 'center',
+          paddingHorizontal: spacing[5],
+          paddingTop: insets.top + spacing[3],
+          paddingBottom: insets.bottom + spacing[3],
+          backgroundColor: 'rgba(8, 8, 10, 0.82)',
+        }}
+      >
+        <View
+          accessibilityViewIsModal
+          style={{
+            flexShrink: 1,
+            gap: spacing[3],
+            padding: spacing[4],
+            width: '100%',
+            maxWidth: 480,
+            alignSelf: 'center',
+            borderWidth: 1,
+            borderColor: neon.line,
+            borderRadius: 12,
+            backgroundColor: neon.card,
+          }}
+        >
+          <AppText variant="heading" accessibilityRole="header">
+            {request.title}
+          </AppText>
+          <ScrollView
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: spacing[3] }}
+          >
+            <AppText>{request.message}</AppText>
+            {request.note ? (
+              <Field
+                label="Descrição no histórico de edinhos"
+                value={text}
+                maxLength={CP_MONEY_TEXT_MAX}
+                onChangeText={setText}
+              />
+            ) : null}
+          </ScrollView>
+          <View style={{ flexDirection: 'row', gap: spacing[3] }}>
+            <Button
+              label="Cancelar"
+              variant="secondary"
+              onPress={() => onFinish(false)}
+              style={{ flex: 1 }}
+            />
+            <Button
+              label={request.confirmLabel}
+              onPress={() => {
+                request.note?.onChange(text);
+                onFinish(true);
+              }}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
 
 /**
  * Compra de qualquer item do livro (igual ao site), usada pelas abas Equipamento e Cromo: confirma
@@ -30,10 +143,27 @@ export function usePurchase(api: CpMobileApi): {
     check: CpChromeCheck | null,
     options?: { quality?: CpQuality; free?: boolean },
   ) => Promise<void>;
-  /** Depois de instalar cromo visível: o prompt para a foto. */
+  /** Confirmação da compra e, depois de instalar cromo visível, o prompt para a foto. */
   extras: ReactNode;
 } {
-  const confirm = useConfirm();
+  const [request, setRequest] = useState<PurchaseRequest | null>(null);
+  const resolver = useRef<((confirmed: boolean) => void) | null>(null);
+  const simple = useConfirm();
+  // Tela que ainda não mostra `extras`: vale a confirmação comum, com a descrição pronta.
+  const shownRef = useRef(false);
+  const confirm = (next: PurchaseRequest) =>
+    !shownRef.current
+      ? simple(next)
+      : new Promise<boolean>((resolve) => {
+          resolver.current?.(false);
+          resolver.current = resolve;
+          setRequest(next);
+        });
+  const finish = (confirmed: boolean) => {
+    resolver.current?.(confirmed);
+    resolver.current = null;
+    setRequest(null);
+  };
   const [installed, setInstalled] = useState<CpCyberware | null>(null);
   return {
     buy: (line, item, check, { quality = 'padrao', free = false } = {}) =>
@@ -51,9 +181,23 @@ export function usePurchase(api: CpMobileApi): {
         }
         const choice = purchaseDetail(book, line);
         const chosen = choice?.options.find((option) => option.value === line.detail)?.label;
+        const copies =
+          line.kind === 'cp_program' &&
+          sheet.netrunning.programs.some((program) => program.key === line.key);
+        const warnings = programPurchaseWarnings(sheet, book, line);
         const copy = chrome
           ? chromeConfirmCopy(item.name, check)
-          : { title: `Comprar ${item.name}?`, warning: '', confirmLabel: 'Comprar' };
+          : {
+              title: copies ? `Comprar outra cópia de ${item.name}?` : `Comprar ${item.name}?`,
+              warning: '',
+              confirmLabel: copies ? 'Comprar outra cópia' : 'Comprar',
+            };
+        // Descrição do movimento no histórico de edinhos: já vem escrita e pode ser trocada.
+        const fallback = `Compra: ${item.name}${chosen ? ` (${chosen})` : ''}`.slice(
+          0,
+          CP_MONEY_TEXT_MAX,
+        );
+        const note = { text: fallback };
         if (
           (chrome || cost > 0) &&
           !(await confirm({
@@ -63,6 +207,7 @@ export function usePurchase(api: CpMobileApi): {
               cost > 0
                 ? `Custa ${eb(cost)}, que saem do seu dinheiro assim que você confirmar. Você tem ${eb(sheet.money)} e fica com ${eb(sheet.money - cost)}.`
                 : '',
+              ...warnings,
               copy.warning,
               ...(check?.lines ?? []).map((text) => `• ${text}`),
               !chrome || api.showHumanity || line.grade === 'medica' ? '' : CP_CHROME_WARNING,
@@ -70,6 +215,15 @@ export function usePurchase(api: CpMobileApi): {
               .filter(Boolean)
               .join('\n'),
             confirmLabel: copy.confirmLabel,
+            note:
+              cost > 0
+                ? {
+                    text: fallback,
+                    onChange: (text) => {
+                      note.text = text;
+                    },
+                  }
+                : null,
           }))
         )
           return;
@@ -86,7 +240,11 @@ export function usePurchase(api: CpMobileApi): {
         let left = sheet.money;
         const saved = await api.update((current) => {
           left = current.money;
-          return bought.cost > left ? current : rebaseSheet(sheet, bought.sheet, current);
+          return bought.cost > left
+            ? current
+            : logMoneyChange(current, rebaseSheet(sheet, bought.sheet, current), {
+                text: note.text.trim() || fallback,
+              });
         });
         if (!saved) return;
         if (bought.cost > left) {
@@ -114,11 +272,19 @@ export function usePurchase(api: CpMobileApi): {
             : line.kind === 'cp_cyberware' &&
                 bought.sheet.cyberware.some((piece) => piece.humanityDice)
               ? 'Já está no seu corpo. O preço na mente aparece em "Como você se sente", no topo da ficha.'
-              : undefined,
+              : line.key === CP_DECK_ITEM && sheet.netrunning.deckSlots
+                ? 'Está no inventário. Para usar, escolha este deck na aba Net.'
+                : undefined,
         );
       }),
-    extras: installed ? (
-      <ChromePromptCard piece={installed} mode="add" onClose={() => setInstalled(null)} />
-    ) : null,
+    extras: (
+      <>
+        <Shown shownRef={shownRef} />
+        {request ? <PurchaseDialog request={request} onFinish={finish} /> : null}
+        {installed ? (
+          <ChromePromptCard piece={installed} mode="add" onClose={() => setInstalled(null)} />
+        ) : null}
+      </>
+    ),
   };
 }
