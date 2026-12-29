@@ -378,15 +378,19 @@ describe('edição mais nova do livro', () => {
       'lote-d': 10,
     });
 
-    // Uma visita faz as chamadas restantes e soma os livros atualizados.
-    expect(await visit(friend)).toEqual({ changed: 2, failed: 0 });
+    // O mesmo livro com erro conta uma vez, mesmo com várias chamadas na visita.
+    expect(await visit(friend)).toEqual({ changed: 2, failed: 1 });
     expect(await counts()).toEqual({
       'lote-a': 10,
       'lote-b': 20,
       'lote-c': 20,
       'lote-d': 20,
     });
-    expect(await visit(friend)).toEqual({ changed: 0, failed: 0 });
+    expect(await visit(friend)).toEqual({ changed: 0, failed: 1 });
+    const report = await client.rpc('apply_my_book_patches_report', { p_skip: [] });
+    expect(report.error).toBeNull();
+    expect(report.data).toEqual({ changed: 0, failed: 1, failedIds: [broken.id] });
+    expect((await client.rpc('apply_my_book_patches')).data).toBe(0);
 
     // A falha desfez também a marca de edição conferida.
     await db.as(admin, (s) =>

@@ -22,6 +22,7 @@ export type DestinationKey =
   | 'dados'
   | 'biblioteca'
   | 'guia'
+  | 'acampamento'
   | 'anotacoes'
   | 'momentos'
   | 'convites'
@@ -104,6 +105,15 @@ export function groupedDestinations(info: CampaignNavInfo): DestinationGroup[] {
           hint: isGm ? 'Personagens, inimigos e itens' : 'Quem e o que vocês já conhecem',
         },
         { key: 'guia', label: 'Guia rápido', hint: 'As regras explicadas, com busca' },
+        ...(info.systemId === 'som-das-seis'
+          ? [
+              {
+                key: 'acampamento' as const,
+                label: 'Acampamento',
+                hint: 'Materiais e reformas do bando',
+              },
+            ]
+          : []),
       ],
     },
     {
@@ -151,6 +161,7 @@ const SCREENS: ReadonlySet<string> = new Set([
   'dados',
   'biblioteca',
   'guia',
+  'acampamento',
   'anotacoes',
   'momentos',
   'convites',

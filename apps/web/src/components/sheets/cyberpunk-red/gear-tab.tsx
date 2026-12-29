@@ -20,6 +20,7 @@ import {
 import { Plus, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { CyberpunkCatalog } from '@/components/cyberpunk-red/catalog';
+import { WeaponPhotoNotice, WeaponPicture } from '@/components/cyberpunk-red/weapon-picture';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -104,6 +105,9 @@ export function GearTab({ api }: { api: CpSheetApi }) {
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </div>
+              <div className="mt-2 empty:hidden">
+                <WeaponPicture weapon={weapon} />
+              </div>
               <div className="mt-2 grid grid-cols-1 items-end gap-3 sm:grid-cols-4">
                 <SelectField
                   id={`${id}-quality-${index}`}
@@ -160,6 +164,7 @@ export function GearTab({ api }: { api: CpSheetApi }) {
             </li>
           ))}
         </ul>
+        <WeaponPhotoNotice weapons={sheet.weapons} />
       </Card>
 
       <Card>

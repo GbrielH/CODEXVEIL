@@ -83,7 +83,10 @@ export default async function MyBooksPage({ searchParams }: PageProps<'/livros'>
             </p>
           </div>
         </details>
-        <BookImporter userId={user.id} existingKeys={packs.map((pack) => pack.bookKey)} />
+        <BookImporter
+          userId={user.id}
+          existingKeys={packs.map((pack) => `${pack.systemId}:${pack.bookKey}`)}
+        />
       </Card>
 
       {packs.length > 3 || query ? (

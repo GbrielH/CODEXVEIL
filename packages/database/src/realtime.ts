@@ -30,6 +30,7 @@ let topicSequence = 0;
 
 export type RealtimeTable =
   | 'campaign_boards'
+  | 'sds_camps'
   | 'campaign_cutscenes'
   | 'campaign_handouts'
   | 'campaign_members'

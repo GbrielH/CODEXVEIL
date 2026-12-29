@@ -12,6 +12,7 @@ import {
   programPurchaseWarnings,
   purchaseCost,
   purchaseDetail,
+  purchaseEffects,
   rebaseSheet,
   withPieceSide,
   type CpCartLine,
@@ -63,6 +64,7 @@ export function usePurchase(api: CpSheetApi): {
           line.kind === 'cp_program' &&
           sheet.netrunning.programs.some((program) => program.key === line.key);
         const warnings = programPurchaseWarnings(sheet, book, line);
+        const effects = purchaseEffects(book, sheet, line, quality);
         const copy = chrome
           ? chromeConfirmCopy(item.name, check)
           : {
@@ -77,11 +79,16 @@ export function usePurchase(api: CpSheetApi): {
         );
         const note = { text: fallback };
         if (
-          (chrome || cost > 0) &&
           !(await confirm({
             title: copy.title,
             description: (
               <div className="flex flex-col gap-2">
+                <p className="font-medium text-fg">Efeitos e restrições</p>
+                {effects.map((text) => (
+                  <p key={text} className="whitespace-pre-wrap">
+                    {text}
+                  </p>
+                ))}
                 {choice && chosen ? (
                   <p>
                     {choice.label}: <strong className="text-fg">{chosen}</strong>.

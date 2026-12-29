@@ -17,20 +17,22 @@ import {
   deathSave,
   initiativeBreakdown,
   logMoneyChange,
-  listSkills,
+  CP_STABILIZATION_SKILLS,
+  attackOptionLabel,
   moveNow,
   partsText,
   partsTotal,
   penaltyParts,
   planAttack,
-  quickSkills,
+  rollStabilization,
+  stabilizedSheet,
   reloadWeapon,
   restDay,
   rollAttackDamage,
   describeCheck,
   rollCheck,
   rollInjury,
-  skillRollParts,
+  type CpStabilizationSkill,
   rollTherapy,
   signed,
   situationParts,
@@ -60,6 +62,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
+import { WeaponPhotoNotice, WeaponPicture } from '@/components/cyberpunk-red/weapon-picture';
 import { CpGlossary } from '@/components/cyberpunk-red/glossary';
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field';
 import { useConfirm } from '@/components/ui/use-confirm';
@@ -70,8 +73,9 @@ export interface CpSituation {
   dv: number;
   modifier: number;
   luck: number;
-  /** Desconta ferimento e lesões. Sempre ligado; dá para ignorar numa rolagem só. */
+  /** Mantido para compatibilidade com o estado inicial da ficha. */
   penalty: boolean;
+  stabilizationSpent?: boolean;
   /** Situações marcadas para o próximo teste (ouvindo, cantando, usa a mão ferida…). */
   active: readonly string[];
   /** Próxima rolagem secreta: só quem rolou e o mestre veem no mural. Volta a pública depois. */
@@ -122,7 +126,7 @@ export function useCheck({ api, situation, onSituation }: TabProps) {
       const check = await rollCheck(api.roll, {
         label: situation.secret ? `${label} (secreta)` : label,
         bonus: base + partsTotal(added),
-        target: situation.dv || null,
+        target: api.showHumanity ? situation.dv || null : null,
       });
       if (!check) return;
       const entry: CpCheckEntry = {
@@ -141,9 +145,10 @@ export function useCheck({ api, situation, onSituation }: TabProps) {
 
 /** Resumo do próximo teste nas abas que rolam; os ajustes ficam na aba Jogo. */
 export function SituationSummary({ api, situation }: { api: CpSheetApi; situation: CpSituation }) {
+  if (!api.showHumanity) return null;
   const dv = CP_DIFFICULTIES.find((item) => item.dv === situation.dv);
   const luck = Math.min(situation.luck, api.luck?.current ?? 0);
-  const wounds = situation.penalty ? penaltyParts(api.sheet, api.hp, api.derived.maxHp) : [];
+  const wounds = penaltyParts(api.sheet, api.hp, api.derived.maxHp);
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-sunken px-4 py-3 text-sm">
       <p className="min-w-0 flex-1 basis-60 text-fg-secondary">
@@ -178,8 +183,12 @@ export function SituationCard({
   return (
     <Card>
       <CardHeader
-        title="Próximo teste"
-        description="STAT + perícia + 1d10 precisa passar da DV; empate falha. A DV (dificuldade) quem diz é o mestre. A Sorte escolhida é gasta ao rolar."
+        title={api.showHumanity ? 'Próximo teste' : 'Sorte e modificadores'}
+        description={
+          api.showHumanity
+            ? 'STAT + perícia + 1d10 deve passar da DV. Empate falha.'
+            : 'Escolha a Sorte e os ajustes antes de rolar.'
+        }
       />
       <p className="mb-3 text-xs text-fg-muted">
         <strong className="text-fg-secondary">Modificador:</strong> bônus ou penalidade que o mestre
@@ -187,7 +196,7 @@ export function SituationCard({
         somados ao teste, gastos ao rolar; enchem a cada sessão.
       </p>
       <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
-        {withDv ? (
+        {api.showHumanity && withDv ? (
           <SelectField
             id={`${id}-dv`}
             label="DV"
@@ -252,17 +261,11 @@ export function SituationCard({
       {wounds.length ? (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-ember-400/45 bg-danger-bg px-3 py-2 text-sm">
           <p className="min-w-0 flex-1 basis-60 text-fg">
-            {situation.penalty ? 'Já descontado em todo teste e ataque: ' : 'Ignorado só agora: '}
+            Já descontado em todos os testes e ataques.{' '}
             <strong>
               {wounds.map((part) => `${part.label} ${signed(part.value)}`).join(' · ')}
             </strong>
           </p>
-          <CheckboxField
-            id={`${id}-penalty`}
-            label="Ignorar só na próxima rolagem (se o mestre mandar)"
-            checked={!situation.penalty}
-            onChange={(event) => onSituation({ ...situation, penalty: !event.target.checked })}
-          />
         </div>
       ) : (
         <p className="mt-3 text-xs text-fg-muted">
@@ -315,10 +318,9 @@ export function CheckResult({
 export function PlayTab(props: TabProps) {
   return (
     <div className="flex flex-col gap-6">
-      <SituationCard {...props} />
-      <QuickTestsCard {...props} />
-      <HistoryCard api={props.api} />
-      <VitalsCard api={props.api} />
+      {props.api.showHumanity ? <SituationCard {...props} /> : null}
+      <VitalsCard {...props} />
+      {!props.api.showHumanity ? <SituationCard {...props} withDv={false} /> : null}
       <SpeedwareCard api={props.api} />
       <ChromeUseCard api={props.api} />
       <PassivesCard api={props.api} />
@@ -344,46 +346,8 @@ export function PlayTab(props: TabProps) {
         ]}
         title="Termos do combate"
       />
+      <HistoryCard api={props.api} />
     </div>
-  );
-}
-
-/** As perícias de toda cena e as melhores do personagem, com o total já somado. */
-function QuickTestsCard(props: TabProps) {
-  const { api } = props;
-  const { last, test, extraFor } = useCheck(props);
-  const skills = quickSkills(listSkills(api.sheet));
-  return (
-    <Card>
-      <CardHeader
-        icon={<Dices className="h-5 w-5" aria-hidden="true" />}
-        title="Testes rápidos"
-        description="Clicar rola na hora: 1d10 + o número ao lado, contra a DV acima. A lista inteira está em Perícias."
-        action={
-          <Button size="sm" variant="ghost" onClick={() => api.goTo('pericias')}>
-            Todas as perícias
-          </Button>
-        }
-      />
-      <div className="flex flex-wrap gap-2">
-        {skills.map((item) => (
-          <Button
-            key={`${item.key}:${item.specialty}`}
-            size="sm"
-            variant="secondary"
-            disabled={!api.canPlay || api.busy}
-            onClick={() => test(item.label, item.total, skillRollParts(item), item.key)}
-          >
-            {item.label} {signed(item.total + extraFor(item.key))}
-          </Button>
-        ))}
-      </div>
-      {last ? (
-        <div className="mt-4">
-          <CheckResult check={last.check} parts={last.parts} secret={last.secret} />
-        </div>
-      ) : null}
-    </Card>
   );
 }
 
@@ -649,7 +613,7 @@ function PassivesCard({ api }: { api: CpSheetApi }) {
   );
 }
 
-function VitalsCard({ api }: { api: CpSheetApi }) {
+function VitalsCard({ api, situation, onSituation }: TabProps) {
   const id = useId();
   const { sheet, derived, hp, canPlay, busy } = api;
   const [amount, setAmount] = useState(0);
@@ -734,19 +698,42 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
         }`,
       );
     });
-  const stabilize = () =>
+  const stabilize = (skill: CpStabilizationSkill) =>
     api.run(async () => {
-      const done = await api.update((current) => ({
-        ...current,
-        stabilized: true,
-        deathPenalty: 0,
-      }));
-      if (!done) return;
-      if (hp < 1) await api.adjust('pv', 'heal', 1);
+      const spentLuck = Math.min(situation.luck, luck);
+      const result = await rollStabilization(api.roll, sheet, hp, derived.maxHp, skill, {
+        ...situation,
+        luck: spentLuck,
+      });
+      if (!result) return;
+      api.record({
+        check: result.check,
+        parts: result.parts,
+        secret: situation.secret,
+        at: new Date().toISOString(),
+      });
+      onSituation({ ...afterRoll(situation), stabilizationSpent: result.actionSpent });
+      if (spentLuck) await api.adjust('sorte', 'spend', spentLuck);
+      if (!result.check.success) {
+        setReport(`Falhou com ${result.check.total} contra DV ${wound.dv}. Ação gasta.`);
+        return;
+      }
+      if (!(await api.update(stabilizedSheet))) return;
+      if (result.heal) await api.adjust('pv', 'heal', result.heal);
+      setReport(
+        result.heal
+          ? 'Estabilizado com 1 PV. Fica inconsciente por 1 minuto. Ação gasta.'
+          : 'Estabilizado. O descanso volta a recuperar PV. Ação gasta.',
+      );
+    });
+  const helped = () =>
+    api.run(async () => {
+      if (!(await api.update(stabilizedSheet))) return;
+      if (hp < 1) await api.adjust('pv', 'heal', 1 - hp);
       setReport(
         hp < 1
-          ? 'Estabilizado: fica inconsciente com 1 PV e pode começar a se recuperar.'
-          : 'Estabilizado: o descanso volta a recuperar PV.',
+          ? 'Outra pessoa estabilizou você. Fica com 1 PV e inconsciente por 1 minuto.'
+          : 'Outra pessoa estabilizou você. O descanso volta a recuperar PV.',
       );
     });
   const initiative = () =>
@@ -784,9 +771,9 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
         </p>
       ) : null}
       <p className="mt-2 text-xs text-fg-muted">
-        Iniciativa: 1d10 + {initiativeBreakdown(sheet)}. Gravemente ferido: metade dos PV,
-        arredondada para cima. Teste de Morte = CORPO. Correr gasta a Ação e dá mais{' '}
-        {move.runMeters} m. A Sorte volta cheia a cada sessão.
+        Iniciativa: 1d10 + {initiativeBreakdown(sheet)}. Abaixo da metade dos PV, você fica
+        gravemente ferido. Teste de Morte = CORPO. Correr gasta a Ação e dá mais {move.runMeters} m.
+        A Sorte volta cheia a cada sessão.
         {derived.sp.head === 0 ? ' Cabeça sem armadura: um tiro na cabeça entra inteiro.' : ''}
       </p>
 
@@ -900,25 +887,47 @@ function VitalsCard({ api }: { api: CpSheetApi }) {
           >
             Teste de Morte
           </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={!canPlay || busy}
-            onClick={() => void stabilize()}
-          >
-            Foi estabilizado
-          </Button>
         </div>
-      ) : state !== 'ileso' && !sheet.stabilized ? (
-        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-fg-muted">
-          <p>Para recuperar PV descansando, alguém precisa estabilizar (DV {wound.dv}).</p>
+      ) : null}
+      {wound.dv !== null && !sheet.stabilized ? (
+        <div className="mt-3 flex flex-col gap-2 text-sm text-fg-secondary">
+          <p>
+            Estabilizar custa 1 Ação, mesmo se falhar. Role Técnica + perícia + 1d10 e passe da DV{' '}
+            {wound.dv} para começar a se recuperar.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {CP_STABILIZATION_SKILLS.map((skill) => (
+              <Button
+                key={skill.key}
+                size="sm"
+                variant="secondary"
+                disabled={!canPlay || busy || Boolean(situation.stabilizationSpent)}
+                onClick={() => void stabilize(skill.key)}
+              >
+                Estabilizar · {skill.label} · DV {wound.dv}
+              </Button>
+            ))}
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!canPlay || busy}
+              onClick={() => void helped()}
+            >
+              Outra pessoa já me estabilizou
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {situation.stabilizationSpent ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-sm text-fg-brand">Ação usada para estabilizar.</span>
           <Button
             size="sm"
             variant="ghost"
             disabled={!canPlay || busy}
-            onClick={() => void stabilize()}
+            onClick={() => onSituation({ ...situation, stabilizationSpent: false })}
           >
-            Foi estabilizado
+            Começar próximo turno
           </Button>
         </div>
       ) : null}
@@ -979,7 +988,8 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
     meters,
     defense: defense.trim() ? Number(defense) : null,
     modifier: situation.modifier + luck,
-    penalties: situation.penalty ? penaltyParts(sheet, api.hp, api.derived.maxHp) : [],
+    health: { hp: api.hp, maxHp: api.derived.maxHp },
+    stabilizationSpent: Boolean(situation.stabilizationSpent),
   });
   const weakness = soloEffect(sheet, 'weakness');
   const index = option.index;
@@ -1048,7 +1058,7 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
         >
           {options.map((item) => (
             <option key={item.id} value={item.id}>
-              {item.weapon.name} ({item.weapon.damage})
+              {attackOptionLabel(item)}
             </option>
           ))}
         </SelectField>
@@ -1085,6 +1095,10 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
           onChange={(event) => setDefense(event.target.value)}
         />
       </div>
+      <div className="mt-3 flex flex-col gap-1 empty:hidden">
+        <WeaponPicture weapon={option.weapon} />
+        <WeaponPhotoNotice weapons={[option.weapon]} />
+      </div>
       <p className="mt-2 text-xs text-fg-muted">
         {cpAttackModeLabels[activeMode].hint} CDT {option.weapon.rof} (ataques por Ação)
         {option.weapon.hands === 2 ? ' · duas mãos' : ''}
@@ -1114,7 +1128,12 @@ function AttackCard({ api, situation, onSituation }: TabProps) {
         {option.weapon.magazine && (index !== null || option.weapon.magazine === 1) ? (
           <Button
             variant="ghost"
-            disabled={!canPlay || busy || option.weapon.loaded >= option.weapon.magazine}
+            disabled={
+              !canPlay ||
+              busy ||
+              Boolean(situation.stabilizationSpent) ||
+              option.weapon.loaded >= option.weapon.magazine
+            }
             onClick={() => void reload()}
           >
             Recarregar
@@ -1181,7 +1200,7 @@ function InjuriesCard({ api }: { api: CpSheetApi }) {
     <Card>
       <CardHeader
         title="Lesões críticas"
-        description="Quando os dados de dano tiram dois 6 ou mais, além do dano vem uma lesão: um efeito que fica (braço quebrado, olho perdido, costela trincada) até ser tratado. Toque em Rolar para a ficha sortear a lesão, ou anote a que o mestre disser. Anotar uma lesão aqui já tira os 5 PV diretos dela."
+        description="Dois ou mais 6 no dano causam uma lesão e mais 5 PV de dano direto. Role no corpo para um tiro normal ou na cabeça para um tiro mirado na cabeça. Registre a lesão uma vez."
       />
       <div className="flex flex-wrap items-end gap-2">
         <Button
@@ -1190,7 +1209,7 @@ function InjuriesCard({ api }: { api: CpSheetApi }) {
           disabled={!canPlay || busy}
           onClick={() => injury('body')}
         >
-          Rolar no corpo
+          Rolar no corpo · tiro normal
         </Button>
         <Button
           size="sm"
@@ -1198,7 +1217,7 @@ function InjuriesCard({ api }: { api: CpSheetApi }) {
           disabled={!canPlay || busy}
           onClick={() => injury('head')}
         >
-          Rolar na cabeça
+          Rolar na cabeça · tiro mirado
         </Button>
         {book.injuries.length ? (
           <>

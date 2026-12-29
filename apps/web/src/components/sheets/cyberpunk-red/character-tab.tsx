@@ -33,7 +33,12 @@ import {
   missingLifepath,
   nextRankText,
   roleAbilityIssues,
-  roleNoteFields,
+  archivedRoleNotes,
+  characterRoleFields,
+  housingDetailLimit,
+  housingOptions,
+  readHousing,
+  writeHousing,
   roleRank,
   roleUpgradeCost,
   roleUpgradeIssues,
@@ -83,6 +88,33 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
       abilities: { ...current.abilities, notes: change(current.abilities.notes).slice(0, 8000) },
     }));
   const loose = looseRoleNotes(sheet.abilities.notes);
+  const archived = archivedRoleNotes(sheet.abilities.notes);
+  const homes = housingOptions(book);
+  const home = readHousing(sheet.housing, homes);
+  const [housingQuery, setHousingQuery] = useState('');
+  const normalizeHousing = (value: string) =>
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  const matchingHomes = homes.filter(
+    (item) =>
+      item.value === home.type ||
+      normalizeHousing(item.label).includes(normalizeHousing(housingQuery.trim())),
+  );
+  const saveHousing = (change: { type?: string; detail?: string }) => {
+    if (!canPlay) return;
+    const value = writeHousing(change.type ?? home.type, change.detail ?? home.detail);
+    if (value === null) {
+      api.notify('warning', 'Encurte o detalhe da moradia para incluir esse tipo.');
+      return;
+    }
+    void api.update((current) => {
+      const saved = readHousing(current.housing, homes);
+      const housing = writeHousing(change.type ?? saved.type, change.detail ?? saved.detail);
+      return housing === null ? current : { ...current, housing };
+    });
+  };
   const setPoints = (field: PointField, key: string, value: number) =>
     void api.update((current) => ({
       ...current,
@@ -148,9 +180,9 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
               </Badge>
               <p className="mt-1 text-sm text-fg-secondary">{cpRoleHelp[item.role].ability}</p>
               <p className="mt-1 text-xs text-fg-muted">{nextRankText(sheet, item.role)}</p>
-              {cpRoleHelp[item.role].notes.length ? (
+              {characterRoleFields(item.role, sheet.abilities.notes).length ? (
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {roleNoteFields(item.role, sheet.abilities.notes).map((field) => (
+                  {characterRoleFields(item.role, sheet.abilities.notes).map((field) => (
                     <SavedText
                       key={field.key}
                       id={`${id}-note-${field.key}`}
@@ -189,7 +221,24 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
             {issues.join(' ')}
           </Alert>
         ) : null}
-        {/* Texto escrito antes dos campos por papel: continua à vista e editável. */}
+        <div className="mt-4">
+          <SavedText
+            id={`${id}-notes`}
+            label="Lore do personagem"
+            hint="Conte sua história, o que te trouxe até aqui e o que você procura."
+            area
+            value={sheet.notes}
+            max={20000}
+            disabled={!canPlay}
+            onSave={(notes) => void api.update((current) => ({ ...current, notes }))}
+          />
+          {archived ? (
+            <div className="mt-3 text-sm text-fg-secondary">
+              <p className="font-medium">Registros antigos do papel</p>
+              <p className="whitespace-pre-wrap">{archived}</p>
+            </div>
+          ) : null}
+        </div>
         {loose ? (
           <div className="mt-4">
             <SavedText
@@ -311,13 +360,43 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
             disabled={!canPlay}
             onSave={(lifestyle) => void api.update((current) => ({ ...current, lifestyle }))}
           />
+          <div className="flex flex-col gap-2">
+            <TextField
+              id={`${id}-housing-search`}
+              label="Buscar moradia"
+              value={housingQuery}
+              disabled={!canPlay || !homes.length}
+              onChange={(event) => setHousingQuery(event.target.value)}
+            />
+            <SelectField
+              id={`${id}-housing`}
+              label="Moradia e aluguel mensal"
+              value={home.type}
+              disabled={!canPlay || !homes.length}
+              onChange={(event) => {
+                saveHousing({ type: event.target.value });
+                setHousingQuery('');
+              }}
+            >
+              <option value="">Sem tipo definido</option>
+              {matchingHomes.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </SelectField>
+            {!homes.length ? (
+              <p className="text-xs text-fg-muted">Catálogo de moradias indisponível.</p>
+            ) : null}
+          </div>
           <SavedText
-            id={`${id}-housing`}
-            label="Moradia"
-            value={sheet.housing}
-            max={200}
+            id={`${id}-housing-detail`}
+            label="Detalhe da moradia"
+            hint="Ex.: moro de favor no apartamento de uma amiga."
+            value={home.detail}
+            max={housingDetailLimit(home.type)}
             disabled={!canPlay}
-            onSave={(housing) => void api.update((current) => ({ ...current, housing }))}
+            onSave={(detail) => saveHousing({ detail })}
           />
           <SavedText
             id={`${id}-age`}
@@ -423,21 +502,6 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
         </CollapsibleCard>
       ) : null}
 
-      <CollapsibleCard
-        title="Anotações"
-        preview={firstLine(sheet.notes) || 'Em branco.'}
-        {...fold('notas')}
-      >
-        <SavedText
-          id={`${id}-notes`}
-          label="Anotações"
-          area
-          value={sheet.notes}
-          max={20000}
-          disabled={!canPlay}
-          onSave={(notes) => void api.update((current) => ({ ...current, notes }))}
-        />
-      </CollapsibleCard>
       <ImagePromptCard
         prompt={cyberpunkImagePrompt(sheet, api.name)}
         help="Cole numa IA de imagens para gerar a foto do zero. Já tem foto? Para pôr ou tirar um implante sem mudar o rosto, use o prompt rápido de cada peça na aba Cromo."
@@ -502,17 +566,7 @@ function ImprovementCard({ api }: { api: CpSheetApi }) {
         title={`${sheet.improvementPoints} Pontos de Melhoria`}
         description={`${CP_IMPROVEMENT_HELP} Para abrir outro papel, chegue ao posto 4 no último adquirido.`}
       />
-      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[10rem_1fr_12rem_auto]">
-        <SavedNumber
-          id={`${id}-points`}
-          label="PM guardados"
-          value={sheet.improvementPoints}
-          max={1_000_000}
-          disabled={!canEdit}
-          onSave={(improvementPoints) =>
-            void api.update((current) => ({ ...current, improvementPoints }))
-          }
-        />
+      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_12rem_auto]">
         <SelectField
           id={`${id}-skill`}
           label="Perícia"

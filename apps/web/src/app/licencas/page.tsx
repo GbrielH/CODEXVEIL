@@ -1,6 +1,7 @@
 import { listSystems, type SystemId } from '@codexveil/rpg-systems';
 import {
   CP_VEHICLE_PHOTOS,
+  CP_WEAPON_PHOTOS,
   CP_VEHICLE_PHOTO_NOTICE,
   CP_VEHICLE_PHOTO_NOTICE_EN,
 } from '@codexveil/rpg-systems/cyberpunk-red';
@@ -93,8 +94,8 @@ export default function LicensesPage() {
         <Card>
           <h2 className="text-lg">Capturas de Cyberpunk 2077</h2>
           <p className="mt-2 text-sm text-fg-secondary">
-            Alguns veículos da ficha de Cyberpunk RED aparecem no site com uma captura oficial do
-            jogo, recortada e sem outra mudança. {CP_VEHICLE_PHOTO_NOTICE} Seguimos as{' '}
+            Alguns veículos e armas da ficha de Cyberpunk RED aparecem no site com uma captura
+            oficial do jogo, recortada e sem outra mudança. {CP_VEHICLE_PHOTO_NOTICE} Seguimos as{' '}
             <a
               href="https://www.cdprojektred.com/en/fan-content"
               className="underline underline-offset-4"
@@ -111,19 +112,21 @@ export default function LicensesPage() {
             {CP_VEHICLE_PHOTO_NOTICE_EN}
           </blockquote>
           <ul className="mt-3 divide-y divide-line text-sm">
-            {Object.values(CP_VEHICLE_PHOTOS).map((photo) => (
-              <li key={photo.src} className="flex flex-wrap items-center justify-between gap-x-4">
-                <span className="first-letter:uppercase">{photo.model}</span>
-                <a
-                  href={photo.source}
-                  className="inline-flex min-h-11 items-center underline underline-offset-4"
-                  rel="noreferrer"
-                  aria-label={`Imagem original: ${photo.model}`}
-                >
-                  Imagem original
-                </a>
-              </li>
-            ))}
+            {[...Object.values(CP_VEHICLE_PHOTOS), ...Object.values(CP_WEAPON_PHOTOS)].map(
+              (photo) => (
+                <li key={photo.src} className="flex flex-wrap items-center justify-between gap-x-4">
+                  <span className="first-letter:uppercase">{photo.model}</span>
+                  <a
+                    href={photo.source}
+                    className="inline-flex min-h-11 items-center underline underline-offset-4"
+                    rel="noreferrer"
+                    aria-label={`Imagem original: ${photo.model}`}
+                  >
+                    Imagem original
+                  </a>
+                </li>
+              ),
+            )}
           </ul>
         </Card>
         <Card>

@@ -482,3 +482,9 @@ ficha: as fichas ocultas continuam inacessíveis.
 - **Livros:** a contagem de ameaças, missões e páginas do mestre só chega a quem pode abrir aquele tipo.
 - **Call:** a transcrição não escuta com o microfone desligado, e a reconexão mantém o microfone como estava.
 - **Tomo:** trechos de livro com o custo de Humanidade não vão para a conversa do jogador.
+- **Custo de cada cromo (2026-12-29):** o jogador recebe só "custa Humanidade: sim ou não" (`cp_book_rows` e `cp_public_sheet`). O número, o
+  dado e a perda por papel ficam no banco. Quem importou o próprio livro continua podendo ler o arquivo que enviou.
+- **Corpo trocado e versões da ficha:** ficam em `character_secrets` e `character_snapshot_secrets`, que só o mestre lê.
+- **Contatos e PM:** as tabelas ficam no esquema `private`, sem leitura direta. `cp_contacts` devolve só o que foi liberado ou repassado;
+  `cp_award_ip` só aceita o mestre, e um gatilho recusa qualquer aumento de PM feito por outro caminho.
+- **Acampamento:** `sds_camps` é lida pelos membros e alterada só por `sds_change_camp`.

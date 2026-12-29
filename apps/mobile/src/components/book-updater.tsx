@@ -5,24 +5,31 @@ import {
   updateMyBooks,
 } from '@codexveil/database';
 import * as reader from '@codexveil/rpg-systems/book-reader';
-import { useEffect } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useConfirm } from '@/components/ui/dialog';
 import { getSupabase } from '@/lib/supabase';
 
-/**
- * Atualiza em segundo plano os livros que o usuário já importou e avisa o que mudou (igual ao
- * site). Falha sem atrapalhar: o livro continua como estava e tenta na próxima abertura do app.
- */
-export function BookUpdater({ userId }: { userId: string }) {
+const BookUpdateFailures = createContext(0);
+
+export function useBookUpdateFailures() {
+  return useContext(BookUpdateFailures);
+}
+
+/** Atualiza em segundo plano e deixa o aviso de falha na tela de livros. */
+export function BookUpdater({ userId, children }: { userId: string | null; children: ReactNode }) {
   const confirm = useConfirm();
+  const [failure, setFailure] = useState<{ userId: string; count: number } | null>(null);
 
   useEffect(() => {
+    if (!userId) return;
     let active = true;
     const run = async () => {
       const client = getSupabase();
-      await updateMyBooks(client, userId, reader.BOOK_PARSER_VERSIONS, () =>
+      const { failed } = await updateMyBooks(client, userId, reader.BOOK_PARSER_VERSIONS, () =>
         Promise.resolve(reader),
       );
+      if (!active) return;
+      setFailure({ userId, count: failed });
       const revisions = await listMyBookRevisions(client, { unseenOnly: true });
       if (!active || revisions.length === 0) return;
       const lines = revisions
@@ -40,13 +47,20 @@ export function BookUpdater({ userId }: { userId: string }) {
       });
       if (read) await markBookUpdatesSeen(client);
     };
-    run().catch((failure: unknown) =>
-      console.warn('[codexveil] os livros não foram conferidos', failure),
-    );
+    run().catch((error: unknown) => {
+      console.warn('[codexveil] os livros não foram conferidos', error);
+      if (active) {
+        setFailure((previous) => ({
+          userId,
+          count: previous?.userId === userId ? Math.max(previous.count, 1) : 1,
+        }));
+      }
+    });
     return () => {
       active = false;
     };
   }, [confirm, userId]);
 
-  return null;
+  const count = failure && failure.userId === userId ? failure.count : 0;
+  return <BookUpdateFailures.Provider value={count}>{children}</BookUpdateFailures.Provider>;
 }

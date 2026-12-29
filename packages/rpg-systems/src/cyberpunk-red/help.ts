@@ -283,6 +283,22 @@ export function roleNoteFields(role: CpRole, notes: string): CpRoleNoteField[] {
       .join('; '),
   }));
 }
+const archivedRoleKeys = new Set(['team', 'backup', 'contacts', 'vehicle']);
+
+/** Mantém os campos específicos do papel que ainda pertencem à aba Personagem. */
+export const characterRoleFields = (role: CpRole, notes: string): CpRoleNoteField[] =>
+  roleNoteFields(role, notes).filter((field) => !archivedRoleKeys.has(field.key));
+
+/** Preserva os textos antigos sem misturá-los com a história editável. */
+export function archivedRoleNotes(notes: string): string {
+  const labels = new Set(
+    everyRoleNote.filter((field) => archivedRoleKeys.has(field.key)).map((field) => field.label),
+  );
+  return noteLines(notes)
+    .filter((line) => labels.has(noteLabel(line)))
+    .join('\n');
+}
+
 /** Grava um campo do papel sem tocar nas outras linhas. */
 export function setRoleNote(notes: string, label: string, value: string): string {
   const text = value.replace(/\s+/g, ' ').trim();

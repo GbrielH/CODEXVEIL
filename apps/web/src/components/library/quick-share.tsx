@@ -19,7 +19,10 @@ import { useConfirm } from '@/components/ui/use-confirm';
 import { failureMessage } from '@/lib/client-errors';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
+import { useContactRelease } from './contact-release';
+
 export function useQuickShare(campaignId: string) {
+  const contact = useContactRelease(campaignId);
   const router = useRouter();
   const { toast } = useToast();
   const [confirm, dialog] = useConfirm();
@@ -103,6 +106,7 @@ export function useQuickShare(campaignId: string) {
         >
           {libraryShareLabel(visible)}
         </Button>
+        {contact(share)}
       </div>
     );
   };

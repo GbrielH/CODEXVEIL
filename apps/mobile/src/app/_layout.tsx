@@ -47,7 +47,7 @@ function RootNavigator() {
   if (status === 'loading') return null;
 
   return (
-    <>
+    <BookUpdater userId={signedIn ? userId : null}>
       {/* Notificações só existem no aparelho (no navegador a API nativa não existe). */}
       {signedIn && userId && Platform.OS !== 'web' ? <PushBridge userId={userId} /> : null}
       {/* A navegação da campanha emoldura a pilha de telas; fora de uma campanha, não aparece. */}
@@ -86,6 +86,10 @@ function RootNavigator() {
             <Stack.Screen name="(app)/campanha/[id]/revelacoes" options={{ title: 'Revelações' }} />
             <Stack.Screen name="(app)/campanha/[id]/mapa" options={{ title: 'Mapa' }} />
             <Stack.Screen name="(app)/campanha/[id]/guia" options={{ title: 'Guia rápido' }} />
+            <Stack.Screen
+              name="(app)/campanha/[id]/acampamento"
+              options={{ title: 'Acampamento' }}
+            />
             <Stack.Screen name="(app)/campanha/[id]/jogo" options={{ title: 'Jogo' }} />
             <Stack.Screen name="(app)/campanha/[id]/quadro" options={{ title: 'Quadro' }} />
             <Stack.Screen name="(app)/campanha/[id]/momentos" options={{ title: 'Momentos' }} />
@@ -125,10 +129,9 @@ function RootNavigator() {
       {signedIn && userId ? <TableMomentsHost userId={userId} /> : null}
       {signedIn && userId ? <TableRollEffectsHost userId={userId} /> : null}
       {signedIn && userId ? <CutsceneHost userId={userId} /> : null}
-      {signedIn && userId ? <BookUpdater userId={userId} /> : null}
       {signedIn && userId ? <TavernHost userId={userId} /> : null}
       {signedIn && userId && callsEnabled ? <CallInviteListener userId={userId} /> : null}
-    </>
+    </BookUpdater>
   );
 }
 

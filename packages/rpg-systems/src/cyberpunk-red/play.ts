@@ -10,6 +10,7 @@ import {
   autofireDamage,
   beats,
   brawlingDamage,
+  cpWoundLabels,
   embeddedWeapon,
   humanityLossFromRoll,
   humanityMax,
@@ -22,7 +23,9 @@ import {
   rangeDv,
   resolveD10,
   roleRank,
+  skillValue,
   spendAmmo,
+  woundState,
   type CpD10Result,
   type CpPart,
 } from './rules';
@@ -116,8 +119,10 @@ export async function rollCheck(
 export interface CpSituationInput {
   modifier: number;
   luck: number;
-  /** Desconta ferimento e lesões (o normal); `false` só quando o mestre manda ignorar. */
-  penalty: boolean;
+  /** Compatibilidade com telas antigas. As penalidades vêm sempre da ficha. */
+  penalty?: boolean;
+  /** Ação usada para estabilizar neste turno. */
+  stabilizationSpent?: boolean;
   /** Situações marcadas (`situationalModifiers`): "ouvindo", "cantando"… */
   active: readonly string[];
 }
@@ -136,11 +141,60 @@ export function situationParts(
     })),
     ...(input.luck ? [{ label: 'Sorte', value: input.luck }] : []),
     ...(input.modifier ? [{ label: 'Modificador', value: input.modifier }] : []),
-    ...(input.penalty ? penaltyParts(sheet, hp, maxHp) : []),
+    ...penaltyParts(sheet, hp, maxHp),
   ];
 }
 export const partsTotal = (parts: readonly CpRollPart[]): number =>
   parts.reduce((total, part) => total + part.value, 0);
+
+// --- Estabilização (p. 222) ------------------------------------------------------------------------
+
+export const CP_STABILIZATION_SKILLS = [
+  { key: 'first-aid', label: 'Primeiros Socorros' },
+  { key: 'paramedic', label: 'Paramédico' },
+] as const;
+
+export type CpStabilizationSkill = (typeof CP_STABILIZATION_SKILLS)[number]['key'];
+
+export interface CpStabilizationResult {
+  check: CpCheck;
+  parts: CpRollPart[];
+  actionSpent: true;
+  heal: number;
+}
+
+export async function rollStabilization(
+  roll: CpRoller,
+  sheet: CyberpunkSheet,
+  hp: number,
+  maxHp: number,
+  skill: CpStabilizationSkill,
+  situation: CpSituationInput,
+): Promise<CpStabilizationResult | null> {
+  const state = woundState(hp, maxHp);
+  const target = cpWoundLabels[state].dv;
+  if (target === null || sheet.stabilized || situation.stabilizationSpent) return null;
+  const value = skillValue(sheet, skill);
+  const parts = [...skillRollParts(value), ...situationParts(sheet, hp, maxHp, situation, skill)];
+  const check = await rollCheck(roll, {
+    label: `Estabilizar com ${value.label} (1 Ação)`,
+    bonus: partsTotal(parts),
+    target,
+  });
+  if (!check) return null;
+  return {
+    check,
+    parts,
+    actionSpent: true,
+    heal: check.success && state === 'mortal' ? 1 - hp : 0,
+  };
+}
+
+export const stabilizedSheet = (sheet: CyberpunkSheet): CyberpunkSheet => ({
+  ...sheet,
+  stabilized: true,
+  deathPenalty: 0,
+});
 
 // --- Ataques --------------------------------------------------------------------------------------
 
@@ -175,7 +229,17 @@ const unarmed = (name: string, skill: 'brawling' | 'martial-arts', damage: strin
   notes: '',
 });
 
-/** Armas carregadas, armas implantadas e ataques desarmados da ficha. */
+/** A arma vazia continua selecionável para recarga. */
+export function attackOptionLabel({ weapon }: CpAttackOption): string {
+  const ammo = weapon.magazine
+    ? weapon.loaded
+      ? ` · ${weapon.loaded}/${weapon.magazine}`
+      : ' · sem munição'
+    : '';
+  return `${weapon.name} (${weapon.damage})${ammo}`;
+}
+
+/** Todas as armas da ficha, implantes e ataques desarmados. */
 export function attackOptions(sheet: CyberpunkSheet, book?: CpBook): CpAttackOption[] {
   const half = (weapon: CpWeapon) => weapon.mode === 'melee' && weapon.skill !== 'brawling';
   const damage = brawlingDamage(sheet);
@@ -268,8 +332,11 @@ export interface CpAttackInput {
   defense?: number | null;
   /** Pontos de Sorte gastos, cobertura, situação… */
   modifier?: number;
-  /** Penalidades de ferimento e lesões de agora (`penaltyParts`), já com nome. */
+  /** PV atuais para calcular os ferimentos diretamente da ficha. */
+  health?: { hp: number; maxHp: number };
+  /** Compatibilidade com chamadas que já entregam as parcelas calculadas. */
   penalties?: readonly CpRollPart[];
+  stabilizationSpent?: boolean;
 }
 export interface CpAttackPlan {
   label: string;
@@ -298,7 +365,9 @@ export function planAttack(
       meters: weapon.mode === 'ranged' ? (input.meters ?? null) : null,
     }),
     ...injuryAttackPenalty(sheet, weapon.mode),
-    ...(input.penalties ?? []),
+    ...(input.health
+      ? penaltyParts(sheet, input.health.hp, input.health.maxHp)
+      : (input.penalties ?? [])),
     ...(input.modifier ? [{ label: 'modificador', value: input.modifier }] : []),
   ];
   const bonus = parts.reduce((total, part) => total + part.value, 0);
@@ -316,6 +385,7 @@ export function planAttack(
       option.source === 'cyberware'
         ? `${weapon.name} já disparou: recarregue antes.`
         : `Faltam balas: ${weapon.loaded} no carregador para ${shots}.`;
+  if (input.stabilizationSpent) blocked = 'Ação já usada para estabilizar neste turno.';
   const mode = input.mode === 'normal' ? '' : ` (${cpAttackModeLabels[input.mode].name})`;
   return { label: `Ataque: ${weapon.name}${mode}`, bonus, parts, target, shots, blocked };
 }

@@ -2,6 +2,7 @@ import { statSync } from 'node:fs';
 import {
   CP_PLATE_COST,
   CP_VEHICLE_PHOTOS,
+  CP_WEAPON_PHOTOS,
   cyberpunkSheetSchema,
   newVehicle,
   type CyberpunkSheet,
@@ -123,7 +124,7 @@ describe('card do veículo', () => {
   });
 
   it('toda captura tem o arquivo no site, com até 80 KB', () => {
-    for (const { src } of Object.values(CP_VEHICLE_PHOTOS))
+    for (const { src } of [...Object.values(CP_VEHICLE_PHOTOS), ...Object.values(CP_WEAPON_PHOTOS)])
       expect(statSync(`public${src}`).size, src).toBeLessThan(80 * 1024);
   });
 

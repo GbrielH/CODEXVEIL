@@ -8,9 +8,11 @@ import {
   deleteBookPack,
   getBookEntry,
   importBookPack,
+  listCampaignBookPacks,
   listMyBookPacks,
   listMyBookRevisions,
   markBookUpdatesSeen,
+  readBookSource,
   resumeBookUpdates,
   rollbackBookUpdate,
   updateMyBooks,
@@ -138,6 +140,270 @@ async function expectNothing(user: TestUser) {
     '42501',
   );
 }
+
+/** O banco de teste devolve a data ora como texto, ora como Date. O instante é o mesmo. */
+const sameClock = <T extends { updatedAt: string }>(pack: T) => ({
+  ...pack,
+  updatedAt: new Date(pack.updatedAt).getTime(),
+});
+
+describe('reimportação de livros', () => {
+  it('uma falha no segundo lote conserva as entradas e o arquivo anterior', async () => {
+    const owner = await db.createUser('reimporta-falha');
+    const client = testClient(db, owner);
+    const id = 'livro-falha-lote';
+    const original = await importAs(owner, id);
+    const before = await readBookSource(client, original.id);
+    const raw = brokenPack(id);
+    const entries = Array.from({ length: 401 }, (_, index) => ({
+      kind: 'feat',
+      key: `poder-${index === 400 ? 0 : index}`,
+      name: `Poder ${index}`,
+      data: { text: 'Uma entrada nova.' },
+    }));
+    const progress: number[] = [];
+    await expect(
+      importBookPack(
+        client,
+        owner.id,
+        {
+          systemId: 'tormenta20',
+          book: { ...raw.book, name: 'Livro novo' },
+          entries,
+          source: {
+            fileName: 'novo.json',
+            bytes: new TextEncoder().encode(JSON.stringify({ ...raw, entries })).buffer,
+          },
+        },
+        (done) => progress.push(done),
+      ),
+    ).rejects.toThrow();
+    expect(progress).toEqual([0, 400]);
+    expect((await listMyBookPacks(client, owner.id)).map(sameClock)).toEqual([sameClock(original)]);
+    expect(await golemHp(owner, original.id)).toBe(MISSING_HP);
+    expect(await getBookEntry(client, original.id, 'feat', 'poder-0')).toBeNull();
+    expect(await readBookSource(client, original.id)).toBe(before);
+    expect(
+      await db.as(owner, (s) =>
+        s.query(`select name from storage.objects where bucket_id = 'book-sources'`),
+      ),
+    ).toHaveLength(1);
+    expect(
+      await db.as(admin, (s) =>
+        s.query(`select token from private.book_import_jobs where pack_id = $1`, [original.id]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('uma falha na confirmação desfaz a troca inteira e permite tentar de novo', async () => {
+    const owner = await db.createUser('reimporta-confirma');
+    const client = testClient(db, owner);
+    const id = 'livro-falha-final';
+    const original = await importAs(owner, id);
+    const before = await readBookSource(client, original.id);
+    const raw = brokenPack(id);
+    const input = {
+      systemId: 'tormenta20',
+      book: { ...raw.book, name: 'Nova versão' },
+      entries: raw.entries,
+      source: {
+        fileName: 'novo.json',
+        bytes: new TextEncoder().encode(JSON.stringify(raw)).buffer,
+      },
+    };
+    await expect(
+      importBookPack(client, owner.id, { ...input, parserVersion: 0 }),
+    ).rejects.toThrow();
+    expect((await listMyBookPacks(client, owner.id)).map(sameClock)).toEqual([sameClock(original)]);
+    expect(await readBookSource(client, original.id)).toBe(before);
+    expect(await golemHp(owner, original.id)).toBe(MISSING_HP);
+    const ready = await importBookPack(client, owner.id, input);
+    expect(ready.id).toBe(original.id);
+    expect(ready.name).toBe('Nova versão');
+    expect(ready.isReady).toBe(true);
+  });
+
+  it('troca o conteúdo e preserva a mesa, a ficha e os outros exemplares', async () => {
+    const owner = await db.createUser('reimporta-dono');
+    const other = await db.createUser('reimporta-outro');
+    const gm = await db.createUser('reimporta-mestre');
+    const client = testClient(db, owner);
+    const id = 'livro-troca';
+    const campaign = await createCampaign(db, owner);
+    await addMember(db, campaign.id, gm, 'gm');
+    const original = await importAs(owner, id);
+    const shared = await importAs(other, id);
+    const oldSource = await readBookSource(client, original.id);
+    const raw = brokenPack(id);
+    const otherSystem = await importBookPack(client, owner.id, {
+      systemId: 'dnd5e',
+      book: { ...raw.book, name: 'Outro sistema' },
+      entries: [
+        { kind: 'feat', key: 'outra-regra', name: 'Outra regra', data: { text: 'Outro jogo.' } },
+      ],
+    });
+    await db.as(owner, (s) =>
+      s.query(
+        `update public.campaigns
+            set character_rules = jsonb_build_object('sourcebooks', jsonb_build_array($2::text))
+          where id = $1`,
+        [campaign.id, id],
+      ),
+    );
+    await createSheet(owner, id);
+    const before = await sheets(owner);
+    const entries = [
+      {
+        kind: 'species',
+        key: 'povo-teste',
+        name: 'Povo revisado',
+        data: { summary: 'Regra nova.', attributes: { for: 2 }, speed: 6 },
+      },
+      { kind: 'feat', key: 'talento-novo', name: 'Talento novo', data: { text: 'Nova regra.' } },
+    ];
+    const bytes = new TextEncoder().encode(JSON.stringify({ ...raw, entries })).buffer;
+    const ready = await importBookPack(client, owner.id, {
+      systemId: 'tormenta20',
+      book: { ...raw.book, name: 'Livro revisado' },
+      entries,
+      parserVersion: 2,
+      source: { fileName: 'revisado.json', bytes },
+    });
+
+    expect(ready).toMatchObject({
+      id: original.id,
+      name: 'Livro revisado',
+      isReady: true,
+      parserVersion: 2,
+      entryCounts: { species: 1, feat: 1 },
+    });
+    expect(ready.entryCounts).toEqual({ species: 1, feat: 1 });
+    expect(await getBookEntry(client, ready.id, 'monster', 'golem-teste')).toBeNull();
+    expect(await getBookEntry(client, ready.id, 'feat', 'talento-novo')).not.toBeNull();
+    expect(await golemHp(other, shared.id)).toBe(MISSING_HP);
+    expect(await sheets(owner)).toEqual(before);
+    const gmClient = testClient(db, gm);
+    const released = await listCampaignBookPacks(gmClient, owner.id, [id]);
+    expect(released.some((pack) => pack.id === original.id)).toBe(true);
+    expect((await getBookEntry(gmClient, original.id, 'species', 'povo-teste'))?.name).toBe(
+      'Povo revisado',
+    );
+    const kept = (await listMyBookPacks(client, owner.id)).find((p) => p.id === otherSystem.id);
+    expect(sameClock(kept!)).toEqual(sameClock(otherSystem));
+    expect(await getBookEntry(client, otherSystem.id, 'feat', 'outra-regra')).not.toBeNull();
+    expect(await readBookSource(client, original.id)).toBe(new TextDecoder().decode(bytes));
+    expect(await readBookSource(client, original.id)).not.toBe(oldSource);
+    expect(
+      await db.as(owner, (s) =>
+        s.query(`select name from storage.objects where bucket_id = 'book-sources'`),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('recusa outra conta, duas abas e a confirmação de um lote incompleto', async () => {
+    const owner = await db.createUser('reimporta-abas');
+    const other = await db.createUser('reimporta-invasor');
+    const client = testClient(db, owner);
+    const stranger = testClient(db, other);
+    const id = 'livro-duas-abas';
+    const original = await importAs(owner, id);
+    const raw = brokenPack(id);
+    const args = {
+      p_owner_id: owner.id,
+      p_system_id: 'tormenta20',
+      p_book: raw.book,
+      p_total: 2,
+      p_has_source: false,
+    };
+    expect((await stranger.rpc('begin_book_import', args)).error).not.toBeNull();
+    const first = await client.rpc('begin_book_import', args);
+    expect(first.error).toBeNull();
+    if (!first.data) throw new Error('A importação não começou.');
+    const token = first.data;
+    expect((await client.rpc('begin_book_import', args)).error).not.toBeNull();
+    const stage = {
+      p_token: token,
+      p_entries: [
+        { kind: 'feat', key: 'novo', name: 'Novo', data: { text: 'Teste' }, sort_order: 0 },
+      ],
+    };
+    expect((await stranger.rpc('stage_book_import', stage)).error).not.toBeNull();
+    const commit = { p_token: token, p_parser_version: 2, p_source: null };
+    expect((await stranger.rpc('commit_book_import', commit)).error).not.toBeNull();
+    expect((await stranger.rpc('cancel_book_import', { p_token: token })).data).toBeNull();
+    expect((await client.rpc('stage_book_import', stage)).error).toBeNull();
+    expect((await client.rpc('commit_book_import', commit)).error).not.toBeNull();
+    expect(await golemHp(owner, original.id)).toBe(MISSING_HP);
+    expect((await client.rpc('cancel_book_import', { p_token: token })).error).toBeNull();
+    expect((await client.rpc('stage_book_import', stage)).error).not.toBeNull();
+    expect((await importAs(owner, id)).id).toBe(original.id);
+  });
+
+  it('reimportar no limite de exemplares não ocupa uma vaga adicional', async () => {
+    const owner = await db.createUser('reimporta-limite');
+    const original = await importAs(owner, 'livro-limite');
+    await db.as(owner, (s) =>
+      s.query(
+        `insert into public.book_packs (book_key, name, category)
+         select 'reserva-' || n, 'Reserva ' || n, 'player' from generate_series(1, 39) n`,
+      ),
+    );
+    expect((await importAs(owner, 'livro-limite')).id).toBe(original.id);
+    await expect(importAs(owner, 'livro-excedente')).rejects.toThrow();
+    expect(await listMyBookPacks(testClient(db, owner), owner.id)).toHaveLength(40);
+  });
+
+  it('uma revisão anterior não desfaz a reimportação', async () => {
+    const owner = await db.createUser('reimporta-revisao');
+    const client = testClient(db, owner);
+    const original = await importAs(owner, 'livro-revisao');
+    expect(await update(owner, 2)).toEqual({ changed: 1, failed: 0 });
+    const ready = await importAs(owner, 'livro-revisao');
+    expect(ready.id).toBe(original.id);
+    expect(ready.dataVersion).toBeGreaterThan(2);
+    expect((await listMyBookRevisions(client))[0]?.undoable).toBe(false);
+    await expect(rollbackBookUpdate(client, ready.id)).rejects.toThrow();
+    expect(await golemHp(owner, ready.id)).toBe(MISSING_HP);
+  });
+
+  it('a resposta perdida da confirmação não autoriza apagar o novo arquivo', async () => {
+    const owner = await db.createUser('reimporta-resposta');
+    const client = testClient(db, owner);
+    const id = 'livro-resposta';
+    const original = await importAs(owner, id);
+    const raw = brokenPack(id);
+    const started = await client.rpc('begin_book_import', {
+      p_owner_id: owner.id,
+      p_system_id: 'tormenta20',
+      p_book: raw.book,
+      p_total: 1,
+      p_has_source: true,
+    });
+    if (!started.data) throw new Error('A importação não começou.');
+    const token = started.data;
+    const path = `${owner.id}/${token}.json`;
+    const bytes = new TextEncoder().encode('{"novo":true}').buffer;
+    const bucket = client.storage.from('book-sources');
+    expect((await bucket.upload(path, bytes)).error).toBeNull();
+    expect(
+      (
+        await client.rpc('stage_book_import', {
+          p_token: token,
+          p_entries: [{ kind: 'feat', key: 'novo', name: 'Novo', data: {}, sort_order: 0 }],
+        })
+      ).error,
+    ).toBeNull();
+    const result = await client.rpc('commit_book_import', {
+      p_token: token,
+      p_parser_version: 2,
+      p_source: { file_name: 'novo.json', byte_size: bytes.byteLength, reconstructed: false },
+    });
+    expect(result.error).toBeNull();
+    expect((await client.rpc('cancel_book_import', { p_token: token })).data).toBeNull();
+    await bucket.remove([path]);
+    expect(await readBookSource(client, original.id)).toBe('{"novo":true}');
+  });
+});
 
 describe('atualização automática de livros', () => {
   it('leitor novo: quem importou recebe a correção com a ficha intacta; quem não importou, nada', async () => {
@@ -318,7 +584,9 @@ describe('atualização automática de livros', () => {
     expect(await golemHp(coGm, pack.id)).toBe(60);
     for (const table of ['book_sources', 'book_revisions'])
       expect(await db.as(coGm, (s) => s.query(`select * from public.${table}`))).toEqual([]);
-    const path = `${owner.id}/${pack.id}.json`;
+    const { path } = await db.as(owner, (s) =>
+      s.one<{ path: string }>(`select path from public.book_sources where pack_id = $1`, [pack.id]),
+    );
     const sign = (user: TestUser) =>
       testClient(db, user).storage.from('book-sources').createSignedUrl(path, 60);
     expect((await sign(owner)).data).not.toBeNull();

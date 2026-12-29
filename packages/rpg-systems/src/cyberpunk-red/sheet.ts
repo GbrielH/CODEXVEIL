@@ -71,6 +71,8 @@ const cyberware = z.object({
   /** Classe médica (p. 227): substituto sem espaços, sem perda de Humanidade e sem opções. */
   grade: z.enum(['comum', 'medica']).default('comum'),
   humanityLost: count(200),
+  /** A projeção pública informa apenas se houve custo. */
+  costsHumanity: z.boolean().nullish(),
   /**
    * Só na gravação do jogador: o dado da perda ("2d6", "1d6/2"). O banco rola, guarda o número
    * onde só o mestre lê e apaga este campo (`docs/DATABASE.md`).
@@ -353,7 +355,19 @@ function liftVehicles(sheet: z.output<typeof sheetShape>): z.output<typeof sheet
   return { ...sheet, inventory, vehicles };
 }
 
-export const cyberpunkSheetSchema = sheetShape.transform(liftVehicles);
+export const cyberpunkSheetSchema = sheetShape.transform((input): z.output<typeof sheetShape> => {
+  const sheet = liftVehicles(input);
+  if (!sheet.humanity.masked) return sheet;
+  return {
+    ...sheet,
+    vessel: null,
+    cyberware: sheet.cyberware.map(({ humanityDice: _dice, ...piece }) => ({
+      ...piece,
+      // Sinal usado pelos selos e pelo teto. O valor real permanece no banco.
+      humanityLost: (piece.costsHumanity ?? piece.humanityLost > 0) ? 1 : 0,
+    })),
+  };
+});
 export type CyberpunkSheet = z.output<typeof cyberpunkSheetSchema>;
 export type CpWeapon = CyberpunkSheet['weapons'][number];
 

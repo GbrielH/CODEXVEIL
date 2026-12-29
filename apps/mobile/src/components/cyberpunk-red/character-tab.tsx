@@ -31,7 +31,12 @@ import {
   missingLifepath,
   nextRankText,
   roleAbilityIssues,
-  roleNoteFields,
+  archivedRoleNotes,
+  characterRoleFields,
+  housingDetailLimit,
+  housingOptions,
+  readHousing,
+  writeHousing,
   roleRank,
   roleUpgradeCost,
   roleUpgradeIssues,
@@ -50,7 +55,7 @@ import { PickerField } from '@/components/ui/picker';
 import { AppText, Badge } from '@/components/ui/primitives';
 import { Notice } from '@/components/ui/states';
 import { CollapsibleCard, useOpenSections } from './collapsible';
-import { Box, NeonCard, SavedField, SavedNumberField, Stepper, type CpMobileApi } from './ui';
+import { Box, NeonCard, SavedField, Stepper, type CpMobileApi } from './ui';
 
 type PointField = 'solo' | 'tech' | 'medtech';
 const specialtyName = (key: string) => cpSpecialtyLabels[key as keyof typeof cpSpecialtyLabels];
@@ -75,6 +80,22 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
       abilities: { ...current.abilities, notes: change(current.abilities.notes).slice(0, 8000) },
     }));
   const loose = looseRoleNotes(sheet.abilities.notes);
+  const archived = archivedRoleNotes(sheet.abilities.notes);
+  const homes = housingOptions(book);
+  const home = readHousing(sheet.housing, homes);
+  const saveHousing = (change: { type?: string; detail?: string }) => {
+    if (!canPlay) return;
+    const value = writeHousing(change.type ?? home.type, change.detail ?? home.detail);
+    if (value === null) {
+      api.notify('warning', 'Encurte o detalhe da moradia para incluir esse tipo.');
+      return;
+    }
+    void api.update((current) => {
+      const saved = readHousing(current.housing, homes);
+      const housing = writeHousing(change.type ?? saved.type, change.detail ?? saved.detail);
+      return housing === null ? current : { ...current, housing };
+    });
+  };
   const [opened, setOpen] = useOpenSections(api.characterId);
   const fold = (key: string) => ({
     open: Boolean(opened[key]),
@@ -143,7 +164,7 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
             />
             <AppText variant="small">{cpRoleHelp[item.role].ability}</AppText>
             <AppText variant="small">{nextRankText(sheet, item.role)}</AppText>
-            {roleNoteFields(item.role, sheet.abilities.notes).map((field) => (
+            {characterRoleFields(item.role, sheet.abilities.notes).map((field) => (
               <SavedField
                 key={field.key}
                 label={field.label}
@@ -163,7 +184,20 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
         {points('tech', CP_TECH_OPTIONS, specialtyName)}
         {points('medtech', CP_MEDTECH_OPTIONS, specialtyName)}
         {issues.length ? <Notice tone="warning" message={issues.join(' ')} /> : null}
-        {/* Texto escrito antes dos campos por papel: continua à vista e editável. */}
+        <SavedField
+          label="Lore do personagem"
+          multiline
+          value={sheet.notes}
+          max={20000}
+          disabled={!canPlay}
+          onSave={(notes) => void api.update((current) => ({ ...current, notes }))}
+        />
+        {archived ? (
+          <Box>
+            <AppText variant="small">Registros antigos do papel</AppText>
+            <AppText>{archived}</AppText>
+          </Box>
+        ) : null}
         {loose ? (
           <SavedField
             label="Outras anotações da habilidade"
@@ -258,13 +292,26 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
           disabled={!canPlay}
           onSave={(lifestyle) => void api.update((current) => ({ ...current, lifestyle }))}
         />
-        <SavedField
-          label="Moradia"
-          value={sheet.housing}
-          max={200}
-          disabled={!canPlay}
-          onSave={(housing) => void api.update((current) => ({ ...current, housing }))}
+        <PickerField
+          label="Moradia e aluguel mensal"
+          value={home.type}
+          options={[
+            { value: '', label: 'Sem tipo definido', disabled: !canPlay || !homes.length },
+            ...homes.map((item) => ({ ...item, disabled: !canPlay })),
+          ]}
+          onChange={(type) => saveHousing({ type })}
         />
+        {!homes.length ? (
+          <AppText variant="small">Catálogo de moradias indisponível.</AppText>
+        ) : null}
+        <SavedField
+          label="Detalhe da moradia"
+          value={home.detail}
+          max={housingDetailLimit(home.type)}
+          disabled={!canPlay}
+          onSave={(detail) => saveHousing({ detail })}
+        />
+        <AppText variant="small">Ex.: moro de favor no apartamento de uma amiga.</AppText>
         <SavedField
           label="Idade"
           value={sheet.identity.age}
@@ -352,20 +399,6 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
         </CollapsibleCard>
       ) : null}
 
-      <CollapsibleCard
-        title="Anotações"
-        preview={firstLine(sheet.notes) || 'Em branco.'}
-        {...fold('notas')}
-      >
-        <SavedField
-          label="Anotações"
-          multiline
-          value={sheet.notes}
-          max={20000}
-          disabled={!canPlay}
-          onSave={(notes) => void api.update((current) => ({ ...current, notes }))}
-        />
-      </CollapsibleCard>
       <ImagePromptCard prompt={cyberpunkImagePrompt(sheet, api.name)} />
       <AppText variant="small">
         Já tem foto? Para pôr ou tirar um implante sem mudar o rosto, use o prompt rápido de cada
@@ -424,15 +457,6 @@ function ImprovementCard({ api }: { api: CpMobileApi }) {
       title={`${sheet.improvementPoints} Pontos de Melhoria`}
       description={`${CP_IMPROVEMENT_HELP} Para abrir outro papel, chegue ao posto 4 no último adquirido.`}
     >
-      <SavedNumberField
-        label="PM guardados"
-        value={sheet.improvementPoints}
-        max={1_000_000}
-        disabled={!canEdit}
-        onSave={(improvementPoints) =>
-          void api.update((current) => ({ ...current, improvementPoints }))
-        }
-      />
       <PickerField
         label="Perícia"
         value={skill}

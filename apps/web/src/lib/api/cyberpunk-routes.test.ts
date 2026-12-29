@@ -43,8 +43,35 @@ vi.mock('@codexveil/database', async (original) => ({
     Promise.resolve({
       id: CHARACTER,
       systemId: 'cyberpunk-red',
+      campaign: { id: CAMPAIGN },
+      npc: null,
+      viewer: { isOwner: db.role === 'player', membership: { role: db.role } },
       sheet: { ...createDefaultCyberpunkSheet(), money: db.money },
     }),
+  getCpContacts: () =>
+    Promise.resolve({
+      contacts: [
+        {
+          id: SYSTEM,
+          name: 'Pessoa pública',
+          photo: null,
+          line: 'Conserta equipamentos.',
+          sentBy: 'Ana',
+          notes: 'nota privada',
+          sheet: { humanity: 7 },
+        },
+      ],
+      people: [{ id: CAMPAIGN, name: 'Ana' }],
+    }),
+  getCpDesk: () =>
+    Promise.resolve({
+      people: [{ id: CHARACTER, name: 'Ana', points: 40 }],
+      history: [],
+      sources: [{ id: SYSTEM, line: 'Contato do mestre' }],
+    }),
+  awardCpIp: () => Promise.resolve(),
+  sendCpContact: () => Promise.resolve(),
+  setCpContact: () => Promise.resolve(),
   listMoneyLog: () =>
     Promise.resolve([
       { id: 'a', resourceKey: 'eb', amount: 5, balance: 5, description: 'Bico', byGm: true },
@@ -118,6 +145,69 @@ beforeEach(() => {
       version: 1,
       updatedAt: '2026-12-28',
     },
+  });
+});
+
+describe('API: contatos, PM e transferência de corpo', () => {
+  it('só devolve a projeção pública da agenda particular', async () => {
+    db.role = 'player';
+    const path = `personagens/${CHARACTER}/contatos`;
+    const reply = await call('GET', path);
+    expect(reply.body.contatos).toEqual([
+      {
+        id: SYSTEM,
+        nome: 'Pessoa pública',
+        foto: null,
+        linha: 'Conserta equipamentos.',
+        enviado_por: 'Ana',
+      },
+    ]);
+    expect(JSON.stringify(reply.body)).not.toMatch(/privada|humanity|sheet|notes/);
+    expect((await call('POST', path, { para: CAMPAIGN })).status).toBe(200);
+    expect((await call('POST', path, { para: CAMPAIGN, contato: SYSTEM })).status).toBe(200);
+    expect((await failure('POST', path, { para: CAMPAIGN, nome: 'Inventado' })).status).toBe(422);
+    db.role = 'gm';
+    expect((await failure('GET', path)).status).toBe(404);
+  });
+
+  it('protege a liberação, a concessão, o histórico e a consulta de corpo', async () => {
+    db.role = 'player';
+    expect((await failure('GET', `campanhas/${CAMPAIGN}/pm`)).status).toBe(403);
+    expect((await failure('POST', `campanhas/${CAMPAIGN}/pm`, {})).status).toBe(403);
+    expect((await failure('POST', `campanhas/${CAMPAIGN}/contatos`, {})).status).toBe(403);
+    expect((await failure('GET', `personagens/${CHARACTER}/corpo`)).status).toBe(403);
+    expect((await failure('POST', `personagens/${CHARACTER}/cromo`, { peca: 'olho' })).status).toBe(
+      403,
+    );
+  });
+
+  it('permite lote do mestre e recusa campos inválidos e personagens repetidos', async () => {
+    const path = `campanhas/${CAMPAIGN}/pm`;
+    const grant = { personagem: CHARACTER, pm: 40 };
+    expect((await call('POST', path, { motivo: 'Fim da sessão', ganhos: [grant] })).status).toBe(
+      200,
+    );
+    for (const body of [
+      { motivo: '', ganhos: [grant] },
+      { motivo: 'Fim', ganhos: [grant, grant] },
+      { motivo: 'Fim', ganhos: [{ ...grant, pm: -1 }] },
+      { motivo: 'Fim', ganhos: [{ ...grant, pm: 1.5 }] },
+    ])
+      expect((await failure('POST', path, body)).status).toBe(422);
+    const history = await call('GET', path);
+    expect(history.body.personagens).toEqual([{ id: CHARACTER, nome: 'Ana', pm: 40 }]);
+    expect(JSON.stringify(history.body)).not.toContain('Contato do mestre');
+  });
+
+  it('exige público e linha para liberar e permite retirar', async () => {
+    const path = `campanhas/${CAMPAIGN}/contatos`;
+    expect((await failure('POST', path, { pessoa: SYSTEM, todos: true })).status).toBe(422);
+    expect(
+      (await call('POST', path, { pessoa: SYSTEM, todos: true, linha: 'Mecânica' })).status,
+    ).toBe(200);
+    expect((await call('POST', path, { pessoa: SYSTEM, retirar: true })).status).toBe(200);
+    expect(matchRoute('POST', path).route?.scope).toBe('biblioteca');
+    expect(matchRoute('POST', `campanhas/${CAMPAIGN}/pm`).route?.scope).toBe('personagens');
   });
 });
 

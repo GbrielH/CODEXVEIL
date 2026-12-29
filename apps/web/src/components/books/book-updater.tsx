@@ -9,7 +9,7 @@ import {
 } from '@codexveil/database';
 import { BOOK_PARSER_VERSIONS } from '@codexveil/rpg-systems/book-versions';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,8 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
  */
 export function BookUpdater({ userId }: { userId: string }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const [failed, setFailed] = useState(0);
   const [revisions, setRevisions] = useState<BookRevision[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,28 +32,41 @@ export function BookUpdater({ userId }: { userId: string }) {
     let active = true;
     const run = async () => {
       const client = getSupabaseBrowserClient();
-      const { changed } = await updateMyBooks(
+      const { changed, failed } = await updateMyBooks(
         client,
         userId,
         BOOK_PARSER_VERSIONS,
         () => import('@codexveil/rpg-systems/book-reader'),
       );
+      if (!active) return;
+      setFailed(failed);
       const unseen = await listMyBookRevisions(client, { unseenOnly: true });
       if (!active) return;
       setRevisions(unseen);
       if (changed > 0) router.refresh();
     };
-    run().catch((failure: unknown) =>
-      console.warn('[codexveil] os livros não foram conferidos', failure),
-    );
+    run().catch((failure: unknown) => {
+      console.warn('[codexveil] os livros não foram conferidos', failure);
+      if (active) setFailed((count) => Math.max(count, 1));
+    });
     return () => {
       active = false;
     };
   }, [router, userId]);
 
-  if (revisions.length === 0) return null;
+  const warning =
+    failed > 0 && pathname === routes.books ? (
+      <div className="mb-6" role="status">
+        <Alert tone="warning" title="Algumas atualizações ficaram pendentes">
+          Você pode continuar usando seus livros. Vamos tentar de novo na próxima visita.
+        </Alert>
+      </div>
+    ) : null;
+
+  if (revisions.length === 0) return warning;
   return (
     <div className="mb-6" role="status">
+      {warning}
       <Alert tone="info" title="Seus livros foram atualizados automaticamente">
         <ul className="flex flex-col gap-1">
           {revisions.slice(0, 5).map((revision) => (

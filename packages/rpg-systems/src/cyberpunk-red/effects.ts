@@ -99,7 +99,7 @@ export const CP_CHROME_EFFECTS: Readonly<Record<string, CpChromeEffect>> = {
   ),
   'audicao-amplificada': effect(
     'situacao',
-    'Soma +2 em Percepção quando você está ouvindo: marque "Ouvindo" no próximo teste.',
+    'Soma +2 em Percepção quando você está ouvindo: marque "Ouvindo" na aba Jogo antes de rolar.',
   ),
   'audio-gravador': effect('passivo', 'Grava tudo o que você ouve.'),
   'codificador-decodificador': effect(
@@ -117,7 +117,7 @@ export const CP_CHROME_EFFECTS: Readonly<Record<string, CpChromeEffect>> = {
   'anticorpos-reforcados': effect('numero', 'O descanso cura o dobro do CORPO por dia.'),
   audiovox: effect(
     'situacao',
-    'Soma +2 em Atuação e Tocar Instrumento quando você canta: marque "Cantando" no próximo teste.',
+    'Soma +2 em Atuação e Tocar Instrumento quando você canta: marque "Cantando" na aba Jogo antes de rolar.',
   ),
   cybervibora: effect('arma', 'Arma branca muito pesada saindo da garganta.'),
   'enxerto-muscular-e-malha-ossea': effect(

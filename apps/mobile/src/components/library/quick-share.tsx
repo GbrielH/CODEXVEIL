@@ -18,6 +18,7 @@ import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
 import { colors, spacing } from '@/lib/theme';
+import { useContactRelease } from './contact-release';
 
 export function useQuickShare(
   campaignId: string,
@@ -26,6 +27,7 @@ export function useQuickShare(
 ) {
   const toast = useToast();
   const confirm = useConfirm();
+  const contact = useContactRelease(campaignId);
   const lock = useRef(false);
   const [pending, setPending] = useState<Record<string, boolean> | null>(null);
 
@@ -96,6 +98,7 @@ export function useQuickShare(
           disabled={pending !== null || blocked}
           onPress={() => void change([share], !visible, false)}
         />
+        {contact(share)}
       </View>
     );
   };

@@ -26,6 +26,7 @@ import {
   type SdsStatBlock,
 } from './system';
 
+export * from './camp';
 export * from './data';
 export * from './help';
 export * from './rules';

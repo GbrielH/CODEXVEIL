@@ -92,7 +92,9 @@ describe('Humanidade fora da ficha do jogador', () => {
     const { id } = await create(player);
     const { sheet } = await read(player, id);
     expect(sheet.humanity).toMatchObject({ current: 40, permanentLoss: 0, log: [], masked: true });
-    expect(sheet.cyberware[0]!.humanityLost).toBe(1);
+    expect(sheet.cyberware[0]).not.toHaveProperty('humanityLost');
+    expect(sheet.cyberware[0]).not.toHaveProperty('humanityDice');
+    expect(sheet.cyberware[0]).toMatchObject({ costsHumanity: true });
     expect(JSON.stringify(sheet)).not.toMatch(/47|trauma/);
     expect(await secrets(player, id)).toEqual([]);
     expect(await secret(id)).toMatchObject({ current: 47, permanentLoss: 3, lost: { c1: 7 } });
@@ -156,6 +158,49 @@ describe('Humanidade fora da ficha do jogador', () => {
     const after = await read(player, id);
     expect(after.sheet.humanity.current).toBe(40);
     expect(after.version).toBe(before.version + 1);
+  });
+
+  it('guarda os números anteriores de cada versão somente para o mestre', async () => {
+    const { id } = await create(player);
+    const before = await read(gm, id);
+    await save(gm, id, {
+      ...before.sheet,
+      humanity: { current: 31, permanentLoss: 3, full: true, log: [] },
+      cyberware: [{ ...before.sheet.cyberware[0]!, humanityLost: 5 }],
+    });
+    const versions = (user: TestUser) =>
+      db.as(user, (s) =>
+        s.query<{ data: Secret }>(
+          `select x.data from public.character_snapshot_secrets x
+           join public.character_snapshots s on s.id = x.snapshot_id
+           where s.character_id = $1`,
+          [id],
+        ),
+      );
+    expect(await versions(player)).toEqual([]);
+    const saved = await versions(gm);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.data).toMatchObject({ current: 47, lost: { c1: 7 } });
+    expect(await secret(id)).toMatchObject({ current: 31, lost: { c1: 5 } });
+    await expect(
+      db.as(player, (s) => s.query('delete from public.character_snapshot_secrets')),
+    ).rejects.toThrow();
+    await expect(
+      db.as(gm, (s) => s.query('delete from public.character_snapshot_secrets')),
+    ).rejects.toThrow();
+  });
+
+  it('o sinal público acompanha a perda real, inclusive quando ela volta a zero', async () => {
+    const { id } = await create(player);
+    const { sheet } = await read(gm, id);
+    await save(gm, id, {
+      ...sheet,
+      humanity: { current: 47, permanentLoss: 3, full: true, log: [] },
+      cyberware: [{ ...sheet.cyberware[0]!, humanityLost: 0, costsHumanity: true }],
+    });
+    expect((await secret(id)).lost).toEqual({});
+    const visible = await read(player, id);
+    expect(visible.sheet.cyberware[0]).toMatchObject({ costsHumanity: false });
   });
 
   it('implante baixa o máximo e a Humanidade atual não fica acima dele', async () => {
@@ -277,6 +322,97 @@ describe('Humanidade fora da ficha do jogador', () => {
 });
 
 describe('conversão das fichas que já existiam', () => {
+  it('preserva o corpo antigo da versão sem copiar o corpo atual para ela', async () => {
+    const migration = '20261231400000_cp_contacts_ip.sql';
+    const old = await TestDatabase.create({ before: migration });
+    try {
+      const master = await old.createUser('mestre-conversao');
+      const owner = await old.createUser('jogador-conversao');
+      const home = await old.as(master, (s) =>
+        s.one<{ id: string }>(
+          `insert into public.campaigns(name, system_id)
+           values ('Conversão', 'cyberpunk-red') returning id`,
+        ),
+      );
+      await addMember(old, home.id, owner);
+      const { id } = await old.as(owner, (s) =>
+        s.one<{ id: string }>(
+          `insert into public.characters(name, system_id, campaign_id, sheet)
+           values ('Antiga', 'cyberpunk-red', $1, $2) returning id`,
+          [home.id, JSON.stringify(start)],
+        ),
+      );
+      const body = (name: string) =>
+        old.as(master, (s) =>
+          s.query('update public.characters set sheet = $2 where id = $1', [
+            id,
+            JSON.stringify({
+              ...start,
+              vessel: { name, humanityBonus: 10 },
+              humanity: { ...start.humanity, full: true },
+            }),
+          ]),
+        );
+      await body('Corpo anterior');
+      await old.as(admin, (s) =>
+        s.query('delete from public.character_snapshots where character_id = $1', [id]),
+      );
+      await body('Corpo atual');
+      await old.migrate(migration);
+
+      const current = await old.as(master, (s) =>
+        s.one<{ data: object }>(
+          'select data from public.character_secrets where character_id = $1',
+          [id],
+        ),
+      );
+      expect(current.data).toMatchObject({
+        current: 47,
+        lost: { c1: 7 },
+        vessel: { name: 'Corpo atual' },
+      });
+      const copies = (user: TestUser) =>
+        old.as(user, (s) =>
+          s.query<{ sheet: object; data: object | null }>(
+            `select s.sheet, x.data from public.character_snapshots s
+             left join public.character_snapshot_secrets x on x.snapshot_id = s.id
+             where s.character_id = $1`,
+            [id],
+          ),
+        );
+      const gmCopies = await copies(master);
+      expect(gmCopies).toHaveLength(1);
+      expect(gmCopies[0]?.data).toMatchObject({ vessel: { name: 'Corpo anterior' } });
+      expect(gmCopies[0]?.data).not.toHaveProperty('current');
+      const playerCopies = await copies(owner);
+      expect(playerCopies).toHaveLength(1);
+      expect(playerCopies[0]?.data).toBeNull();
+      expect(JSON.stringify(playerCopies)).not.toMatch(/vessel|humanityLost|humanityDice/);
+    } finally {
+      await old.close();
+    }
+  });
+
+  it('interrompe a conversão se uma ficha perdeu o segredo original', async () => {
+    const migration = '20261231400000_cp_contacts_ip.sql';
+    const old = await TestDatabase.create({ before: migration });
+    try {
+      const owner = await old.createUser('sem-segredo');
+      const { id } = await old.as(owner, (s) =>
+        s.one<{ id: string }>(
+          `insert into public.characters(name, system_id, sheet)
+           values ('Incompleta', 'cyberpunk-red', $1) returning id`,
+          [JSON.stringify(start)],
+        ),
+      );
+      await old.as(admin, (s) =>
+        s.query('delete from public.character_secrets where character_id = $1', [id]),
+      );
+      await expect(old.migrate(migration)).rejects.toThrow(/sem os dados secretos/);
+    } finally {
+      await old.close();
+    }
+  });
   it('leva os números para o cofre, limpa a ficha e as cópias e guarda o original', async () => {
     const old = await TestDatabase.create({ before: '20261222100000_character_secrets.sql' });
     try {

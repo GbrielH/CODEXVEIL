@@ -16,6 +16,7 @@ import { getSupabase } from '@/lib/supabase';
 import { colors, spacing } from '@/lib/theme';
 import { Combat } from './combat';
 import { useGmTable } from './gm-table';
+import { CpImprovement } from './cp-improvement';
 import { Humanity } from './humanity';
 import { Party } from './party';
 import { Scene } from './scene';
@@ -79,7 +80,12 @@ export function GmGame() {
         </View>
       </UnsavedTabContext.Provider>
       <UnsavedTabContext.Provider value={tab}>
-        {tab === 'grupo' ? <Party /> : null}
+        {tab === 'grupo' ? (
+          <>
+            <Party />
+            {systemId === 'cyberpunk-red' ? <CpImprovement key={campaign.id} /> : null}
+          </>
+        ) : null}
         {tab === 'cena' ? session ? <Scene /> : <NoSession /> : null}
         {tab === 'humanidade' ? <Humanity /> : null}
         {tab === 'edinhos' ? <SendMoney /> : null}

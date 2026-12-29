@@ -30,7 +30,7 @@ export async function exportBookPack(
 ): Promise<Record<string, unknown>> {
   const systemId = pack.systemId ?? 'dnd5e';
   onProgress?.('Lendo o conteúdo…');
-  const rows = await listBookEntries(client, [pack.id], Object.keys(pack.entryCounts));
+  const rows = await listBookEntries(client, [pack.id], Object.keys(pack.entryCounts), true);
   const entries = rows
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((row) => ({ kind: row.kind, key: row.key, name: row.name, data: row.data }));

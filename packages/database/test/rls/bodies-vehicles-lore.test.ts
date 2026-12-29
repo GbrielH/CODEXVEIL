@@ -266,7 +266,7 @@ describe('transferência de corpo', () => {
 
     const after = await read(anaId);
     expect(after.sheet.stats).toMatchObject({ body: 12, emp: 7 });
-    expect(after.sheet.vessel).toMatchObject({ name: 'Receptáculo', humanityBonus: 15 });
+    expect(after.sheet).not.toHaveProperty('vessel');
     // O número continua fora da ficha do jogador, e o cromo do corpo não custou nada.
     expect(after.sheet.humanity).toMatchObject({ masked: true, current: 80, healable: false });
     const secret = await db.as(gm, (s) =>
@@ -275,7 +275,11 @@ describe('transferência de corpo', () => {
         [anaId],
       ),
     );
-    expect(secret.data).toMatchObject({ current: 85, lost: {} });
+    expect(secret.data).toMatchObject({
+      current: 85,
+      lost: {},
+      vessel: { name: 'Receptáculo', humanityBonus: 15 },
+    });
     const hp = () =>
       db.as(gm, (s) =>
         s.one(
@@ -296,8 +300,23 @@ describe('transferência de corpo', () => {
     });
     const { vessel: _none, ...without } = after.sheet;
     await save(ana, anaId, without);
+    // O app anterior não recompõe o corpo no topo da ficha do mestre.
+    await save(gm, anaId, {
+      ...after.sheet,
+      vessel: null,
+      humanity: { current: 85, permanentLoss: 0, log: [], full: true },
+      notes: 'Edição pelo app anterior',
+    });
     const kept = await read(anaId);
-    expect(kept.sheet.vessel.humanityBonus).toBe(15);
+    expect(kept.sheet).not.toHaveProperty('vessel');
+    const storedBody = await db.as(gm, (s) =>
+      s.one<{ bonus: number }>(
+        `select (data #>> '{vessel,humanityBonus}')::int as bonus
+           from public.character_secrets where character_id = $1`,
+        [anaId],
+      ),
+    );
+    expect(storedBody.bonus).toBe(15);
     // App antigo grava sem o corpo: a Humanidade continua a do corpo novo, sem cair para o limite velho.
     const still = await db.as(gm, (s) =>
       s.one<{ current: number }>(
@@ -321,7 +340,14 @@ describe('transferência de corpo', () => {
       );
     await expectSqlError(undo(ana), '42501');
     await undo(gm);
-    expect((await read(anaId)).sheet.vessel).toBeNull();
+    expect((await read(anaId)).sheet).not.toHaveProperty('vessel');
+    const reverted = await db.as(gm, (s) =>
+      s.one<{ data: object }>('select data from public.character_secrets where character_id = $1', [
+        anaId,
+      ]),
+    );
+    expect(reverted.data).not.toHaveProperty('vessel');
+    expect(reverted.data).toMatchObject({ current: 70 });
     expect(await hp()).toEqual({ current: 35, max: 35 });
     await expectSqlError(undo(gm), 'CVTRN');
   });

@@ -188,6 +188,9 @@ expiram em três minutos. As duas migrações estão aplicadas no Supabase de pr
 | `20261230120000_campaign_aura_none.sql` | `campaigns.aura` aceita `nenhuma`; vazio passa a valer o efeito do sistema |
 | `20261230130000_book_edition_proof.sql` | a prova de posse do livro passa a exigir a parte do mestre; um livro com erro não trava os outros |
 | `20261231100000_cp_net_systems_money.sql` | `cp_net_systems` (só o mestre), Humanidade máxima manual em `character_secrets` e histórico de edinhos em toda mudança de saldo |
+| `20261231200000_som_das_seis_camp.sql` | `sds_camps`: uma linha por campanha, lida pelos membros e alterada só por `sds_change_camp`, com versão e histórico |
+| `20261231300000_book_reimport.sql` | importação em lotes trocada numa transação só (`begin/stage/commit/cancel_book_import`); a cópia antiga só sai no fim |
+| `20261231400000_cp_contacts_ip.sql` | contatos liberados e repassados, PM concedidos só pelo mestre, custo do cromo e corpo fora da ficha pública, segredos por versão da ficha e correção da perda de Humanidade |
 | `20261216100000_book_updates.sql` | Atualização automática de livros: `book_sources` (bucket `book-sources`), `book_patches`, `book_revisions`, versões em `book_packs` e as RPCs de atualizar, voltar e publicar errata |
 | `20261026110000_orphan_media.sql` | `list_orphan_media`: arquivos do `campaign-media` que nenhuma linha usa (só `service_role`; usada pela Edge Function `cleanup-orphans`) |
 

@@ -60,17 +60,30 @@ describe('Cyberpunk RED', () => {
   it('jogadores leem o conteúdo de personagem; o capítulo do mestre fica com o mestre', async () => {
     const { owner, player, stranger } = await setup(['cyberpunk-red']);
     expect(await kindsOf(player)).toEqual([
-      'cp_cyberware',
       'cp_gear',
       'cp_injury',
       'cp_lifepath',
       'cp_program',
-      'cp_role',
       'cp_table',
       'section',
     ]);
     expect(await kindsOf(owner)).toHaveLength(9);
     expect(await kindsOf(stranger)).toEqual([]);
+    const catalog = await db.as(player, (s) =>
+      s.query<{ kind: string; data: object }>(
+        `select kind, data from public.cp_book_rows(
+           array(select id from public.book_packs), array['cp_cyberware', 'cp_role']
+         )`,
+      ),
+    );
+    expect(catalog).toHaveLength(2);
+    const chrome = catalog.find((entry) => entry.kind === 'cp_cyberware');
+    const role = catalog.find((entry) => entry.kind === 'cp_role');
+    expect(chrome).toBeDefined();
+    expect(role).toBeDefined();
+    expect(chrome?.data).not.toHaveProperty('humanity');
+    expect(chrome?.data).not.toHaveProperty('dice');
+    expect(role?.data).not.toHaveProperty('humanityLoss');
   });
 
   it('sem o livro liberado na campanha, o jogador não lê nada', async () => {

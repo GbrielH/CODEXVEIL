@@ -614,6 +614,12 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
     const applied = await call(key.gm, 'POST', swap, { corpo_id: shell, limite_extra: 10 });
     expect(applied.status).toBe(201);
     expect(applied.body).toMatchObject({ humanidade: { atual: 70, maxima: 70 } });
+    expect((await call(key.player, 'GET', swap)).status).toBe(403);
+    expect((await call(key.gm, 'GET', swap)).status).toBe(200);
+    const privateView = await call(key.player, 'GET', `personagens/${vega}`);
+    expect(JSON.stringify(privateView.body)).not.toMatch(
+      /humanityLost|humanityDice|humanityBonus|Casco/,
+    );
     expect(await stats()).toMatchObject({
       stats: { int: 8, emp: 6, ref: 10, dex: 9, move: 8, body: 12 },
       cyberware: [{ name: 'Peça de teste' }],
@@ -938,7 +944,7 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
       .list(`campaigns/${home}/files`);
     expect(left).toEqual([]);
 
-    // Ficha do jogador fora da campanha do mestre: quem a lê vê o corpo; transferir explica.
+    // A ficha pessoal também não dá acesso à transferência de corpo.
     const { data: alone } = await player.client.rpc('create_character', {
       p_system_id: 'cyberpunk-red',
       p_name: '[TESTE] Avulso',
@@ -946,10 +952,7 @@ describe.skipIf(!live)('API do Muse pela HTTP (site + Supabase real)', () => {
       p_resources: [] as never,
     } as never);
     const body = `personagens/${String(alone)}/corpo`;
-    expect((await call(key.player, 'GET', body)).body).toEqual({
-      corpo_atual: null,
-      historico: [],
-    });
+    expect((await call(key.player, 'GET', body)).status).toBe(403);
     const denied = await call(key.player, 'POST', body, { corpo_id: String(alone) });
     expect(denied.status).toBe(403);
     expect(denied.body.erro?.mensagem).toContain('transfere o corpo');

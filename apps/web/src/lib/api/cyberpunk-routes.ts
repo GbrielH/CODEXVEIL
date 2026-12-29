@@ -1,6 +1,11 @@
 import {
+  awardCpIp,
   createCpNetSystem,
   deleteCpNetSystem,
+  getCpContacts,
+  getCpDesk,
+  sendCpContact,
+  setCpContact,
   getCampaign,
   getCharacter,
   getCpNetSystem,
@@ -69,6 +74,161 @@ const ok = (body: unknown, status = 200, targetId?: string): ApiReply => ({
   status,
   body,
   ...(targetId ? { targetId } : {}),
+});
+
+// --- Contatos e PM -------------------------------------------------------------------------------
+
+async function cpCampaign(call: ApiCall) {
+  const campaign = await getCampaign(call.context.client, id(call), call.context.userId);
+  if (!campaign) throw notFound('a campanha');
+  if (campaign.role !== 'gm')
+    throw new ApiError(403, 'sem_permissao', 'Só o mestre administra esta campanha.');
+  if (campaign.systemId !== 'cyberpunk-red')
+    throw invalid('Escolha uma campanha de Cyberpunk RED.');
+  return campaign;
+}
+
+async function agendaOwner(call: ApiCall) {
+  const character = await getCharacter(call.context.client, id(call), call.context.userId);
+  if (
+    !character ||
+    character.systemId !== 'cyberpunk-red' ||
+    !character.campaign ||
+    !character.viewer.isOwner ||
+    character.viewer.membership?.role !== 'player'
+  )
+    throw notFound('a agenda');
+  return character;
+}
+
+route({
+  method: 'GET',
+  path: 'personagens/:id/contatos',
+  scope: 'ler',
+  handler: async (call) => {
+    const character = await agendaOwner(call);
+    const agenda = await getCpContacts(call.context.client, character.id);
+    return ok({
+      contatos: agenda.contacts.map((entry) => ({
+        id: entry.id,
+        nome: entry.name,
+        foto: entry.photo,
+        linha: entry.line,
+        enviado_por: entry.sentBy,
+      })),
+      destinatarios: agenda.people.map((entry) => ({ id: entry.id, nome: entry.name })),
+    });
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'personagens/:id/contatos',
+  scope: 'personagens',
+  audit: { action: 'contato.enviar', target: 'personagem' },
+  handler: async (call) => {
+    const character = await agendaOwner(call);
+    const input = parseWith(
+      z.object({ para: uuidSchema, contato: uuidSchema.optional() }).strict(),
+      call.body,
+    );
+    await sendCpContact(
+      call.context.client,
+      character.id,
+      input.para,
+      input.contato ?? character.id,
+    );
+    return ok({ enviado: true });
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'campanhas/:id/contatos',
+  scope: 'biblioteca',
+  audit: { action: 'contato.liberar', target: 'campanha' },
+  handler: async (call) => {
+    const campaign = await cpCampaign(call);
+    const input = parseWith(
+      z
+        .object({
+          pessoa: uuidSchema,
+          ficha_completa: z.boolean().default(false),
+          linha: z.string().trim().min(1).max(200).optional(),
+          todos: z.boolean().default(false),
+          personagens: z.array(uuidSchema).default([]),
+          retirar: z.boolean().default(false),
+        })
+        .strict(),
+      call.body,
+    );
+    if (!input.retirar && (!input.linha || (!input.todos && !input.personagens.length)))
+      throw invalid('Informe a linha pública e quem recebe o contato.');
+    await setCpContact(
+      call.context.client,
+      campaign.id,
+      {
+        id: input.pessoa,
+        full: input.ficha_completa,
+        line: input.linha ?? null,
+        everyone: input.todos,
+        recipients: input.personagens,
+      },
+      input.retirar,
+    );
+    return ok({ liberado: !input.retirar });
+  },
+});
+
+route({
+  method: 'GET',
+  path: 'campanhas/:id/pm',
+  scope: 'ler',
+  handler: async (call) => {
+    const campaign = await cpCampaign(call);
+    const desk = await getCpDesk(call.context.client, campaign.id);
+    if (!desk) throw notFound('a campanha');
+    return ok({
+      personagens: desk.people.map(({ id, name, points }) => ({ id, nome: name, pm: points })),
+      historico: desk.history.map((entry) => ({
+        personagem: entry.name,
+        pm: entry.amount,
+        saldo: entry.balance,
+        motivo: entry.reason,
+        em: entry.at,
+      })),
+    });
+  },
+});
+
+route({
+  method: 'POST',
+  path: 'campanhas/:id/pm',
+  scope: 'personagens',
+  audit: { action: 'pm.conceder', target: 'campanha' },
+  handler: async (call) => {
+    const campaign = await cpCampaign(call);
+    const input = parseWith(
+      z
+        .object({
+          motivo: z.string().trim().min(1).max(200),
+          ganhos: z
+            .array(
+              z
+                .object({ personagem: uuidSchema, pm: z.number().int().min(1).max(1_000_000) })
+                .strict(),
+            )
+            .min(1),
+        })
+        .strict(),
+      call.body,
+    );
+    const awards = Object.fromEntries(input.ganhos.map((entry) => [entry.personagem, entry.pm]));
+    if (Object.keys(awards).length !== input.ganhos.length)
+      throw invalid('Informe cada personagem uma única vez.');
+    await awardCpIp(call.context.client, campaign.id, awards, input.motivo);
+    return ok({ concedidos: input.ganhos.length });
+  },
 });
 
 // --- Sistemas NET ---------------------------------------------------------------------------------

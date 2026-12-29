@@ -49,6 +49,8 @@ import { colors, fonts, minTouchTarget, spacing } from '@/lib/theme';
 import { NetTab, SkillsTab } from './ability-tabs';
 import { BodySwapCard } from './body-swap';
 import { CharacterTab, EvolutionTab } from './character-tab';
+import { CP_CONTACT_TAB } from '@codexveil/database';
+import { Contacts } from './contacts';
 import { CromoTab } from './cromo-tab';
 import { GearTab } from './gear-tab';
 import { CpBandContext } from './glitch';
@@ -106,7 +108,7 @@ function Body({
   const dice = useDice();
   const [sheet, setSheet] = useState(initial);
   const [resources, setResources] = useState(tracks);
-  const [tab, setTab] = useState<CpSheetTab>('jogo');
+  const [tab, setTab] = useState<CpSheetTab | 'contatos'>('jogo');
   const scroll = useRef<ScrollView>(null);
   const [busy, setBusy] = useState(false);
   const [situation, setSituation] = useState<CpSituation>({
@@ -279,7 +281,10 @@ function Body({
       scroll.current?.scrollTo({ y: 0, animated: true });
     },
   };
-  const tabs = cpSheetTabs(usesNet(sheet));
+  const tabs = [
+    ...cpSheetTabs(usesNet(sheet)),
+    ...(campaignId && !isGm && canEditPlay ? [CP_CONTACT_TAB] : []),
+  ];
   const current = tabs.find((item) => item.value === tab) ?? tabs[0]!;
   const shared = { api, situation, onSituation: setSituation };
   const statCheck = useCheck(shared);
@@ -423,7 +428,8 @@ function Body({
               })}
             </View>
             <AppText variant="small">
-              Toque num STAT para rolar STAT + 1d10 (sem perícia), com o próximo teste da aba Jogo.
+              Toque num STAT para rolar STAT + 1d10 (sem perícia), com a Sorte e o modificador da
+              aba Jogo.
             </AppText>
             {penalties.map((part) => (
               <Badge
@@ -490,7 +496,9 @@ function Body({
         {/* Os títulos das abas falham junto com a mente; o texto corrido fica parado. */}
         <CpBandContext.Provider value={band}>
           <View style={{ gap: spacing[4] }}>
-            {current.value === 'pericias' ? (
+            {current.value === 'contatos' ? (
+              <Contacts key={character.id} characterId={character.id} />
+            ) : current.value === 'pericias' ? (
               <SkillsTab {...shared} />
             ) : current.value === 'cromo' ? (
               <CromoTab api={api} band={band} />

@@ -224,7 +224,10 @@ export function CyberpunkCatalog({
           const tooExpensive = !asMedical && total > money;
           const costsMind =
             item.kind === 'cp_cyberware' &&
-            Boolean(book.cyberware.find((entry) => entry.key === item.key)?.data.humanity);
+            book.cyberware.some(
+              (entry) =>
+                entry.key === item.key && (entry.data.costsHumanity || entry.data.humanity > 0),
+            );
           const isVehicle = item.group === 'vehicle';
           const vehicle = isVehicle && book.gear.find((entry) => entry.key === item.key);
           const facts = [
@@ -287,7 +290,7 @@ export function CyberpunkCatalog({
                     </Badge>
                   ) : null}
                 </div>
-                {facts ? <p className="text-xs text-fg-muted">{facts}</p> : null}
+                {facts && !asMedical ? <p className="text-xs text-fg-muted">{facts}</p> : null}
                 {isVehicle ? <VehiclePhotoCredit vehicle={{ key: item.key }} /> : null}
                 {item.kind === 'cp_cyberware' && CP_CHROME_EFFECTS[item.key] && !asMedical ? (
                   <p className="text-xs text-fg-secondary">{CP_CHROME_EFFECTS[item.key]!.text}</p>
@@ -318,12 +321,13 @@ export function CyberpunkCatalog({
                 {tooExpensive ? (
                   <p className="text-xs text-fg-brand">Acima do dinheiro que sobra.</p>
                 ) : null}
-                <details className="mt-1 text-xs text-fg-secondary">
-                  <summary className="cursor-pointer text-fg-muted">O que é</summary>
-                  <p className="mt-1 whitespace-pre-wrap">
-                    {item.text || catalogGroupHelp(item.group) || 'O livro não traz descrição.'}
+                {!asMedical ? (
+                  <p className="mt-1 whitespace-pre-wrap text-xs text-fg-secondary">
+                    {item.text ||
+                      catalogGroupHelp(item.group) ||
+                      'Sem outros efeitos ou restrições informados.'}
                   </p>
-                </details>
+                ) : null}
               </div>
               {item.kind === 'cp_cyberware' && canBeMedical(item.key) && !host ? (
                 <SelectField

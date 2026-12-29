@@ -21,6 +21,7 @@ export {
 } from './config';
 export * from './queries/profiles';
 export * from './queries/campaigns';
+export * from './queries/camp';
 export * from './queries/invites';
 export * from './queries/dashboard';
 export * from './queries/storage';
@@ -29,6 +30,7 @@ export * from './queries/characters';
 export * from './queries/sessions';
 export * from './queries/library';
 export * from './queries/cp-net-systems';
+export * from './queries/cp-contacts-ip';
 export * from './queries/cyberpunk-transfers';
 export * from './queries/library-folders';
 export * from './queries/library-sharing';

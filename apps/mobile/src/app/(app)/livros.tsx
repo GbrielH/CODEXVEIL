@@ -3,6 +3,7 @@ import { findSystem } from '@codexveil/rpg-systems';
 import { Stack } from 'expo-router';
 import { BookOpen, ExternalLink } from 'lucide-react-native';
 import { Linking } from 'react-native';
+import { useBookUpdateFailures } from '@/components/book-updater';
 import { MyBooksButton } from '@/components/ui/my-books-link';
 import { ListRow } from '@/components/ui/list-row';
 import { AppText, Card } from '@/components/ui/primitives';
@@ -17,6 +18,7 @@ import { describeBookCounts } from '../../../../web/src/lib/book-counts';
 /** Livros importados pela pessoa: o que cada um tem e a versão. Ler e importar abrem o site. */
 export default function MyBooksScreen() {
   const userId = useUserId();
+  const failed = useBookUpdateFailures();
   const { data, error, loading, refreshing, reload } = useAsyncData(async () => {
     const client = getSupabase();
     const [packs, revisions] = await Promise.all([
@@ -36,6 +38,14 @@ export default function MyBooksScreen() {
       onRefresh={reload}
     >
       <Stack.Screen options={{ title: 'Meus livros' }} />
+      {failed > 0 ? (
+        <Card>
+          <AppText variant="heading">Algumas atualizações ficaram pendentes</AppText>
+          <AppText variant="small">
+            Você pode continuar usando seus livros. Vamos tentar de novo ao abrir o app.
+          </AppText>
+        </Card>
+      ) : null}
       {data?.packs.length ? null : (
         <EmptyState
           icon={<BookOpen size={28} color={colors.fgSecondary} />}

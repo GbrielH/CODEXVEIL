@@ -103,7 +103,6 @@ export function CyberpunkCatalog({
   };
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
-  const [open, setOpen] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, string>>({});
   const [terms, setTerms] = useState(false);
   const search = query.trim();
@@ -193,7 +192,10 @@ export function CyberpunkCatalog({
         };
         const costsMind =
           isChrome &&
-          Boolean(book.cyberware.find((entry) => entry.key === item.key)?.data.humanity);
+          book.cyberware.some(
+            (entry) =>
+              entry.key === item.key && (entry.data.costsHumanity || entry.data.humanity > 0),
+          );
         const money = limit === undefined ? Infinity : limit + (item.fashion ? fashionLimit : 0);
         const check =
           sheet && item.kind === 'cp_cyberware'
@@ -264,7 +266,7 @@ export function CyberpunkCatalog({
                 }
               />
             ) : null}
-            {facts ? <AppText variant="small">{facts}</AppText> : null}
+            {facts && !asMedical ? <AppText variant="small">{facts}</AppText> : null}
             {isChrome && !asMedical && CP_CHROME_EFFECTS[item.key] ? (
               <AppText variant="small">{CP_CHROME_EFFECTS[item.key]!.text}</AppText>
             ) : null}
@@ -295,9 +297,11 @@ export function CyberpunkCatalog({
                 Acima do dinheiro que sobra.
               </AppText>
             ) : null}
-            {open === itemId ? (
+            {!asMedical ? (
               <AppText variant="muted">
-                {item.text || catalogGroupHelp(item.group) || 'O livro não traz descrição.'}
+                {item.text ||
+                  catalogGroupHelp(item.group) ||
+                  'Sem outros efeitos ou restrições informados.'}
               </AppText>
             ) : null}
             {isChrome && canBeMedical(item.key) && !host ? (
@@ -339,12 +343,6 @@ export function CyberpunkCatalog({
                     check,
                   )
                 }
-              />
-              <Button
-                compact
-                variant="ghost"
-                label={open === itemId ? 'Fechar' : 'O que é'}
-                onPress={() => setOpen(open === itemId ? null : itemId)}
               />
             </View>
           </Box>

@@ -184,18 +184,18 @@ const CP_GUIDE_CARDS: QuickGuide['cards'] = [
   {
     key: 'distancia',
     section: 'combate',
-    title: 'Combate à distância',
-    summary: 'Como atirar, o que muda com a distância e os modos de tiro.',
-    tags: 'tiro arma pistola rifle automático supressivo granada explosivo mira cabeça escopeta DV',
+    title: 'Combate à distância e defesa contra tiros',
+    summary: 'Como atirar, desviar de bala e usar cobertura, escudo e armadura.',
+    tags: 'tiro arma pistola rifle automático supressivo granada explosivo mira cabeça escopeta DV esquiva desviar bala proteção escudo cobertura esconder reflexos recarga',
     blocks: [
       {
         type: 'passos',
         title: 'Atirar em 4 passos',
         items: [
           'Veja a distância até o alvo e ache a DV da sua arma na tabela.',
-          'Role REF + perícia da arma + 1d10. Precisa PASSAR da DV; empate é do defensor.',
+          'Role REF + perícia da arma + 1d10. Precisa passar da DV ou da esquiva do alvo. Empate é do defensor.',
           'Acertou? Role o dano da arma.',
-          'Tire do dano o SP da armadura no local atingido (corpo, se você não mirou). O que sobrar sai dos PV, e a armadura perde 1 de SP.',
+          'Desconte o SP da armadura no local atingido (corpo, se você não mirou). Se sobrar dano, tire esse valor dos PV e reduza o SP em 1.',
         ],
       },
       {
@@ -222,8 +222,19 @@ const CP_GUIDE_CARDS: QuickGuide['cards'] = [
         type: 'lista',
         title: 'Desviar de bala',
         items: [
-          'Só quem tem REF 8 ou mais pode tentar.',
-          'Quem desvia rola DEX + Evasão + 1d10, e esse total vira a DV do tiro no lugar da tabela.',
+          'Não existe um valor fixo de Defesa. Com Reflexos (REF) abaixo de 8, vale a DV da arma pela distância.',
+          'Com REF 8 ou mais, você pode manter a DV ou tentar uma esquiva. Role Destreza (DEX) + Evasão + 1d10.',
+          'Se escolher a esquiva, o resultado substitui a DV da tabela, mesmo que seja menor.',
+        ],
+      },
+      {
+        type: 'passos',
+        title: 'Exemplo de uma esquiva',
+        items: [
+          'Alguém dispara uma pistola a 5 metros. Pela distância, o tiro precisa passar de 13.',
+          'Você tem REF 8 e escolhe desviar. Sua DEX é 7 e sua Evasão é 5.',
+          'Sai 6 no dado. Sua esquiva dá 7 + 5 + 6 = 18.',
+          'Com 18, o atacante empata e erra. Com 19, acerta e rola o dano.',
         ],
       },
       {
@@ -249,106 +260,10 @@ const CP_GUIDE_CARDS: QuickGuide['cards'] = [
       },
       {
         type: 'lista',
-        title: 'Cobertura e recarga',
+        title: 'Sacar, guardar e recarregar',
         items: [
-          'Cobertura é tudo ou nada: atrás de algo que segure o tiro, você não é atingido. Ela tem PV próprios e some quando eles acabam.',
-          'Exemplos de PV: mesa virada 5, balcão de madeira 20, porta de carro 25, vidro blindado grosso 30, bloco de motor 50.',
-          'Recarregar gasta a sua Ação e troca o carregador inteiro. Sacar a arma que está à mão não gasta Ação; guardar gasta.',
-        ],
-      },
-    ],
-  },
-  {
-    key: 'corpo-a-corpo',
-    section: 'combate',
-    title: 'Corpo a corpo',
-    summary: 'Lâminas, socos, artes marciais, agarrar e derrubar.',
-    tags: 'faca espada soco briga artes marciais agarrar estrangular derrubar evasão',
-    blocks: [
-      {
-        type: 'passos',
-        title: 'Bater em 3 passos',
-        items: [
-          'O alvo precisa estar a até 2 m (um quadrado).',
-          'Você rola DEX + Armas Brancas (ou Briga, ou Artes Marciais) + 1d10. O alvo rola DEX + Evasão + 1d10. Empate é do defensor.',
-          'Passou? Role o dano e tire a armadura.',
-        ],
-      },
-      {
-        type: 'tabela',
-        title: 'Armas brancas',
-        head: ['Tipo', 'Exemplos', 'Dano', 'Ataques por Ação', 'Dá para esconder?'],
-        rows: [
-          ['Leve', 'faca, machadinha', '1d6', '2', 'Sim'],
-          ['Média', 'taco, facão, pé de cabra', '2d6', '2', 'Não'],
-          ['Pesada', 'espada, cano de ferro', '3d6', '2', 'Não'],
-          ['Muito pesada', 'motosserra, marreta', '4d6', '1', 'Não'],
-        ],
-        note: 'Arma branca ignora metade da armadura do alvo (arredonde o SP que sobra para cima). Com CORPO 8 ou mais, dá para usar com uma mão a arma feita para duas.',
-      },
-      {
-        type: 'tabela',
-        title: 'Dano de Briga e Artes Marciais',
-        head: ['CORPO', '4 ou menos', '5 a 6', '7 a 10', '11 ou mais'],
-        rows: [['Dano', '1d6', '2d6', '3d6', '4d6']],
-        note: 'Briga: a armadura inteira protege, e quem tem Cyberbraço (prótese médica não conta) causa pelo menos 2d6. Artes Marciais: ignora metade da armadura.',
-      },
-      {
-        type: 'lista',
-        title: 'Agarrar, estrangular e derrubar',
-        items: [
-          'Agarrar: 1 Ação e uma mão livre. Os dois rolam DEX + Briga + 1d10. Venceu? Segura a pessoa ou toma o que ela tem na mão.',
-          'Enquanto durar, os dois têm −2 em todas as Ações, e quem está preso não usa a Ação de Movimento: é arrastado por quem segura.',
-          'Estrangular: 1 Ação, dano igual ao seu CORPO direto nos PV, sem armadura. Três rodadas seguidas e o alvo desmaia.',
-          'Derrubar: 1 Ação, dano igual ao seu CORPO direto nos PV; o alvo cai e se solta. Quem está no chão gasta uma Ação para levantar antes de se mover.',
-          'Para escapar, gaste 1 Ação e vença a disputa de agarrar.',
-        ],
-      },
-      {
-        type: 'dica',
-        text: 'Contra golpe, qualquer pessoa pode se defender com Evasão. A exigência de REF 8 é só para desviar de bala.',
-      },
-    ],
-  },
-  {
-    key: 'defesa',
-    section: 'combate',
-    title: 'Defesa: como não levar tiro nem pancada',
-    summary: 'Quando se esquivar, quando procurar cobertura e quanto a armadura segura.',
-    tags: 'esquiva desviar bala bloquear proteção escudo cobertura esconder reflexos destreza',
-    blocks: [
-      {
-        type: 'texto',
-        text: 'Não existe um número fixo de Defesa. Quem ataca precisa passar de uma dificuldade (DV) ou da sua rolagem. Se acertar, a armadura reduz o dano.',
-      },
-      {
-        type: 'numeros',
-        items: [
-          { value: 'DEX + Evasão + 1d10', label: 'esquiva com sua Destreza (DEX)' },
-          { value: 'REF 8 ou mais', label: 'Reflexos (REF) para tentar desviar de bala' },
-          { value: 'Empate', label: 'o ataque erra' },
-        ],
-      },
-      {
-        type: 'tabela',
-        title: 'O que o atacante precisa superar',
-        head: ['Ataque', 'Como você se defende'],
-        rows: [
-          ['Tiro com REF abaixo de 8', 'DV da arma pela distância'],
-          ['Tiro com REF 8 ou mais', 'Escolha a DV da tabela ou sua esquiva'],
-          ['Soco, faca ou golpe de artes marciais', 'Role a esquiva, mesmo com REF baixo'],
-          ['Tentativa de agarrar', 'Role DEX + Briga + 1d10'],
-        ],
-        note: 'Se escolher esquivar do tiro, sua rolagem substitui a DV da tabela. Vale o resultado dos dados, mesmo que fique abaixo da DV original.',
-      },
-      {
-        type: 'passos',
-        title: 'Exemplo de uma esquiva',
-        items: [
-          'Alguém dispara uma pistola a 5 metros. Pela distância, o tiro precisa passar de 13.',
-          'Você tem REF 8 e escolhe desviar. Sua DEX é 7 e sua Evasão é 5.',
-          'Sai 6 no dado. Sua esquiva dá 7 + 5 + 6 = 18.',
-          'Com 18, o atacante empata e erra. Com 19, acerta e rola o dano.',
+          'Sacar uma arma ao alcance da mão não gasta Ação. Guardar custa 1 Ação.',
+          'Recarregar custa 1 Ação e troca o carregador inteiro.',
         ],
       },
       {
@@ -356,9 +271,9 @@ const CP_GUIDE_CARDS: QuickGuide['cards'] = [
         title: 'Se acertar, quanto a armadura segura?',
         head: ['Ataque', 'Proteção (SP) que vale'],
         rows: [
-          ['Tiro ou golpe de Briga', 'SP inteiro'],
-          ['Arma branca ou Artes Marciais', 'Metade do SP, arredondada para cima'],
-          ['Estrangulamento, fogo ou veneno', 'Ignora a armadura'],
+          ['Tiro, Briga ou arma branca arremessada', 'SP inteiro'],
+          ['Arma branca em mãos ou Artes Marciais', 'Metade do SP, arredondada para cima'],
+          ['Estrangular, derrubar, fogo ou veneno', 'Ignora a armadura'],
         ],
         note: 'Use a proteção do local atingido. Um golpe de faca contra SP 11 enfrenta SP 6. Se causar 9 de dano, passam 3 e a proteção cai de 11 para 10.',
       },
@@ -368,6 +283,7 @@ const CP_GUIDE_CARDS: QuickGuide['cards'] = [
         items: [
           'Fique atrás de algo que pare uma bala e esconda você do atirador. Se ele consegue ver você, não há cobertura parcial.',
           'A cobertura tem pontos de vida (PV) próprios. O inimigo pode mudar de posição para enxergar você ou atacar a barreira.',
+          'Exemplos de PV: mesa virada 5, balcão de madeira 20, porta de carro 25, vidro blindado grosso 30, bloco de motor 50.',
           'Quando os PV da barreira acabam, ela cai. O dano que sobrou daquele tiro se perde. O próximo já pode acertar você.',
           'Explosões são a exceção. Se a explosão destruir a cobertura, você sofre o dano inteiro. Se a cobertura aguentar, ela protege você.',
         ],
@@ -381,6 +297,120 @@ const CP_GUIDE_CARDS: QuickGuide['cards'] = [
           'Um tiro ainda precisa passar da DV pela distância. Se acertar, o escudo recebe todo o dano.',
           'Com 0 PV, o escudo deixa de proteger até ser consertado. Ainda ocupa a mão até você soltá-lo.',
         ],
+      },
+    ],
+  },
+  {
+    key: 'corpo-a-corpo',
+    section: 'combate',
+    title: 'Corpo a corpo e defesa contra golpes',
+    summary: 'Como atacar, se esquivar, bloquear, agarrar e usar artes marciais.',
+    tags: 'faca espada soco briga artes marciais agarrar estrangular derrubar arremessar evasão esquiva desviar bloquear aparar contra-atacar contra-ataque judô destreza',
+    blocks: [
+      {
+        type: 'passos',
+        title: 'Bater em 3 passos',
+        items: [
+          'O alvo precisa estar a até 2 m (um quadrado).',
+          'Role DEX + Armas Brancas, Briga ou Artes Marciais + 1d10. Você precisa superar a esquiva do alvo.',
+          'Acertou? Role o dano e desconte a proteção do local atingido. O que passar sai dos PV.',
+        ],
+      },
+      {
+        type: 'tabela',
+        title: 'Armas brancas',
+        head: ['Tipo', 'Exemplos', 'Dano', 'Ataques por Ação', 'Dá para esconder?'],
+        rows: [
+          ['Leve', 'faca, machadinha', '1d6', '2', 'Sim'],
+          ['Média', 'taco, facão, pé de cabra', '2d6', '2', 'Não'],
+          ['Pesada', 'espada, cano de ferro', '3d6', '2', 'Não'],
+          ['Muito pesada', 'motosserra, marreta', '4d6', '1', 'Não'],
+        ],
+        note: 'Arma branca em mãos enfrenta metade do SP, arredondada para cima. Com CORPO 8 ou mais, dá para usar com uma mão a arma feita para duas.',
+      },
+      {
+        type: 'tabela',
+        title: 'Dano de Briga e Artes Marciais',
+        head: ['CORPO', '4 ou menos', '5 a 6', '7 a 10', '11 ou mais'],
+        rows: [['Dano', '1d6', '2d6', '3d6', '4d6']],
+        note: 'Briga permite 2 ataques por Ação e enfrenta o SP inteiro. Quem tem Cyberbraço causa pelo menos 2d6 em Briga. Prótese médica não conta.',
+      },
+      {
+        type: 'tabela',
+        title: 'O que dá para fazer no corpo a corpo',
+        head: ['Manobra', 'Custo', 'Teste', 'Efeito'],
+        rows: [
+          [
+            'Desviar de um golpe',
+            'Sem gastar Ação',
+            'DEX + Evasão + 1d10',
+            'Mesmo com REF baixo, você evita o golpe se empatar ou superar o ataque.',
+          ],
+          [
+            'Bloquear com escudo balístico',
+            'Sem gastar Ação se já estiver equipado',
+            'Sem teste de defesa',
+            'Se vir o atacante, abra mão da esquiva e deixe o escudo receber o dano.',
+          ],
+          [
+            'Agarrar',
+            '1 Ação e uma mão livre',
+            'Os dois rolam DEX + Briga + 1d10',
+            'Se vencer, segure a pessoa ou tome um objeto que ela segura.',
+          ],
+          [
+            'Escapar de um agarrão',
+            '1 Ação',
+            'Vença a mesma disputa de Briga contra quem segura',
+            'O agarrão termina. Outra pessoa também pode fazer essa disputa para soltar você.',
+          ],
+          [
+            'Estrangular',
+            '1 Ação',
+            'Sem novo teste. Você precisa ter agarrado o alvo.',
+            'Tire seu CORPO dos PV do alvo. Após 3 rodadas seguidas, ele desmaia.',
+          ],
+          [
+            'Derrubar',
+            '1 Ação',
+            'Sem novo teste. Você precisa ter agarrado o alvo.',
+            'Tire seu CORPO dos PV do alvo. Ele cai e o agarrão termina.',
+          ],
+          [
+            'Arremessar um objeto',
+            '1 Ação',
+            'DEX + Atletismo + 1d10 contra a DV do lança-granadas',
+            'Até 25 m. Quem pode desviar de bala também pode tentar a esquiva aqui.',
+          ],
+          [
+            'Atacar com Artes Marciais',
+            'Até 2 ataques por Ação',
+            'DEX + Artes Marciais + 1d10 contra a esquiva',
+            'Exige ao menos 1 ponto na perícia. Use metade do SP, arredondada para cima.',
+          ],
+          [
+            'Contra-atacar com a Contra-Queda do judô',
+            '1 Ação, uma vez por turno',
+            'DEX + Artes Marciais (judô) + 1d10 contra DV 15',
+            'Se desviou de todos os golpes desde seu último turno, derrube um desses atacantes ao alcance, sem agarrar e sem chance de esquiva.',
+          ],
+        ],
+        note: 'Não há uma manobra geral de aparar com a arma nem um contra-ataque automático ao desviar.',
+      },
+      {
+        type: 'lista',
+        title: 'Enquanto alguém estiver agarrado',
+        items: [
+          'Os dois sofrem −2 em todas as Ações e não podem usar armas de duas mãos.',
+          'Quem segura mantém uma mão ocupada e pode soltar sem gastar Ação. Quem está preso perde a Ação de Movimento e é arrastado por quem segura.',
+          'Estrangular e derrubar ignoram a armadura e não reduzem o SP.',
+          'Se o estrangulamento levar alguém de mais de 1 PV para menos de 0 PV, a pessoa fica com 1 PV e desmaia.',
+          'Quem caiu precisa gastar 1 Ação para se levantar antes de se mover.',
+        ],
+      },
+      {
+        type: 'dica',
+        text: 'Uma arma branca arremessada causa o dano normal, mas enfrenta o SP inteiro. Uma granada causa o mesmo dano que teria no lança-granadas. Para um objeto improvisado, o mestre decide o dano.',
       },
     ],
   },
@@ -891,6 +921,6 @@ const CP_GUIDE_CARDS: QuickGuide['cards'] = [
 
 export const CP_QUICK_GUIDE: QuickGuide = {
   source: 'Cyberpunk RED',
-  examples: 'tiro na cabeça, aluguel, perna quebrada',
+  examples: 'defesa, aluguel, perna quebrada',
   cards: CP_GUIDE_CARDS,
 };

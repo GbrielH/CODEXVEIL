@@ -1,5 +1,43 @@
 # Progresso do Codexveil
 
+## 2026-12-29 (manhã) — Acampamento de O Som das Seis, segunda rodada do Cyberpunk RED e reimportação de livro
+
+- **Acampamento (O Som das Seis), pedido do Diego:** mapa com o ACAMPAMENTO no centro e doze áreas. Clicar numa área mostra a ficha dela, o
+  que a reforma traz e quanto falta de cada material. Com tudo reunido dá para concluir, e a área ganha a aura vermelha. O mestre edita
+  textos e materiais, abre ou fecha a edição para os jogadores e pode desfazer. No desenho original dois nós não tinham nome: foram lidos
+  como Horta e Poço. Mapas, Enfermaria, Vigia e Capela não tinham ficha e começam sem materiais, para o mestre preencher.
+- **Cyberpunk, ficha:** o bloco de papel ficou só com o que é do papel; equipe, reforços, contatos e veículos da família foram para "Lore do
+  personagem". A moradia é escolhida entre os tipos do livro, com o custo por mês. Anotações saíram da aba Personagem.
+- **Contatos:** aba do jogador. O mestre libera cada pessoa pela Biblioteca, com uma linha pública, para todos ou para alguns. O que não foi
+  liberado não aparece nem pelo nome. Jogadores repassam contatos entre si.
+- **PM (Pontos de Melhoria):** só o mestre concede, em Evolução, para um, alguns ou todos, com motivo e histórico. O banco recusa aumento
+  feito pelo jogador e só aceita gasto igual ao custo da evolução.
+- **Aba Jogo:** sem "Próximo teste" e sem testes rápidos; as rolagens da sessão ficam no fim; a tabela de DV aparece só para o mestre; as
+  lesões críticas têm texto curto. Arma sem munição continua na ficha, marcada como vazia. Quatro armas têm captura oficial do Cyberpunk
+  2077, só no site e com o aviso da CD PROJEKT RED: Malorian Arms 3516, Espingarda, SMG e Arma Branca Pesada.
+- **Guia rápido:** a tabela de corpo a corpo foi conferida no livro. O cartão "Defesa" saiu, e o conteúdo foi para tiros e corpo a corpo.
+- **Já estava certo:** limite de gravemente ferido abaixo da metade dos PV, DV 10/13/15 de estabilizar e penalidade de armadura em REF, DES e
+  MOV ao vestir e tirar.
+- **Corrigido:** o −2 vale em todos os testes e ataques; estabilizar gasta a Ação; a compra mostra o que o item dá e o que ele cobra antes de
+  debitar; o custo de Humanidade de cada cromo não chega mais ao navegador do jogador, nem pelo livro, pela API ou pelo Tomo; a troca de
+  corpo só aparece para o mestre.
+- **Falha da rodada anterior corrigida:** mexer no dinheiro de um personagem pelo mestre podia zerar a perda de Humanidade dos implantes.
+- **Reimportar livro:** a cópia antiga só sai quando a nova entra inteira. Uma falha no meio não muda nada.
+- **Banco:** `20261231200000_som_das_seis_camp.sql`, `20261231300000_book_reimport.sql` e `20261231400000_cp_contacts_ip.sql`.
+
+### Verificações
+
+- **Testes:** 1.639 sem falha: 730 de regras, 450 do banco, 228 do site, 133 de domínio, 43 de interface, 19 de validação e 36 do app. Lint e
+  tipos sem erro. Build do site e do app para o navegador.
+- **Clicando no site, contas descartáveis:** acampamento em 360 px e no computador (marcar, concluir, aura, mestre vendo ao vivo, desfazer;
+  quem é de fora não vê); contato liberado a uma pessoa, escondido das outras, repassado e retirado; PM concedidos a todos com motivo;
+  compra da Espingarda com efeitos e restrições antes de cobrar; imagem da arma; aba Jogo do jogador e do mestre; API e tráfego da página
+  do jogador sem número de Humanidade.
+- **No app em localhost:** acampamento, ficha, Contatos e Evolução.
+- **Dados reais:** antes da migração, as 46 fichas de Cyberpunk foram conferidas: nenhuma com corpo trocado, PM ou custo fora do lugar.
+- **Não verificado clicando:** estabilizar, troca de corpo, reimportar livro e a busca de livros pela API (só testes automáticos); Android de
+  verdade.
+
 ## 2026-12-29 — Cyberpunk RED: Net, Sistemas, Humanidade, edinhos, inventário e veículos
 
 - **Net:** as nove habilidades de Interface, REZ, ATK, DEF, Ativar, os programas e a evolução por posto têm explicação curta. O deck vem do

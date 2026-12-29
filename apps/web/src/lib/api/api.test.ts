@@ -373,6 +373,27 @@ describe('API do Muse: Humanidade escondida do jogador (também da própria fich
     expect(hideFromPlayers('dnd5e', sheet)).toBe(sheet);
   });
 
+  it('a projeção da API e do Tomo não entrega corpo, sinal nem dado do implante', () => {
+    const visible = hideFromPlayers('cyberpunk-red', {
+      ...sheet,
+      vessel: { name: 'NPC secreto', humanityBonus: 20 },
+      cyberware: [
+        {
+          id: 'c1',
+          name: 'Olho',
+          humanityLost: 7,
+          humanityDice: '2d6',
+          costsHumanity: true,
+        },
+      ],
+    });
+    expect(visible).toEqual({
+      stats: { emp: 6 },
+      cyberware: [{ id: 'c1', name: 'Olho' }],
+    });
+    expect(JSON.stringify(visible)).not.toMatch(/humanity|NPC secreto|2d6/i);
+  });
+
   it('no lugar do número vão a frase e a EMP, como na tela', () => {
     const feeling = playerFeeling('cyberpunk-red', sheet);
     expect(feeling.emp_atual).toBe(2);
@@ -398,6 +419,22 @@ describe('API do Muse: Humanidade escondida do jogador (também da própria fich
         { id: 'b', key: 'novo', name: 'Peça nova' },
       ],
     });
+  });
+
+  it('preserva PM e corpo omitidos pelo cliente do mestre', () => {
+    const stored = {
+      ...sheet,
+      improvementPoints: 120,
+      vessel: { name: 'Receptáculo', humanityBonus: 15 },
+    };
+    expect(keepVehicleFields('cyberpunk-red', stored, { notes: 'Mudança' })).toEqual({
+      notes: 'Mudança',
+      improvementPoints: 120,
+      vessel: stored.vessel,
+    });
+    expect(
+      keepVehicleFields('cyberpunk-red', stored, { improvementPoints: 100, vessel: null }),
+    ).toEqual({ improvementPoints: 100, vessel: null });
   });
 
   it('regravar a ficha inteira mantém o que o veículo já tinha e não veio', () => {

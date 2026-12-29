@@ -101,6 +101,8 @@ export const cpCyberwareSchema = z.object({
   costMax: count(1_000_000),
   /** Perda fixa usada na criação; em jogo rola-se `dice` ("1d6/2" arredonda para cima). */
   humanity: count(100),
+  /** Na leitura do jogador o banco troca o valor por este aviso: houve custo, sem dizer quanto. */
+  costsHumanity: z.boolean().optional(),
   dice: text(20),
   text: text(4000),
   page,

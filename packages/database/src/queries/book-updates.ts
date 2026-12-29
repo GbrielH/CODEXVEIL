@@ -153,8 +153,9 @@ export async function updateMyBooks(
 ): Promise<{ changed: number; failed: number }> {
   const packs = await listMyBookPacks(client, ownerId);
   if (packs.length === 0) return { changed: 0, failed: 0 };
-  const result = await applyMyBookPatches(client);
-  const outdated = outdatedBookPacks(packs, versions);
+  const failedIds = new Set<string>();
+  const result = await applyMyBookPatches(client, failedIds);
+  const outdated = outdatedBookPacks(packs, versions).filter((pack) => !failedIds.has(pack.id));
   if (outdated.length === 0) return result;
   const reader = await loadReader();
   for (const pack of outdated) {

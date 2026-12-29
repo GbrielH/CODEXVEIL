@@ -285,8 +285,8 @@ o "Sdispositivo" do livro vira "Dispositivo" na leitura e no extrator.
 
 ### Decisões do Gabriel registradas
 
-- O custo de Humanidade de cada peça continua visível no leitor do livro: a mesa resolve na
-  interpretação.
+- O custo de Humanidade de cada peça só aparece para o mestre (decidido em 2026-12-28; antes o leitor do livro
+  mostrava). O jogador vê apenas se a peça custa Humanidade.
 - Usar Sandevistan não custa Humanidade e não pede rolagem para "se acalmar" depois.
 
 ## Compra de cromo, cirurgia e mesa (2026-12-20, tarde)

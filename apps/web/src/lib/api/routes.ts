@@ -1607,8 +1607,7 @@ const playerView = <T extends { systemId: string; sheet: unknown }>(character: T
 });
 
 /** Quem mestra a campanha da ficha vê e mexe em tudo; os outros, só no que a tela mostra. */
-const seesAll = (character: CharacterDetail) =>
-  character.viewer.membership?.role === 'gm' || character.npc !== null;
+const seesAll = (character: CharacterDetail) => character.viewer.membership?.role === 'gm';
 
 const characterReply = (character: CharacterDetail) =>
   seesAll(character)

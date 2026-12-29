@@ -1911,6 +1911,29 @@ export type Database = {
           },
         ];
       };
+      character_snapshot_secrets: {
+        Row: {
+          data: Json;
+          snapshot_id: string;
+        };
+        Insert: {
+          data: Json;
+          snapshot_id: string;
+        };
+        Update: {
+          data?: Json;
+          snapshot_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'character_snapshot_secrets_snapshot_id_fkey';
+            columns: ['snapshot_id'];
+            isOneToOne: true;
+            referencedRelation: 'character_snapshots';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       character_snapshots: {
         Row: {
           character_id: string;
@@ -3366,6 +3389,35 @@ export type Database = {
           },
         ];
       };
+      sds_camps: {
+        Row: {
+          areas: Json;
+          campaign_id: string;
+          history: Json;
+          players_enabled: boolean;
+        };
+        Insert: {
+          areas?: Json;
+          campaign_id: string;
+          history?: Json;
+          players_enabled?: boolean;
+        };
+        Update: {
+          areas?: Json;
+          campaign_id?: string;
+          history?: Json;
+          players_enabled?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'sds_camps_campaign_id_fkey';
+            columns: ['campaign_id'];
+            isOneToOne: true;
+            referencedRelation: 'campaigns';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       session_attendance: {
         Row: {
           campaign_id: string;
@@ -4493,11 +4545,27 @@ export type Database = {
         Args: never;
         Returns: number;
       };
+      apply_my_book_patches_report: {
+        Args: {
+          p_skip: Json;
+        };
+        Returns: Json;
+      };
       archive_campaign: {
         Args: {
           p_campaign_id: string;
         };
         Returns: undefined;
+      };
+      begin_book_import: {
+        Args: {
+          p_owner_id: string;
+          p_system_id: string;
+          p_book: Json;
+          p_total: number;
+          p_has_source: boolean;
+        };
+        Returns: string;
       };
       begin_book_update: {
         Args: {
@@ -4534,6 +4602,12 @@ export type Database = {
         };
         Returns: unknown[];
       };
+      cancel_book_import: {
+        Args: {
+          p_token: string;
+        };
+        Returns: string;
+      };
       cancel_book_update: {
         Args: {
           p_token: string;
@@ -4555,6 +4629,14 @@ export type Database = {
       close_idle_call_rooms: {
         Args: never;
         Returns: undefined;
+      };
+      commit_book_import: {
+        Args: {
+          p_token: string;
+          p_parser_version: number;
+          p_source: Json;
+        };
+        Returns: Json;
       };
       commit_book_update: {
         Args: {
@@ -4592,6 +4674,40 @@ export type Database = {
         };
         Returns: undefined;
       };
+      cp_award_ip: {
+        Args: {
+          p_campaign_id: string;
+          p_awards: Json;
+          p_reason: string;
+        };
+        Returns: undefined;
+      };
+      cp_book_rows: {
+        Args: {
+          p_pack_ids: string[];
+          p_kinds: string[];
+        };
+        Returns: Database['public']['Tables']['book_entries']['Row'][];
+        SetofOptions: {
+          from: '*';
+          to: 'book_entries';
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      cp_contacts: {
+        Args: {
+          p_character_id: string;
+        };
+        Returns: Json;
+      };
+      cp_desk: {
+        Args: {
+          p_campaign_id: string;
+          p_library: boolean;
+        };
+        Returns: Json;
+      };
       cp_move_money: {
         Args: {
           p_character_id: string;
@@ -4600,6 +4716,26 @@ export type Database = {
           p_allow_debt?: boolean;
         };
         Returns: Json;
+      };
+      cp_release_contact: {
+        Args: {
+          p_campaign_id: string;
+          p_source_id: string;
+          p_full: boolean;
+          p_line: string;
+          p_everyone: boolean;
+          p_recipients: string[];
+          p_remove: boolean;
+        };
+        Returns: undefined;
+      };
+      cp_send_contact: {
+        Args: {
+          p_from: string;
+          p_to: string;
+          p_contact: string;
+        };
+        Returns: undefined;
       };
       create_call_room: {
         Args: {
@@ -5048,6 +5184,12 @@ export type Database = {
         };
         Returns: undefined;
       };
+      remove_book_pack: {
+        Args: {
+          p_pack_id: string;
+        };
+        Returns: string;
+      };
       remove_campaign_member: {
         Args: {
           p_campaign_id: string;
@@ -5119,6 +5261,13 @@ export type Database = {
           p_pack_id: string;
         };
         Returns: number;
+      };
+      sds_change_camp: {
+        Args: {
+          p_campaign_id: string;
+          p_action: Json;
+        };
+        Returns: undefined;
       };
       search_book_entries: {
         Args: {
@@ -5229,6 +5378,13 @@ export type Database = {
         Args: {
           p_token_id: string;
           p_path: string;
+        };
+        Returns: undefined;
+      };
+      stage_book_import: {
+        Args: {
+          p_token: string;
+          p_entries: Json;
         };
         Returns: undefined;
       };

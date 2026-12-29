@@ -58,6 +58,7 @@ export default async function CampaignLayout({
     tabs.push({ href: `${base}/master` as Route, label: 'WORLD' });
   // Fronteira: geradores da Juíza (paisagens, cidades, gangues, procurados, viagem), só no Som das Seis.
   if (isGm && sds) tabs.push({ href: `${base}/fronteira` as Route, label: 'Fronteira' });
+  if (sds) tabs.push({ href: `${base}/acampamento` as Route, label: 'Acampamento' });
   tabs.push(
     { href: `${base}/livros` as Route, label: 'Livros' },
     { href: `${base}/anotacoes` as Route, label: 'Anotações' },

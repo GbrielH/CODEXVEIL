@@ -209,10 +209,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /** Ficha do mestre: a projeção trocada pelos números guardados, com a marca `full`. */
 export function withSecrets(sheet: unknown, secret: SecretRow | undefined): unknown {
   if (!isRecord(sheet) || !isRecord(sheet.humanity) || !isRecord(secret?.data)) return sheet;
-  const { lost, ...numbers } = secret.data;
+  const { lost, vessel, ...numbers } = secret.data;
   const costs = isRecord(lost) ? lost : {};
   return {
     ...sheet,
+    ...(vessel === undefined ? {} : { vessel }),
     humanity: { ...numbers, rev: sheet.humanity.rev, full: true },
     ...(Array.isArray(sheet.cyberware)
       ? {
@@ -453,7 +454,7 @@ export async function getCharacter(
     liveUpdatedAt: data.live_updated_at,
     grantedLevel: data.granted_level,
     npc:
-      data.npc_campaign_id && data.owner_id === userId
+      data.npc_campaign_id && data.owner_id === userId && membership?.role === 'gm'
         ? {
             campaignId: data.npc_campaign_id,
             kind: npcKind(data.npc_kind),
@@ -1253,7 +1254,7 @@ export async function listCharacterSnapshots(
 ): Promise<CharacterSnapshot[]> {
   const { data, error } = await client
     .from('character_snapshots')
-    .select('id, name, version, created_at, sheet')
+    .select('id, name, version, created_at, sheet, secrets:character_snapshot_secrets(data)')
     .eq('character_id', characterId)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
@@ -1264,8 +1265,16 @@ export async function listCharacterSnapshots(
     name: row.name,
     version: row.version,
     createdAt: row.created_at,
-    sheet: row.sheet,
+    sheet: snapshotSheet(row.sheet, row.secrets),
   }));
+}
+
+/** Algumas versões antigas guardaram o corpo, mas não os números da época. */
+function snapshotSheet(sheet: Json, secret: SecretRow | undefined): Json {
+  if (!isRecord(sheet) || !isRecord(secret?.data)) return sheet;
+  const data = secret.data;
+  if (typeof data.current === 'number') return withSecrets(sheet, secret) as Json;
+  return isRecord(data.vessel) ? { ...sheet, vessel: data.vessel } : sheet;
 }
 
 // ---------------------------------------------------------------------------

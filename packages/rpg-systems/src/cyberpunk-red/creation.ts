@@ -1103,6 +1103,67 @@ export function answerLifepath<T extends Pick<CyberpunkSheet, 'lifepath'>>(
   return { ...sheet, lifepath: [...rest, { title, text }] };
 }
 
+// --- Moradia (p. 378) ------------------------------------------------------------------------------
+
+const housingNames: Readonly<Record<string, string>> = {
+  'housing-living-on-the-street': 'Na rua',
+  'housing-living-on-the-street-in-a-vehicle': 'Na rua, em um veículo',
+  'housing-cube-hotel': 'Hotel cubo',
+  'housing-cargo-container': 'Contêiner alugado',
+  'housing-studio-apartment': 'Estúdio',
+  'housing-two-bedroom-apartment': 'Apartamento de dois quartos',
+  'housing-corporate-conapt': 'Conapt corporativo',
+  'housing-upscale-conapt': 'Conapt de alto padrão',
+  'housing-luxury-penthouse': 'Cobertura de luxo',
+  'housing-corporate-beaverville-house': 'Casa corporativa em Beaverville',
+  'housing-corporate-beaverville-mcmansion': 'Mansão corporativa em Beaverville',
+};
+
+export interface CpHousingOption {
+  value: string;
+  label: string;
+}
+
+export function housingOptions(book: CpBook): CpHousingOption[] {
+  return book.gear
+    .filter((item) => item.data.type === 'housing')
+    .map((item) => {
+      const value = housingNames[item.key] ?? item.name;
+      const cost = item.data.cost
+        ? `${item.data.cost.toLocaleString('pt-BR')} eb/mês`
+        : item.key.startsWith('housing-corporate-')
+          ? 'cedida pela corporação'
+          : 'sem aluguel';
+      return { value, label: `${value} · ${cost}` };
+    });
+}
+
+/** A ficha antiga guarda tipo e detalhe juntos em `housing`, com até 200 caracteres. */
+export function readHousing(value: string, options: readonly CpHousingOption[]) {
+  const found = options.find(
+    (item) =>
+      value === item.value ||
+      value.startsWith(`${item.value} · `) ||
+      value.startsWith(`${item.value} (`),
+  );
+  if (!found) return { type: '', detail: value };
+  return {
+    type: found.value,
+    detail: value
+      .slice(found.value.length)
+      .replace(/^\s*·\s*/, '')
+      .trim(),
+  };
+}
+
+export function writeHousing(type: string, detail: string): string | null {
+  const value = [type.trim(), detail.trim()].filter(Boolean).join(' · ');
+  return value.length <= 200 ? value : null;
+}
+
+export const housingDetailLimit = (type: string): number =>
+  Math.max(0, 200 - (type ? type.length + 3 : 0));
+
 // --- Catálogo (compras na criação e em jogo) --------------------------------------------------------
 
 export interface CpCatalogItem extends CpOffer {
@@ -1139,9 +1200,26 @@ export function buildCpCatalog(book: CpBook): CpCatalogItem[] {
         skill: weapon ? (findCpSkill(weapon.skill)?.label ?? '') : '',
         facts: [
           weapon && `dano ${weapon.damage}`,
+          weapon && `CDT ${weapon.rof}`,
+          weapon && (weapon.hands === 2 ? 'exige duas mãos' : 'uma mão'),
+          weapon && (weapon.conceal ? 'pode ser escondida' : 'não pode ser escondida'),
           weapon?.magazine ? `${weapon.magazine} balas` : '',
+          weapon?.ammo ? `munição de ${weapon.ammo}` : '',
+          weapon?.autofire ? `disparo automático ×${weapon.autofire}` : '',
+          weapon?.suppressive ? 'fogo supressivo' : '',
           armor && (armor.hp ? `${armor.hp} PV` : `SP ${armor.sp}`),
-          armor?.penalty ? `−${armor.penalty} REF/DEX/MOVE` : '',
+          armor?.penalty ? `−${armor.penalty} em REF, DEX e MOVE ao vestir` : '',
+          armor && !armor.hp && !armor.penalty ? 'sem redução de atributos' : '',
+          item.data.type === 'hardware' && item.data.slots
+            ? `ocupa ${item.data.slots} espaços`
+            : '',
+          item.data.type === 'fashion' && item.data.style ? item.data.style : '',
+          item.data.type === 'housing' && item.data.cost
+            ? `aluguel de ${item.data.cost.toLocaleString('pt-BR')} eb/mês`
+            : '',
+          item.data.type === 'lifestyle' && item.data.cost
+            ? `${item.data.cost.toLocaleString('pt-BR')} eb/mês`
+            : '',
           item.key === CP_DECK_ITEM ? `${CP_DECKS[0].slots} slots no modelo padrão` : '',
           item.data.exotic ? 'exótica' : '',
         ]
@@ -1161,7 +1239,11 @@ export function buildCpCatalog(book: CpBook): CpCatalogItem[] {
       facts: [
         item.data.paired ? 'par (dois implantes)' : '',
         item.data.base ? 'exige base' : '',
+        item.data.gives ? `abre ${item.data.gives} espaços` : '',
+        item.data.uses ? `ocupa ${item.data.uses} espaços` : '',
         item.data.weapon ? `dano ${item.data.weapon.damage}` : '',
+        item.data.weapon ? `CDT ${item.data.weapon.rof}` : '',
+        item.data.weapon?.magazine ? `${item.data.weapon.magazine} disparos` : '',
       ]
         .filter(Boolean)
         .join(' · '),
@@ -1175,7 +1257,15 @@ export function buildCpCatalog(book: CpBook): CpCatalogItem[] {
         text: item.data.text,
         humanity: '',
         skill: '',
-        facts: [item.data.class, `${item.data.slots} slot${item.data.slots === 1 ? '' : 's'}`]
+        facts: [
+          item.data.class,
+          `${item.data.slots} slot${item.data.slots === 1 ? '' : 's'}`,
+          item.data.atk ? `ATQ ${item.data.atk}` : '',
+          item.data.def ? `DEF ${item.data.def}` : '',
+          item.data.rez ? `REZ ${item.data.rez}` : '',
+          item.data.per ? `PER ${item.data.per}` : '',
+          item.data.spd ? `VEL ${item.data.spd}` : '',
+        ]
           .filter(Boolean)
           .join(' · '),
       })),

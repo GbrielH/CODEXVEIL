@@ -3,9 +3,11 @@
 ## 2026-12-29 — Cyberpunk RED e acampamento de O Som das Seis
 
 1. [x] Primeira rodada do Cyberpunk RED de 2026-12-28 (Net, Sistemas, Humanidade, edinhos, inventário, veículos). Testes em `PROGRESS.md`.
-2. [ ] Segunda rodada: ficha, Contatos, PM do mestre, aba Jogo, guia rápido e automações.
-3. [ ] Árvore de melhorias do acampamento em O Som das Seis, pedida pelo Diego.
-4. [ ] Reimportar um livro sem apagar a cópia antiga antes.
+2. [x] Segunda rodada: ficha, Contatos, PM do mestre, aba Jogo, guia rápido e automações.
+3. [x] Árvore de melhorias do acampamento em O Som das Seis, pedida pelo Diego.
+4. [x] Reimportar um livro sem apagar a cópia antiga antes.
+5. [ ] Diego: conferir os nomes Horta e Poço e preencher Mapas, Enfermaria, Vigia e Capela.
+6. [ ] Próximas: impedir pelo banco que o jogador suba perícia ou papel sem gastar PM; captura oficial para as outras armas.
 
 ## 2026-12-27 (noite) — Defesa, engenhocas, guia do sistema, pré-requisitos e livros na API
 
@@ -14,7 +16,7 @@
 3. [x] Tormenta20 reimportado pelo Gabriel (2026-12-27); quem já tinha importado recebe a versão nova sozinho.
 4. [ ] Gabriel e jogadores: conectar o Spotify em Perfil e testar com duas contas Premium.
 5. [ ] Gabriel: seguir o roteiro de aparelho em `PENDENCIAS.md`.
-6. [ ] Próximas: reimportar livro sem apagar a cópia antiga antes; recuperar os poderes que a importação do Tormenta20 perdeu e guardar a especialidade de Ofício na ficha.
+6. [ ] Próximas: recuperar os poderes que a importação do Tormenta20 perdeu e guardar a especialidade de Ofício na ficha.
 
 ## 2026-12-26 (auditoria) — Site inteiro revisto, app no nível do site e app no navegador
 
@@ -23,7 +25,7 @@
 3. [x] Decisões de 2026-12-27: veículos por quarto iguais ao livro; TECH fica com o jogador; Humanidade volta cheia; troca de placa em
        100eb.
 4. [ ] Gabriel: ler o aviso do Spotify em `DEPLOY.md` e testar com duas contas Premium.
-5. [ ] Próximas: status online em Amigos; custo de Humanidade dos implantes fora dos dados que chegam ao navegador do jogador.
+5. [ ] Próximas: status online em Amigos.
 
 ## 2026-12-23 (veículos) — Imagem, placa e visual do dono
 

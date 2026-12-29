@@ -29,6 +29,7 @@ import { campaignPath, sessionPath } from '@/lib/routes';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useRealtimeRefresh } from '@/lib/use-realtime';
 import { CombatTracker } from './combat-tracker';
+import { CpImprovement } from './cp-improvement';
 import { PartyStatus } from './party-status';
 import { RevealPanel, type RevealBlock } from './reveal-panel';
 import { SanityPanel } from './sanity-panel';
@@ -202,7 +203,20 @@ export function GmParty({
   portraits: Record<string, string>;
   currentUserId: string;
 }) {
-  return <PartyStatus context={useGmTable()} portraits={portraits} currentUserId={currentUserId} />;
+  const context = useGmTable();
+  return (
+    <>
+      <PartyStatus context={context} portraits={portraits} currentUserId={currentUserId} />
+      {context.systemId === 'cyberpunk-red' ? (
+        <CpImprovement
+          key={context.campaignId}
+          campaignId={context.campaignId}
+          canManage={context.canManage}
+          onSaved={context.reload}
+        />
+      ) : null}
+    </>
+  );
 }
 
 /** Humanidade (Cyberpunk RED): o grupo e os NPCs, com quem está em cena no topo. */

@@ -10,6 +10,7 @@ import {
   programPurchaseWarnings,
   purchaseCost,
   purchaseDetail,
+  purchaseEffects,
   rebaseSheet,
   withPieceSide,
   type CpCartLine,
@@ -185,6 +186,7 @@ export function usePurchase(api: CpMobileApi): {
           line.kind === 'cp_program' &&
           sheet.netrunning.programs.some((program) => program.key === line.key);
         const warnings = programPurchaseWarnings(sheet, book, line);
+        const effects = purchaseEffects(book, sheet, line, quality);
         const copy = chrome
           ? chromeConfirmCopy(item.name, check)
           : {
@@ -199,10 +201,11 @@ export function usePurchase(api: CpMobileApi): {
         );
         const note = { text: fallback };
         if (
-          (chrome || cost > 0) &&
           !(await confirm({
             title: copy.title,
             message: [
+              'Efeitos e restrições',
+              ...effects,
               choice && chosen ? `${choice.label}: ${chosen}.` : '',
               cost > 0
                 ? `Custa ${eb(cost)}, que saem do seu dinheiro assim que você confirmar. Você tem ${eb(sheet.money)} e fica com ${eb(sheet.money - cost)}.`

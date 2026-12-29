@@ -51,6 +51,8 @@ import { NetTab, SkillsTab } from './ability-tabs';
 import type { CpSheetApi } from './api';
 import { BodySwapCard } from './body-swap';
 import { CharacterTab, EvolutionTab } from './character-tab';
+import { CP_CONTACT_TAB } from '@codexveil/database';
+import { Contacts } from './contacts';
 import { CromoTab } from './cromo-tab';
 import { GearTab } from './gear-tab';
 import { StickySheetBar } from './sticky-bar';
@@ -127,7 +129,10 @@ function SheetBody({
   const dice = useDice();
   const [sheet, setSheet] = useState(initial);
   const [resources, setResources] = useState(tracks);
-  const [tab, setTab] = useState<CpSheetTab>('jogo');
+  const [tab, setTab] = useState<CpSheetTab | 'contatos'>('jogo');
+  const hasAgenda = Boolean(
+    character.campaign && !npc && !permissions.isGm && permissions.canEditPlay,
+  );
   const [busy, setBusy] = useState(false);
   const [situation, setSituation] = useState<CpSituation>({
     dv: 13,
@@ -358,7 +363,8 @@ function SheetBody({
     ]);
   const card = useRef<HTMLElement>(null);
   const initiative = `1d10 ${derived.initiative >= 0 ? '+' : '−'} ${Math.abs(derived.initiative)}`;
-  const content: Record<CpSheetTab, ReactNode> = {
+  const content: Record<CpSheetTab | 'contatos', ReactNode> = {
+    contatos: hasAgenda ? <Contacts key={character.id} characterId={character.id} /> : null,
     jogo: <PlayTab {...tabProps} />,
     pericias: <SkillsTab {...tabProps} />,
     cromo: <CromoTab api={api} />,
@@ -554,17 +560,19 @@ function SheetBody({
       <Tabs
         label="Seções da ficha"
         value={tab}
-        onValueChange={(value) => setTab(value as CpSheetTab)}
-        items={cpSheetTabs(usesNet(sheet)).map((item) => ({
-          value: item.value,
-          label: item.label,
-          content: (
-            <div className="cp-tab-glitch flex flex-col gap-4">
-              <p className="text-sm text-fg-muted">{item.hint}</p>
-              {content[item.value]}
-            </div>
-          ),
-        }))}
+        onValueChange={(value) => setTab(value as CpSheetTab | 'contatos')}
+        items={[...cpSheetTabs(usesNet(sheet)), ...(hasAgenda ? [CP_CONTACT_TAB] : [])].map(
+          (item) => ({
+            value: item.value,
+            label: item.label,
+            content: (
+              <div className="cp-tab-glitch flex flex-col gap-4">
+                <p className="text-sm text-fg-muted">{item.hint}</p>
+                {content[item.value]}
+              </div>
+            ),
+          }),
+        )}
       />
     </div>
   );

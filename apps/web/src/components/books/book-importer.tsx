@@ -1,6 +1,6 @@
 'use client';
 
-import { bookSourceFile, importBookPack, uploadBookAssets } from '@codexveil/database';
+import { bookSourceFile, importBookPack } from '@codexveil/database';
 import {
   BOOK_PARSER_VERSIONS,
   readBookPack,
@@ -56,7 +56,7 @@ export function BookImporter({ userId, existingKeys }: { userId: string; existin
         bytes,
         pack: parsed.pack,
         issues: parsed.issues,
-        replaces: existingKeys.includes(parsed.pack.book.id),
+        replaces: existingKeys.includes(`${parsed.pack.systemId}:${parsed.pack.book.id}`),
       });
     } catch (error) {
       setState({
@@ -85,20 +85,10 @@ export function BookImporter({ userId, existingKeys }: { userId: string; existin
           entries: pack.entries,
           parserVersion: BOOK_PARSER_VERSIONS[pack.systemId],
           source: bookSourceFile(fileName, bytes),
+          ...(pack.assets ? { assets: pack.assets } : {}),
         },
         (done, total) => setState({ step: 'importing', fileName, done, total }),
       );
-      if (pack.assets?.length) {
-        const entries = pack.entries.length;
-        await uploadBookAssets(
-          getSupabaseBrowserClient(),
-          pack.systemId,
-          pack.book.id,
-          pack.assets,
-          (done, total) =>
-            setState({ step: 'importing', fileName, done: entries + done, total: entries + total }),
-        );
-      }
       setState({ step: 'idle' });
       router.refresh();
     } catch (error) {
@@ -106,7 +96,7 @@ export function BookImporter({ userId, existingKeys }: { userId: string; existin
         step: 'error',
         message: failureMessage(
           error,
-          'A importação não terminou. Importe o arquivo de novo: o livro incompleto é substituído.',
+          'Não foi possível confirmar a importação. Confira seus livros antes de tentar de novo.',
         ),
       });
     }
@@ -185,7 +175,9 @@ export function BookImporter({ userId, existingKeys }: { userId: string; existin
             </Alert>
           ) : null}
           {state.replaces ? (
-            <Alert tone="info">Você já importou este livro: a versão atual será substituída.</Alert>
+            <Alert tone="info">
+              Você já tem este livro. A cópia atual continua disponível até a nova ficar pronta.
+            </Alert>
           ) : null}
           <div className="flex flex-wrap gap-2">
             <Button

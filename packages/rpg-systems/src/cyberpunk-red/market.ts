@@ -7,13 +7,16 @@
 import type { CpBook } from './books/pack';
 import {
   acquireItem,
+  buildCpCatalog,
+  CP_DECK_ITEM,
   parseSideDetail,
   purchaseDetail,
   type CpCartLine,
   type CpCatalogItem,
 } from './creation';
 import { CP_MARKET_ALIASES } from './market-aliases';
-import { CP_MEDICAL_HELP, canBeMedical, isMedical } from './effects';
+import { CP_CHROME_EFFECTS, CP_MEDICAL_HELP, canBeMedical, isMedical } from './effects';
+import { catalogGroupHelp, vehicleShopFacts } from './help';
 import {
   currentEmp,
   cyberwareBase,
@@ -35,7 +38,7 @@ import {
   slotsUsed,
   type CpSide,
 } from './rules';
-import type { CpCyberware, CyberpunkSheet } from './sheet';
+import type { CpCyberware, CpQuality, CyberpunkSheet } from './sheet';
 
 // --- Cirurgia (p. 111 e 227) -----------------------------------------------------------------------
 
@@ -515,6 +518,78 @@ export function chromeConfirmCopy(
         ? 'Instalar mesmo assim'
         : 'Instalar',
   };
+}
+
+// --- Efeitos mostrados antes da compra -------------------------------------------------------------
+
+/** Usa apenas dados do catálogo. A perda de Humanidade fica fora do resumo público. */
+export function purchaseEffects(
+  book: CpBook,
+  sheet: CyberpunkSheet,
+  line: CpCartLine,
+  quality: CpQuality = 'padrao',
+): string[] {
+  const item = buildCpCatalog(book).find(
+    (entry) => entry.kind === line.kind && entry.key === line.key,
+  );
+  if (!item) return ['Item indisponível no catálogo.'];
+  if (item.kind === 'cp_cyberware' && line.grade === 'medica') return [CP_MEDICAL_HELP];
+
+  const gear =
+    line.kind === 'cp_gear' ? book.gear.find((entry) => entry.key === line.key) : undefined;
+  const data = gear?.data;
+  const facts = [
+    item.key === CP_DECK_ITEM ? '' : item.facts,
+    item.skill ? `usa ${item.skill}` : '',
+    ...(data?.type === 'vehicle' ? vehicleShopFacts(data) : []),
+  ].filter(Boolean);
+  const lines: string[] = [];
+  if (line.quantity > 1) lines.push(`Quantidade na compra: ${line.quantity}.`);
+  if (facts.length) lines.push(facts.join(' · '));
+
+  if (data?.weapon) {
+    if (quality === 'excelente') lines.push('Qualidade excelente dá +1 nos ataques.');
+    if (quality === 'ruim') {
+      lines.push('Má qualidade pode causar uma falha da arma ao tirar 1 natural.');
+    }
+  }
+
+  if (data?.armor) {
+    const slot = data.armor.hp
+      ? 'shield'
+      : line.detail === 'head' || line.detail === 'body'
+        ? line.detail
+        : sheet.armor.body
+          ? 'head'
+          : 'body';
+    const equipped = sheet.armor[slot];
+    if (equipped) {
+      lines.push(`Você já usa ${equipped.name}. A nova peça fica no inventário.`);
+    } else if (slot === 'shield') {
+      lines.push('O escudo será equipado.');
+    } else {
+      const other = slot === 'head' ? sheet.armor.body : sheet.armor.head;
+      const before = other?.penalty ?? 0;
+      const after = Math.max(before, data.armor.penalty);
+      lines.push(
+        after > before
+          ? `Ao vestir, REF, DEX e MOVE diminuem mais ${after - before}.`
+          : 'A peça será vestida sem reduzir mais seus atributos.',
+      );
+    }
+  }
+
+  if (item.kind === 'cp_cyberware') {
+    const effect = CP_CHROME_EFFECTS[item.key]?.text;
+    if (effect) lines.push(effect);
+  }
+  const description = item.text.trim();
+  if (description) lines.push(description);
+  else if (!facts.length && !lines.length) {
+    lines.push(catalogGroupHelp(item.group) || item.groupLabel);
+    lines.push('O catálogo não informa outros efeitos ou restrições deste item.');
+  }
+  return [...new Set(lines)];
 }
 
 // --- Busca tolerante -------------------------------------------------------------------------------

@@ -16,13 +16,13 @@ const isRow = (value: unknown): value is Row =>
 /** Ficha sem a Humanidade e sem o quanto cada peça de cromo custou dela. */
 export function hideFromPlayers(systemId: string, sheet: unknown): unknown {
   if (systemId !== 'cyberpunk-red' || !isRow(sheet)) return sheet;
-  const { humanity: _hidden, ...rest } = sheet;
+  const { humanity: _hidden, vessel: _vessel, ...rest } = sheet;
   if (!Array.isArray(rest.cyberware)) return rest;
   return {
     ...rest,
     cyberware: rest.cyberware.map((piece: unknown) => {
       if (!isRow(piece)) return piece;
-      const { humanityLost: _lost, ...visible } = piece;
+      const { humanityLost: _lost, humanityDice: _dice, costsHumanity: _costs, ...visible } = piece;
       return visible;
     }),
   };
@@ -50,15 +50,24 @@ export function keepHiddenNumbers(systemId: string, stored: unknown, incoming: u
       .filter(isRow)
       .map((piece) => [piece.id, piece.humanityLost]),
   );
-  const { humanity: _sent, ...rest } = incoming;
+  const { humanity: _sent, vessel: _vessel, ...rest } = incoming;
   return {
     ...rest,
     ...(stored.humanity === undefined ? {} : { humanity: stored.humanity }),
+    ...(stored.vessel === undefined ? {} : { vessel: stored.vessel }),
+    ...(rest.improvementPoints === undefined && stored.improvementPoints !== undefined
+      ? { improvementPoints: stored.improvementPoints }
+      : {}),
     ...(Array.isArray(rest.cyberware)
       ? {
           cyberware: rest.cyberware.map((piece: unknown) => {
             if (!isRow(piece)) return piece;
-            const { humanityLost: _ignored, ...visible } = piece;
+            const {
+              humanityLost: _ignored,
+              humanityDice: _dice,
+              costsHumanity: _costs,
+              ...visible
+            } = piece;
             const known = lost.get(piece.id);
             return known === undefined ? visible : { ...visible, humanityLost: known };
           }),
@@ -84,12 +93,24 @@ export function withFullHumanity(systemId: string, sheet: unknown): unknown {
  */
 export function keepVehicleFields(systemId: string, stored: unknown, incoming: unknown): unknown {
   if (systemId !== 'cyberpunk-red' || !isRow(incoming)) return incoming;
-  const { vehicles } = incoming;
+  // A ficha do mestre também pode vir de uma versão anterior da API.
+  const preserved = isRow(stored)
+    ? {
+        ...incoming,
+        ...(incoming.improvementPoints === undefined && stored.improvementPoints !== undefined
+          ? { improvementPoints: stored.improvementPoints }
+          : {}),
+        ...(incoming.vessel === undefined && stored.vessel !== undefined
+          ? { vessel: stored.vessel }
+          : {}),
+      }
+    : incoming;
+  const { vehicles } = preserved;
   const read = cyberpunkSheetSchema.safeParse(stored);
-  if (!Array.isArray(vehicles) || !read.success) return incoming;
+  if (!Array.isArray(vehicles) || !read.success) return preserved;
   const saved = new Map(read.data.vehicles.map((vehicle) => [vehicle.id, vehicle]));
   return {
-    ...incoming,
+    ...preserved,
     vehicles: vehicles.map((vehicle: unknown) => {
       const known = isRow(vehicle) ? saved.get(String(vehicle.id)) : undefined;
       if (!known || !isRow(vehicle)) return vehicle;

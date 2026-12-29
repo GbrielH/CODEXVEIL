@@ -417,7 +417,7 @@ async function chromeSheetOf(call: ApiCall): Promise<{
   if (!character) throw notFound('o personagem');
   if (character.systemId !== 'cyberpunk-red')
     throw invalid('Cromo é do Cyberpunk RED: esta ficha é de outro sistema.');
-  if (!character.npc && character.viewer.membership?.role !== 'gm')
+  if (character.viewer.membership?.role !== 'gm')
     throw new ApiError(
       403,
       'sem_permissao',
@@ -568,9 +568,10 @@ route({
   path: 'personagens/:id/corpo',
   scope: 'ler',
   handler: async (call) => {
-    // Quem lê a ficha vê em que corpo ela está; o histórico o banco só entrega ao mestre da mesa.
     const character = await getCharacter(call.context.client, id(call), call.context.userId);
     if (!character) throw notFound('o personagem');
+    if (character.viewer.membership?.role !== 'gm')
+      throw new ApiError(403, 'sem_permissao', 'Só o mestre consulta a transferência de corpo.');
     if (character.systemId !== 'cyberpunk-red')
       throw invalid('A transferência de corpo é do Cyberpunk RED: esta ficha é de outro sistema.');
     return ok({

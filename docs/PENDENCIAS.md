@@ -1,14 +1,26 @@
 # Pendências em relação ao prompt inicial
 
+## 2026-12-29 — Cyberpunk RED (duas rodadas) e acampamento de O Som das Seis
+
+- [ ] **Diego:** conferir se os dois nós sem nome do desenho são mesmo Horta e Poço, e preencher Mapas, Enfermaria, Vigia e Capela.
+- [ ] **Subir perícia ou papel sem gastar PM:** o jogador não consegue mais criar PM, mas o banco ainda aceita que ele suba a perícia ou o
+      papel sem pagar, por uma chamada direta. Pela tela a conta é sempre cobrada.
+- [ ] **Arma sem munição que "sumia":** não foi achada no código nenhuma remoção automática. A arma agora fica com a marca "vazia", com teste.
+      Se sumir de novo, dizer qual arma e o que foi feito antes.
+- [ ] **Imagens oficiais de armas:** só quatro têm captura em que a arma aparece bem. As outras seguem sem imagem.
+- [ ] **Contatos:** a agenda aberta se atualiza em até 15 segundos, e o endereço de uma foto já aberta vale por até 60 segundos depois que o
+      mestre recolhe o contato.
+- [ ] **Versão antiga do app:** até receber a atualização, o jogador vê a loja de cromo vazia.
+- [ ] **No aparelho:** acampamento, contatos, Evolução e as telas novas do Cyberpunk num Android de verdade.
+
 ## 2026-12-27 (noite) — Defesa, engenhocas, guia do sistema, pré-requisitos e livros na API
 
 Depende do Gabriel:
 
 - [x] **Reimportar o Tormenta20 em Meus livros:** feito em 2026-12-27, com as 175 seções e as 9 tabelas. Os amigos que já tinham
       importado não precisam repetir: veja "Livros atualizados para quem já importou" em `PROGRESS.md`.
-- [ ] **Reimportar um livro apaga a cópia antiga antes de gravar a nova:** se o envio falhar no meio, a pessoa fica sem o livro e
-      precisa enviar de novo. Já era assim antes desta rodada; falta trocar só depois do sucesso.
-- [ ] **Falha ao atualizar um livro sozinho** só aparece no registro do banco; a tela não avisa.
+- [x] **Reimportar um livro sem perder a cópia antiga:** feito em 2026-12-29. A troca só acontece quando a cópia nova entra inteira.
+- [x] **Falha ao atualizar um livro sozinho:** a tela avisa desde 2026-12-29.
 - [ ] **Caldeirão da Tasha de quem importou o arquivo antigo:** mais da metade das entradas tem outra chave, então a atualização
       automática não entra (criaria tudo em dobro). Só essa pessoa precisa importar o arquivo novo.
 - [ ] **App redesenhado, no aparelho:** barra de baixo com a área segura, botão Voltar do Android, teclado aberto, dados 3D, crítico

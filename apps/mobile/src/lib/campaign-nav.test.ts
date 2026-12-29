@@ -21,6 +21,26 @@ const keys = (value: CampaignNavInfo) => [
   ...groupedDestinations(value).flatMap((group) => group.items.map((item) => item.key)),
 ];
 
+describe('acampamento da campanha', () => {
+  it('aparece para mestre e jogadores somente no Som das Seis', () => {
+    for (const isGm of [true, false]) {
+      const campaign = info({ systemId: 'som-das-seis', isGm, characterId: null });
+      expect(keys(campaign).filter((key) => key === 'acampamento')).toHaveLength(1);
+      expect(keys(info({ isGm }))).not.toContain('acampamento');
+      expect(keys(info({ systemId: 'assimilacao', isGm }))).not.toContain('acampamento');
+      expect(destinationHref('acampamento', 'c1', campaign)).toBe('/campanha/c1/acampamento');
+    }
+  });
+
+  it('reconhece a tela aberta pela rota', () => {
+    expect(campaignPlace(['(app)', 'campanha', '[id]', 'acampamento'], { id: 'c1' })).toEqual({
+      campaignId: 'c1',
+      current: 'acampamento',
+      detail: false,
+    });
+  });
+});
+
 describe('rascunhos da campanha', () => {
   it('mantém o aviso até o último formulário sair', () => {
     const work = createUnsavedWork();
