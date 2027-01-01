@@ -127,6 +127,7 @@ import { PDF_URL_SECONDS, discardPdf, pdfUrl, receivePdf, removeFreePdf } from '
 import {
   hideFromPlayers,
   keepHiddenNumbers,
+  keepMissingParts,
   keepVehicleFields,
   playerFeeling,
   withFullHumanity,
@@ -1703,13 +1704,14 @@ route({
       const system = findSystem(character.systemId);
       if (!system) throw invalid('Sistema desconhecido.');
       try {
+        const sent = keepMissingParts(character.sheet, body.ficha);
         patch.sheet = system.parseSheet(
           keepVehicleFields(
             character.systemId,
             character.sheet,
             seesAll(character)
-              ? body.ficha
-              : keepHiddenNumbers(character.systemId, character.sheet, body.ficha),
+              ? sent
+              : keepHiddenNumbers(character.systemId, character.sheet, sent),
           ),
         );
       } catch {

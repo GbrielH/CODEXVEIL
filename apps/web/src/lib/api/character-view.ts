@@ -13,6 +13,14 @@ type Row = Record<string, unknown>;
 const isRow = (value: unknown): value is Row =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
+/**
+ * Quem manda só um pedaço da ficha não apaga o resto: a parte que não veio (armas, inventário,
+ * perícias…) continua como está guardada. Para esvaziar uma lista, mande-a vazia.
+ */
+export function keepMissingParts(stored: unknown, incoming: unknown): unknown {
+  return isRow(stored) && isRow(incoming) ? { ...stored, ...incoming } : incoming;
+}
+
 /** Ficha sem a Humanidade e sem o quanto cada peça de cromo custou dela. */
 export function hideFromPlayers(systemId: string, sheet: unknown): unknown {
   if (systemId !== 'cyberpunk-red' || !isRow(sheet)) return sheet;

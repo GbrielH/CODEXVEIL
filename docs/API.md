@@ -490,16 +490,16 @@ uma `[x, y, largura, altura]` em quadrados, dentro do mapa. Tamanhos de token: `
 
 ### Personagens
 
-| Método | Caminho                      | Permissão   | Corpo / observação                                                   |
-| ------ | ---------------------------- | ----------- | -------------------------------------------------------------------- |
-| GET    | `/personagens`               | ler         | Os seus. Não traz a Humanidade nem a perda por implante.             |
-| GET    | `/campanhas/:id/personagens` | ler         | Os que a tela mostra na campanha.                                    |
-| POST   | `/personagens`               | personagens | `{ sistema, ...o corpo do assistente daquele sistema }` (ver abaixo) |
-| GET    | `/personagens/:id`           | ler         | Ficha completa, recursos, itens, poderes e magias (detalhe abaixo).  |
-| PATCH  | `/personagens/:id`           | personagens | `{ versao, nome?, ficha? }` (a ficha inteira, validada pelo sistema) |
-| DELETE | `/personagens/:id`           | personagens | Só o dono.                                                           |
-| POST   | `/personagens/:id/vincular`  | personagens | `{ campanha_id, respostas? }`: põe a ficha já criada na campanha     |
-| DELETE | `/personagens/:id/vincular`  | personagens | Tira a ficha da campanha (ela continua sua)                          |
+| Método | Caminho                      | Permissão   | Corpo / observação                                                                            |
+| ------ | ---------------------------- | ----------- | --------------------------------------------------------------------------------------------- |
+| GET    | `/personagens`               | ler         | Os seus. Não traz a Humanidade nem a perda por implante.                                      |
+| GET    | `/campanhas/:id/personagens` | ler         | Os que a tela mostra na campanha.                                                             |
+| POST   | `/personagens`               | personagens | `{ sistema, ...o corpo do assistente daquele sistema }` (ver abaixo)                          |
+| GET    | `/personagens/:id`           | ler         | Ficha completa, recursos, itens, poderes e magias (detalhe abaixo).                           |
+| PATCH  | `/personagens/:id`           | personagens | `{ versao, nome?, ficha? }` (a parte da ficha que não vier fica como está; lista vazia limpa) |
+| DELETE | `/personagens/:id`           | personagens | Só o dono.                                                                                    |
+| POST   | `/personagens/:id/vincular`  | personagens | `{ campanha_id, respostas? }`: põe a ficha já criada na campanha                              |
+| DELETE | `/personagens/:id/vincular`  | personagens | Tira a ficha da campanha (ela continua sua)                                                   |
 
 **Criar:** o corpo é o mesmo que o assistente de criação do site manda, mais `sistema`; o servidor
 repete toda a validação do assistente (regras, livros importados exigidos, perguntas do mestre).
@@ -603,6 +603,9 @@ Para dar um nome próprio ao veículo, use `apelido` (até 60 letras).
 **Ao regravar a ficha inteira** (`PATCH /personagens/:id`), o campo de um veículo que não vier (`nickname`, `look`, `notes`,
 `image`…) fica como estava, e mandá-lo vazio o limpa. Em veículo que já está na ficha, `name`, `plate` e `plates` são ignorados:
 o nome é o do modelo e a placa só muda pela troca. Tirar o veículo da lista o remove.
+
+**Pedaço da ficha:** desde 2026-12-31, mandar só parte da `ficha` não apaga o resto. Dentro de cada lista (`weapons`, `inventory`…), mande a
+lista inteira.
 
 **Resposta de salvar:** `PATCH /personagens/:id` devolve `{ id, resultado: { version, updatedAt } }`. Para
 ler a ficha como ficou, use `GET`.

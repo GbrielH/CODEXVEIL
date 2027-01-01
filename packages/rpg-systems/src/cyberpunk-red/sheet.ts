@@ -332,6 +332,9 @@ const sheetShape = z.object({
     .default(null),
 });
 
+/** Valida as duas listas antes de gravar uma mudança de equipamento. */
+export const cyberpunkGearSchema = sheetShape.pick({ weapons: true, inventory: true });
+
 /** Antes de 21/12/2026 o veículo comprado caía no inventário; aqui ele passa para `vehicles`. */
 function liftVehicles(sheet: z.output<typeof sheetShape>): z.output<typeof sheetShape> {
   if (!sheet.inventory.some((item) => item.type === 'vehicle')) return sheet;

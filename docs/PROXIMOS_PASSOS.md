@@ -7,7 +7,8 @@
 3. [x] Árvore de melhorias do acampamento em O Som das Seis, pedida pelo Diego.
 4. [x] Reimportar um livro sem apagar a cópia antiga antes.
 5. [ ] Diego: conferir os nomes Horta e Poço e preencher Mapas, Enfermaria, Vigia e Capela.
-6. [ ] Próximas: impedir pelo banco que o jogador suba perícia ou papel sem gastar PM; captura oficial para as outras armas.
+6. [x] Banco impede subir perícia ou papel sem gastar PM; causas da arma que sumia corrigidas; roteiros que faltavam rodados.
+7. [ ] Próximas: captura oficial para as outras armas.
 
 ## 2026-12-27 (noite) — Defesa, engenhocas, guia do sistema, pré-requisitos e livros na API
 

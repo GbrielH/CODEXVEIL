@@ -21,6 +21,17 @@ import type { CodexveilClient } from '../client';
 import { toAppError } from '../errors';
 import type { Json, Tables } from '../types.gen';
 
+function characterWriteError(error: {
+  code: string;
+  hint: string | null;
+  message: string;
+}): AppError {
+  if (error.code === '42501' && error.hint === 'CVIP') {
+    return new AppError('forbidden', error.message, { cause: error });
+  }
+  return toAppError(error);
+}
+
 // ---------------------------------------------------------------------------
 // Tipos
 // ---------------------------------------------------------------------------
@@ -535,7 +546,7 @@ export async function saveCharacterSheet(
     .eq('id', characterId)
     .eq('version', expectedVersion)
     .select('version, updated_at, sheet');
-  if (error) throw toAppError(error);
+  if (error) throw characterWriteError(error);
 
   const saved = data[0];
   if (saved) {
@@ -606,7 +617,7 @@ export async function setCharacterCampaign(
     // A função aceita NULL para desvincular; o gerador de tipos não expressa isso.
     p_campaign_id: campaignId as string,
   });
-  if (error) throw toAppError(error);
+  if (error) throw characterWriteError(error);
 }
 
 /** Vincula a uma campanha que tem perguntas do mestre, gravando as respostas junto. */
@@ -621,7 +632,7 @@ export async function setCharacterCampaignWithAnswers(
     p_campaign_id: campaignId,
     p_answers: answers as unknown as Json,
   });
-  if (error) throw toAppError(error);
+  if (error) throw characterWriteError(error);
 }
 
 export interface CreationAnswer {

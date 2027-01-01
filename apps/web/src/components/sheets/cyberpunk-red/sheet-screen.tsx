@@ -25,6 +25,7 @@ import {
   cpSheetTabs,
   cpWoundLabels,
   humanitySign,
+  gearSaveError,
   onlyNumbersMoved,
   usesNet,
   withoutMoneyNote,
@@ -221,6 +222,7 @@ function SheetBody({
       listCharacterResources(client, character.id),
     ]);
     if (!state) return false;
+    if (state.version < saved.current.version) return true;
     const current = cyberpunkSheetSchema.parse(state.sheet);
     saved.current = { sheet: current, version: state.version, resources: fresh };
     setSheet(current);
@@ -234,6 +236,11 @@ function SheetBody({
     const before = saved.current.sheet;
     const next = change(before);
     if (next === before) return true;
+    const problem = gearSaveError(sheet, before, next);
+    if (problem) {
+      toast({ tone: 'warning', title: 'Equipamento não alterado', description: problem });
+      return false;
+    }
     setSheet(next);
     try {
       const result = await saveCharacterSheet(
@@ -245,16 +252,17 @@ function SheetBody({
         },
       );
       // O banco rola a perda do implante em segredo e devolve a ficha como ficou.
+      if (result.version < saved.current.version) return true;
       const stored = withoutMoneyNote(
         result.sheet === undefined ? next : cyberpunkSheetSchema.parse(result.sheet),
       );
       saved.current.sheet = stored;
       saved.current.version = result.version;
-      if (stored !== next) setSheet(stored);
+      setSheet(stored);
       await syncMaximums(stored);
       return true;
     } catch (error) {
-      setSheet(before);
+      setSheet(saved.current.sheet);
       // Chegou dinheiro (ou outra mudança) com a ficha aberta: a mudança vale sobre a ficha nova.
       if (isAppError(error) && error.code === 'conflict') {
         const found = await pull().catch(() => false);

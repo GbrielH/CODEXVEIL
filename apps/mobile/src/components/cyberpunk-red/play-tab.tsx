@@ -75,6 +75,8 @@ export interface CpSituation {
   /** Desconta ferimento e lesões. Sempre ligado; dá para ignorar numa rolagem só. */
   penalty: boolean;
   stabilizationSpent?: boolean;
+  /** Mantém a arma escolhida ao trocar de aba. */
+  attackId?: string;
   /** Situações marcadas para o próximo teste (ouvindo, cantando, usa a mão ferida…). */
   active: readonly string[];
   /** Próxima rolagem secreta: só quem rolou e o mestre veem no mural. Volta a pública depois. */
@@ -860,7 +862,8 @@ interface LastAttack {
 function AttackCard({ api, situation, onSituation }: SituationProps) {
   const { sheet, book, canPlay, busy } = api;
   const options = attackOptions(sheet, book);
-  const [chosen, setChosen] = useState(options[0]!.id);
+  const chosen = situation.attackId;
+  const setChosen = (attackId: string) => onSituation({ ...situation, attackId });
   const [mode, setMode] = useState<CpAttackMode>('normal');
   const [distance, setDistance] = useState('6');
   const [defense, setDefense] = useState('');
@@ -923,9 +926,13 @@ function AttackCard({ api, situation, onSituation }: SituationProps) {
         await api.update((current) => setEmbeddedLoaded(current, option.id, true));
         return;
       }
-      const result = reloadWeapon(sheet, index);
-      if (result.message) api.notify('warning', 'Não recarregou', result.message);
-      else await api.update((current) => rebaseSheet(sheet, result.sheet, current));
+      let message: string | null = null;
+      const saved = await api.update((current) => {
+        const result = reloadWeapon(current, index);
+        message = result.message;
+        return result.sheet;
+      });
+      if (saved && message) api.notify('warning', 'Não recarregou', message);
     });
 
   return (

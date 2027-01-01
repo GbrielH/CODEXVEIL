@@ -1,5 +1,23 @@
 # Progresso do Codexveil
 
+## 2026-12-31 — Arma que sumia, trava de PM no banco e roteiros que faltavam
+
+- **Arma que sumia (Cyberpunk):** a falta de munição não apaga nada. Três falhas podiam tirar a arma da ficha ou da tela, e foram corrigidas:
+  comprar ou recarregar com outra tela aberta gravava a lista antiga por cima; remover com a lista desatualizada podia apagar a arma errada;
+  e o Muse, ao mandar só um pedaço da ficha, esvaziava as listas que não mandou. Não dá para saber qual delas aconteceu no relato original.
+  A arma escolhida para atacar também não se perde mais ao trocar de aba.
+- **PM:** o banco recusa que o jogador suba perícia ou papel sem gastar o valor exato. Mestre, criação, NPC e troca de corpo seguem livres.
+  Ficha fora de campanha pode ser editada à vontade, mas o aumento sem PM precisa ser desfeito antes de entrar numa mesa.
+- **Banco:** `20270101100000_cp_skill_guard.sql`.
+
+### Verificações
+
+- **Testes:** 1668 sem falha (464 do banco). Lint e tipos sem erro. Build do site e pacote Android (Hermes) gerados; a base nativa não mudou.
+- **Clicando no site, contas descartáveis:** estabilizar (−2 abaixo da metade dos PV, DV 13 e 15, Ação gasta); troca de corpo e volta, sem
+  dado do corpo na rede do jogador; livro reimportado, com falha forçada no meio e a cópia anterior intacta; busca de livros pela API, sem
+  texto do mestre nem número de Humanidade para o jogador.
+- **Não verificado clicando:** duas telas abertas comprando ao mesmo tempo (só teste automático) e Android de verdade.
+
 ## 2026-12-29 (manhã) — Acampamento de O Som das Seis, segunda rodada do Cyberpunk RED e reimportação de livro
 
 - **Acampamento (O Som das Seis), pedido do Diego:** mapa com o ACAMPAMENTO no centro e doze áreas. Clicar numa área mostra a ficha dela, o

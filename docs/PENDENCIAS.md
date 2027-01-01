@@ -3,10 +3,10 @@
 ## 2026-12-29 — Cyberpunk RED (duas rodadas) e acampamento de O Som das Seis
 
 - [ ] **Diego:** conferir se os dois nós sem nome do desenho são mesmo Horta e Poço, e preencher Mapas, Enfermaria, Vigia e Capela.
-- [ ] **Subir perícia ou papel sem gastar PM:** o jogador não consegue mais criar PM, mas o banco ainda aceita que ele suba a perícia ou o
-      papel sem pagar, por uma chamada direta. Pela tela a conta é sempre cobrada.
-- [ ] **Arma sem munição que "sumia":** não foi achada no código nenhuma remoção automática. A arma agora fica com a marca "vazia", com teste.
-      Se sumir de novo, dizer qual arma e o que foi feito antes.
+- [x] **Subir perícia ou papel sem gastar PM:** barrado no banco em 2026-12-31.
+- [x] **Arma sem munição que "sumia":** três causas possíveis corrigidas em 2026-12-31 (veja `PROGRESS.md`). Se sumir de novo, dizer qual arma e o
+      que foi feito antes.
+- [ ] **Ficha solta com aumento sem PM:** para entrar numa campanha é preciso desfazer o aumento, e não há uma tela própria para isso.
 - [ ] **Imagens oficiais de armas:** só quatro têm captura em que a arma aparece bem. As outras seguem sem imagem.
 - [ ] **Contatos:** a agenda aberta se atualiza em até 15 segundos, e o endereço de uma foto já aberta vale por até 60 segundos depois que o
       mestre recolhe o contato.

@@ -6,6 +6,7 @@ import { ApiError, paginate, parseWith, toApiError } from './http';
 import {
   hideFromPlayers,
   keepHiddenNumbers,
+  keepMissingParts,
   keepVehicleFields,
   playerFeeling,
 } from './character-view';
@@ -411,6 +412,11 @@ describe('API do Muse: Humanidade escondida do jogador (também da própria fich
         { id: 'b', key: 'novo', name: 'Peça nova' },
       ],
     };
+    expect(keepMissingParts({ money: 5, weapons: ['a'] }, { money: 9 })).toEqual({
+      money: 9,
+      weapons: ['a'],
+    });
+    expect(keepMissingParts({ weapons: ['a'] }, { weapons: [] })).toEqual({ weapons: [] });
     expect(keepHiddenNumbers('cyberpunk-red', sheet, sent)).toEqual({
       stats: { emp: 6 },
       humanity: sheet.humanity,

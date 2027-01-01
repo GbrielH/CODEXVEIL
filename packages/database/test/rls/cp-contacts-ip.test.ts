@@ -1,12 +1,17 @@
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  changeOrigin,
   createDefaultCyberpunkSheet,
   improveRole,
   improveSkill,
   parseCyberpunkSheet,
+  revertBody,
+  skillValue,
+  transferBody,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { addMember } from '../support/fixtures';
-import { TestDatabase, expectSqlError, type TestUser } from '../support/pglite';
+import { TestDatabase, anon, expectSqlError, type TestUser } from '../support/pglite';
 
 let db: TestDatabase;
 let gm: TestUser;
@@ -261,6 +266,490 @@ describe('PM no banco', () => {
     await save(ana, a, role);
     expect((await read(ana, a)).improvementPoints).toBe(140);
     await expectSqlError(save(ana, a, before), '42501');
+  });
+});
+
+describe('Evolução protegida no banco', () => {
+  const playerSheet = async (initial: object = createDefaultCyberpunkSheet()) => {
+    const player = await db.createUser('Jogador de evolução');
+    await addMember(db, home, player);
+    const { id } = await db.as(player, (s) =>
+      s.one<{ id: string }>(
+        `select public.create_character('Evolução', 'cyberpunk-red', $1, $2::jsonb) as id`,
+        [home, JSON.stringify(initial)],
+      ),
+    );
+    return { player, id };
+  };
+
+  const link = (user: TestUser, id: string, campaign: string | null) =>
+    db.as(user, (s) => s.query('select public.set_character_campaign($1, $2)', [id, campaign]));
+
+  const version = async (user: TestUser, id: string) =>
+    (
+      await db.as(user, (s) =>
+        s.one<{ version: number }>('select version from public.characters where id = $1', [id]),
+      )
+    ).version;
+
+  it('aceita a criação e recusa aumentos diretos, inclusive com saldo suficiente', async () => {
+    const { player, id } = await playerSheet({
+      skills: [{ skill: 'handgun', level: 3 }],
+      roles: [{ role: 'solo', rank: 4 }],
+    });
+    await award(gm, { [id]: 800 });
+    const sheet = await read(player, id);
+    expect(sheet.skills[0]?.level).toBe(3);
+    expect(sheet.roles[0]?.rank).toBe(4);
+
+    const attempts = [
+      { skills: [{ skill: 'handgun', level: 4 }] },
+      { skills: [{ skill: 'handgun', level: 10 }] },
+      { skills: [...sheet.skills, { skill: 'autofire', level: 1 }] },
+      { roles: [{ role: 'solo', rank: 5 }] },
+      { roles: [...sheet.roles, { role: 'fixer', rank: 1 }] },
+      { roles: [{ role: 'tech', rank: 4 }] },
+      { skills: [{ skill: 'autofire', level: 3 }] },
+    ];
+    for (const patch of attempts) {
+      const message = await expectSqlError(save(player, id, { ...sheet, ...patch }), '42501');
+      expect(message).toContain('PM');
+    }
+    expect((await read(player, id)).improvementPoints).toBe(800);
+    expect((await read(player, id)).skills).toEqual(sheet.skills);
+  });
+
+  it('cobra o próximo nível e o posto novo pelos preços da tela', async () => {
+    const { player, id } = await playerSheet({
+      skills: [{ skill: 'handgun', level: 3 }],
+      roles: [{ role: 'solo', rank: 4 }],
+    });
+    await award(gm, { [id]: 500 });
+    const sheet = await read(player, id);
+    const next = improveSkill(sheet, 'handgun')!;
+    expect(next.improvementPoints).toBe(420);
+    for (const points of [421, 419, 400]) {
+      await expectSqlError(save(player, id, { ...next, improvementPoints: points }), '42501');
+    }
+    await expectSqlError(
+      save(player, id, { ...next, skills: [{ skill: 'handgun', level: 5 }] }),
+      '42501',
+    );
+    await expectSqlError(
+      save(player, id, { ...next, roles: [{ role: 'solo', rank: 5 }] }),
+      '42501',
+    );
+    await save(player, id, next);
+
+    const role = improveRole(await read(player, id), 'fixer')!;
+    expect(role.improvementPoints).toBe(360);
+    await save(player, id, role);
+    const stored = await read(player, id);
+    expect(stored.roles.at(-1)).toEqual({ role: 'fixer', rank: 1 });
+    await expectSqlError(
+      save(player, id, {
+        ...stored,
+        roles: [...stored.roles, { role: 'tech', rank: 1 }],
+        improvementPoints: 300,
+      }),
+      '42501',
+    );
+    expect((await read(player, id)).improvementPoints).toBe(360);
+  });
+
+  it('permite baixar, anotar e reordenar sem dar crédito para subir de novo', async () => {
+    const { player, id } = await playerSheet({
+      skills: [
+        { skill: 'handgun', level: 5 },
+        { skill: 'autofire', level: 2 },
+      ],
+      roles: [{ role: 'solo', rank: 5 }],
+    });
+    const sheet = await read(player, id);
+    const lower = {
+      ...sheet,
+      notes: 'Treino interrompido',
+      skills: [
+        { skill: 'autofire', level: 2 },
+        { skill: 'handgun', level: 4 },
+        { skill: 'tracking', level: 0 },
+      ],
+      roles: [{ role: 'solo', rank: 4 }],
+    };
+    await save(player, id, lower);
+    expect((await read(player, id)).notes).toBe('Treino interrompido');
+    await expectSqlError(save(player, id, { ...lower, skills: sheet.skills }), '42501');
+    await expectSqlError(save(player, id, { ...lower, roles: sheet.roles }), '42501');
+    await expectSqlError(
+      save(player, id, {
+        ...lower,
+        skills: [
+          { skill: 'handgun', level: 1 },
+          { skill: 'autofire', level: 3 },
+        ],
+      }),
+      '42501',
+    );
+    await save(player, id, { ...lower, skills: [] });
+    await expectSqlError(save(player, id, lower), '42501');
+    expect((await read(player, id)).improvementPoints).toBe(0);
+  });
+
+  it('distingue correção de especialidade, duplicação e aumento disfarçado', async () => {
+    const { player, id } = await playerSheet({
+      skills: [
+        { skill: 'science', specialty: 'Fisica', level: 4 },
+        { skill: 'science', specialty: 'Química', level: 2 },
+      ],
+    });
+    const sheet = await read(player, id);
+    const corrected = {
+      ...sheet,
+      skills: [
+        { skill: 'science', specialty: 'Química', level: 2 },
+        { skill: 'science', specialty: 'Física', level: 4 },
+      ],
+    };
+    await save(player, id, corrected);
+    await expectSqlError(
+      save(player, id, {
+        ...corrected,
+        skills: [...corrected.skills, { skill: 'science', specialty: 'Física', level: 4 }],
+      }),
+      '42501',
+    );
+    await expectSqlError(
+      save(player, id, {
+        ...corrected,
+        skills: [
+          { skill: 'science', specialty: 'Física', level: 2 },
+          { skill: 'science', specialty: 'Química', level: 4 },
+        ],
+      }),
+      '42501',
+    );
+    await expectSqlError(
+      save(player, id, {
+        ...corrected,
+        skills: [{ skill: 'science', specialty: 'Química', level: 4 }],
+      }),
+      '42501',
+    );
+
+    await award(gm, { [id]: 100 });
+    const learned = improveSkill(await read(player, id), 'science', 'Biologia')!;
+    await save(player, id, learned);
+    expect((await read(player, id)).improvementPoints).toBe(80);
+  });
+
+  it('troca o idioma de origem sem criar níveis gratuitos', async () => {
+    const cultures = [
+      { region: 'América Central/Sul', languages: ['Espanhol'] },
+      { region: 'Leste da Ásia', languages: ['Japonês', 'Coreano'] },
+    ];
+    const initial = changeOrigin(
+      createDefaultCyberpunkSheet(),
+      cultures,
+      'América Central/Sul',
+      'Espanhol',
+    );
+    const { player, id } = await playerSheet(initial);
+    const moved = changeOrigin(await read(player, id), cultures, 'Leste da Ásia', 'Coreano');
+    await save(player, id, moved);
+    expect((await read(player, id)).skills).toContainEqual({
+      skill: 'language',
+      specialty: 'Coreano',
+      level: 4,
+    });
+
+    const lower = {
+      ...moved,
+      skills: [{ skill: 'language', specialty: 'Coreano', level: 2 }],
+    };
+    await save(player, id, lower);
+    const raised = changeOrigin(await read(player, id), cultures, 'Leste da Ásia', 'Japonês');
+    await expectSqlError(save(player, id, raised), '42501');
+
+    await save(player, id, { ...lower, skills: [] });
+    const added = changeOrigin(await read(player, id), cultures, 'Leste da Ásia', 'Coreano');
+    await expectSqlError(save(player, id, added), '42501');
+    await save(gm, id, added);
+    expect((await read(player, id)).skills[0]?.level).toBe(4);
+  });
+
+  it('preserva os campos omitidos e entende os padrões da ficha antiga', async () => {
+    const { player, id } = await playerSheet({
+      roles: [{ role: 'solo' }],
+      skills: [{ skill: 'handgun', level: 2 }],
+    });
+    await award(gm, { [id]: 100 });
+    await save(player, id, { notes: 'Salvo pelo app anterior' });
+    const sheet = await read(player, id);
+    expect(sheet.improvementPoints).toBe(100);
+    expect(sheet.roles).toEqual([{ role: 'solo', rank: 4 }]);
+    expect(sheet.skills).toEqual([{ skill: 'handgun', level: 2, specialty: '' }]);
+
+    await save(player, id, improveSkill(sheet, 'handgun')!);
+    expect((await read(player, id)).improvementPoints).toBe(40);
+    await expectSqlError(save(player, id, { skills: [{ skill: 'handgun', level: 4 }] }), '42501');
+    await save(player, id, { roles: [{ role: 'solo', rank: 2 }] });
+    await expectSqlError(save(player, id, { roles: [{ role: 'solo' }] }), '42501');
+    expect((await read(player, id)).roles[0]?.rank).toBe(2);
+  });
+
+  it('recusa listas e níveis inválidos que poderiam esconder um ganho', async () => {
+    const { player, id } = await playerSheet();
+    const sheet = await read(player, id);
+    for (const patch of [
+      { skills: null },
+      { skills: {} },
+      { skills: [{ skill: 'handgun', level: '8' }] },
+      { skills: [{ skill: 'handgun', level: -1 }] },
+      { skills: [{ skill: 'handgun', level: 1.5 }] },
+      { skills: [{ skill: 'handgun', level: 11 }] },
+      { roles: [] },
+      { roles: [{ role: 'solo', rank: null }] },
+      { roles: [{ role: 'solo', rank: 0 }] },
+      { roles: [...sheet.roles, { role: 'solo', rank: 4 }] },
+    ]) {
+      await expectSqlError(save(player, id, { ...sheet, ...patch }), '42501');
+    }
+    expect((await read(player, id)).roles).toEqual(sheet.roles);
+  });
+
+  it('deixa o mestre ajustar a ficha e o NPC sem conceder PM diretamente', async () => {
+    const { player, id } = await playerSheet();
+    const sheet = await read(player, id);
+    const edited = {
+      ...sheet,
+      skills: [{ skill: 'handgun', level: 7 }],
+      roles: [{ role: 'solo', rank: 8 }],
+    };
+    await save(gm, id, edited);
+    const stored = await read(player, id);
+    expect(stored.skills[0]?.level).toBe(7);
+    expect(stored.roles[0]?.rank).toBe(8);
+    expect(stored.improvementPoints).toBe(0);
+    await expectSqlError(save(gm, id, { ...stored, improvementPoints: 500 }), '42501');
+
+    const body = await character(gm, 'NPC de evolução', null);
+    await db.as(gm, (s) =>
+      s.query('select public.set_character_npc_campaign($1, $2)', [body, home]),
+    );
+    await save(gm, body, edited);
+    expect((await read(gm, body)).roles[0]?.rank).toBe(8);
+    await save(gm, body, { ...edited, skills: [{ skill: 'autofire', level: 10 }] });
+    expect((await read(gm, body)).skills[0]?.level).toBe(10);
+  });
+
+  it('permite transferir o corpo e voltar, sem cobrar pelas perícias físicas', async () => {
+    const { player, id } = await playerSheet({
+      skills: [{ skill: 'athletics', level: 2 }],
+    });
+    const body = await character(gm, 'Receptáculo de teste', null);
+    await db.as(gm, (s) =>
+      s.query('select public.set_character_npc_campaign($1, $2)', [body, home]),
+    );
+    await save(gm, body, {
+      ...(await read(gm, body)),
+      skills: [{ skill: 'athletics', level: 8 }],
+    });
+    const before = await read(player, id);
+    const moved = transferBody(before, {
+      name: 'Receptáculo de teste',
+      sheet: await read(gm, body),
+      hp: null,
+    });
+    const initialVersion = await version(player, id);
+    const swap = (user: TestUser) =>
+      db.as(user, (s) =>
+        s.one<{ id: string }>('select public.apply_body_transfer($1, $2, $3, $4, 30, 50) as id', [
+          id,
+          body,
+          initialVersion,
+          JSON.stringify(moved.sheet),
+        ]),
+      );
+    await expectSqlError(swap(player), '42501');
+    const transfer = await swap(gm);
+    const current = await read(player, id);
+    expect(current.skills[0]?.level).toBe(8);
+    expect(current.improvementPoints).toBe(0);
+    await expectSqlError(
+      save(player, id, {
+        ...current,
+        vessel: moved.sheet.vessel,
+        skills: [{ skill: 'athletics', level: 9 }],
+      }),
+      '42501',
+    );
+
+    const restored = revertBody(current, { sheet: before, hp: null });
+    const currentVersion = await version(player, id);
+    await db.as(gm, (s) =>
+      s.query('select public.revert_body_transfer($1, $2, $3, 35, 35)', [
+        transfer.id,
+        currentVersion,
+        JSON.stringify(restored.sheet),
+      ]),
+    );
+    expect((await read(player, id)).skills[0]?.level).toBe(2);
+  });
+
+  it('deixa jogar sozinho e impede voltar à mesa com ganhos gratuitos', async () => {
+    const { player, id } = await playerSheet({
+      skills: [{ skill: 'handgun', level: 2 }],
+    });
+    await award(gm, { [id]: 100 });
+    const initial = await read(player, id);
+    await link(player, id, null);
+    const free = {
+      ...initial,
+      skills: [
+        { skill: 'handgun', level: 6 },
+        { skill: 'science', specialty: 'Física', level: 3 },
+      ],
+      roles: [{ role: 'solo', rank: 6 }],
+    };
+    await save(player, id, free);
+    expect((await read(player, id)).roles[0]?.rank).toBe(6);
+    await expectSqlError(link(player, id, home), '42501');
+
+    await save(player, id, {
+      ...free,
+      notes: 'Troquei a ordem',
+      skills: [
+        { skill: 'science', specialty: 'Química', level: 3 },
+        { skill: 'handgun', level: 6 },
+      ],
+    });
+    await expectSqlError(
+      db.as(player, (s) =>
+        s.query(`select public.set_character_campaign_with_answers($1, $2, '[]'::jsonb)`, [
+          id,
+          home,
+        ]),
+      ),
+      '42501',
+    );
+    await save(player, id, { ...initial, roles: free.roles });
+    await expectSqlError(link(player, id, home), '42501');
+    await save(player, id, initial);
+    await link(player, id, home);
+    expect((await read(player, id)).skills[0]?.level).toBe(2);
+    expect((await read(player, id)).improvementPoints).toBe(100);
+  });
+
+  it('aceita o primeiro vínculo e a evolução paga fora da campanha', async () => {
+    const player = await db.createUser('Ficha avulsa');
+    await addMember(db, home, player);
+    const id = await character(player, 'Avulsa', null);
+    await save(player, id, { ...(await read(player, id)), notes: 'Jogo sozinho' });
+    await link(player, id, home);
+    await award(gm, { [id]: 100 });
+    await link(player, id, null);
+    const paid = improveSkill(await read(player, id), 'autofire')!;
+    await save(player, id, paid);
+    await link(player, id, home);
+    expect((await read(player, id)).improvementPoints).toBe(60);
+    expect((await read(player, id)).skills[0]?.level).toBe(1);
+
+    await link(player, id, null);
+    await save(player, id, { ...paid, skills: [] });
+    await save(player, id, paid);
+    await expectSqlError(link(player, id, home), '42501');
+  });
+
+  it('não libera o ganho avulso ao guardar e retirar um NPC da Biblioteca', async () => {
+    const owner = await db.createUser('Mestre de outra mesa');
+    await addMember(db, home, owner);
+    const other = await db.as(owner, (s) =>
+      s.one<{ id: string }>(
+        `insert into public.campaigns(name, system_id)
+         values ('Outra mesa', 'cyberpunk-red') returning id`,
+      ),
+    );
+    const id = await character(owner, 'Ficha da Biblioteca', null);
+    const initial = await read(owner, id);
+    await db.as(owner, (s) =>
+      s.query('select public.set_character_npc_campaign($1, $2)', [id, other.id]),
+    );
+    await save(owner, id, {
+      ...initial,
+      roles: [{ role: 'solo', rank: 9 }],
+    });
+    await db.as(owner, (s) => s.query('select public.set_character_npc_campaign($1, null)', [id]));
+    await expectSqlError(link(owner, id, home), '42501');
+    await save(owner, id, initial);
+    await link(owner, id, home);
+    expect((await read(owner, id)).roles[0]?.rank).toBe(4);
+  });
+
+  it('aplica a regra ao dono da chave do Muse, inclusive na gravação paga', async () => {
+    const { player, id } = await playerSheet();
+    await award(gm, { [id]: 100 });
+    const key = `cvk_${'E'.repeat(48)}`;
+    const hash = createHash('sha256').update(key).digest('hex');
+    await db.as(player, (s) =>
+      s.query(
+        `insert into public.api_keys (name, prefix, key_hash, scopes)
+         values ('Evolução', 'cvk_EEEEEE', $1, array['ler','personagens'])`,
+        [hash],
+      ),
+    );
+    const { r } = await db.as(anon, (s) =>
+      s.one<{ r: { bilhete: string } }>('select public.api_key_begin($1, null) as r', [key]),
+    );
+    const patch = (sheet: unknown) =>
+      db.as(anon, async (s) => {
+        await s.query(
+          `select set_config('request.headers', $1, true),
+                  set_config('request.method', 'PATCH', true),
+                  set_config('request.path', '/characters', true)`,
+          [JSON.stringify({ 'x-codexveil-ticket': r.bilhete })],
+        );
+        await s.query('select public.api_pre_request()');
+        return s.query('update public.characters set sheet = $2 where id = $1 returning id', [
+          id,
+          JSON.stringify(sheet),
+        ]);
+      });
+
+    const initial = await read(player, id);
+    const paid = improveSkill(initial, 'handgun')!;
+    await expectSqlError(patch({ ...paid, improvementPoints: 100 }), '42501');
+    await expectSqlError(patch({ ...initial, roles: [{ role: 'solo', rank: 8 }] }), '42501');
+    expect(await patch(paid)).toHaveLength(1);
+    expect((await read(player, id)).improvementPoints).toBe(80);
+  });
+
+  it('o chip muda a perícia calculada sem alterar o nível aprendido', async () => {
+    const { player, id } = await playerSheet({
+      skills: [{ skill: 'handgun', level: 1 }],
+    });
+    const sheet = await read(player, id);
+    await save(player, id, {
+      ...sheet,
+      cyberware: [
+        {
+          id: 'chip-teste',
+          key: 'chip-de-habilidade',
+          name: 'Chip de habilidade',
+          skill: 'handgun',
+          humanityLost: 0,
+        },
+      ],
+    });
+    const equipped = await read(player, id);
+    expect(skillValue(equipped, 'handgun').level).toBe(3);
+    expect(equipped.skills[0]?.level).toBe(1);
+    expect(equipped.improvementPoints).toBe(0);
+    await expectSqlError(
+      save(player, id, { ...equipped, skills: [{ skill: 'handgun', level: 3 }] }),
+      '42501',
+    );
+    await save(player, id, { ...equipped, cyberware: [] });
+    expect(skillValue(await read(player, id), 'handgun').level).toBe(1);
   });
 });
 

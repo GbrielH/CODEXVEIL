@@ -191,6 +191,7 @@ expiram em três minutos. As duas migrações estão aplicadas no Supabase de pr
 | `20261231200000_som_das_seis_camp.sql` | `sds_camps`: uma linha por campanha, lida pelos membros e alterada só por `sds_change_camp`, com versão e histórico |
 | `20261231300000_book_reimport.sql` | importação em lotes trocada numa transação só (`begin/stage/commit/cancel_book_import`); a cópia antiga só sai no fim |
 | `20261231400000_cp_contacts_ip.sql` | contatos liberados e repassados, PM concedidos só pelo mestre, custo do cromo e corpo fora da ficha pública, segredos por versão da ficha e correção da perda de Humanidade |
+| `20270101100000_cp_skill_guard.sql` | subir perícia ou papel exige o gasto exato de PM; `cp_unpaid_progress` marca aumentos grátis de ficha fora de campanha |
 | `20261216100000_book_updates.sql` | Atualização automática de livros: `book_sources` (bucket `book-sources`), `book_patches`, `book_revisions`, versões em `book_packs` e as RPCs de atualizar, voltar e publicar errata |
 | `20261026110000_orphan_media.sql` | `list_orphan_media`: arquivos do `campaign-media` que nenhuma linha usa (só `service_role`; usada pela Edge Function `cleanup-orphans`) |
 
