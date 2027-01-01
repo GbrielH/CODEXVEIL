@@ -1,17 +1,17 @@
 import {
-  CP_CHROME_WARNING,
   CP_DECK_ITEM,
+  bookWeapon,
+  cpExplain,
+  cpPurchasePreview,
+  type CpWeaponPicture,
   CP_MONEY_TEXT_MAX,
   buyItem,
   chromeConfirmCopy,
   chromeLook,
+  confirmedPurchase,
   humanitySign,
-  logMoneyChange,
-  programPurchaseWarnings,
   purchaseCost,
   purchaseDetail,
-  purchaseEffects,
-  rebaseSheet,
   withPieceSide,
   type CpCartLine,
   type CpCatalogItem,
@@ -28,11 +28,13 @@ import { Field } from '@/components/ui/field';
 import { AppText } from '@/components/ui/primitives';
 import { spacing } from '@/lib/theme';
 import { ChromePromptCard } from './chrome-image';
+import { WeaponPicture } from './weapon-picture';
 import { eb, neon, type CpMobileApi } from './ui';
 
 interface PurchaseRequest {
   title: string;
   message: string;
+  weapon?: CpWeaponPicture | undefined;
   confirmLabel: string;
   /** Descrição do movimento no histórico (`null`: nada a pagar). */
   note: { text: string; onChange: (text: string) => void } | null;
@@ -101,6 +103,7 @@ function PurchaseDialog({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ gap: spacing[3] }}
           >
+            {request.weapon ? <WeaponPicture weapon={request.weapon} /> : null}
             <AppText>{request.message}</AppText>
             {request.note ? (
               <Field
@@ -131,6 +134,34 @@ function PurchaseDialog({
       </KeyboardAvoidingView>
     </Modal>
   );
+}
+
+/** O mesmo diálogo com imagem também serve para a sacola da criação. */
+export function useCreationPurchaseDialog() {
+  const [request, setRequest] = useState<PurchaseRequest | null>(null);
+  const resolver = useRef<((confirmed: boolean) => void) | null>(null);
+  useEffect(
+    () => () => {
+      resolver.current?.(false);
+      resolver.current = null;
+    },
+    [],
+  );
+  const confirmPurchase = (next: Omit<PurchaseRequest, 'note'>) =>
+    new Promise<boolean>((resolve) => {
+      resolver.current?.(false);
+      resolver.current = resolve;
+      setRequest({ ...next, note: null });
+    });
+  const finish = (confirmed: boolean) => {
+    resolver.current?.(confirmed);
+    resolver.current = null;
+    setRequest(null);
+  };
+  return {
+    confirmPurchase,
+    purchaseDialog: request ? <PurchaseDialog request={request} onFinish={finish} /> : null,
+  };
 }
 
 /**
@@ -185,8 +216,8 @@ export function usePurchase(api: CpMobileApi): {
         const copies =
           line.kind === 'cp_program' &&
           sheet.netrunning.programs.some((program) => program.key === line.key);
-        const warnings = programPurchaseWarnings(sheet, book, line);
-        const effects = purchaseEffects(book, sheet, line, quality);
+        const preview = cpPurchasePreview(book, sheet, line, check, quality);
+        const weapon = bookWeapon(book, line);
         const copy = chrome
           ? chromeConfirmCopy(item.name, check)
           : {
@@ -202,21 +233,16 @@ export function usePurchase(api: CpMobileApi): {
         const note = { text: fallback };
         if (
           !(await confirm({
-            title: copy.title,
+            title: cpExplain(copy.title),
+            weapon,
             message: [
-              'Efeitos e restrições',
-              ...effects,
-              choice && chosen ? `${choice.label}: ${chosen}.` : '',
+              preview.message,
               cost > 0
-                ? `Custa ${eb(cost)}, que saem do seu dinheiro assim que você confirmar. Você tem ${eb(sheet.money)} e fica com ${eb(sheet.money - cost)}.`
+                ? `Custa ${eb(cost)}. Você tem ${eb(sheet.money)} e fica com ${eb(sheet.money - cost)}.`
                 : '',
-              ...warnings,
-              copy.warning,
-              ...(check?.lines ?? []).map((text) => `• ${text}`),
-              !chrome || api.showHumanity || line.grade === 'medica' ? '' : CP_CHROME_WARNING,
             ]
               .filter(Boolean)
-              .join('\n'),
+              .join('\n\n'),
             confirmLabel: copy.confirmLabel,
             note:
               cost > 0
@@ -238,18 +264,31 @@ export function usePurchase(api: CpMobileApi): {
           quality,
           free,
         );
-        if (!bought) return;
-        // A conta é feita sobre a ficha do momento: outra mudança pode ter entrado com a janela aberta.
+        if (!bought) {
+          api.notify(
+            'warning',
+            'Compra não concluída',
+            'Confira o espaço disponível e a rolagem necessária. Nada foi cobrado.',
+          );
+          return;
+        }
         let left = sheet.money;
+        let changed = false;
         const saved = await api.update((current) => {
           left = current.money;
-          return bought.cost > left
-            ? current
-            : logMoneyChange(current, rebaseSheet(sheet, bought.sheet, current), {
-                text: note.text.trim() || fallback,
-              });
+          const next = confirmedPurchase(sheet, bought, current, note.text.trim() || fallback);
+          changed = !next && bought.cost <= left;
+          return next ?? current;
         });
         if (!saved) return;
+        if (changed) {
+          api.notify(
+            'warning',
+            'A ficha mudou durante a compra',
+            'Confira os itens e confirme a compra de novo. Nada foi cobrado.',
+          );
+          return;
+        }
         if (bought.cost > left) {
           api.notify(
             'warning',

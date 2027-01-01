@@ -51,8 +51,7 @@ export function BodyMap({
   const regions = CP_BODY_REGIONS.filter((region) => region.id !== 'other' || counts.other.pieces);
   return (
     <div
-      className="relative mx-auto w-full max-w-xl"
-      style={{ aspectRatio: String(CP_BODY_LAYOUT.aspect) }}
+      className="relative mx-auto grid w-full max-w-xl grid-cols-2 gap-2 @lg:block @lg:aspect-[6/5]"
       role="group"
       aria-label="Mapa do corpo com os implantes"
     >
@@ -60,7 +59,7 @@ export function BodyMap({
           classe `cp-strain-N` da ficha (globals.css). */}
       <div
         aria-hidden="true"
-        className="cp-doll pointer-events-none absolute top-0 h-full select-none"
+        className="cp-doll pointer-events-none relative col-span-2 aspect-[2/3] select-none @lg:absolute @lg:top-0 @lg:h-full"
         style={{ left: pct(CP_BODY_LAYOUT.imageLeft), width: pct(CP_BODY_LAYOUT.imageWidth) }}
       >
         {(['base', 'red', 'cyan'] as const).map((layer) => (
@@ -77,7 +76,7 @@ export function BodyMap({
       </div>
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="pointer-events-none absolute inset-0 h-full w-full"
+        className="pointer-events-none absolute inset-x-0 top-0 aspect-[6/5] w-full @max-lg:[&_line]:hidden"
         aria-hidden="true"
       >
         {regions.map((region) => {
@@ -132,8 +131,8 @@ export function BodyMap({
             aria-label={`${region.label}: ${count ? `${count} ${count === 1 ? 'peça' : 'peças'}${options ? ` com ${options} ${options === 1 ? 'opção' : 'opções'}` : ''}${sides[region.id] ? ` (${sides[region.id]})` : ''}` : 'nada instalado'}`}
             onClick={() => onSelect(region.id)}
             className={cx(
-              'absolute flex min-h-11 -translate-y-1/2 items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors sm:text-sm',
-              spot.side === 'left' ? 'flex-row-reverse text-right' : 'text-left',
+              'flex min-h-11 min-w-0 items-center gap-1 rounded-md border px-1.5 py-1 text-xs transition-colors @lg:absolute @lg:w-[21.2%] @lg:-translate-y-1/2',
+              spot.side === 'left' ? 'text-left @lg:flex-row-reverse @lg:text-right' : 'text-left',
               active
                 ? 'border-fg-brand bg-hover text-fg'
                 : count
@@ -142,7 +141,6 @@ export function BodyMap({
             )}
             style={{
               top: pct(spot.labelY),
-              width: pct(CP_BODY_LAYOUT.imageLeft - 0.01),
               ...(spot.side === 'left' ? { left: 0 } : { right: 0 }),
             }}
           >
@@ -154,7 +152,7 @@ export function BodyMap({
             >
               {count || '–'}
             </span>
-            <span className="min-w-0 flex-1 leading-tight">
+            <span className="min-w-0 flex-1 leading-tight whitespace-normal [overflow-wrap:anywhere]">
               {region.label}
               {sides[region.id] ? (
                 <span className="block text-[0.65rem] text-fg-muted">{sides[region.id]}</span>

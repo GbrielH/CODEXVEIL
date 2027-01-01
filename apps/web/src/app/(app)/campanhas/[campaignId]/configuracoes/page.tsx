@@ -73,8 +73,8 @@ export default async function CampaignSettingsPage({
         </p>
       </nav>
       {/* Telas largas: regras da mesa à esquerda (formulário longo) e o resto numa coluna ao lado. */}
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
-        <Card ornate id="dados-e-regras" className="scroll-mt-24">
+      <div className="grid w-full min-w-0 grid-cols-1 items-start gap-6">
+        <Card ornate id="dados-e-regras" className="min-w-0 scroll-mt-24">
           <CardHeader
             icon={<Settings className="h-5 w-5" aria-hidden="true" />}
             title="Dados e regras da mesa"
@@ -98,7 +98,7 @@ export default async function CampaignSettingsPage({
           />
         </Card>
 
-        <div className="flex flex-col gap-6">
+        <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,26rem),1fr))] items-start gap-6 [&>*]:min-w-0">
           <div id="capa" className="scroll-mt-24">
             <CampaignCoverCard
               campaignId={campaign.id}

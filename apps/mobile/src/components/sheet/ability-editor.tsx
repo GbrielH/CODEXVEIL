@@ -394,8 +394,10 @@ export function AbilityEditor({
 
       <PickerSheet
         visible={pickingSpell}
-        title="Magias do SRD"
-        hint="Nomes em português, com o original em inglês. Os dados técnicos são preenchidos sozinhos."
+        title="Adicionar magia"
+        hint={`Busque pelo nome em português. Ex.: ${spellNamePt(
+          SRD_SPELLS.find((spell) => spell.name === 'Fireball')?.name ?? SRD_SPELLS[0]?.name ?? '',
+        )}. Os dados são preenchidos ao escolher.`}
         options={SRD_SPELLS.map((spell) => ({
           value: spell.name,
           label: spellNamePt(spell.name),

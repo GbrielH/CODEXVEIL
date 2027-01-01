@@ -17,7 +17,7 @@ import {
 import { campaignUpdateSchema, fieldErrorsFrom, type FieldErrors } from '@codexveil/validation';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, View } from 'react-native';
 import { CampaignHeader } from '@/components/campaign/campaign-header';
 import { Button } from '@/components/ui/button';
 import { CheckRow } from '@/components/ui/controls';
@@ -56,7 +56,7 @@ export default function CampaignSettingsScreen() {
     );
   if (!data) return <ForbiddenState message="Só o mestre muda as configurações da campanha." />;
   return (
-    <Screen theme={theme} refreshing={refreshing} onRefresh={reload}>
+    <Screen theme={theme} width="wide" refreshing={refreshing} onRefresh={reload}>
       <CampaignHeader title="Configurações" campaign={data.name} theme={theme} />
       {data.status === 'active' ? (
         <>
@@ -174,65 +174,76 @@ function SettingsForm({ campaign, onSaved }: { campaign: CampaignDetail; onSaved
 
   return (
     <>
-      <Card>
-        <Field
-          label="Nome da campanha"
-          value={form.name}
-          maxLength={80}
-          error={errors.name}
-          onChangeText={(name) => setForm((current) => ({ ...current, name }))}
-        />
-        <Field
-          label="Descrição"
-          hint="Todos os participantes leem."
-          value={form.description}
-          multiline
-          maxLength={2000}
-          error={errors.description}
-          onChangeText={(description) => setForm((current) => ({ ...current, description }))}
-        />
-        <CheckRow
-          label="Jogadores podem consultar as fichas uns dos outros"
-          description="Só para ver. Você sempre vê todas."
-          checked={form.partySheetsVisible}
-          onChange={(partySheetsVisible) =>
-            setForm((current) => ({ ...current, partySheetsVisible }))
-          }
-        />
-        <CheckRow
-          label="Jogadores podem editar a própria ficha"
-          description="Desmarcado, só você muda atributos, perícias e dados básicos. Vida, recursos e inventário continuam com o jogador."
-          checked={form.playersCanEditSheets}
-          onChange={(playersCanEditSheets) =>
-            setForm((current) => ({ ...current, playersCanEditSheets }))
-          }
-        />
-      </Card>
-      <Card>
-        <AppText variant="heading">Turnos</AppText>
-        <PickerField
-          label="Como os turnos começam"
-          value={turns.defaultMode}
-          options={TURN_MODES.map((value) => ({ value, label: turnModeLabels[value] }))}
-          onChange={(value) =>
-            setTurns((current) => ({ ...current, defaultMode: value as TurnMode }))
-          }
-        />
-        <PickerField
-          label="Quem joga primeiro"
-          value={turns.defaultOrder}
-          options={TURN_ORDER_MODES.map((value) => ({ value, label: turnOrderModeLabels[value] }))}
-          onChange={(value) =>
-            setTurns((current) => ({ ...current, defaultOrder: value as TurnOrderMode }))
-          }
-        />
-        <CheckRow
-          label="Jogadores veem a ordem dos turnos"
-          description="Desmarcado, eles veem só de quem é a vez. Quem você ocultou nunca aparece."
-          checked={turns.playersSeeOrder}
-          onChange={(playersSeeOrder) => setTurns((current) => ({ ...current, playersSeeOrder }))}
-        />
-      </Card>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 380, minWidth: 0 }}>
+          <Card>
+            <Field
+              label="Nome da campanha"
+              value={form.name}
+              maxLength={80}
+              error={errors.name}
+              onChangeText={(name) => setForm((current) => ({ ...current, name }))}
+            />
+            <Field
+              label="Descrição"
+              hint="Todos os participantes leem."
+              value={form.description}
+              multiline
+              maxLength={2000}
+              error={errors.description}
+              onChangeText={(description) => setForm((current) => ({ ...current, description }))}
+            />
+            <CheckRow
+              label="Jogadores podem consultar as fichas uns dos outros"
+              description="Só para ver. Você sempre vê todas."
+              checked={form.partySheetsVisible}
+              onChange={(partySheetsVisible) =>
+                setForm((current) => ({ ...current, partySheetsVisible }))
+              }
+            />
+            <CheckRow
+              label="Jogadores podem editar a própria ficha"
+              description="Desmarcado, só você muda atributos, perícias e dados básicos. Vida, recursos e inventário continuam com o jogador."
+              checked={form.playersCanEditSheets}
+              onChange={(playersCanEditSheets) =>
+                setForm((current) => ({ ...current, playersCanEditSheets }))
+              }
+            />
+          </Card>
+        </View>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 380, minWidth: 0 }}>
+          <Card>
+            <AppText variant="heading">Turnos</AppText>
+            <PickerField
+              label="Como os turnos começam"
+              value={turns.defaultMode}
+              options={TURN_MODES.map((value) => ({ value, label: turnModeLabels[value] }))}
+              onChange={(value) =>
+                setTurns((current) => ({ ...current, defaultMode: value as TurnMode }))
+              }
+            />
+            <PickerField
+              label="Quem joga primeiro"
+              value={turns.defaultOrder}
+              options={TURN_ORDER_MODES.map((value) => ({
+                value,
+                label: turnOrderModeLabels[value],
+              }))}
+              onChange={(value) =>
+                setTurns((current) => ({ ...current, defaultOrder: value as TurnOrderMode }))
+              }
+            />
+            <CheckRow
+              label="Jogadores veem a ordem dos turnos"
+              description="Desmarcado, eles veem só de quem é a vez. Quem você ocultou nunca aparece."
+              checked={turns.playersSeeOrder}
+              onChange={(playersSeeOrder) =>
+                setTurns((current) => ({ ...current, playersSeeOrder }))
+              }
+            />
+          </Card>
+        </View>
+      </View>
       <Button label="Salvar configurações" loading={busy} onPress={() => void save()} />
     </>
   );

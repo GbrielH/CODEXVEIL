@@ -5,7 +5,10 @@ import {
   CP_MEDICAL_HELP,
   CP_MEDICAL_SEAL,
   CP_VEHICLE_TERMS,
+  bookWeapon,
   buildCpCatalog,
+  cpCatalogDescription,
+  cpExplain,
   canBeMedical,
   catalogKindLabel,
   chromeImagePath,
@@ -33,6 +36,7 @@ import { spacing } from '@/lib/theme';
 import { CatalogChromeImage } from './chrome-image';
 import { Box, eb, neon } from './ui';
 import { VehiclePicture } from './vehicle-picture';
+import { WeaponPicture } from './weapon-picture';
 
 const PAGE = 12;
 
@@ -87,7 +91,7 @@ export function CyberpunkCatalog({
     () =>
       [...new Map(catalog.map((item) => [item.group, item.groupLabel]))].map(([value, label]) => ({
         value,
-        label,
+        label: cpExplain(label.replace(/^Cyberware: /, '')),
       })),
     [catalog],
   );
@@ -141,7 +145,7 @@ export function CyberpunkCatalog({
         <PickerField label="Grupo" options={groups} value={group} onChange={pick} />
       )}
       {!search && !host && catalogGroupHelp(group) ? (
-        <AppText variant="small">{catalogGroupHelp(group)}</AppText>
+        <AppText variant="small">{cpExplain(catalogGroupHelp(group))}</AppText>
       ) : null}
       {hideTerms ? null : (
         <Button
@@ -232,6 +236,8 @@ export function CyberpunkCatalog({
                 <View style={{ width: 128 }}>
                   <VehiclePicture vehicle={{ key: item.key, name: item.name }} />
                 </View>
+              ) : item.group === 'weapon' ? (
+                <WeaponPicture weapon={bookWeapon(book, item)} />
               ) : item.kind === 'cp_cyberware' ? (
                 <CatalogChromeImage itemKey={item.key} group={item.group} />
               ) : chromeImagePath(item.key.replace(/^gear-/, '')) ? (
@@ -239,7 +245,7 @@ export function CyberpunkCatalog({
                 <CatalogChromeImage itemKey={item.key.replace(/^gear-/, '')} group="neuralware" />
               ) : null}
               <AppText style={{ flex: 1 }}>
-                {item.name} ·{' '}
+                {cpExplain(item.name)} ·{' '}
                 {asMedical ? 'incluída no tratamento' : eb(isVehicle || isDeck ? total : item.cost)}
               </AppText>
             </View>
@@ -266,26 +272,26 @@ export function CyberpunkCatalog({
                 }
               />
             ) : null}
-            {facts && !asMedical ? <AppText variant="small">{facts}</AppText> : null}
+            {facts && !asMedical ? <AppText variant="small">{cpExplain(facts)}</AppText> : null}
             {isChrome && !asMedical && CP_CHROME_EFFECTS[item.key] ? (
-              <AppText variant="small">{CP_CHROME_EFFECTS[item.key]!.text}</AppText>
+              <AppText variant="small">{cpExplain(CP_CHROME_EFFECTS[item.key]!.text)}</AppText>
             ) : null}
             {asMedical ? <AppText variant="small">{CP_MEDICAL_HELP}</AppText> : null}
             {check?.blocked ? (
               <AppText variant="small" style={{ color: neon.red }}>
-                {check.blocked}
+                {cpExplain(check.blocked)}
               </AppText>
             ) : null}
             {!check?.blocked && check?.duplicate ? (
               <AppText variant="small" style={{ color: neon.cyan }}>
-                {check.duplicate} A compra pede confirmação.
+                {cpExplain(check.duplicate)} A compra pede confirmação.
               </AppText>
             ) : null}
             {check?.needs ? (
               <Button
                 compact
                 variant="ghost"
-                label={`Ver ${check.needs.name}`}
+                label={`Ver ${cpExplain(check.needs.name)}`}
                 onPress={() => {
                   setQuery(check.needs!.name);
                   setShown(PAGE);
@@ -297,10 +303,15 @@ export function CyberpunkCatalog({
                 Acima do dinheiro que sobra.
               </AppText>
             ) : null}
-            {!asMedical ? (
+            {!asMedical &&
+            !(
+              isChrome &&
+              CP_CHROME_EFFECTS[item.key] &&
+              cpCatalogDescription(item) === cpExplain(CP_CHROME_EFFECTS[item.key]!.text)
+            ) ? (
               <AppText variant="muted">
-                {item.text ||
-                  catalogGroupHelp(item.group) ||
+                {cpCatalogDescription(item) ||
+                  cpExplain(catalogGroupHelp(item.group)) ||
                   'Sem outros efeitos ou restrições informados.'}
               </AppText>
             ) : null}
@@ -318,7 +329,10 @@ export function CyberpunkCatalog({
             {need ? (
               <PickerField
                 label={need.label}
-                options={need.options}
+                options={need.options.map((option) => ({
+                  ...option,
+                  label: cpExplain(option.label),
+                }))}
                 value={detail ?? ''}
                 onChange={(value) => setDetails({ ...details, [itemId]: value })}
               />

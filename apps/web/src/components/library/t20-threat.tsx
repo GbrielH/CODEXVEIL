@@ -437,7 +437,11 @@ export function T20ThreatEditor({
           onChange={(event) => set({ ranged: event.target.value })}
         />
         <BookPicker
-          label="Adicionar magia ou poder do livro (busque pelo nome)"
+          label={
+            book.spells[0]
+              ? `Adicionar magia ou poder. Ex.: ${book.spells[0].name}`
+              : 'Adicionar poder pelo nome'
+          }
           options={[...book.powers, ...book.spells]}
           onPick={(option) =>
             setAbilitiesText(

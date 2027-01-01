@@ -432,6 +432,30 @@ Só o mestre. `grupo` junta NPCs, inimigos e itens na lista; `pasta` é da aba P
 **NPC ↔ inimigo:** trocar `tipo` não recria a ficha. Grupo, retrato, morto, arquivado e liberação continuam como estavam.
 O cartão público de uma ficha completa não troca sozinho: a API responde 422 e aponta `/personagens/:id/npc`.
 
+### Pontos de Melhoria (Cyberpunk RED)
+
+PM são os pontos que o mestre concede para melhorar perícias e papéis.
+
+- `GET /campanhas/{id}/pm` exige a permissão `ler` e acesso de mestre. Devolve `personagens`
+  com os saldos e `historico` com `personagem`, `pm`, `saldo`, `motivo` e `em`. Valores positivos
+  são concessões. Valores negativos são gastos. O motivo do gasto identifica o aumento e os
+  níveis anterior e novo. O saldo é o que restou depois da operação.
+- `POST /campanhas/{id}/pm` exige `personagens` e acesso de mestre à campanha ativa. Recebe
+  `motivo` e `ganhos`, uma lista de objetos com `personagem` (UUID) e `pm` (inteiro positivo).
+  A concessão é atômica.
+- Ao salvar a ficha com PM, suba um nível de uma perícia ou um posto de um papel por vez.
+  Desconte exatamente 20 vezes o novo nível, 40 nas perícias de custo dobrado ou 60 vezes
+  o novo posto. O banco confere o preço e registra o gasto na mesma transação.
+- Fora de campanha, aumentos gratuitos ficam pendentes e impedem o vínculo. O dono pode
+  desfazê-los na aba Evolução ou durante o vínculo. Desfazer mantém o saldo de PM.
+- As RPCs internas `cp_ip_state(p_character_id)` e
+  `cp_undo_ip(p_character_id, p_version, p_slot)` atendem ao site e ao app. A leitura exige
+  ser dono ou poder editar a ficha. O mestre recebe somente o histórico da campanha atual.
+  O dono vê também os gastos avulsos. O desfazer exige permissão de edição, ficha sem
+  campanha e a versão lida. Use o `slot` devolvido pela consulta ou `*` para todas as
+  pendências. A operação devolve a nova versão. Uma versão desatualizada falha com `40001`.
+  As RPCs não devolvem a ficha nem os dados secretos do personagem.
+
 ### Sistemas NET (Cyberpunk RED, só o mestre)
 
 Arquiteturas que o netrunner invade: andares em ordem, com ramos. A leitura pede `ler` e a escrita, `biblioteca`. Chave de jogador

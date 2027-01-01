@@ -72,7 +72,8 @@ export function BodyMap({
   const [width, setWidth] = useState(0);
   const height = width / FRAME_ASPECT;
   const regions = CP_BODY_REGIONS.filter((region) => region.id !== 'other' || counts.other.pieces);
-  const labelWidth = width * LABEL_WIDTH;
+  const compact = width < 340;
+  const labelWidth = compact ? (width - 12) / 2 : width * LABEL_WIDTH;
   return (
     <View
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
@@ -80,7 +81,17 @@ export function BodyMap({
         width: '100%',
         maxWidth: FRAME_MAX_WIDTH,
         alignSelf: 'center',
-        aspectRatio: FRAME_ASPECT,
+        ...(compact
+          ? {
+              flexDirection: 'row' as const,
+              flexWrap: 'wrap' as const,
+              justifyContent: 'space-between' as const,
+              paddingTop: height + 4,
+              paddingHorizontal: 4,
+              paddingBottom: 4,
+              rowGap: 6,
+            }
+          : { aspectRatio: FRAME_ASPECT }),
         borderRadius: 8,
         backgroundColor: neon.sunken,
         overflow: 'hidden',
@@ -121,6 +132,7 @@ export function BodyMap({
                   {spot.anchors.map((anchor, index) => (
                     <G key={index}>
                       <Line
+                        opacity={compact ? 0 : 1}
                         x1={edge * width}
                         y1={spot.labelY * height}
                         x2={frameX(anchor.x) * width}
@@ -161,11 +173,15 @@ export function BodyMap({
                 accessibilityLabel={`${region.label}: ${count ? `${count} ${count === 1 ? 'peça' : 'peças'}${options ? ` com ${options} ${options === 1 ? 'opção' : 'opções'}` : ''}${sides[region.id] ? ` (${sides[region.id]})` : ''}` : 'nada instalado'}`}
                 hitSlop={4}
                 style={({ pressed }) => ({
-                  position: 'absolute',
-                  top,
+                  ...(compact
+                    ? { minHeight: LABEL_HEIGHT, paddingVertical: 6 }
+                    : {
+                        position: 'absolute' as const,
+                        top,
+                        height: LABEL_HEIGHT,
+                        ...(spot.side === 'left' ? { left: 2 } : { right: 2 }),
+                      }),
                   width: labelWidth,
-                  height: LABEL_HEIGHT,
-                  ...(spot.side === 'left' ? { left: 2 } : { right: 2 }),
                   justifyContent: 'center',
                   paddingHorizontal: 5,
                   borderWidth: 1,
@@ -175,7 +191,6 @@ export function BodyMap({
                 })}
               >
                 <AppText
-                  numberOfLines={2}
                   maxFontSizeMultiplier={1.1}
                   style={{
                     fontSize: 12,

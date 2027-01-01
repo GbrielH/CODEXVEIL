@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { Play, ScrollText, Square } from 'lucide-react-native';
 import { useContext, useState } from 'react';
 import { View } from 'react-native';
+import { CampaignBodySwap } from '@/components/cyberpunk-red/body-swap';
 import { DicePanel } from '@/components/dice/dice';
 import { RollFeed } from '@/components/dice/roll-feed';
 import { Button } from '@/components/ui/button';
@@ -16,17 +17,17 @@ import { getSupabase } from '@/lib/supabase';
 import { colors, spacing } from '@/lib/theme';
 import { Combat } from './combat';
 import { useGmTable } from './gm-table';
-import { CpImprovement } from './cp-improvement';
+import { CpImprovement, CpQuickAward } from './cp-improvement';
 import { Humanity } from './humanity';
 import { Party } from './party';
 import { Scene } from './scene';
 import { SendMoney } from './send-money';
 
-type Tab = 'combate' | 'grupo' | 'cena' | 'humanidade' | 'edinhos' | 'dados';
+type Tab = 'combate' | 'grupo' | 'cena' | 'humanidade' | 'edinhos' | 'pm' | 'dados';
 
 /** Mesa do mestre: as mesmas consultas e regras do Jogo do site, uma aba por vez no celular. */
 export function GmGame() {
-  const { campaign, session, systemId, canManage, stale, live, refresh } = useGmTable();
+  const { campaign, session, systemId, canManage, stale, live, refresh, party } = useGmTable();
   const [tab, setTab] = useState<Tab>('combate');
   const work = useContext(UnsavedWorkContext);
   const confirm = useConfirm();
@@ -40,6 +41,14 @@ export function GmGame() {
   return (
     <>
       <SessionCard />
+      {systemId === 'cyberpunk-red' ? (
+        <CampaignBodySwap
+          campaignId={campaign.id}
+          party={party}
+          active={canManage}
+          refresh={refresh}
+        />
+      ) : null}
       {stale || live === 'offline' ? (
         <Notice
           tone="warning"
@@ -68,6 +77,7 @@ export function GmGame() {
             ? [
                 { value: 'humanidade' as const, label: 'Humanidade' },
                 { value: 'edinhos' as const, label: 'Edinhos' },
+                ...(canManage ? [{ value: 'pm' as const, label: 'Conceder PM' }] : []),
               ]
             : []),
           { value: 'dados', label: 'Dados' },
@@ -85,6 +95,9 @@ export function GmGame() {
             <Party />
             {systemId === 'cyberpunk-red' ? <CpImprovement key={campaign.id} /> : null}
           </>
+        ) : null}
+        {tab === 'pm' && systemId === 'cyberpunk-red' && canManage ? (
+          <CpQuickAward key={campaign.id} />
         ) : null}
         {tab === 'cena' ? session ? <Scene /> : <NoSession /> : null}
         {tab === 'humanidade' ? <Humanity /> : null}

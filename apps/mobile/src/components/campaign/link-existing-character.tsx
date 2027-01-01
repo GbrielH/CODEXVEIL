@@ -27,6 +27,7 @@ import {
   answersFor,
 } from '@/components/characters/creation-answers';
 import { Button } from '@/components/ui/button';
+import { CpProgressPanel, useCpProgress } from '@/components/cyberpunk-red/ip-progress';
 import { Chip, ChipRow } from '@/components/ui/controls';
 import { useConfirm } from '@/components/ui/dialog';
 import { AppText, Card, CardTitle } from '@/components/ui/primitives';
@@ -95,16 +96,23 @@ export function LinkExistingCharacter({
       .catch(() => setCharacters([]));
   }, [userId, campaign.id, campaign.systemId]);
 
+  const chosen = characters?.find((character) => character.id === selected) ?? null;
+  const progressId =
+    campaign.systemId === 'cyberpunk-red' && chosen && !chosen.campaignId ? chosen.id : null;
+  const progress = useCpProgress(progressId);
   if (!characters?.length) return null;
-  const chosen = characters.find((character) => character.id === selected) ?? null;
   const issues = chosen
     ? campaignRuleIssues(campaign.systemId, chosen.name, chosen.sheet, campaign.characterRules)
     : [];
   const questions = campaign.creationQuestions;
-  const ready = chosen !== null && issues.length === 0 && answersComplete(questions, answers);
+  const ready =
+    chosen !== null &&
+    !progress.blocked &&
+    issues.length === 0 &&
+    answersComplete(questions, answers);
 
   const link = async () => {
-    if (!chosen) return;
+    if (!chosen || !ready) return;
     if (chosen.campaignId) {
       const ok = await confirm({
         title: `Trazer ${chosen.name}?`,
@@ -130,6 +138,7 @@ export function LinkExistingCharacter({
       });
       onLinked();
     } catch (error) {
+      if (progressId) progress.reload();
       toast({ tone: 'danger', title: failureMessage(error) });
     } finally {
       setBusy(false);
@@ -160,6 +169,7 @@ export function LinkExistingCharacter({
           />
         ))}
       </ChipRow>
+      {progressId ? <CpProgressPanel key={progressId} progress={progress} /> : null}
       {chosen && issues.length ? (
         <View style={{ gap: 4 }}>
           <AppText style={{ color: colors.fgAccent }}>Antes de entrar, ajuste:</AppText>

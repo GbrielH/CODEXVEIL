@@ -58,7 +58,7 @@ export function TurnSettingsForm({
         void save();
       }}
     >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-1">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-4">
         <SelectField
           id={`${id}-mode`}
           label="Como os turnos começam"

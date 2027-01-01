@@ -13,6 +13,7 @@ import {
   answersComplete,
   answersFor,
 } from '@/components/characters/creation-answers';
+import { CpProgressPanel, useCpProgress } from '@/components/sheets/cyberpunk-red/ip-progress';
 import { Alert } from '@/components/ui/alert';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -37,17 +38,21 @@ export function LinkExistingCharacter({
   campaignId,
   campaignName,
   characters,
+  cyberpunk = false,
   questions = [],
 }: {
   campaignId: string;
   campaignName: string;
   characters: LinkableCharacter[];
+  cyberpunk?: boolean;
   /** Perguntas do mestre para entrar na campanha. */
   questions?: string[];
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const [chosen, setChosen] = useState<LinkableCharacter | null>(null);
+  const progressId = cyberpunk && chosen && !chosen.campaignName ? chosen.id : null;
+  const progress = useCpProgress(progressId);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ message: string; issues: string[] } | null>(null);
@@ -59,22 +64,21 @@ export function LinkExistingCharacter({
   };
 
   const link = async () => {
-    if (!chosen) return;
+    if (!chosen || progress.blocked) return;
     setBusy(true);
     setProblem(null);
     const result: LinkResult = await linkExistingCharacterAction({
       campaignId,
       characterId: chosen.id,
       answers: answersFor(questions, answers),
-    }).catch(
-      (): LinkResult => ({
-        ok: false,
-        code: 'validacao',
-        message: 'Sem conexão com o servidor. Tente de novo.',
-      }),
-    );
+    }).catch((): LinkResult => ({
+      ok: false,
+      code: 'validacao',
+      message: 'Sem conexão com o servidor. Tente de novo.',
+    }));
     setBusy(false);
     if (!result.ok) {
+      if (progressId) progress.reload();
       setProblem({ message: result.message, issues: result.issues ?? [] });
       return;
     }
@@ -132,6 +136,7 @@ export function LinkExistingCharacter({
         title={chosen ? `Vincular ${chosen.name} a “${campaignName}”?` : ''}
         description="O personagem passa a aparecer no Grupo e na aba “Meu personagem”, e os mestres da campanha veem e podem editar a ficha. Ele continua seu: dá para desvincular depois."
       >
+        {progressId ? <CpProgressPanel key={progressId} progress={progress} /> : null}
         {chosen?.campaignName ? (
           <Alert tone="warning">
             Ele está em “{chosen.campaignName}” e sai de lá (e de combates em andamento nela).
@@ -151,10 +156,7 @@ export function LinkExistingCharacter({
             ) : null}
             {chosen ? (
               <p className="mt-1">
-                <a
-                  href={characterPath(chosen.id)}
-                  className="underline underline-offset-4"
-                >
+                <a href={characterPath(chosen.id)} className="underline underline-offset-4">
                   Abrir a ficha para ajustar
                 </a>
               </p>
@@ -167,7 +169,7 @@ export function LinkExistingCharacter({
           </Button>
           <Button
             loading={busy}
-            disabled={!answersComplete(questions, answers)}
+            disabled={progress.blocked || !answersComplete(questions, answers)}
             icon={<Link2 className="h-4 w-4" aria-hidden="true" />}
             onClick={() => void link()}
           >

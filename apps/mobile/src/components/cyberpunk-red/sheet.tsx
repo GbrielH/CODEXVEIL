@@ -27,6 +27,8 @@ import {
   humanitySign,
   gearSaveError,
   onlyNumbersMoved,
+  ownedDecks,
+  saveDeckChoice,
   usesNet,
   withoutMoneyNote,
   woundState,
@@ -48,7 +50,7 @@ import { failureMessage } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
 import { colors, fonts, minTouchTarget, spacing } from '@/lib/theme';
 import { NetTab, SkillsTab } from './ability-tabs';
-import { BodySwapCard } from './body-swap';
+import { BodySwapCard, BodySwapEntry } from './body-swap';
 import { CharacterTab, EvolutionTab } from './character-tab';
 import { CP_CONTACT_TAB } from '@codexveil/database';
 import { Contacts } from './contacts';
@@ -290,10 +292,28 @@ function Body({
     },
   };
   const tabs = [
-    ...cpSheetTabs(usesNet(sheet)),
+    ...cpSheetTabs(usesNet(sheet) || ownedDecks(sheet).length > 0),
     ...(campaignId && !isGm && canEditPlay ? [CP_CONTACT_TAB] : []),
   ];
   const current = tabs.find((item) => item.value === tab) ?? tabs[0]!;
+  const selectDeck = (key: string) => {
+    if (!api.canPlay || busy) {
+      api.notify('warning', 'Aguarde a ficha ficar disponível para trocar o deck.');
+      return;
+    }
+    void api.run(async () => {
+      try {
+        const result = await saveDeckChoice(key, update, () => saved.current.sheet);
+        if (result) api.notify(result.tone, result.title, result.description);
+      } catch {
+        api.notify(
+          'warning',
+          'Não foi possível trocar o deck.',
+          'Atualize a ficha e tente de novo.',
+        );
+      }
+    });
+  };
   const shared = { api, situation, onSituation: setSituation };
   const statCheck = useCheck(shared);
   const rollStat = (stat: CpStat) =>
@@ -326,6 +346,11 @@ function Body({
         contentContainerStyle={{ padding: spacing[4], gap: spacing[4], paddingBottom: spacing[10] }}
         keyboardShouldPersistTaps="handled"
       >
+        {isGm ? (
+          <BodySwapEntry isGm campaignId={campaignId}>
+            {campaignId ? <BodySwapCard api={api} campaignId={campaignId} /> : null}
+          </BodySwapEntry>
+        ) : null}
         <View
           onLayout={(event) => {
             const { y, height } = event.nativeEvent.layout;
@@ -511,7 +536,7 @@ function Body({
             ) : current.value === 'cromo' ? (
               <CromoTab api={api} band={band} />
             ) : current.value === 'net' ? (
-              <NetTab {...shared} />
+              <NetTab {...shared} selectDeck={selectDeck} />
             ) : current.value === 'equipamento' ? (
               <GearTab api={api} />
             ) : current.value === 'veiculos' ? (
@@ -519,7 +544,6 @@ function Body({
             ) : current.value === 'personagem' ? (
               <>
                 <CharacterTab api={api} />
-                {isGm && campaignId ? <BodySwapCard api={api} campaignId={campaignId} /> : null}
                 {canEditSheet ? (
                   <NeonCard
                     title="Foto do personagem"

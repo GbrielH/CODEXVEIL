@@ -1,3 +1,4 @@
+import { CP_FREE_IP_HELP, cpIpPlan, saveCpIpPlan, saveCpOrigin } from '@codexveil/database';
 import {
   cyberpunkImagePrompt,
   CP_IMPROVEMENT_HELP,
@@ -24,8 +25,6 @@ import {
   cpSpecialtyLabels,
   cpStatLabels,
   findCpSkill,
-  improveRole,
-  improveSkill,
   lifepathLabel,
   looseRoleNotes,
   missingLifepath,
@@ -38,11 +37,8 @@ import {
   readHousing,
   writeHousing,
   roleRank,
-  roleUpgradeCost,
-  roleUpgradeIssues,
   setLooseRoleNotes,
   setRoleNote,
-  skillUpgradeCost,
   soloLevel,
   type CpRole,
   type CyberpunkSheet,
@@ -54,7 +50,9 @@ import { Field } from '@/components/ui/field';
 import { PickerField } from '@/components/ui/picker';
 import { AppText, Badge } from '@/components/ui/primitives';
 import { Notice } from '@/components/ui/states';
+import { getSupabase } from '@/lib/supabase';
 import { CollapsibleCard, useOpenSections } from './collapsible';
+import { CpProgressPanel, useCpProgress } from './ip-progress';
 import { Box, NeonCard, SavedField, Stepper, type CpMobileApi } from './ui';
 
 type PointField = 'solo' | 'tech' | 'medtech';
@@ -264,7 +262,9 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
           onChange={(value) => {
             if (!canEdit) return;
             // Troca o idioma nativo e a resposta da história junto (changeOrigin).
-            void api.update((current) => changeOrigin(current, cultures, value));
+            void saveCpOrigin(getSupabase(), api, (current) =>
+              changeOrigin(current, cultures, value),
+            );
           }}
         />
         {spoken.length ? (
@@ -275,7 +275,9 @@ export function CharacterTab({ api }: { api: CpMobileApi }) {
             options={spoken.map((language) => ({ value: language, label: language }))}
             onChange={(value) => {
               if (!canEdit) return;
-              void api.update((current) => changeOrigin(current, cultures, origin, value));
+              void saveCpOrigin(getSupabase(), api, (current) =>
+                changeOrigin(current, cultures, origin, value),
+              );
             }}
           />
         ) : null}
@@ -413,7 +415,7 @@ export function EvolutionTab({ api }: { api: CpMobileApi }) {
   const { sheet, canPlay, busy } = api;
   return (
     <>
-      <ImprovementCard api={api} />
+      <ImprovementCard key={api.characterId} api={api} />
       <NeonCard
         title="Reputação"
         description="De 0 a 10: o quanto as ruas conhecem você. O mestre diz quando sobe ou cai."
@@ -438,86 +440,70 @@ function ImprovementCard({ api }: { api: CpMobileApi }) {
   const [specialty, setSpecialty] = useState('');
   const [role, setRole] = useState<CpRole>(sheet.roles[0]!.role);
   const definition = findCpSkill(skill);
-  const level =
-    sheet.skills.find((item) => item.skill === skill && item.specialty === specialty.trim())
-      ?.level ?? 0;
-  const skillCost = definition ? skillUpgradeCost(skill, level + 1) : 0;
-  const rank = roleRank(sheet, role);
-  const roleIssues = roleUpgradeIssues(sheet, role);
-  const needsSpecialty = Boolean(definition?.specialty && !specialty.trim());
-  const raiseSkill = () => {
-    if (definition?.specialty && !specialty.trim()) {
-      api.notify('warning', 'Diga a especialidade', `${definition.label} exige uma.`);
-      return;
-    }
-    void api.update((current) => improveSkill(current, skill, specialty.trim()) ?? current);
-  };
+  const progress = useCpProgress(api.characterId, sheet);
+  if (!progress.state) return <CpProgressPanel progress={progress} api={api} />;
+  const skillPlan = cpIpPlan(sheet, progress.state, { skill, specialty });
+  const rolePlan = cpIpPlan(sheet, progress.state, { role });
   return (
-    <NeonCard
-      title={`${sheet.improvementPoints} Pontos de Melhoria`}
-      description={`${CP_IMPROVEMENT_HELP} Para abrir outro papel, chegue ao posto 4 no último adquirido.`}
-    >
-      <PickerField
-        label="Perícia"
-        value={skill}
-        options={CP_SKILLS.map((item) => ({
-          value: item.key,
-          label: `${item.label}${item.double ? ' (×2)' : ''}`,
-        }))}
-        onChange={(value) => {
-          setSkill(value);
-          setSpecialty(sheet.skills.find((item) => item.skill === value)?.specialty ?? '');
-        }}
-      />
-      {definition?.specialty ? (
-        <Field label="Especialidade" value={specialty} maxLength={80} onChangeText={setSpecialty} />
-      ) : null}
-      <Button
-        compact
-        variant="secondary"
-        label={
-          !definition
-            ? 'Melhorar perícia'
-            : needsSpecialty
-              ? 'Informe a especialidade'
-              : level >= 10
-                ? 'Nível máximo'
-                : skillCost > sheet.improvementPoints
-                  ? `Faltam ${skillCost - sheet.improvementPoints} PM`
-                  : `Perícia para ${level + 1} por ${skillCost} PM`
-        }
-        disabled={
-          !canEdit ||
-          busy ||
-          !definition ||
-          needsSpecialty ||
-          level >= 10 ||
-          skillCost > sheet.improvementPoints
-        }
-        onPress={raiseSkill}
-      />
-      <PickerField
-        label="Papel"
-        value={role}
-        options={CP_ROLES.map((item) => ({
-          value: item,
-          label: `${cpRoleLabels[item].name}${
-            roleRank(sheet, item) ? ` (posto ${roleRank(sheet, item)})` : ''
-          }`,
-        }))}
-        onChange={(value) => setRole(value as CpRole)}
-      />
-      <Button
-        compact
-        variant="secondary"
-        label={
-          roleIssues.length
-            ? roleIssues.join(' ')
-            : `Posto ${rank + 1} por ${roleUpgradeCost(rank + 1)} PM`
-        }
-        disabled={!canEdit || busy || roleIssues.length > 0}
-        onPress={() => void api.update((current) => improveRole(current, role) ?? current)}
-      />
-    </NeonCard>
+    <>
+      <CpProgressPanel progress={progress} api={api} />
+      <NeonCard
+        title={`${sheet.improvementPoints} Pontos de Melhoria`}
+        description={`${CP_IMPROVEMENT_HELP} Para abrir outro papel, chegue ao posto 4 no último adquirido.`}
+      >
+        {progress.state?.loose ? <Notice tone="warning" message={CP_FREE_IP_HELP} /> : null}
+        <PickerField
+          label="Perícia"
+          value={skill}
+          options={CP_SKILLS.map((item) => ({
+            value: item.key,
+            label: `${item.label}${item.double ? ' (×2)' : ''}`,
+          }))}
+          onChange={(value) => {
+            setSkill(value);
+            setSpecialty(sheet.skills.find((item) => item.skill === value)?.specialty ?? '');
+          }}
+        />
+        {definition?.specialty ? (
+          <Field
+            label="Especialidade"
+            value={specialty}
+            maxLength={80}
+            onChangeText={setSpecialty}
+          />
+        ) : null}
+        {skillPlan.preview ? (
+          <AppText accessibilityLiveRegion="polite">{skillPlan.preview}</AppText>
+        ) : null}
+        <Button
+          compact
+          variant="secondary"
+          label={skillPlan.label}
+          disabled={!canEdit || busy || !skillPlan.next}
+          onPress={() => void saveCpIpPlan(api, skillPlan, progress.reload)}
+        />
+        <PickerField
+          label="Papel"
+          value={role}
+          options={CP_ROLES.map((item) => ({
+            value: item,
+            label: `${cpRoleLabels[item].name}${
+              roleRank(sheet, item) ? ` (posto ${roleRank(sheet, item)})` : ''
+            }`,
+          }))}
+          onChange={(value) => setRole(value as CpRole)}
+        />
+        {rolePlan.preview ? (
+          <AppText accessibilityLiveRegion="polite">{rolePlan.preview}</AppText>
+        ) : null}
+        <Button
+          compact
+          variant="secondary"
+          label={rolePlan.label}
+          disabled={!canEdit || busy || !rolePlan.next}
+          onPress={() => void saveCpIpPlan(api, rolePlan, progress.reload)}
+        />
+      </NeonCard>
+    </>
   );
 }

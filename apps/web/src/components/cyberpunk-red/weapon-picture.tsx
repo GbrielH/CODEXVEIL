@@ -1,28 +1,40 @@
 'use client';
 
-import { vehiclePhotoCaption, weaponPhoto } from '@codexveil/rpg-systems/cyberpunk-red';
+import {
+  vehiclePhotoCaption,
+  weaponArtKey,
+  weaponArtSvg,
+  weaponPhoto,
+  type CpWeaponPicture,
+} from '@codexveil/rpg-systems/cyberpunk-red';
 import { ZoomableImage } from '@/components/ui/zoomable-image';
 import { VehiclePhotoNotice } from './vehicle-picture';
 
-/** Captura oficial da arma, com a legenda. Arma sem captura não mostra nada. */
-export function WeaponPicture({ weapon }: { weapon: { key: string; name: string } }) {
+export function WeaponPicture({ weapon }: { weapon: CpWeaponPicture | undefined }) {
+  if (!weapon || (!weapon.key && /^(brawling|martial-arts)$/.test(weapon.skill ?? ''))) {
+    return null;
+  }
   const photo = weaponPhoto(weapon.key);
-  if (!photo) return null;
+  const src =
+    photo?.src ?? `data:image/svg+xml,${encodeURIComponent(weaponArtSvg(weaponArtKey(weapon)))}`;
   return (
-    <figure className="flex items-center gap-3">
-      <div className="w-28 shrink-0">
+    <figure className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="w-32 shrink-0 overflow-hidden rounded-md border border-line">
         <ZoomableImage
-          src={photo.src}
+          src={src}
           alt={weapon.name}
-          className="h-16 w-28 rounded-md object-cover"
+          className={`h-[72px] w-full ${photo ? 'object-cover' : 'object-contain'}`}
         />
       </div>
-      <figcaption className="text-xs text-fg-muted">{vehiclePhotoCaption(photo)}</figcaption>
+      {photo ? (
+        <figcaption className="min-w-0 flex-1 basis-32 text-xs text-fg-muted">
+          {vehiclePhotoCaption(photo)}
+        </figcaption>
+      ) : null}
     </figure>
   );
 }
 
-/** Aviso de trabalho de fã, uma vez por tela em que houver captura. */
 export function WeaponPhotoNotice({ weapons }: { weapons: readonly { key: string }[] }) {
   return weapons.some((weapon) => weaponPhoto(weapon.key)) ? <VehiclePhotoNotice /> : null;
 }

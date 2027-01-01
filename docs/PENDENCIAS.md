@@ -6,8 +6,13 @@
 - [x] **Subir perícia ou papel sem gastar PM:** barrado no banco em 2026-12-31.
 - [x] **Arma sem munição que "sumia":** três causas possíveis corrigidas em 2026-12-31 (veja `PROGRESS.md`). Se sumir de novo, dizer qual arma e o
       que foi feito antes.
-- [ ] **Ficha solta com aumento sem PM:** para entrar numa campanha é preciso desfazer o aumento, e não há uma tela própria para isso.
-- [ ] **Imagens oficiais de armas:** só quatro têm captura em que a arma aparece bem. As outras seguem sem imagem.
+- [x] **Ficha solta com aumento sem PM:** desde 2027-01-01 a própria ficha avisa na hora e tem o botão de desfazer.
+- [ ] **Evolução física durante a troca de corpo:** o que foi pago em PM no corpo emprestado some na volta, e os PM continuam gastos. Gabriel
+      decide se é assim mesmo.
+- [ ] **Saldo de PM em ficha compartilhada:** a tela esconde o saldo de quem não pode vê-lo, mas o número ainda vai junto com a ficha para
+      quem pode lê-la.
+- [ ] **Armas exóticas:** na cópia do livro, a Malorian e algumas outras têm diferença entre a descrição e os números. Conferir.
+- [ ] **Imagens oficiais de armas:** só quatro têm captura oficial, e só no site. As outras usam desenho próprio desde 2027-01-01.
 - [ ] **Contatos:** a agenda aberta se atualiza em até 15 segundos, e o endereço de uma foto já aberta vale por até 60 segundos depois que o
       mestre recolhe o contato.
 - [ ] **Versão antiga do app:** até receber a atualização, o jogador vê a loja de cromo vazia.

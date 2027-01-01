@@ -55,6 +55,7 @@ export default async function MyCharacterPage({
           <LinkExistingCharacter
             campaignId={campaign.id}
             campaignName={campaign.name}
+            cyberpunk={campaign.systemId === 'cyberpunk-red'}
             questions={campaign.creationQuestions}
             characters={linkable.map((character) => ({
               id: character.id,

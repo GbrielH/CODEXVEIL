@@ -1,5 +1,6 @@
 'use client';
 
+import { CP_FREE_IP_HELP, cpIpPlan, saveCpIpPlan, saveCpOrigin } from '@codexveil/database';
 import {
   CP_MEDTECH_OPTIONS,
   CP_ROLES,
@@ -26,8 +27,6 @@ import {
   cpSpecialtyLabels,
   cpStatLabels,
   findCpSkill,
-  improveRole,
-  improveSkill,
   lifepathLabel,
   looseRoleNotes,
   missingLifepath,
@@ -40,11 +39,8 @@ import {
   readHousing,
   writeHousing,
   roleRank,
-  roleUpgradeCost,
-  roleUpgradeIssues,
   setLooseRoleNotes,
   setRoleNote,
-  skillUpgradeCost,
   soloLevel,
   type CpRole,
   type CyberpunkSheet,
@@ -56,7 +52,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { SelectField, TextField } from '@/components/ui/field';
+import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { SavedNumber, SavedText, type CpSheetApi } from './api';
+import { CpProgressPanel, useCpProgress } from './ip-progress';
 import { CollapsibleCard, useOpenSections } from './collapsible';
 
 type PointField = 'solo' | 'tech' | 'medtech';
@@ -310,9 +308,12 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
               disabled={!canEdit}
               hint={languages.length ? `Idiomas: ${languages.join(', ')}.` : undefined}
               // Troca o idioma nativo e a resposta da história junto (changeOrigin).
-              onChange={(event) =>
-                void api.update((current) => changeOrigin(current, cultures, event.target.value))
-              }
+              onChange={(event) => {
+                const value = event.target.value;
+                void saveCpOrigin(getSupabaseBrowserClient(), api, (current) =>
+                  changeOrigin(current, cultures, value),
+                );
+              }}
             >
               <option value="" disabled>
                 Escolha uma região
@@ -332,11 +333,12 @@ export function CharacterTab({ api }: { api: CpSheetApi }) {
                 label="Idioma da origem (4 níveis de graça)"
                 value={native}
                 disabled={!canEdit}
-                onChange={(event) =>
-                  void api.update((current) =>
-                    changeOrigin(current, cultures, origin, event.target.value),
-                  )
-                }
+                onChange={(event) => {
+                  const value = event.target.value;
+                  void saveCpOrigin(getSupabaseBrowserClient(), api, (current) =>
+                    changeOrigin(current, cultures, origin, value),
+                  );
+                }}
               >
                 <option value="" disabled>
                   Escolha um idioma
@@ -516,7 +518,7 @@ export function EvolutionTab({ api, deleteCard }: { api: CpSheetApi; deleteCard?
   const { sheet, canPlay } = api;
   return (
     <div className="flex flex-col gap-6">
-      <ImprovementCard api={api} />
+      <ImprovementCard key={api.characterId} api={api} />
       <Card>
         <CardHeader
           title="Reputação"
@@ -546,104 +548,97 @@ function ImprovementCard({ api }: { api: CpSheetApi }) {
   const [specialty, setSpecialty] = useState('');
   const [role, setRole] = useState<CpRole>(sheet.roles[0]!.role);
   const definition = findCpSkill(skill);
-  const learned = sheet.skills.find(
-    (item) => item.skill === skill && item.specialty === specialty.trim(),
-  );
-  const skillCost = definition ? skillUpgradeCost(skill, (learned?.level ?? 0) + 1) : 0;
-  const rank = roleRank(sheet, role);
-  const roleIssues = roleUpgradeIssues(sheet, role);
-  const needsSpecialty = Boolean(definition?.specialty && !specialty.trim());
-  const raiseSkill = () => {
-    if (definition?.specialty && !specialty.trim()) {
-      api.notify('warning', 'Diga a especialidade', `${definition.label} exige uma.`);
-      return;
-    }
-    void api.update((current) => improveSkill(current, skill, specialty.trim()) ?? current);
-  };
+  const progress = useCpProgress(api.characterId, sheet);
+  if (!progress.state) return <CpProgressPanel progress={progress} api={api} />;
+  const skillPlan = cpIpPlan(sheet, progress.state, { skill, specialty });
+  const rolePlan = cpIpPlan(sheet, progress.state, { role });
   return (
-    <Card>
-      <CardHeader
-        title={`${sheet.improvementPoints} Pontos de Melhoria`}
-        description={`${CP_IMPROVEMENT_HELP} Para abrir outro papel, chegue ao posto 4 no último adquirido.`}
-      />
-      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_12rem_auto]">
-        <SelectField
-          id={`${id}-skill`}
-          label="Perícia"
-          value={skill}
-          onChange={(event) => {
-            setSkill(event.target.value);
-            const own = sheet.skills.find((item) => item.skill === event.target.value);
-            setSpecialty(own?.specialty ?? '');
-          }}
-        >
-          <option value="">Escolha…</option>
-          {CP_SKILLS.map((item) => (
-            <option key={item.key} value={item.key}>
-              {item.label}
-              {item.double ? ' (×2)' : ''}
-            </option>
-          ))}
-        </SelectField>
-        {definition?.specialty ? (
-          <TextField
-            id={`${id}-specialty`}
-            label="Especialidade"
-            value={specialty}
-            maxLength={80}
-            onChange={(event) => setSpecialty(event.target.value)}
-          />
-        ) : (
-          <span />
-        )}
-        <Button
-          variant="secondary"
-          disabled={
-            !canEdit ||
-            busy ||
-            !definition ||
-            needsSpecialty ||
-            (learned?.level ?? 0) >= 10 ||
-            skillCost > sheet.improvementPoints
-          }
-          onClick={raiseSkill}
-        >
-          {!definition
-            ? 'Melhorar'
-            : needsSpecialty
-              ? 'Informe a especialidade'
-              : (learned?.level ?? 0) >= 10
-                ? 'Nível máximo'
-                : skillCost > sheet.improvementPoints
-                  ? `Faltam ${skillCost - sheet.improvementPoints} PM`
-                  : `Perícia para ${(learned?.level ?? 0) + 1} por ${skillCost} PM`}
-        </Button>
-      </div>
-      <div className="mt-3 flex flex-wrap items-end gap-3">
-        <SelectField
-          id={`${id}-role`}
-          label="Papel"
-          value={role}
-          onChange={(event) => setRole(event.target.value as CpRole)}
-          fieldClassName="w-60"
-        >
-          {CP_ROLES.map((item) => (
-            <option key={item} value={item}>
-              {cpRoleLabels[item].name}
-              {roleRank(sheet, item) ? ` (posto ${roleRank(sheet, item)})` : ''}
-            </option>
-          ))}
-        </SelectField>
-        <Button
-          variant="secondary"
-          disabled={!canEdit || busy || roleIssues.length > 0}
-          onClick={() => void api.update((current) => improveRole(current, role) ?? current)}
-        >
-          {roleIssues.length
-            ? roleIssues.join(' ')
-            : `Posto ${rank + 1} por ${roleUpgradeCost(rank + 1)} PM`}
-        </Button>
-      </div>
-    </Card>
+    <>
+      <CpProgressPanel progress={progress} api={api} />
+      <Card>
+        <CardHeader
+          title={`${sheet.improvementPoints} Pontos de Melhoria`}
+          description={`${CP_IMPROVEMENT_HELP} Para abrir outro papel, chegue ao posto 4 no último adquirido.`}
+        />
+        {progress.state?.loose ? <Alert tone="warning">{CP_FREE_IP_HELP}</Alert> : null}
+        <div className="grid min-w-0 grid-cols-1 items-end gap-3 lg:grid-cols-[minmax(0,1fr)_12rem_minmax(0,1fr)]">
+          <SelectField
+            id={`${id}-skill`}
+            label="Perícia"
+            value={skill}
+            onChange={(event) => {
+              setSkill(event.target.value);
+              const own = sheet.skills.find((item) => item.skill === event.target.value);
+              setSpecialty(own?.specialty ?? '');
+            }}
+          >
+            <option value="">Escolha…</option>
+            {CP_SKILLS.map((item) => (
+              <option key={item.key} value={item.key}>
+                {item.label}
+                {item.double ? ' (×2)' : ''}
+              </option>
+            ))}
+          </SelectField>
+          {definition?.specialty ? (
+            <TextField
+              id={`${id}-specialty`}
+              label="Especialidade"
+              value={specialty}
+              maxLength={80}
+              onChange={(event) => setSpecialty(event.target.value)}
+            />
+          ) : (
+            <span />
+          )}
+          <div className="space-y-2">
+            {skillPlan.preview ? (
+              <p aria-live="polite" className="text-sm">
+                {skillPlan.preview}
+              </p>
+            ) : null}
+            <Button
+              variant="secondary"
+              className="min-h-11 max-w-full h-auto! py-2 whitespace-normal! [overflow-wrap:anywhere]"
+              disabled={!canEdit || busy || !skillPlan.next}
+              onClick={() => void saveCpIpPlan(api, skillPlan, progress.reload)}
+            >
+              {skillPlan.label}
+            </Button>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <SelectField
+            id={`${id}-role`}
+            label="Papel"
+            value={role}
+            onChange={(event) => setRole(event.target.value as CpRole)}
+            fieldClassName="w-60"
+          >
+            {CP_ROLES.map((item) => (
+              <option key={item} value={item}>
+                {cpRoleLabels[item].name}
+                {roleRank(sheet, item) ? ` (posto ${roleRank(sheet, item)})` : ''}
+              </option>
+            ))}
+          </SelectField>
+          <div className="space-y-2">
+            {rolePlan.preview ? (
+              <p aria-live="polite" className="text-sm">
+                {rolePlan.preview}
+              </p>
+            ) : null}
+            <Button
+              variant="secondary"
+              className="min-h-11 max-w-full h-auto! py-2 whitespace-normal! [overflow-wrap:anywhere]"
+              disabled={!canEdit || busy || !rolePlan.next}
+              onClick={() => void saveCpIpPlan(api, rolePlan, progress.reload)}
+            >
+              {rolePlan.label}
+            </Button>
+          </div>
+        </div>
+      </Card>
+    </>
   );
 }

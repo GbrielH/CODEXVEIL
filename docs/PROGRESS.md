@@ -1,5 +1,31 @@
 # Progresso do Codexveil
 
+## 2027-01-01 — Cyberpunk RED: correções da verificação clicando
+
+- **Deck em uso:** a escolha se perdia porque o valor da lista era lido tarde demais. Agora troca, recalcula os slots e os programas
+  instalados, e mostra a confirmação ou o motivo da recusa.
+- **Trocar de corpo:** botão com explicação na tela do mestre, com a troca e a volta. O jogador não vê o controle.
+- **Armas com imagem** na criação, no mercado e na ficha: 29 desenhos próprios no site e no app, e quatro capturas oficiais do Cyberpunk
+  2077 só no site, com o aviso da CD PROJEKT RED. O gerador de imagens recusou armas, por isso os desenhos são vetoriais.
+- **Compra:** todo item mostra "Você ganha" e "Você perde" em separado antes de debitar, também na criação.
+- **Textos:** termos em inglês da criação explicados na tela, busca de magia com exemplos em português, "Corpo inteiro" sem corte e
+  Configurações da campanha usando a largura da tela.
+- **Ficha fora de campanha:** o aviso de aumento sem PM aparece na hora, com o botão de desfazer na própria ficha.
+- **PM:** o mestre concede por um botão visível em Jogo, mesmo sem sessão aberta. O histórico guarda também os gastos, com valor negativo.
+- **Banco:** `20270102100000_cp_unpaid_progress.sql`, aplicada em 2027-01-01.
+
+### Verificações
+
+- **Testes:** 1714 sem falha (471 do banco). Lint e tipos sem erro. Build do site e pacote Android (Hermes) gerados; a base nativa não mudou.
+- **Clicando no site, contas descartáveis:** deck de 7 para 5 slots, programas excedentes em reserva, recarregar e voltar; troca de corpo
+  encontrada pelo mestre, ida e volta com tudo restaurado, sem controle nem dado para o jogador; compra de Espingarda, Pistola Média e
+  blindagem pesada com imagem, ganhos, perdas e valor exato; 60 PM concedidos, 20 gastos e histórico; ficha solta avisando, desfazendo e
+  entrando na campanha; termos da criação; larguras de 1360 e 360 px.
+- **Clicando no app em localhost (390 px):** mercado com o desenho da arma, compra com ganhos e perdas, painel de troca de corpo e Conceder PM
+  na tela do mestre, e nada disso na tela do jogador.
+- **Não testado clicando:** concessão de PM pelo app, os outros 27 desenhos de arma dentro das telas (conferidos numa folha única) e
+  Android de verdade.
+
 ## 2026-12-31 — Arma que sumia, trava de PM no banco e roteiros que faltavam
 
 - **Arma que sumia (Cyberpunk):** a falta de munição não apaga nada. Três falhas podiam tirar a arma da ficha ou da tela, e foram corrigidas:

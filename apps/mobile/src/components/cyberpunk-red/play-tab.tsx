@@ -65,6 +65,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Notice } from '@/components/ui/states';
 import { fonts, spacing } from '@/lib/theme';
 import { CpGlossary } from './glossary';
+import { WeaponPicture } from './weapon-picture';
 import { Box, NeonCard, Row, SavedNumberField, Stat, Stepper, neon, type CpMobileApi } from './ui';
 
 /** Ajustes do próximo teste, divididos entre Jogo, Perícias e NET. */
@@ -949,6 +950,7 @@ function AttackCard({ api, situation, onSituation }: SituationProps) {
         }))}
         onChange={setChosen}
       />
+      {option.source !== 'desarmado' ? <WeaponPicture weapon={option.weapon} /> : null}
       <PickerField
         label="Tipo de ataque"
         value={activeMode}

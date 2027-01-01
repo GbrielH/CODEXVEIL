@@ -1,4 +1,11 @@
-import { awardCpIp, cpAwardValues, getCpDesk, type CpDesk } from '@codexveil/database';
+import {
+  CP_IP_HELP,
+  awardCpIp,
+  cpAwardValues,
+  cpIpAmount,
+  getCpDesk,
+  type CpDesk,
+} from '@codexveil/database';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button } from '@/components/ui/button';
@@ -9,8 +16,52 @@ import { getSupabase } from '@/lib/supabase';
 import { spacing } from '@/lib/theme';
 import { useGmTable } from './gm-table';
 
+export function CpQuickAward() {
+  const { campaign, canManage, party, refresh } = useGmTable();
+  const [selected, setSelected] = useState('');
+  const person = party.find((entry) => entry.id === selected);
+  return (
+    <Card>
+      <CardTitle title="Conceder PM" description={CP_IP_HELP} />
+      {party.map((entry) => (
+        <Button
+          key={entry.id}
+          label={`Conceder PM a ${entry.name}`}
+          variant={selected === entry.id ? 'primary' : 'secondary'}
+          disabled={!canManage}
+          onPress={() => setSelected(entry.id)}
+        />
+      ))}
+      {!party.length ? <AppText>Nenhum personagem de jogador nesta campanha.</AppText> : null}
+      {person ? (
+        <CpAwardForm
+          key={person.id}
+          campaignId={campaign.id}
+          characterId={person.id}
+          canManage={canManage}
+          refresh={refresh}
+        />
+      ) : null}
+    </Card>
+  );
+}
+
 export function CpImprovement() {
   const { campaign, canManage, refresh } = useGmTable();
+  return <CpAwardForm campaignId={campaign.id} canManage={canManage} refresh={refresh} />;
+}
+
+export function CpAwardForm({
+  campaignId,
+  characterId,
+  canManage,
+  refresh,
+}: {
+  campaignId: string;
+  characterId?: string;
+  canManage: boolean;
+  refresh: () => Promise<void>;
+}) {
   const [desk, setDesk] = useState<CpDesk | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [all, setAll] = useState('');
@@ -22,7 +73,7 @@ export function CpImprovement() {
 
   useEffect(() => {
     let active = true;
-    getCpDesk(getSupabase(), campaign.id)
+    getCpDesk(getSupabase(), campaignId)
       .then((next) => {
         if (active) setDesk(next);
       })
@@ -32,16 +83,16 @@ export function CpImprovement() {
     return () => {
       active = false;
     };
-  }, [campaign.id, revision]);
+  }, [campaignId, revision]);
 
-  const people = desk?.people ?? [];
+  const people = (desk?.people ?? []).filter((person) => !characterId || person.id === characterId);
   const awards = cpAwardValues(people, values);
   const submit = async () => {
     if (!awards || !reason.trim() || lock.current || !canManage) return;
     lock.current = true;
     setBusy(true);
     try {
-      await awardCpIp(getSupabase(), campaign.id, awards, reason);
+      await awardCpIp(getSupabase(), campaignId, awards, reason);
       setValues({});
       setReason('');
       setAll('');
@@ -59,24 +110,28 @@ export function CpImprovement() {
   return (
     <Card>
       <CardTitle
-        title="Pontos de Melhoria"
-        description="No fim da sessão, preencha os ganhos de cada personagem. Deixe em branco quem não recebe."
+        title="Conceder PM"
+        description={`${CP_IP_HELP}${characterId ? '' : ' Deixe em branco quem não recebe.'}`}
       />
       {canManage && people.length ? (
         <>
-          <Field
-            label="Mesmo valor para todos"
-            keyboardType="number-pad"
-            maxLength={7}
-            value={all}
-            onChangeText={setAll}
-          />
-          <Button
-            variant="secondary"
-            label="Preencher todos"
-            disabled={busy || !/^\d+$/.test(all) || Number(all) < 1 || Number(all) > 1_000_000}
-            onPress={() => setValues(Object.fromEntries(people.map((p) => [p.id, all])))}
-          />
+          {!characterId ? (
+            <>
+              <Field
+                label="Mesmo valor para todos"
+                keyboardType="number-pad"
+                maxLength={7}
+                value={all}
+                onChangeText={setAll}
+              />
+              <Button
+                variant="secondary"
+                label="Preencher todos"
+                disabled={busy || !/^\d+$/.test(all) || Number(all) < 1 || Number(all) > 1_000_000}
+                onPress={() => setValues(Object.fromEntries(people.map((p) => [p.id, all])))}
+              />
+            </>
+          ) : null}
           {people.map((person) => (
             <Field
               key={person.id}
@@ -97,7 +152,13 @@ export function CpImprovement() {
             onChangeText={setReason}
           />
           <Button
-            label={busy ? 'Concedendo…' : `Conceder PM (${Object.keys(awards ?? {}).length})`}
+            label={
+              busy
+                ? 'Concedendo…'
+                : characterId
+                  ? 'Conceder PM'
+                  : `Conceder PM (${Object.keys(awards ?? {}).length})`
+            }
             disabled={busy || !awards || !reason.trim()}
             onPress={() => void submit()}
           />
@@ -106,26 +167,31 @@ export function CpImprovement() {
         <AppText>Nenhum personagem de jogador nesta campanha.</AppText>
       ) : null}
       {notice ? <AppText accessibilityLiveRegion="polite">{notice}</AppText> : null}
-      <CardTitle title="Histórico de concessões" />
-      <Button
-        variant="secondary"
-        label="Atualizar"
-        disabled={busy}
-        onPress={() => setRevision((value) => value + 1)}
-      />
-      {desk?.history.map((entry) => (
-        <View key={entry.id} style={{ gap: spacing[1] }}>
-          <AppText>
-            {entry.name} · +{entry.amount} PM
-          </AppText>
-          <AppText>{entry.reason}</AppText>
-          <AppText variant="muted">
-            {new Date(entry.at).toLocaleString('pt-BR')} · Saldo após a concessão de {entry.balance}{' '}
-            PM
-          </AppText>
-        </View>
-      ))}
-      {desk && !desk.history.length ? <AppText>Nenhuma concessão registrada.</AppText> : null}
+      {!characterId ? (
+        <>
+          <CardTitle title="Histórico de PM" />
+          <Button
+            variant="secondary"
+            label="Atualizar"
+            disabled={busy}
+            onPress={() => setRevision((value) => value + 1)}
+          />
+          {desk?.history.map((entry) => (
+            <View key={entry.id} style={{ gap: spacing[1] }}>
+              <AppText>
+                {entry.name} · {cpIpAmount(entry.amount)}
+              </AppText>
+              <AppText>{entry.reason}</AppText>
+              <AppText variant="muted">
+                {new Date(entry.at).toLocaleString('pt-BR')} · Saldo de {entry.balance} PM
+              </AppText>
+            </View>
+          ))}
+          {desk && !desk.history.length ? (
+            <AppText>Ainda não houve ganhos ou gastos de PM.</AppText>
+          ) : null}
+        </>
+      ) : null}
     </Card>
   );
 }

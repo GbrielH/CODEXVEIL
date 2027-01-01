@@ -3,6 +3,7 @@
  * confirmação ou do dado. Se outra parte da ficha mudou nesse meio-tempo, gravar o resultado pronto
  * apagaria a mudança. Aqui entra só o que a ação mudou, por cima da ficha atual.
  */
+import { logMoneyChange, onlyNumbersMoved } from './money';
 import { cyberpunkGearSchema, type CyberpunkSheet } from './sheet';
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -75,6 +76,18 @@ function merge(before: unknown, after: unknown, current: unknown, field?: string
 /** `before`: a ficha de onde a ação partiu; `after`: o resultado dela; `current`: a ficha de agora. */
 export const rebaseSheet = <T extends object>(before: T, after: T, current: T): T =>
   merge(before, after, current) as T;
+
+/** Uma compra confirmada não pode restaurar listas ou equipamentos de outra versão. */
+export function confirmedPurchase(
+  open: CyberpunkSheet,
+  bought: { sheet: CyberpunkSheet; cost: number },
+  current: CyberpunkSheet,
+  text: string,
+): CyberpunkSheet | null {
+  if (bought.cost > current.money) return null;
+  if (open !== current && !onlyNumbersMoved(open, current)) return null;
+  return logMoneyChange(current, rebaseSheet(open, bought.sheet, current), { text });
+}
 
 /** Impede que uma posição antiga apague outra arma ou que a ficha fique inválida. */
 export function gearSaveError(

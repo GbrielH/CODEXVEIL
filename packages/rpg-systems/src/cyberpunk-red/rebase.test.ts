@@ -1,5 +1,55 @@
 import { describe, expect, it } from 'vitest';
-import { rebaseSheet } from './rebase';
+import { confirmedPurchase, rebaseSheet } from './rebase';
+import { cyberpunkSheetSchema } from './sheet';
+
+describe('Compra depois da confirmação', () => {
+  const open = cyberpunkSheetSchema.parse({
+    money: 500,
+    netrunning: { deckSlots: 7, programs: [{ name: 'Sword' }] },
+  });
+  const bought = {
+    cost: 100,
+    sheet: cyberpunkSheetSchema.parse({
+      ...open,
+      money: 400,
+      netrunning: {
+        ...open.netrunning,
+        programs: [...open.netrunning.programs, { name: 'Armor' }],
+      },
+    }),
+  };
+
+  it('não restaura programas removidos nem apaga uma compra simultânea', () => {
+    for (const programs of [[], [{ name: 'Worm' }]]) {
+      const current = cyberpunkSheetSchema.parse({
+        ...open,
+        netrunning: { ...open.netrunning, programs },
+      });
+      expect(confirmedPurchase(open, bought, current, 'Programa')).toBeNull();
+      expect(current.money).toBe(500);
+      expect(current.netrunning.programs.map((item) => item.name)).toEqual(
+        programs.map((item) => item.name),
+      );
+    }
+  });
+
+  it('recusa a confirmação antiga quando o deck mudou', () => {
+    const current = {
+      ...open,
+      netrunning: { ...open.netrunning, deckSlots: 5 },
+    };
+    expect(confirmedPurchase(open, bought, current, 'Programa')).toBeNull();
+  });
+
+  it('usa o saldo atualizado e registra somente o preço confirmado', () => {
+    const current = { ...open, money: 650 };
+    const result = confirmedPurchase(open, bought, current, 'Programa');
+    expect(result?.money).toBe(550);
+    expect(result?.moneyNote).toEqual({ text: 'Programa', amount: -100 });
+    expect(result?.netrunning.programs).toHaveLength(2);
+    expect(confirmedPurchase(open, bought, { ...open, money: 99 }, 'Programa')).toBeNull();
+  });
+});
 
 const base = {
   money: 1000,

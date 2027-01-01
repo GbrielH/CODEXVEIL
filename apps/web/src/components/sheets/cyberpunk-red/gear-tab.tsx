@@ -11,6 +11,7 @@ import {
   findCpSkill,
   inventorySummary,
   purchaseDetail,
+  weaponPhoto,
   type CpCatalogItem,
   type CpGearType,
   type CpHandPlace,
@@ -359,6 +360,7 @@ export function GearTab({ api }: { api: CpSheetApi }) {
                 disabled={locked}
                 limit={sheet.money}
                 filter={notChrome}
+                hasPhotoNotice={sheet.weapons.some((weapon) => Boolean(weaponPhoto(weapon.key)))}
                 onAdd={(line, item) => void purchase.buy(line, item, null, { quality })}
               />
             </>

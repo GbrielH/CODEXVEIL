@@ -67,8 +67,12 @@ import {
   lifepathLabel,
   lifepathTables,
   lineCost,
-  programPurchaseWarnings,
+  bookWeapon,
+  cpCreationHint,
+  cpExplain,
+  cpPurchasePreview,
   purchaseDetail,
+  weaponPhoto,
   repeatedProgramsText,
   rollLifepath,
   skillPointsSpent,
@@ -101,6 +105,7 @@ import {
 } from '@/components/characters/creation-answers';
 import { CyberpunkCatalog } from '@/components/cyberpunk-red/catalog';
 import { CpGlossary } from '@/components/cyberpunk-red/glossary';
+import { WeaponPhotoNotice, WeaponPicture } from '@/components/cyberpunk-red/weapon-picture';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -242,7 +247,6 @@ function WizardSteps({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [extraSkill, setExtraSkill] = useState('');
-  const [chromeWarned, setChromeWarned] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
   const questions = campaign?.questions ?? [];
   const { creation, name } = draft;
@@ -336,15 +340,19 @@ function WizardSteps({
             )}
           >
             <span className="flex flex-wrap items-center gap-2 font-semibold text-fg">
-              {cpMethodLabels[method].name}
+              {cpExplain(cpMethodLabels[method].name)}
               {method === CP_RECOMMENDED_METHOD ? (
                 <Badge tone="success">Recomendado para iniciantes</Badge>
               ) : null}
             </span>
-            <span className="text-sm text-fg-secondary">{cpMethodHelp[method].forWho}</span>
-            <span className="text-xs text-fg-muted">{cpMethodLabels[method].summary}</span>
-            <span className="text-xs text-fg-muted">{cpMethodHelp[method].freedom}</span>
-            <span className="text-xs text-fg-muted">{cpMethodHelp[method].money}</span>
+            <span className="text-sm text-fg-secondary">
+              {cpExplain(cpMethodHelp[method].forWho)}
+            </span>
+            <span className="text-xs text-fg-muted">
+              {cpExplain(cpMethodLabels[method].summary)}
+            </span>
+            <span className="text-xs text-fg-muted">{cpExplain(cpMethodHelp[method].freedom)}</span>
+            <span className="text-xs text-fg-muted">{cpExplain(cpMethodHelp[method].money)}</span>
           </button>
         ))}
       </fieldset>
@@ -367,20 +375,19 @@ function WizardSteps({
                   : 'border-line hover:border-line-strong hover:bg-hover',
               )}
             >
-              <span className="font-semibold text-fg">{label.name}</span>
-              <span className="text-xs text-fg-accent">{cpRoleHelp[key].term}</span>
-              <span className="text-xs text-fg-muted">{cpRoleHelp[key].summary}</span>
+              <span className="font-semibold text-fg">{cpExplain(label.name)}</span>
+              <span className="text-xs text-fg-accent">{cpExplain(label.ability)}</span>
+              <span className="text-xs text-fg-muted">{cpExplain(cpRoleHelp[key].summary)}</span>
             </button>
           );
         })}
       </fieldset>
       {creation.role ? (
-        <Alert
-          tone="info"
-          title={`${cpRoleLabels[creation.role].name}: ${cpRoleHelp[creation.role].term.split(': ')[1]}`}
-        >
-          <p>{cpRoleHelp[creation.role].summary}</p>
-          <p className="mt-1">Habilidade do papel: {cpRoleHelp[creation.role].ability}</p>
+        <Alert tone="info" title={cpExplain(cpRoleLabels[creation.role].name)}>
+          <p>{cpExplain(cpRoleHelp[creation.role].summary)}</p>
+          <p className="mt-1">
+            Habilidade do papel: {cpExplain(cpRoleHelp[creation.role].ability)}
+          </p>
         </Alert>
       ) : null}
       <p className="text-sm text-fg-muted">{CP_RESET_NOTICE}</p>
@@ -487,7 +494,7 @@ function WizardSteps({
               variant="secondary"
               onClick={() => patch({ stats: suggestedStats(creation.role!) })}
             >
-              Usar a sugestão para {cpRoleLabels[creation.role].name}
+              Usar a sugestão para {cpExplain(cpRoleLabels[creation.role].name)}
             </Button>
           ) : null}
         </div>
@@ -667,10 +674,12 @@ function WizardSteps({
                       aria-label="Básica: todo personagem tem, no mínimo nível 2"
                     />
                   ) : null}
-                  {definition.label}
+                  {cpExplain(definition.label)}
                   {definition.double ? <Badge tone="warning">×2: custa o dobro</Badge> : null}
                 </span>
-                <span className="block text-xs text-fg-muted">{cpSkillHelp[item.skill]}</span>
+                <span className="block text-xs text-fg-muted">
+                  {cpExplain(cpSkillHelp[item.skill])}
+                </span>
                 <span className="block text-xs text-fg-secondary">
                   Rola 1d10 + {cpStatLabels[definition.stat].name} {statValue} + nível {item.level}{' '}
                   = <strong className="text-fg-accent">1d10 + {statValue + item.level}</strong>
@@ -747,7 +756,8 @@ function WizardSteps({
                       (item.specialty || !creation.skills.some((own) => own.skill === item.key)),
                   ).map((item) => (
                     <option key={item.key} value={item.key}>
-                      {item.label} ({cpStatLabels[item.stat].short}){item.double ? ' ×2' : ''}
+                      {cpExplain(item.label)} ({cpStatLabels[item.stat].name})
+                      {item.double ? ' ×2' : ''}
                     </option>
                   ))}
                 </optgroup>
@@ -769,7 +779,7 @@ function WizardSteps({
           </div>
           {extra ? (
             <p className="text-sm text-fg-secondary">
-              {cpSkillHelp[extra.key]} Usa {cpStatLabels[extra.stat].name}
+              {cpExplain(cpSkillHelp[extra.key])} Usa {cpStatLabels[extra.stat].name}
               {extra.double ? '; custa 2 pontos por nível' : ''}.
             </p>
           ) : null}
@@ -828,8 +838,8 @@ function WizardSteps({
             className="flex items-center justify-between gap-3 rounded-md border border-line px-3 py-2"
           >
             <span className="text-sm text-fg">
-              {cpSpecialtyLabels[key as keyof typeof cpSpecialtyLabels]}
-              <span className="block text-xs text-fg-muted">{cpSpecialtyHelp[key]}</span>
+              {cpExplain(cpSpecialtyLabels[key as keyof typeof cpSpecialtyLabels])}
+              <span className="block text-xs text-fg-muted">{cpExplain(cpSpecialtyHelp[key])}</span>
             </span>
             <Stepper
               label={cpSpecialtyLabels[key as keyof typeof cpSpecialtyLabels]}
@@ -871,8 +881,8 @@ function WizardSteps({
         </p>
       )}
       <p className="text-xs text-fg-muted">{CP_NO_LEVEL}</p>
-      <Alert tone="info" title={cpRoleLabels[creation.role].ability}>
-        {cpRoleHelp[creation.role].ability}
+      <Alert tone="info" title={cpExplain(cpRoleLabels[creation.role].ability)}>
+        {cpExplain(cpRoleHelp[creation.role].ability)}
       </Alert>
       {creation.role === 'solo' ? (
         <>
@@ -907,8 +917,8 @@ function WizardSteps({
             <TextField
               key={field.key}
               id={`${id}-note-${field.key}`}
-              label={field.label}
-              placeholder={field.placeholder}
+              label={cpExplain(field.label)}
+              placeholder={cpExplain(field.placeholder)}
               maxLength={300}
               value={roleNotes[field.key] ?? ''}
               onChange={(event) =>
@@ -925,7 +935,7 @@ function WizardSteps({
             Regra completa no seu livro
           </summary>
           <BookText
-            body={role.data.ability}
+            body={cpExplain(role.data.ability)}
             className="mt-3 flex flex-col gap-3 text-sm leading-relaxed text-fg-secondary"
           />
         </details>
@@ -962,43 +972,39 @@ function WizardSteps({
       ) : null}
       {fashionLeft > 0 ? (
         <Alert tone="info" title={`Sobram ${eb(fashionLeft)} da verba de moda`}>
-          Essa verba só compra roupas e Fashionware; o que não for usado se perde ao criar.
+          Essa verba só compra roupas e {cpExplain('Fashionware')}. O que sobrar se perde ao criar.
         </Alert>
       ) : null}
     </>
   ) : null;
   const addToCart = async (line: CpCreation['cart'][number], check: CpChromeCheck | null) => {
-    if (line.kind === 'cp_cyberware') {
-      const copy = chromeConfirmCopy(findOffer(book, line)?.name ?? 'o implante', check);
-      const ok = await confirm({
-        title: chromeWarned || check?.duplicate ? copy.title : 'Instalar cromo tem um preço',
-        description: (
-          <div className="flex flex-col gap-2">
-            {copy.warning ? <p className="font-medium text-fg-brand">{copy.warning}</p> : null}
-            {check?.lines.length ? (
-              <ul className="list-disc pl-5">
-                {check.lines.map((text) => (
-                  <li key={text}>{text}</li>
-                ))}
-              </ul>
-            ) : null}
-            {chromeWarned ? null : <p>{CP_CHROME_WARNING}</p>}
-          </div>
-        ),
-        confirmLabel: chromeWarned || check?.duplicate ? copy.confirmLabel : 'Instalar mesmo assim',
-      });
-      if (!ok) return;
-      setChromeWarned(true);
-    }
-    const warnings = sheet ? programPurchaseWarnings(sheet, book, line) : [];
-    if (warnings.length) {
-      const ok = await confirm({
-        title: `Comprar ${findOffer(book, line)?.name ?? 'o programa'}?`,
-        description: warnings.join(' '),
-        confirmLabel: 'Comprar mesmo assim',
-      });
-      if (!ok) return;
-    }
+    if (!sheet || check?.blocked) return;
+    const name = findOffer(book, line)?.name ?? line.key;
+    const chrome = line.kind === 'cp_cyberware' ? chromeConfirmCopy(name, check) : null;
+    const preview = cpPurchasePreview(book, sheet, line, check);
+    const weapon = bookWeapon(book, line);
+    const ok = await confirm({
+      title: cpExplain(chrome?.title ?? `Adicionar ${name} à compra?`),
+      description: (
+        <div className="flex flex-col gap-3">
+          {weapon ? (
+            <>
+              <WeaponPicture weapon={weapon} />
+              <WeaponPhotoNotice weapons={[weapon]} />
+            </>
+          ) : null}
+          <p>
+            <strong className="text-fg">Você ganha:</strong> {preview.gain}
+          </p>
+          <p>
+            <strong className="text-fg-brand">Você perde:</strong> {preview.loss}
+          </p>
+          <p>{npc ? 'Sem cobrança para este NPC.' : `Custa ${eb(lineCost(book, line))}.`}</p>
+        </div>
+      ),
+      confirmLabel: chrome?.confirmLabel ?? 'Adicionar',
+    });
+    if (!ok) return;
     const same = creation.cart.findIndex(
       (item) => item.kind === line.kind && item.key === line.key && item.detail === line.detail,
     );
@@ -1015,8 +1021,13 @@ function WizardSteps({
   const gearStep = (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1 text-sm text-fg-secondary">
-        <p>{creation.npc ? CP_NPC_MONEY_HELP : CP_MONEY_HELP(creation.method)}</p>
-        <p>{CP_DAMAGE_HELP}</p>
+        <p>{cpExplain(creation.npc ? CP_NPC_MONEY_HELP : CP_MONEY_HELP(creation.method))}</p>
+        <p>{cpExplain(CP_DAMAGE_HELP)}</p>
+        {sheet ? (
+          <p>
+            Moradia: {cpExplain(sheet.housing)}. Estilo de vida: {cpExplain(sheet.lifestyle)}.
+          </p>
+        ) : null}
       </div>
       <details className="rounded-md border border-line px-4 py-3 text-sm">
         <summary className="cursor-pointer font-medium text-fg">O essencial para começar</summary>
@@ -1041,11 +1052,18 @@ function WizardSteps({
                 <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {role.data[field].map((options, index) => {
                     const text = (item: (typeof options)[number]) =>
-                      `${item.quantity > 1 ? `${item.quantity} × ` : ''}${item.name}${
+                      `${item.quantity > 1 ? `${item.quantity} × ` : ''}${cpExplain(item.name)}${
                         item.slot === 'head' ? ' (cabeça)' : item.slot === 'body' ? ' (corpo)' : ''
                       }`;
+                    const selected = options[creation.picks[field][index] ?? 0] ?? options[0];
+                    const weapon = bookWeapon(book, selected);
                     return (
                       <li key={index} className="rounded-md border border-line px-3 py-2 text-sm">
+                        {weapon ? (
+                          <div className="mb-2">
+                            <WeaponPicture weapon={weapon} />
+                          </div>
+                        ) : null}
                         {options.length === 1 ? (
                           text(options[0]!)
                         ) : (
@@ -1072,7 +1090,7 @@ function WizardSteps({
                   })}
                 </ul>
                 {field === 'gear' && repeatedPrograms ? (
-                  <p className="mt-2 text-sm text-fg-muted">{repeatedPrograms}</p>
+                  <p className="mt-2 text-sm text-fg-muted">{cpExplain(repeatedPrograms)}</p>
                 ) : null}
               </section>
             ) : null,
@@ -1129,9 +1147,10 @@ function WizardSteps({
               )?.label;
               return (
                 <li key={index} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
+                  <WeaponPicture weapon={bookWeapon(book, line)} />
                   <span className="min-w-0 flex-1 text-fg">
-                    {findOffer(book, line)?.name ?? line.key}
-                    {detail ? <span className="text-fg-muted"> · {detail}</span> : null}
+                    {cpExplain(findOffer(book, line)?.name ?? line.key)}
+                    {detail ? <span className="text-fg-muted"> · {cpExplain(detail)}</span> : null}
                   </span>
                   <span className="tabular text-fg-muted">{eb(lineCost(book, line))}</span>
                   <Stepper
@@ -1164,8 +1183,10 @@ function WizardSteps({
           </ul>
         ) : null}
         {gearAlerts}
+        {sheet ? <WeaponPhotoNotice weapons={sheet.weapons} /> : null}
         <CyberpunkCatalog
           book={book}
+          hasPhotoNotice={Boolean(sheet?.weapons.some((weapon) => weaponPhoto(weapon.key)))}
           skip={NOT_AT_CREATION}
           limit={npc ? Number.MAX_SAFE_INTEGER : Math.max(0, budget.left)}
           fashionLimit={fashionLeft}
@@ -1239,7 +1260,7 @@ function WizardSteps({
           >
             <div>
               <h3 className="text-base">
-                {creation.npc ? group.title.replace(' (obrigatório)', '') : group.title}
+                {cpExplain(creation.npc ? group.title.replace(' (obrigatório)', '') : group.title)}
               </h3>
               {group.hint ? <p className="text-xs text-fg-muted">{group.hint}</p> : null}
             </div>
@@ -1252,8 +1273,9 @@ function WizardSteps({
                     <div key={table.key} className="flex items-start gap-2">
                       <TextareaField
                         id={`${id}-life-${table.key}`}
-                        label={lifepathLabel(table)}
+                        label={cpExplain(lifepathLabel(table))}
                         required={!optional}
+                        hint={cpCreationHint(lifepathAnswer(creation, table))}
                         rows={2}
                         maxLength={1000}
                         value={lifepathAnswer(creation, table)}
@@ -1292,7 +1314,7 @@ function WizardSteps({
                         </option>
                         {table.data.options.map((option, index) => (
                           <option key={index} value={index}>
-                            {option.text.length > 70 ? `${option.text.slice(0, 68)}…` : option.text}
+                            {cpExplain(option.text)}
                           </option>
                         ))}
                       </SelectField>
@@ -1306,7 +1328,9 @@ function WizardSteps({
                         <Dices className="h-4 w-4" aria-hidden="true" />
                       </Button>
                     </div>
-                    {chosen ? <p className="text-xs text-fg-secondary">{chosen}</p> : null}
+                    {chosen ? (
+                      <p className="text-xs text-fg-secondary">{cpExplain(chosen)}</p>
+                    ) : null}
                   </div>
                 );
               })}
@@ -1328,7 +1352,7 @@ function WizardSteps({
         .filter((item) => item.level > 0)
         .map(
           (item) =>
-            `${findCpSkill(item.skill)?.label ?? item.skill}${item.specialty ? ` (${item.specialty})` : ''} ${item.level}`,
+            `${cpExplain(findCpSkill(item.skill)?.label ?? item.skill)}${item.specialty ? ` (${cpExplain(item.specialty)})` : ''} ${item.level}`,
         )
     : [];
   const summary =
@@ -1339,8 +1363,8 @@ function WizardSteps({
           <div>
             <dt className="text-xs text-fg-muted">Papel e método</dt>
             <dd className="text-fg">
-              {cpRoleLabels[creation.role].name} ({cpRoleHelp[creation.role].term.split(': ')[1]}),
-              posto {rank} · {cpMethodLabels[creation.method].name}
+              {cpExplain(cpRoleLabels[creation.role].name)}, posto {rank} ·{' '}
+              {cpExplain(cpMethodLabels[creation.method].name)}
             </dd>
           </div>
           <div>
@@ -1356,7 +1380,7 @@ function WizardSteps({
           <div>
             <dt className="text-xs text-fg-muted">Habilidade</dt>
             <dd className="text-fg">
-              {cpRoleLabels[creation.role].ability}
+              {cpExplain(cpRoleLabels[creation.role].ability)}
               {creation.role === 'solo'
                 ? `: ${CP_SOLO_OPTIONS.filter(
                     (option) => soloLevel(option, sheet.abilities.solo[option]) > 0,
@@ -1377,38 +1401,69 @@ function WizardSteps({
           <div>
             <dt className="text-xs text-fg-muted">Armas</dt>
             <dd className="text-fg">
-              {sheet.weapons.map((weapon) => `${weapon.name} (${weapon.damage})`).join(' · ') ||
-                'Nenhuma'}
+              {sheet.weapons.length ? (
+                <div className="flex flex-col gap-3">
+                  {sheet.weapons.map((weapon, index) => (
+                    <div key={index}>
+                      <WeaponPicture weapon={weapon} />
+                      {cpExplain(weapon.name)} ({weapon.damage})
+                    </div>
+                  ))}
+                  <WeaponPhotoNotice weapons={sheet.weapons} />
+                </div>
+              ) : (
+                'Nenhuma'
+              )}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-fg-muted">Armadura</dt>
             <dd className="text-fg">
               Corpo:{' '}
-              {sheet.armor.body ? `${sheet.armor.body.name}, SP ${sheet.armor.body.sp}` : 'nada'} ·
-              Cabeça:{' '}
-              {sheet.armor.head ? `${sheet.armor.head.name}, SP ${sheet.armor.head.sp}` : 'nada'}
+              {sheet.armor.body
+                ? `${cpExplain(sheet.armor.body.name)}, proteção ${sheet.armor.body.sp}`
+                : 'nada'}{' '}
+              · Cabeça:{' '}
+              {sheet.armor.head
+                ? `${cpExplain(sheet.armor.head.name)}, proteção ${sheet.armor.head.sp}`
+                : 'nada'}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-fg-muted">Implantes</dt>
             <dd className="text-fg">
-              {sheet.cyberware.map((piece) => piece.name).join(' · ') || 'Nenhum'}
+              {sheet.cyberware.map((piece) => cpExplain(piece.name)).join(' · ') || 'Nenhum'}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-fg-muted">Itens</dt>
             <dd className="text-fg">
               {[...sheet.inventory, ...sheet.vehicles.map(({ name }) => ({ name, quantity: 1 }))]
-                .map((item) => `${item.quantity > 1 ? `${item.quantity}× ` : ''}${item.name}`)
+                .map(
+                  (item) =>
+                    `${item.quantity > 1 ? `${item.quantity}× ` : ''}${cpExplain(item.name)}`,
+                )
                 .join(' · ') || 'Nenhum'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-fg-muted">Moradia e estilo de vida</dt>
+            <dd className="text-fg">
+              {cpExplain(sheet.housing)} · {cpExplain(sheet.lifestyle)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-fg-muted">Programas</dt>
+            <dd className="text-fg">
+              {sheet.netrunning.programs.map((program) => cpExplain(program.name)).join(' · ') ||
+                'Nenhum'}
             </dd>
           </div>
           {sheet.lifepath.length ? (
             <div className="sm:col-span-2">
               <dt className="text-xs text-fg-muted">História (Lifepath)</dt>
               <dd className="text-fg">
-                {sheet.lifepath.map((item) => item.text.split(' · ')[0]).join(' · ')}
+                {sheet.lifepath.map((item) => cpExplain(item.text.split(' · ')[0])).join(' · ')}
               </dd>
             </div>
           ) : null}

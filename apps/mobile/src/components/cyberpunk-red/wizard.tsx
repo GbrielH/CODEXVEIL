@@ -66,7 +66,10 @@ import {
   lifepathTables,
   lineCost,
   parseCyberpunkSheet,
-  programPurchaseWarnings,
+  bookWeapon,
+  cpCreationHint,
+  cpExplain,
+  cpPurchasePreview,
   purchaseDetail,
   repeatedProgramsText,
   rollLifepath,
@@ -109,6 +112,8 @@ import { getSupabase } from '@/lib/supabase';
 import { colors, fonts, spacing } from '@/lib/theme';
 import { CyberpunkCatalog } from './catalog';
 import { CpGlossary } from './glossary';
+import { useCreationPurchaseDialog } from './purchase';
+import { WeaponPicture } from './weapon-picture';
 import { Box, NeonCard, Row, Stepper, eb } from './ui';
 
 interface CampaignInfo {
@@ -201,7 +206,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [extraSkill, setExtraSkill] = useState('');
   const [busy, setBusy] = useState(false);
-  const [chromeWarned, setChromeWarned] = useState(false);
+  const { confirmPurchase, purchaseDialog } = useCreationPurchaseDialog();
   const patch = (values: Partial<CpCreation>) =>
     setCreation((current) => ({ ...current, ...values }));
   const goTo = (next: number) => {
@@ -291,9 +296,11 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           <OptionCard
             key={method}
             selected={creation.method === method}
-            title={`${cpMethodLabels[method].name}${method === CP_RECOMMENDED_METHOD ? ' · recomendado para iniciantes' : ''}`}
-            description={`${cpMethodHelp[method].forWho} ${cpMethodLabels[method].summary}`}
-            note={`${cpMethodHelp[method].freedom} ${cpMethodHelp[method].money}`}
+            title={`${cpExplain(cpMethodLabels[method].name)}${method === CP_RECOMMENDED_METHOD ? ' · recomendado para iniciantes' : ''}`}
+            description={cpExplain(
+              `${cpMethodHelp[method].forWho} ${cpMethodLabels[method].summary}`,
+            )}
+            note={cpExplain(`${cpMethodHelp[method].freedom} ${cpMethodHelp[method].money}`)}
             onPress={() => void rebase({ method })}
           />
         ))}
@@ -306,9 +313,9 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             <OptionCard
               key={key}
               selected={creation.role === key}
-              title={`${label.name} · ${cpRoleHelp[key].term.split(': ')[1]}`}
-              description={cpRoleHelp[key].summary}
-              {...(creation.role === key ? { note: cpRoleHelp[key].ability } : {})}
+              title={cpExplain(label.name)}
+              description={cpExplain(cpRoleHelp[key].summary)}
+              {...(creation.role === key ? { note: cpExplain(cpRoleHelp[key].ability) } : {})}
               onPress={() => void rebase({ role: key })}
             />
           ) : null;
@@ -361,7 +368,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
             <Button
               compact
               variant="secondary"
-              label={`Usar a sugestão para ${cpRoleLabels[creation.role].name}`}
+              label={`Usar a sugestão para ${cpExplain(cpRoleLabels[creation.role].name)}`}
               onPress={() => patch({ stats: suggestedStats(creation.role!) })}
             />
           ) : null}
@@ -506,7 +513,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           const first = creation.skills.findIndex((other) => other.skill === item.skill) === index;
           const fixed = creation.method === 'edgerunner' || (definition.basic && first);
           const statValue = stats[definition.stat] || 0;
-          const label = `${fixed ? '🔒 ' : ''}${definition.label}${definition.double ? ' (×2: custa o dobro)' : ''}`;
+          const label = `${fixed ? '🔒 ' : ''}${cpExplain(definition.label)}${definition.double ? ' (×2: custa o dobro)' : ''}`;
           return (
             <Box key={`${item.skill}-${index}`}>
               {creation.method === 'rato' ? (
@@ -527,7 +534,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                   onChange={(level) => setSkill(index, { level })}
                 />
               )}
-              <AppText variant="small">{cpSkillHelp[item.skill]}</AppText>
+              <AppText variant="small">{cpExplain(cpSkillHelp[item.skill])}</AppText>
               <AppText variant="small">
                 Rola 1d10 + {cpStatLabels[definition.stat].name} {statValue} + nível {item.level} ={' '}
                 1d10 + {statValue + item.level}
@@ -586,14 +593,14 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                 (item) => item.specialty || !creation.skills.some((own) => own.skill === item.key),
               ).map((item) => ({
                 value: item.key,
-                label: `${item.label} (${cpStatLabels[item.stat].short})${item.double ? ' ×2' : ''}`,
-                description: `${cpSkillGroupLabels[item.group]}: ${cpSkillHelp[item.key] ?? ''}`,
+                label: `${cpExplain(item.label)} (${cpStatLabels[item.stat].name})${item.double ? ' ×2' : ''}`,
+                description: `${cpSkillGroupLabels[item.group]}: ${cpExplain(cpSkillHelp[item.key])}`,
               }))}
               onChange={setExtraSkill}
             />
             {extra ? (
               <AppText variant="small">
-                {cpSkillHelp[extra.key]} Usa {cpStatLabels[extra.stat].name}
+                {cpExplain(cpSkillHelp[extra.key])} Usa {cpStatLabels[extra.stat].name}
                 {extra.double ? '; custa 2 pontos por nível' : ''}.
               </AppText>
             ) : null}
@@ -629,11 +636,11 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
   const roleStep = creation.role ? (
     <>
       <NeonCard
-        title={`${cpRoleLabels[creation.role].ability}, posto ${rank}`}
+        title={`${cpExplain(cpRoleLabels[creation.role].ability)}, posto ${rank}`}
         description={`Todo papel tem uma habilidade só dele. O posto é a força dela: você começa no ${rank} e sobe com Pontos de Melhoria.`}
       >
         <AppText variant="small">{CP_NO_LEVEL}</AppText>
-        <AppText>{cpRoleHelp[creation.role].ability}</AppText>
+        <AppText>{cpExplain(cpRoleHelp[creation.role].ability)}</AppText>
         {creation.role === 'solo' ? (
           <>
             <CpGlossary terms={['round', 'action', 'initiative', 'fumble']} />
@@ -667,12 +674,12 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
               return (
                 <Box key={key}>
                   <Stepper
-                    label={cpSpecialtyLabels[key]}
+                    label={cpExplain(cpSpecialtyLabels[key])}
                     value={value}
                     max={(ability?.left ?? 0) > 0 ? (field === 'tech' ? rank : 5) : value}
                     onChange={(next) => setPoints(field, key, next)}
                   />
-                  <AppText variant="small">{cpSpecialtyHelp[key]}</AppText>
+                  <AppText variant="small">{cpExplain(cpSpecialtyHelp[key])}</AppText>
                 </Box>
               );
             })}
@@ -689,8 +696,8 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           {cpRoleHelp[creation.role].notes.map((field) => (
             <Field
               key={field.key}
-              label={field.label}
-              placeholder={field.placeholder}
+              label={cpExplain(field.label)}
+              placeholder={cpExplain(field.placeholder)}
               maxLength={300}
               value={roleNotes[field.key] ?? ''}
               onChangeText={(value) => patch({ roleNotes: { ...roleNotes, [field.key]: value } })}
@@ -699,7 +706,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         </NeonCard>
       ) : null}
       {/* O texto completo da habilidade vem do livro importado (nada dele fica no código). */}
-      {role?.data.ability ? <BookAbility body={role.data.ability} /> : null}
+      {role?.data.ability ? <BookAbility body={cpExplain(role.data.ability)} /> : null}
     </>
   ) : null;
 
@@ -737,7 +744,9 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       {fashionLeft > 0 ? (
         <Notice
           title={`Sobram ${eb(fashionLeft)} da verba de moda`}
-          message="Essa verba só compra roupas e Fashionware; o que não for usado se perde ao criar."
+          message={cpExplain(
+            'Essa verba só compra roupas e Fashionware. O que sobrar se perde ao criar.',
+          )}
         />
       ) : null}
     </>
@@ -747,31 +756,16 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     itemName: string,
     check: CpChromeCheck | null,
   ) => {
-    if (line.kind === 'cp_cyberware') {
-      const copy = chromeConfirmCopy(itemName, check);
-      const ok = await confirm({
-        title: chromeWarned || check?.duplicate ? copy.title : 'Instalar cromo tem um preço',
-        message: [
-          copy.warning,
-          ...(check?.lines ?? []).map((text) => `• ${text}`),
-          chromeWarned ? '' : CP_CHROME_WARNING,
-        ]
-          .filter(Boolean)
-          .join('\n'),
-        confirmLabel: chromeWarned || check?.duplicate ? copy.confirmLabel : 'Instalar mesmo assim',
-      });
-      if (!ok) return;
-      setChromeWarned(true);
-    }
-    const warnings = sheet ? programPurchaseWarnings(sheet, book, line) : [];
-    if (warnings.length) {
-      const ok = await confirm({
-        title: `Comprar ${itemName}?`,
-        message: warnings.join('\n'),
-        confirmLabel: 'Comprar mesmo assim',
-      });
-      if (!ok) return;
-    }
+    if (!sheet || check?.blocked) return;
+    const chrome = line.kind === 'cp_cyberware' ? chromeConfirmCopy(itemName, check) : null;
+    const preview = cpPurchasePreview(book, sheet, line, check);
+    const ok = await confirmPurchase({
+      title: cpExplain(chrome?.title ?? `Adicionar ${itemName} à compra?`),
+      message: `${preview.message}\n\nCusta ${eb(lineCost(book, line))}.`,
+      weapon: bookWeapon(book, line),
+      confirmLabel: chrome?.confirmLabel ?? 'Adicionar',
+    });
+    if (!ok) return;
     setCreation((current) => {
       const same = current.cart.findIndex(
         (own) => own.kind === line.kind && own.key === line.key && own.detail === line.detail,
@@ -793,8 +787,13 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
     <>
       <NeonCard
         title="Equipamento"
-        description={`${CP_MONEY_HELP(creation.method)} ${CP_DAMAGE_HELP}`}
+        description={cpExplain(`${CP_MONEY_HELP(creation.method)} ${CP_DAMAGE_HELP}`)}
       >
+        {sheet ? (
+          <AppText variant="small">
+            Moradia: {cpExplain(sheet.housing)}. Estilo de vida: {cpExplain(sheet.lifestyle)}.
+          </AppText>
+        ) : null}
         <AppText variant="small">
           O essencial para começar:{'\n'}
           {CP_ESSENTIALS.map((item) => `• ${item}`).join('\n')}
@@ -816,31 +815,37 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
               >
                 {role.data[field].map((options, index) => {
                   const text = (item: (typeof options)[number]) =>
-                    `${item.quantity > 1 ? `${item.quantity} × ` : ''}${item.name}${
+                    `${item.quantity > 1 ? `${item.quantity} × ` : ''}${cpExplain(item.name)}${
                       item.slot === 'head' ? ' (cabeça)' : item.slot === 'body' ? ' (corpo)' : ''
                     }`;
-                  return options.length === 1 ? (
-                    <AppText key={index}>{text(options[0]!)}</AppText>
-                  ) : (
-                    <PickerField
-                      key={index}
-                      label="Escolha um"
-                      options={options.map((item, position) => ({
-                        value: String(position),
-                        label: text(item),
-                      }))}
-                      value={String(creation.picks[field][index] ?? 0)}
-                      onChange={(value) => {
-                        const picks = [...creation.picks[field]];
-                        picks[index] = Number(value);
-                        for (let at = 0; at < index; at += 1) picks[at] ??= 0;
-                        patch({ picks: { ...creation.picks, [field]: picks } });
-                      }}
-                    />
+                  const selected = options[creation.picks[field][index] ?? 0] ?? options[0];
+                  const weapon = bookWeapon(book, selected);
+                  return (
+                    <Box key={index}>
+                      {weapon ? <WeaponPicture weapon={weapon} /> : null}
+                      {options.length === 1 ? (
+                        <AppText>{text(options[0]!)}</AppText>
+                      ) : (
+                        <PickerField
+                          label="Escolha um"
+                          options={options.map((item, position) => ({
+                            value: String(position),
+                            label: text(item),
+                          }))}
+                          value={String(creation.picks[field][index] ?? 0)}
+                          onChange={(value) => {
+                            const picks = [...creation.picks[field]];
+                            picks[index] = Number(value);
+                            for (let at = 0; at < index; at += 1) picks[at] ??= 0;
+                            patch({ picks: { ...creation.picks, [field]: picks } });
+                          }}
+                        />
+                      )}
+                    </Box>
                   );
                 })}
                 {field === 'gear' && repeatedPrograms ? (
-                  <AppText variant="small">{repeatedPrograms}</AppText>
+                  <AppText variant="small">{cpExplain(repeatedPrograms)}</AppText>
                 ) : null}
               </NeonCard>
             ) : null,
@@ -870,8 +875,9 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           )?.label;
           return (
             <Box key={`${line.kind}:${line.key}:${line.detail ?? ''}`}>
+              <WeaponPicture weapon={bookWeapon(book, line)} />
               <Stepper
-                label={`${title}${detail ? ` · ${detail}` : ''} (${eb(lineCost(book, line))})`}
+                label={`${cpExplain(title)}${detail ? ` · ${cpExplain(detail)}` : ''} (${eb(lineCost(book, line))})`}
                 value={line.quantity}
                 min={1}
                 max={Math.max(line.quantity, maxLineQuantity(line))}
@@ -967,8 +973,8 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         (group) => (
           <NeonCard
             key={group.title}
-            title={group.title}
-            {...(group.hint ? { description: group.hint } : {})}
+            title={cpExplain(group.title)}
+            {...(group.hint ? { description: cpExplain(group.hint) } : {})}
           >
             {group.tables.map((table) => {
               const chosen = table.data.options[creation.lifepath[table.key] ?? -1]?.text;
@@ -977,7 +983,8 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                 return (
                   <Box key={table.key}>
                     <Field
-                      label={`${lifepathLabel(table)}${optional ? ' (opcional)' : ' *'}`}
+                      label={`${cpExplain(lifepathLabel(table))}${optional ? ' (opcional)' : ' *'}`}
+                      hint={cpCreationHint(lifepathAnswer(creation, table))}
                       multiline
                       maxLength={1000}
                       placeholder="Escreva ou sorteie uma ideia."
@@ -1000,12 +1007,12 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
                     placeholder="Escolha ou sorteie"
                     options={table.data.options.map((option, index) => ({
                       value: String(index),
-                      label: option.text,
+                      label: cpExplain(option.text),
                     }))}
                     value={String(creation.lifepath[table.key] ?? -1)}
                     onChange={(value) => setLife(table.key, Number(value))}
                   />
-                  {chosen ? <AppText variant="small">{chosen}</AppText> : null}
+                  {chosen ? <AppText variant="small">{cpExplain(chosen)}</AppText> : null}
                   <Button
                     compact
                     variant="ghost"
@@ -1034,8 +1041,8 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
         <NeonCard title="Resumo das escolhas">
           <Outcome
             label="Papel e método"
-            value={`${cpRoleLabels[creation.role].name}, posto ${rank}`}
-            formula={`${cpRoleHelp[creation.role].term} · ${cpMethodLabels[creation.method].name}`}
+            value={`${cpExplain(cpRoleLabels[creation.role].name)}, posto ${rank}`}
+            formula={cpExplain(cpMethodLabels[creation.method].name)}
           />
           <Outcome
             label="STATs"
@@ -1052,14 +1059,14 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
               .filter((item) => item.level > 0)
               .map(
                 (item) =>
-                  `${findCpSkill(item.skill)?.label ?? item.skill}${item.specialty ? ` (${item.specialty})` : ''} ${item.level}`,
+                  `${cpExplain(findCpSkill(item.skill)?.label ?? item.skill)}${item.specialty ? ` (${cpExplain(item.specialty)})` : ''} ${item.level}`,
               )
               .join(' · ')}
             formula="nível de cada uma"
           />
           <Outcome
             label="Habilidade"
-            value={`${cpRoleLabels[creation.role].ability}${
+            value={`${cpExplain(cpRoleLabels[creation.role].ability)}${
               creation.role === 'solo'
                 ? `: ${CP_SOLO_OPTIONS.filter(
                     (option) => soloLevel(option, sheet.abilities.solo[option]) > 0,
@@ -1076,24 +1083,49 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
           <Outcome
             label="Armas e armadura"
             value={
-              sheet.weapons.map((weapon) => `${weapon.name} (${weapon.damage})`).join(' · ') ||
-              'Nenhuma arma'
+              sheet.weapons
+                .map((weapon) => `${cpExplain(weapon.name)} (${weapon.damage})`)
+                .join(' · ') || 'Nenhuma arma'
             }
-            formula={`Corpo: ${sheet.armor.body ? `${sheet.armor.body.name}, SP ${sheet.armor.body.sp}` : 'nada'} · Cabeça: ${sheet.armor.head ? `${sheet.armor.head.name}, SP ${sheet.armor.head.sp}` : 'nada'}`}
+            formula={`Corpo: ${sheet.armor.body ? `${cpExplain(sheet.armor.body.name)}, proteção ${sheet.armor.body.sp}` : 'nada'} · Cabeça: ${sheet.armor.head ? `${cpExplain(sheet.armor.head.name)}, proteção ${sheet.armor.head.sp}` : 'nada'}`}
+          />
+          {sheet.weapons.map((weapon, index) => (
+            <Box key={index}>
+              <WeaponPicture weapon={weapon} />
+              <AppText variant="small">{cpExplain(weapon.name)}</AppText>
+            </Box>
+          ))}
+          <Outcome
+            label="Moradia e estilo de vida"
+            value={cpExplain(sheet.housing)}
+            formula={cpExplain(sheet.lifestyle)}
+          />
+          <Outcome
+            label="Programas"
+            value={
+              sheet.netrunning.programs.map((program) => cpExplain(program.name)).join(' · ') ||
+              'Nenhum'
+            }
+            formula="Instalados no computador de invasão."
           />
           <Outcome
             label="Implantes e itens"
-            value={sheet.cyberware.map((piece) => piece.name).join(' · ') || 'Nenhum implante'}
+            value={
+              sheet.cyberware.map((piece) => cpExplain(piece.name)).join(' · ') || 'Nenhum implante'
+            }
             formula={
               [...sheet.inventory, ...sheet.vehicles.map(({ name }) => ({ name, quantity: 1 }))]
-                .map((item) => `${item.quantity > 1 ? `${item.quantity}× ` : ''}${item.name}`)
+                .map(
+                  (item) =>
+                    `${item.quantity > 1 ? `${item.quantity}× ` : ''}${cpExplain(item.name)}`,
+                )
                 .join(' · ') || 'Nenhum item'
             }
           />
           {sheet.lifepath.length ? (
             <Outcome
               label="História (Lifepath)"
-              value={sheet.lifepath.map((item) => item.text.split(' · ')[0]).join(' · ')}
+              value={sheet.lifepath.map((item) => cpExplain(item.text.split(' · ')[0])).join(' · ')}
               formula="dá para reescrever na ficha"
             />
           ) : null}
@@ -1234,6 +1266,7 @@ function WizardSteps({ campaign, book }: { campaign: CampaignInfo | null; book: 
       contentContainerStyle={{ padding: spacing[4], gap: spacing[4], paddingBottom: spacing[10] }}
       keyboardShouldPersistTaps="handled"
     >
+      {purchaseDialog}
       <NeonCard
         title="Night City espera"
         description={

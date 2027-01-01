@@ -1,19 +1,56 @@
 'use client';
 
-import { awardCpIp, cpAwardValues, getCpDesk, type CpDesk } from '@codexveil/database';
+import {
+  CP_IP_HELP,
+  awardCpIp,
+  cpAwardValues,
+  cpIpAmount,
+  getCpDesk,
+  type CpDesk,
+  type CpPerson,
+} from '@codexveil/database';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { failureMessage } from '@/lib/client-errors';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
+export function CpQuickAward({ campaignId, party }: { campaignId: string; party: CpPerson[] }) {
+  const [selected, setSelected] = useState('');
+  const person = party.find((entry) => entry.id === selected);
+  return (
+    <section className="space-y-3">
+      <h3 className="font-semibold">Conceder PM</h3>
+      <p className="text-sm text-fg-muted">{CP_IP_HELP}</p>
+      <div className="flex flex-wrap gap-2">
+        {party.map((entry) => (
+          <Button
+            key={entry.id}
+            className="min-h-11 min-w-0 max-w-full h-auto! py-2 whitespace-normal! [overflow-wrap:anywhere]"
+            variant={selected === entry.id ? 'primary' : 'secondary'}
+            onClick={() => setSelected(entry.id)}
+          >
+            Conceder PM a {entry.name}
+          </Button>
+        ))}
+      </div>
+      {!party.length ? <p>Nenhum personagem de jogador nesta campanha.</p> : null}
+      {person ? (
+        <CpImprovement key={person.id} campaignId={campaignId} characterId={person.id} canManage />
+      ) : null}
+    </section>
+  );
+}
+
 export function CpImprovement({
   campaignId,
+  characterId,
   canManage,
   onSaved,
 }: {
   campaignId: string;
+  characterId?: string;
   canManage: boolean;
-  onSaved: () => Promise<void>;
+  onSaved?: () => Promise<void>;
 }) {
   const [desk, setDesk] = useState<CpDesk | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -38,7 +75,7 @@ export function CpImprovement({
     };
   }, [campaignId, revision]);
 
-  const people = desk?.people ?? [];
+  const people = (desk?.people ?? []).filter((person) => !characterId || person.id === characterId);
   const awards = cpAwardValues(people, values);
   const submit = async () => {
     if (!awards || !reason.trim() || lock.current || !canManage) return;
@@ -51,7 +88,9 @@ export function CpImprovement({
       setAll('');
       setNotice('PM concedidos e registrados.');
       setRevision((value) => value + 1);
-      void onSaved().catch(() => setNotice('PM concedidos. Atualize o grupo para ver os saldos.'));
+      void onSaved?.().catch(() =>
+        setNotice('PM concedidos. Atualize o grupo para ver os saldos.'),
+      );
     } catch (error) {
       setNotice(failureMessage(error, 'Não deu certo agora. Tente de novo.'));
     } finally {
@@ -63,13 +102,13 @@ export function CpImprovement({
 
   return (
     <section className="my-4 flex flex-col gap-3 rounded-lg border border-border p-4">
-      <h3 className="font-semibold">Pontos de Melhoria</h3>
+      <h3 className="font-semibold">Conceder PM</h3>
       <p className="text-sm text-fg-muted">
-        No fim da sessão, preencha os ganhos de cada personagem. Deixe em branco quem não recebe.
+        {CP_IP_HELP} {characterId ? '' : 'Deixe em branco quem não recebe.'}
       </p>
       {canManage && people.length ? (
         <>
-          <div className="flex flex-wrap items-end gap-2">
+          <div className={characterId ? 'hidden' : 'flex flex-wrap items-end gap-2'}>
             <label className="flex flex-col gap-1 text-sm">
               Mesmo valor para todos
               <input
@@ -115,38 +154,45 @@ export function CpImprovement({
             />
           </label>
           <Button disabled={busy || !awards || !reason.trim()} onClick={() => void submit()}>
-            {busy ? 'Concedendo…' : `Conceder PM (${Object.keys(awards ?? {}).length})`}
+            {busy
+              ? 'Concedendo…'
+              : characterId
+                ? 'Conceder PM'
+                : `Conceder PM (${Object.keys(awards ?? {}).length})`}
           </Button>
         </>
       ) : desk && !people.length ? (
         <p>Nenhum personagem de jogador nesta campanha.</p>
       ) : null}
       {notice ? <p role="status">{notice}</p> : null}
-      <div className="flex items-center justify-between gap-2">
-        <h4 className="font-medium">Histórico de concessões</h4>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => setRevision((value) => value + 1)}
-        >
-          Atualizar
-        </Button>
-      </div>
-      <ul className="max-h-80 space-y-2 overflow-auto text-sm">
-        {desk?.history.map((entry) => (
-          <li key={entry.id} className="break-words border-b border-border pb-2">
-            <strong>
-              {entry.name} · +{entry.amount} PM
-            </strong>
-            <p>{entry.reason}</p>
-            <p className="text-xs text-fg-muted">
-              {new Date(entry.at).toLocaleString('pt-BR')} · Saldo após a concessão de{' '}
-              {entry.balance} PM
-            </p>
-          </li>
-        ))}
-      </ul>
-      {desk && !desk.history.length ? <p>Nenhuma concessão registrada.</p> : null}
+      {!characterId ? (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="font-medium">Histórico de PM</h4>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setRevision((value) => value + 1)}
+            >
+              Atualizar
+            </Button>
+          </div>
+          <ul className="max-h-80 space-y-2 overflow-auto text-sm">
+            {desk?.history.map((entry) => (
+              <li key={entry.id} className="break-words border-b border-border pb-2">
+                <strong>
+                  {entry.name} · {cpIpAmount(entry.amount)}
+                </strong>
+                <p>{entry.reason}</p>
+                <p className="text-xs text-fg-muted">
+                  {new Date(entry.at).toLocaleString('pt-BR')} · Saldo de {entry.balance} PM
+                </p>
+              </li>
+            ))}
+          </ul>
+          {desk && !desk.history.length ? <p>Ainda não houve ganhos ou gastos de PM.</p> : null}
+        </>
+      ) : null}
     </section>
   );
 }

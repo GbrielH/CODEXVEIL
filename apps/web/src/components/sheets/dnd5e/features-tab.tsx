@@ -14,6 +14,7 @@ import {
 import {
   ABILITIES,
   SPELL_SCHOOLS,
+  SRD_SPELLS,
   abilityLabels,
   attackRollBonus,
   dnd5eAttackDataSchema,
@@ -628,8 +629,8 @@ function SpellSlotHelper() {
             Aplicar tabela de conjurador
           </Button>
           <p className="w-full text-xs text-fg-muted">
-            Usa a tabela de quem lança magia com mais de uma classe. Meio-conjuradores somam metade do
-            nível. Os espaços aparecem na aba “Jogo”.
+            Usa a tabela de quem lança magia com mais de uma classe. Meio-conjuradores somam metade
+            do nível. Os espaços aparecem na aba “Jogo”.
           </p>
         </div>
       ) : null}
@@ -645,6 +646,56 @@ interface AbilityForm {
   resourceId: string;
   spell: Dnd5eSpellData;
   attack: Dnd5eAttackData;
+}
+
+export function SrdSpellSearch({
+  onPick,
+}: {
+  onPick: (spell: (typeof SRD_SPELLS)[number]) => void;
+}) {
+  const id = useId();
+  const [query, setQuery] = useState('');
+  const term = query.trim().toLocaleLowerCase('pt-BR');
+  const matches = term
+    ? SRD_SPELLS.filter((spell) =>
+        `${spellNamePt(spell.name)} ${spell.name}`.toLocaleLowerCase('pt-BR').includes(term),
+      ).slice(0, 12)
+    : [];
+  const example = SRD_SPELLS.find((spell) => spell.name === 'Fireball') ?? SRD_SPELLS[0];
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <TextField
+        id={id}
+        type="search"
+        label="Buscar magia"
+        placeholder={example ? `Ex.: ${spellNamePt(example.name)}` : 'Nome da magia'}
+        value={query}
+        onChange={(event) => setQuery(event.currentTarget.value)}
+        hint="Escolha uma magia para preencher os dados ou escreva os seus abaixo."
+      />
+      {term && !matches.length ? (
+        <p className="text-sm text-fg-muted">Nenhuma magia encontrada.</p>
+      ) : null}
+      {matches.length ? (
+        <ul className="max-h-52 overflow-y-auto rounded-md border border-line">
+          {matches.map((spell) => (
+            <li key={spell.name}>
+              <button
+                type="button"
+                className="min-h-11 w-full px-3 py-2 text-left text-sm hover:bg-hover"
+                onClick={() => {
+                  onPick(spell);
+                  setQuery('');
+                }}
+              >
+                {spellNamePt(spell.name)} · {spell.level ? `${spell.level}º círculo` : 'Truque'}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
 }
 
 function AbilityFormModal({
@@ -773,6 +824,27 @@ function AbilityFormModal({
                 ),
               )}
             </SelectField>
+          ) : null}
+          {!entry && form.kind === 'spell' ? (
+            <SrdSpellSearch
+              onPick={(spell) =>
+                set({
+                  name: spell.name,
+                  source: form.source || 'SRD 5.2.1',
+                  spell: dnd5eSpellDataSchema.parse({
+                    circle: spell.level,
+                    school: spell.school,
+                    castingTime: spell.castingTime,
+                    range: spell.range,
+                    components: spell.components,
+                    duration: spell.duration,
+                    concentration: Boolean(spell.concentration),
+                    ritual: Boolean(spell.ritual),
+                    prepared: false,
+                  }),
+                })
+              }
+            />
           ) : null}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <TextField

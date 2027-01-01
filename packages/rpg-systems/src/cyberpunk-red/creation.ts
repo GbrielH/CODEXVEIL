@@ -20,6 +20,7 @@ import {
 } from './data';
 import {
   cyberwareIssues,
+  deckLoad,
   installCyberware,
   cyberwareLimb,
   limbSideLabel,
@@ -444,7 +445,9 @@ export function acquireItem(
     line.name ??
     (caliber && data.type === 'ammo' ? `${item.name} (${caliber.name})` : item.name);
   const quantity = left * (data.type === 'ammo' && !line.name ? (caliber?.lot ?? 1) : 1);
-  const index = next.inventory.findIndex((entry) => entry.name === name);
+  const index = next.inventory.findIndex((entry) =>
+    deck ? entry.key === deck.key : entry.name === name,
+  );
   return {
     ...next,
     inventory:
@@ -537,10 +540,12 @@ export function currentDeck(sheet: CyberpunkSheet): CpDeck | null {
 
 function deckFromItem(item: CyberpunkSheet['inventory'][number]): CpDeck | null {
   if (item.quantity < 1) return null;
+  const name = item.name.trim().toLocaleLowerCase('pt-BR');
   const model =
     CP_DECKS.find((deck) => deck.key === item.key) ??
-    // Item antigo, escrito à mão: sem o modelo no nome, vale o básico.
-    (!item.key && /^cyberdeck$/i.test(item.name.trim()) ? CP_DECKS[0] : undefined);
+    (!item.key
+      ? CP_DECKS.find((deck) => deck.name.toLocaleLowerCase('pt-BR') === name)
+      : undefined);
   if (model) return { key: model.key, name: item.name, slots: model.slots };
   const old = OLD_DECK.exec(item.key);
   return old ? { key: item.key, name: item.name, slots: Number(old[1]) } : null;
@@ -601,16 +606,64 @@ export function switchDeck(sheet: CyberpunkSheet, key: string): CyberpunkSheet {
             },
           ];
   }
-  return { ...withDeck(sheet, chosen), inventory };
+  const next = withDeck(sheet, chosen);
+  const { installed } = deckLoad(next);
+  return {
+    ...next,
+    inventory,
+    netrunning: {
+      ...next.netrunning,
+      programs: next.netrunning.programs.map((program, index) =>
+        !installed[index] && program.active ? { ...program, active: false } : program,
+      ),
+    },
+  };
 }
 
-/** Aviso de programas que não cabem ('' = cabem). Nada é apagado: a pessoa escolhe o que tirar. */
+/** A chave é capturada antes de a alteração entrar na fila de gravação. */
+export async function saveDeckChoice(
+  key: string,
+  update: (change: (sheet: CyberpunkSheet) => CyberpunkSheet) => Promise<boolean>,
+  readSaved: () => CyberpunkSheet,
+): Promise<{ tone: 'success' | 'warning'; title: string; description: string } | null> {
+  const expected = ownedDecks(readSaved()).find((deck) => deck.key === key);
+  if (!expected) {
+    return {
+      tone: 'warning',
+      title: 'Deck indisponível',
+      description: 'O inventário mudou. Confira os decks e escolha de novo.',
+    };
+  }
+  const ok = await update((current) => switchDeck(current, key));
+  // A própria fila já explica falhas de permissão, conflito e gravação.
+  if (!ok) return null;
+  const saved = readSaved();
+  const deck = currentDeck(saved);
+  if (!deck || deck.key !== key || deck.slots !== expected.slots) {
+    return {
+      tone: 'warning',
+      title: 'A troca do deck não foi confirmada',
+      description: 'Confira o inventário e escolha o deck novamente.',
+    };
+  }
+  const overflow = deckOverflow(saved);
+  return {
+    tone: 'success',
+    title: `${deck.name} em uso`,
+    description: overflow || `${deckLoad(saved).used} de ${deck.slots} slots usados.`,
+  };
+}
+
+/** As cópias em reserva permanecem na ficha e podem voltar a ser instaladas. */
 export function deckOverflow(sheet: CyberpunkSheet): string {
-  const used = sheet.netrunning.programs.reduce((total, program) => total + program.slots, 0);
-  const { deckSlots } = sheet.netrunning;
-  if (used <= deckSlots) return '';
-  if (!deckSlots) return 'Os programas precisam de um cyberdeck para rodar. Nada foi apagado.';
-  return `Os programas ocupam ${used} slots e este deck tem ${deckSlots}. Nada foi apagado: remova programas ou use um deck maior.`;
+  const { programs, deckSlots } = sheet.netrunning;
+  const { installed } = deckLoad(sheet);
+  const reserve = programs.filter((_, index) => !installed[index]);
+  if (!reserve.length) return '';
+  const names = reserve.map((program) => program.name).join(', ');
+  if (!deckSlots) return `Sem deck, ficam em reserva: ${names}. Escolha um deck para usar.`;
+  const total = programs.reduce((sum, program) => sum + program.slots, 0);
+  return `Os programas ocupam ${total} slots e este deck tem ${deckSlots}. Em reserva: ${names}. Use um deck maior para instalar os que faltam.`;
 }
 
 const CP_SINGLE_PROGRAMS: readonly string[] = ['armor', 'flak', 'shield'];
@@ -626,7 +679,7 @@ export function programPurchaseWarnings(
   if (!program) return [];
   const { programs, deckSlots } = sheet.netrunning;
   const copies = programs.filter((item) => item.key === program.key).length;
-  const used = programs.reduce((total, item) => total + item.slots, 0);
+  const { used } = deckLoad(sheet);
   const after = used + program.data.slots * line.quantity;
   const use = CP_SINGLE_PROGRAMS.includes(program.key)
     ? 'Só uma cópia fica ligada por vez; a outra serve de reserva na mesma invasão.'
@@ -642,7 +695,9 @@ export function programPurchaseWarnings(
     ...(!deckSlots
       ? ['Você ainda não tem um cyberdeck: sem ele, o programa não roda.']
       : after > deckSlots
-        ? [`Não cabe no deck: os programas ocupariam ${after} slots e ele tem ${deckSlots}.`]
+        ? [
+            `A compra levaria o uso a ${after} slots. O deck tem ${deckSlots}. As cópias que não couberem ficam em reserva.`,
+          ]
         : []),
   ];
 }
@@ -1033,7 +1088,12 @@ export function changeOrigin(
   let skills = sheet.skills;
   if (wanted !== old) {
     const current = skills.find((item) => item.skill === 'language' && item.specialty === old);
-    const level = Math.max(CP_CREATION.culturalLanguageLevel, current?.level ?? 0);
+    const known = skills.find((item) => item.skill === 'language' && item.specialty === wanted);
+    const level = Math.max(
+      CP_CREATION.culturalLanguageLevel,
+      current?.level ?? 0,
+      known?.level ?? 0,
+    );
     skills = skills.filter(
       (item) =>
         !(item.skill === 'language' && (item.specialty === old || item.specialty === wanted)),

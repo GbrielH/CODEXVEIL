@@ -38,11 +38,24 @@ export function soloEffect(sheet: CyberpunkSheet, option: CpSoloOption): number 
 export const netActions = (rank: number): number =>
   rank <= 0 ? 0 : rank <= 3 ? 2 : rank <= 6 ? 3 : rank <= 9 ? 4 : 5;
 
-/** Posto de Interface somado ao programa ativado que melhora a ação. */
+/** Instala na ordem da lista. Uma cópia que não cabe continua guardada. */
+export function deckLoad(sheet: CyberpunkSheet) {
+  const { programs, deckSlots } = sheet.netrunning;
+  let used = 0;
+  const installed = programs.map((program) => {
+    if (!deckSlots || used + program.slots > deckSlots) return false;
+    used += program.slots;
+    return true;
+  });
+  return { used, installed };
+}
+
+/** Posto de Interface somado ao programa instalado e ativado que melhora a ação. */
 export function interfaceBonus(sheet: CyberpunkSheet, action: string): number {
   const rank = roleRank(sheet, 'netrunner');
+  const { installed } = deckLoad(sheet);
   const boosted = sheet.netrunning.programs.some(
-    (program) => program.active && CP_BOOSTERS[program.key] === action,
+    (program, index) => installed[index] && program.active && CP_BOOSTERS[program.key] === action,
   );
   return rank + (boosted ? 2 : 0);
 }

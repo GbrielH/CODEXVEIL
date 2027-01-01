@@ -434,11 +434,14 @@ describe('cyberware e Humanidade', () => {
 describe('netrunning e evolução', () => {
   it('ações NET por posto e programas que somam', () => {
     expect([0, 3, 4, 7, 10].map(netActions)).toEqual([0, 2, 3, 4, 5]);
-    const sheet = acquireItem(sheetWith({ roles: [{ role: 'netrunner', rank: 4 }] }), book, {
-      kind: 'cp_program',
-      key: 'worm',
-      quantity: 1,
-    });
+    const sheet = acquireItem(
+      sheetWith({
+        roles: [{ role: 'netrunner', rank: 4 }],
+        netrunning: { ...createDefaultCyberpunkSheet().netrunning, deckSlots: 7 },
+      }),
+      book,
+      { kind: 'cp_program', key: 'worm', quantity: 1 },
+    );
     expect(interfaceBonus(sheet, 'Backdoor')).toBe(4);
     const [program] = sheet.netrunning.programs;
     const active = {
@@ -644,6 +647,22 @@ describe('origem, idioma e Lifepath coerentes', () => {
     expect(
       creationIssues(wrong, cultured, parseCyberpunkCampaignRules({})).map((i) => i.message),
     ).toEqual(expect.arrayContaining([expect.stringContaining('origem cultural da história')]));
+  });
+
+  it('trocar a origem não reduz o nível já aprendido no idioma escolhido', () => {
+    const sheet = createDefaultCyberpunkSheet();
+    const current = {
+      ...sheet,
+      identity: { ...sheet.identity, origin: 'América do Norte' },
+      skills: [
+        { skill: 'language', specialty: 'Espanhol', level: 4 },
+        { skill: 'language', specialty: 'Coreano', level: 7 },
+      ],
+    };
+    const moved = changeOrigin(current, cultures, 'Leste da Ásia', 'Coreano');
+    expect(moved.skills.filter((item) => item.specialty === 'Coreano')).toEqual([
+      { skill: 'language', specialty: 'Coreano', level: 7 },
+    ]);
   });
 
   it('trocar a origem na ficha troca o idioma nativo e a resposta da história', () => {

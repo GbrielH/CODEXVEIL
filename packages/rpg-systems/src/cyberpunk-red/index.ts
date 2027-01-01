@@ -51,6 +51,8 @@ export * from './sheet';
 export * from './system';
 export * from './vehicle-art';
 export * from './weapon-photos';
+export * from './weapon-art';
+export * from './creation-glossary';
 export * from './vehicle-plate';
 export * from './vehicles';
 export * from './vessel';

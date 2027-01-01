@@ -24,6 +24,7 @@ import {
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Button } from '@/components/ui/button';
+import { Field } from '@/components/ui/field';
 import { AppText, Card, CardTitle } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
 import { failureMessage } from '@/lib/errors';
@@ -135,6 +136,7 @@ export function T20GrantsCard(props: GrantsProps) {
           key={grant.source}
           title={grant.title}
           count={grant.missing}
+          spellExample={grant.kind === 'spell' ? grant.options[0]?.name : undefined}
           options={grant.options.map((option) => ({
             id: option.id,
             name: 'circle' in option ? `${option.name} (${option.circle}º)` : option.name,
@@ -217,11 +219,13 @@ function Picker({
   title,
   count,
   options,
+  spellExample,
   onConfirm,
 }: {
   title: string;
   count: number;
   options: readonly { id: string; name: string }[];
+  spellExample?: string | undefined;
   onConfirm: (picked: string[]) => Promise<void>;
 }) {
   const toast = useToast();
@@ -238,10 +242,24 @@ function Picker({
             ? [...current, id]
             : current,
     );
-  const shown = open ? options : options.slice(0, 12);
+  const [query, setQuery] = useState('');
+  const term = query.trim().toLocaleLowerCase('pt-BR');
+  const filtered = term
+    ? options.filter((option) => option.name.toLocaleLowerCase('pt-BR').includes(term))
+    : options;
+  const shown = open || term ? filtered : filtered.slice(0, 12);
   return (
     <View style={styles.block}>
       <AppText style={{ color: colors.fg }}>{title}</AppText>
+      {spellExample && options.length > 8 ? (
+        <Field
+          label="Buscar magia"
+          placeholder={`Ex.: ${spellExample}`}
+          value={query}
+          onChangeText={setQuery}
+        />
+      ) : null}
+      {term && !shown.length ? <AppText variant="muted">Nenhuma magia encontrada.</AppText> : null}
       <View style={styles.chips}>
         {shown.map((option) => {
           const on = picked.includes(option.id);
@@ -260,7 +278,7 @@ function Picker({
           );
         })}
       </View>
-      {options.length > 12 ? (
+      {!term && options.length > 12 ? (
         <Button
           variant="ghost"
           compact

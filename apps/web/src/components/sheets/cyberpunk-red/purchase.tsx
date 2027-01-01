@@ -1,19 +1,18 @@
 'use client';
 
 import {
-  CP_CHROME_WARNING,
   CP_DECK_ITEM,
+  bookWeapon,
+  cpExplain,
+  cpPurchasePreview,
   CP_MONEY_TEXT_MAX,
   buyItem,
   chromeConfirmCopy,
   chromeLook,
+  confirmedPurchase,
   humanitySign,
-  logMoneyChange,
-  programPurchaseWarnings,
   purchaseCost,
   purchaseDetail,
-  purchaseEffects,
-  rebaseSheet,
   withPieceSide,
   type CpCartLine,
   type CpCatalogItem,
@@ -22,6 +21,7 @@ import {
   type CpQuality,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState, type ReactNode } from 'react';
+import { WeaponPhotoNotice, WeaponPicture } from '@/components/cyberpunk-red/weapon-picture';
 import { TextField } from '@/components/ui/field';
 import { useConfirm } from '@/components/ui/use-confirm';
 import type { CpSheetApi } from './api';
@@ -63,8 +63,8 @@ export function usePurchase(api: CpSheetApi): {
         const copies =
           line.kind === 'cp_program' &&
           sheet.netrunning.programs.some((program) => program.key === line.key);
-        const warnings = programPurchaseWarnings(sheet, book, line);
-        const effects = purchaseEffects(book, sheet, line, quality);
+        const preview = cpPurchasePreview(book, sheet, line, check, quality);
+        const weapon = bookWeapon(book, line);
         const copy = chrome
           ? chromeConfirmCopy(item.name, check)
           : {
@@ -80,20 +80,21 @@ export function usePurchase(api: CpSheetApi): {
         const note = { text: fallback };
         if (
           !(await confirm({
-            title: copy.title,
+            title: cpExplain(copy.title),
             description: (
-              <div className="flex flex-col gap-2">
-                <p className="font-medium text-fg">Efeitos e restrições</p>
-                {effects.map((text) => (
-                  <p key={text} className="whitespace-pre-wrap">
-                    {text}
-                  </p>
-                ))}
-                {choice && chosen ? (
-                  <p>
-                    {choice.label}: <strong className="text-fg">{chosen}</strong>.
-                  </p>
+              <div className="flex flex-col gap-3">
+                {weapon ? (
+                  <>
+                    <WeaponPicture weapon={weapon} />
+                    <WeaponPhotoNotice weapons={[weapon]} />
+                  </>
                 ) : null}
+                <p>
+                  <strong className="text-fg">Você ganha:</strong> {preview.gain}
+                </p>
+                <p>
+                  <strong className="text-fg-brand">Você perde:</strong> {preview.loss}
+                </p>
                 {cost > 0 ? (
                   <p>
                     Custa <strong className="text-fg">{eb(cost)}</strong>, que saem do seu dinheiro
@@ -101,22 +102,6 @@ export function usePurchase(api: CpSheetApi): {
                     {eb(sheet.money - cost)}.
                   </p>
                 ) : null}
-                {warnings.map((text) => (
-                  <p key={text} className="font-medium text-fg-brand">
-                    {text}
-                  </p>
-                ))}
-                {copy.warning ? <p className="font-medium text-fg-brand">{copy.warning}</p> : null}
-                {check?.lines.length ? (
-                  <ul className="list-disc pl-5">
-                    {check.lines.map((text) => (
-                      <li key={text}>{text}</li>
-                    ))}
-                  </ul>
-                ) : null}
-                {!chrome || api.showHumanity || line.grade === 'medica' ? null : (
-                  <p>{CP_CHROME_WARNING}</p>
-                )}
                 {cost > 0 ? (
                   <TextField
                     id="cp-compra-descricao"
@@ -143,18 +128,31 @@ export function usePurchase(api: CpSheetApi): {
           quality,
           free,
         );
-        if (!bought) return;
-        // A conta é feita sobre a ficha do momento: outra mudança pode ter entrado com a janela aberta.
+        if (!bought) {
+          api.notify(
+            'warning',
+            'Compra não concluída',
+            'Confira o espaço disponível e a rolagem necessária. Nada foi cobrado.',
+          );
+          return;
+        }
         let left = sheet.money;
+        let changed = false;
         const saved = await api.update((current) => {
           left = current.money;
-          return bought.cost > left
-            ? current
-            : logMoneyChange(current, rebaseSheet(sheet, bought.sheet, current), {
-                text: note.text.trim() || fallback,
-              });
+          const next = confirmedPurchase(sheet, bought, current, note.text.trim() || fallback);
+          changed = !next && bought.cost <= left;
+          return next ?? current;
         });
         if (!saved) return;
+        if (changed) {
+          api.notify(
+            'warning',
+            'A ficha mudou durante a compra',
+            'Confira os itens e confirme a compra de novo. Nada foi cobrado.',
+          );
+          return;
+        }
         if (bought.cost > left) {
           api.notify(
             'warning',
@@ -177,7 +175,8 @@ export function usePurchase(api: CpSheetApi): {
             ? api.showHumanity
               ? `Humanidade −${bought.humanity}.`
               : humanitySign(bought.sheet).text
-            : bought.sheet.cyberware.some((piece) => piece.humanityDice)
+            : line.kind === 'cp_cyberware' &&
+                bought.sheet.cyberware.some((piece) => piece.humanityDice)
               ? 'Já está no seu corpo. O preço na mente aparece em "Como você se sente", no topo da ficha.'
               : line.key === CP_DECK_ITEM && sheet.netrunning.deckSlots
                 ? 'Está no inventário. Para usar, escolha este deck na aba Net.'

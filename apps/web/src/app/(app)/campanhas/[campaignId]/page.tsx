@@ -138,6 +138,7 @@ export default async function CampaignOverviewPage({
               <LinkExistingCharacter
                 campaignId={campaign.id}
                 campaignName={campaign.name}
+                cyberpunk={campaign.systemId === 'cyberpunk-red'}
                 characters={linkable}
                 questions={campaign.creationQuestions}
               />

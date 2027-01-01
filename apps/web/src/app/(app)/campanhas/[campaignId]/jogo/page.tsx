@@ -39,7 +39,9 @@ import { RollFeed } from '@/components/dice/roll-feed';
 import { ResourceStepper } from '@/components/game/resource-stepper';
 import { TableStage, type StagePanel } from '@/components/game/table-stage';
 import { AssimilacaoDecks } from '@/components/gm/assimilacao-decks';
+import { CampaignBodySwap } from '@/components/sheets/cyberpunk-red/body-swap';
 import { ConflictObjectivesCard } from '@/components/gm/conflict-objectives';
+import { CpQuickAward } from '@/components/gm/cp-improvement';
 import {
   GmCombat,
   GmMoney,
@@ -296,17 +298,33 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
   // ---- Mestre ------------------------------------------------------------------------------
   const session = pickCurrentSession(sessions);
   const mapSession = session ?? sessions[0] ?? null;
+  const bodySwap = cyberpunk ? (
+    <CampaignBodySwap
+      campaignId={campaign.id}
+      active={isActive}
+      party={party.map(({ id, name }) => ({ id, name }))}
+    />
+  ) : null;
   if (!session || !mapSession) {
     return (
-      <EmptyState
-        title="Nenhuma sessão planejada"
-        description="A aba Jogo acompanha a sessão em andamento ou a próxima planejada: mapa, combate, mural e o grupo. Crie uma sessão para começar."
-        action={
-          <ButtonLink href={campaignPath(campaign.id, '/sessao') as Route}>
-            Ir para a Sessão
-          </ButtonLink>
-        }
-      />
+      <>
+        {bodySwap}
+        {cyberpunk && isActive ? (
+          <CpQuickAward
+            campaignId={campaign.id}
+            party={party.map(({ id, name }) => ({ id, name }))}
+          />
+        ) : null}
+        <EmptyState
+          title="Nenhuma sessão planejada"
+          description="A aba Jogo acompanha a sessão em andamento ou a próxima planejada: mapa, combate, mural e o grupo. Crie uma sessão para começar."
+          action={
+            <ButtonLink href={campaignPath(campaign.id, '/sessao') as Route}>
+              Ir para a Sessão
+            </ButtonLink>
+          }
+        />
+      </>
     );
   }
 
@@ -398,6 +416,20 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
             content: <GmSanity />,
           },
           { id: 'edinhos', title: 'Edinhos', content: <GmMoney /> },
+          ...(isActive
+            ? [
+                {
+                  id: 'pm',
+                  title: 'Conceder PM',
+                  content: (
+                    <CpQuickAward
+                      campaignId={campaign.id}
+                      party={party.map(({ id, name }) => ({ id, name }))}
+                    />
+                  ),
+                },
+              ]
+            : []),
         ]
       : []),
     {
@@ -480,6 +512,7 @@ export default async function GamePage({ params }: PageProps<'/campanhas/[campai
         initialEntities={entities}
         initialEncounter={encounter}
       >
+        {bodySwap}
         <TableStage
           storageKey={storageKey}
           map={

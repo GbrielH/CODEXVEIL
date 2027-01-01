@@ -7,7 +7,12 @@ import {
   CP_MEDICAL_HELP,
   CP_MEDICAL_SEAL,
   CP_VEHICLE_TERMS,
+  bookWeapon,
   buildCpCatalog,
+  cpCatalogDescription,
+  cpExplain,
+  weaponPhoto,
+  vehicleModelPhoto,
   canBeMedical,
   catalogKindLabel,
   chromeImagePath,
@@ -32,6 +37,7 @@ import { SelectField, TextField } from '@/components/ui/field';
 import { Badge } from '@/components/ui/badge';
 import { chromeItemSrc } from '@/components/sheets/cyberpunk-red/body-map';
 import { VehiclePhotoCredit, VehiclePhotoNotice, VehiclePicture } from './vehicle-picture';
+import { WeaponPicture } from './weapon-picture';
 
 const PAGE = 24;
 
@@ -51,7 +57,10 @@ export function CyberpunkCatalog({
   filter,
   host,
   hideTerms = false,
+  hasPhotoNotice = false,
 }: {
+  /** A tela já mostra o aviso junto das armas do personagem. */
+  hasPhotoNotice?: boolean;
   /** Passos guiados da loja (a criação usa `CP_SHOP_SECTIONS`): botões por seção, em ordem. */
   sections?: readonly { title: string; groups: readonly string[] }[];
   book: CpBook;
@@ -129,11 +138,14 @@ export function CyberpunkCatalog({
                     <Button
                       key={value}
                       size="sm"
+                      className="min-h-9 max-w-full h-auto! py-2 whitespace-normal! [overflow-wrap:anywhere]"
                       variant={group === value && !search ? 'primary' : 'secondary'}
                       aria-pressed={group === value && !search}
                       onClick={() => pick(value)}
                     >
-                      {groups.find(([key]) => key === value)![1].replace(/^Cyberware: /, '')}
+                      {cpExplain(
+                        groups.find(([key]) => key === value)![1].replace(/^Cyberware: /, ''),
+                      )}
                     </Button>
                   ))}
               </div>
@@ -151,7 +163,7 @@ export function CyberpunkCatalog({
           >
             {groups.map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {cpExplain(label)}
               </option>
             ))}
           </SelectField>
@@ -168,7 +180,7 @@ export function CyberpunkCatalog({
           }}
         />
       </div>
-      {groupHelp ? <p className="text-sm text-fg-secondary">{groupHelp}</p> : null}
+      {groupHelp ? <p className="text-sm text-fg-secondary">{cpExplain(groupHelp)}</p> : null}
       {onlyVehicles && !hideTerms ? (
         <details open className="rounded-md border border-line p-3 text-xs text-fg-secondary">
           <summary className="cursor-pointer text-sm font-medium text-fg">
@@ -243,6 +255,10 @@ export function CyberpunkCatalog({
                 <div className="aspect-video w-28 shrink-0 overflow-hidden rounded-md border border-line sm:w-44">
                   <VehiclePicture vehicle={{ key: item.key, name: item.name }} />
                 </div>
+              ) : item.group === 'weapon' ? (
+                <div className="w-full min-w-0 sm:w-44">
+                  <WeaponPicture weapon={bookWeapon(book, item)} />
+                </div>
               ) : item.kind === 'cp_cyberware' ||
                 chromeImagePath(item.key.replace(/^gear-/, '')) ? (
                 // eslint-disable-next-line @next/next/no-img-element -- imagem estática
@@ -262,7 +278,7 @@ export function CyberpunkCatalog({
               ) : null}
               <div className={`min-w-0 flex-1 ${isVehicle ? 'basis-32' : 'basis-56'}`}>
                 <p className="text-sm font-medium text-fg">
-                  {item.name}{' '}
+                  {cpExplain(item.name)}{' '}
                   <span className="tabular font-normal text-fg-accent">
                     {asMedical
                       ? 'incluída no tratamento'
@@ -290,15 +306,19 @@ export function CyberpunkCatalog({
                     </Badge>
                   ) : null}
                 </div>
-                {facts && !asMedical ? <p className="text-xs text-fg-muted">{facts}</p> : null}
+                {facts && !asMedical ? (
+                  <p className="text-xs text-fg-muted">{cpExplain(facts)}</p>
+                ) : null}
                 {isVehicle ? <VehiclePhotoCredit vehicle={{ key: item.key }} /> : null}
                 {item.kind === 'cp_cyberware' && CP_CHROME_EFFECTS[item.key] && !asMedical ? (
-                  <p className="text-xs text-fg-secondary">{CP_CHROME_EFFECTS[item.key]!.text}</p>
+                  <p className="text-xs text-fg-secondary">
+                    {cpExplain(CP_CHROME_EFFECTS[item.key]!.text)}
+                  </p>
                 ) : null}
                 {asMedical ? <p className="text-xs text-fg-secondary">{CP_MEDICAL_HELP}</p> : null}
                 {check?.blocked ? (
                   <p className="text-xs text-fg-brand">
-                    {check.blocked}{' '}
+                    {cpExplain(check.blocked)}{' '}
                     {check.needs ? (
                       <button
                         type="button"
@@ -308,23 +328,28 @@ export function CyberpunkCatalog({
                           setShown(PAGE);
                         }}
                       >
-                        Ver {check.needs.name}
+                        Ver {cpExplain(check.needs.name)}
                       </button>
                     ) : null}
                   </p>
                 ) : null}
                 {!check?.blocked && check?.duplicate ? (
                   <p className="text-xs text-fg-accent">
-                    {check.duplicate} A compra pede confirmação.
+                    {cpExplain(check.duplicate)} A compra pede confirmação.
                   </p>
                 ) : null}
                 {tooExpensive ? (
                   <p className="text-xs text-fg-brand">Acima do dinheiro que sobra.</p>
                 ) : null}
-                {!asMedical ? (
+                {!asMedical &&
+                !(
+                  item.kind === 'cp_cyberware' &&
+                  CP_CHROME_EFFECTS[item.key] &&
+                  cpCatalogDescription(item) === cpExplain(CP_CHROME_EFFECTS[item.key]!.text)
+                ) ? (
                   <p className="mt-1 whitespace-pre-wrap text-xs text-fg-secondary">
-                    {item.text ||
-                      catalogGroupHelp(item.group) ||
+                    {cpCatalogDescription(item) ||
+                      cpExplain(catalogGroupHelp(item.group)) ||
                       'Sem outros efeitos ou restrições informados.'}
                   </p>
                 ) : null}
@@ -353,7 +378,7 @@ export function CyberpunkCatalog({
                 >
                   {need.options.map((option) => (
                     <option key={option.value} value={option.value}>
-                      {option.label}
+                      {cpExplain(option.label)}
                     </option>
                   ))}
                 </SelectField>
@@ -384,7 +409,14 @@ export function CyberpunkCatalog({
           );
         })}
       </ul>
-      {found.slice(0, shown).some((item) => item.group === 'vehicle') ? (
+      {!hasPhotoNotice &&
+      found
+        .slice(0, shown)
+        .some(
+          (item) =>
+            (item.group === 'weapon' && weaponPhoto(item.key)) ||
+            (item.group === 'vehicle' && vehicleModelPhoto({ key: item.key })),
+        ) ? (
         <VehiclePhotoNotice />
       ) : null}
       {found.length > shown ? (

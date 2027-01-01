@@ -27,7 +27,9 @@ import {
   humanitySign,
   gearSaveError,
   onlyNumbersMoved,
-  usesNet,
+  ownedDecks,
+  saveDeckChoice,
+  usesNet as usesNetByRoleOrDeck,
   withoutMoneyNote,
   woundState,
   type CpBook,
@@ -50,7 +52,7 @@ import { failureMessage } from '@/lib/client-errors';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { NetTab, SkillsTab } from './ability-tabs';
 import type { CpSheetApi } from './api';
-import { BodySwapCard } from './body-swap';
+import { BodySwapCard, BodySwapEntry } from './body-swap';
 import { CharacterTab, EvolutionTab } from './character-tab';
 import { CP_CONTACT_TAB } from '@codexveil/database';
 import { Contacts } from './contacts';
@@ -363,7 +365,27 @@ function SheetBody({
   const sign = humanitySign(sheet);
   const band = humanityBand(sheet);
   const speed = speedwareOf(sheet);
+  const selectDeck = (key: string) => {
+    if (!api.canPlay || busy) {
+      api.notify('warning', 'Aguarde a ficha ficar disponível para trocar o deck.');
+      return;
+    }
+    void api.run(async () => {
+      try {
+        const result = await saveDeckChoice(key, update, () => saved.current.sheet);
+        if (result) api.notify(result.tone, result.title, result.description);
+      } catch {
+        api.notify(
+          'warning',
+          'Não foi possível trocar o deck.',
+          'Atualize a ficha e tente de novo.',
+        );
+      }
+    });
+  };
   const tabProps = { api, situation, onSituation: setSituation };
+  const usesNet = (current: CyberpunkSheet) =>
+    usesNetByRoleOrDeck(current) || ownedDecks(current).length > 0;
   const statCheck = useCheck(tabProps);
   const rollStat = (stat: CpStat) =>
     statCheck.test(cpStatLabels[stat].name, derived.stats[stat], [
@@ -376,20 +398,12 @@ function SheetBody({
     jogo: <PlayTab {...tabProps} />,
     pericias: <SkillsTab {...tabProps} />,
     cromo: <CromoTab api={api} />,
-    net: <NetTab {...tabProps} />,
+    net: <NetTab {...tabProps} selectDeck={selectDeck} />,
     equipamento: <GearTab api={api} />,
     veiculos: <VehiclesTab api={api} />,
     personagem: (
       <>
         <CharacterTab api={api} />
-        {permissions.isGm && (npc || character.campaign) ? (
-          <BodySwapCard
-            campaignId={npc?.campaignId ?? character.campaign!.id}
-            character={character}
-            isBody={Boolean(npc)}
-            onDone={api.refresh}
-          />
-        ) : null}
         {permissions.canEditSheet ? (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <PortraitCard
@@ -413,6 +427,18 @@ function SheetBody({
 
   return (
     <div className={`cp-theme cp-strain-${derived.cyberpsycho ? 6 : band} flex flex-col gap-6`}>
+      {permissions.isGm ? (
+        <BodySwapEntry isGm campaignId={npc?.campaignId ?? character.campaign?.id ?? null}>
+          {npc || character.campaign ? (
+            <BodySwapCard
+              campaignId={npc?.campaignId ?? character.campaign!.id}
+              character={character}
+              isBody={Boolean(npc)}
+              onDone={api.refresh}
+            />
+          ) : null}
+        </BodySwapEntry>
+      ) : null}
       {/* Números sempre parados e legíveis: quem falha com a mente é o boneco da aba Cromo. */}
       <header ref={card} className="cp-grid rounded-lg border border-line p-5">
         {character.portraitUrl ? (

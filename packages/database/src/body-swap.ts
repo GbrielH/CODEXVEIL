@@ -10,6 +10,7 @@ import {
 } from './index';
 import { AppError } from '@codexveil/domain';
 import {
+  BodyCapacityError,
   CYBERPUNK_RESOURCE_KEYS,
   parseCyberpunkSheet,
   revertBody,
@@ -18,6 +19,17 @@ import {
 } from '@codexveil/rpg-systems/cyberpunk-red';
 
 /** Transferência de corpo (Receptáculo), usada pela ficha (site e app) e pela API do Muse. Só o mestre. */
+
+function checkBodyCapacity<T>(calculate: () => T): T {
+  try {
+    return calculate();
+  } catch (error) {
+    if (error instanceof BodyCapacityError) {
+      throw new AppError('validation', error.message, { cause: error });
+    }
+    throw error;
+  }
+}
 
 interface Loaded {
   character: CharacterDetail;
@@ -68,10 +80,12 @@ export async function planBodySwap(
   return {
     player,
     body,
-    ...transferBody(
-      player.sheet,
-      { name: body.character.name, sheet: body.sheet, hp: body.hp },
-      { humanityBonus: input.humanityBonus ?? 0 },
+    ...checkBodyCapacity(() =>
+      transferBody(
+        player.sheet,
+        { name: body.character.name, sheet: body.sheet, hp: body.hp },
+        { humanityBonus: input.humanityBonus ?? 0 },
+      ),
     ),
   };
 }
@@ -97,10 +111,12 @@ export async function undoBodySwap(
   ]);
   const last = history.find((item) => !item.revertedAt);
   if (!last) throw new AppError('validation', 'Este personagem não está num corpo projetado.');
-  const { sheet, hp } = revertBody(current.sheet, {
-    sheet: parseCyberpunkSheet(last.before.sheet),
-    hp: last.before.hp,
-  });
+  const { sheet, hp } = checkBodyCapacity(() =>
+    revertBody(current.sheet, {
+      sheet: parseCyberpunkSheet(last.before.sheet),
+      hp: last.before.hp,
+    }),
+  );
   await revertBodyTransfer(client, {
     transferId: last.id,
     version: current.character.version,

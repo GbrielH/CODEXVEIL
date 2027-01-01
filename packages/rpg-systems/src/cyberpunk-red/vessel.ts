@@ -12,6 +12,19 @@ import { computeCyberpunkDerived, humanityMax } from './rules';
 import type { CyberpunkSheet } from './sheet';
 
 export const CP_BODY_STATS = ['ref', 'dex', 'move', 'body'] as const satisfies readonly CpStat[];
+
+export const CP_BODY_SWAP_HELP =
+  'Mudam os atributos e as perícias físicas, a armadura e os implantes. ' +
+  'Ficam a mente, a história, o dinheiro e os itens. Para voltar, use Desfazer na ficha do jogador.';
+
+export const CP_BODY_SWAP_OUTSIDE =
+  'Esta ficha está fora da campanha. Abra a campanha, entre em Jogo e escolha o personagem em Trocar de corpo.';
+
+export const CP_BODY_SWAP_EMPTY =
+  'Falta um corpo na Biblioteca. No site, abra a Biblioteca da campanha e crie um NPC com ficha completa. Depois volte aqui.';
+
+export const CP_BODY_SWAP_NO_PLAYER =
+  'Ainda não há personagem de jogador nesta campanha. Peça ao jogador para criar ou vincular uma ficha.';
 const isBodyStat = (stat: string | undefined): boolean =>
   (CP_BODY_STATS as readonly (string | undefined)[]).includes(stat);
 const bodySkill = (entry: CyberpunkSheet['skills'][number]) =>
@@ -22,23 +35,37 @@ export interface CpHp {
   max: number;
 }
 
+export class BodyCapacityError extends Error {}
+
 /** A mente de `mind` no corpo de `body` (sem mexer na Humanidade). */
 function joinMindAndBody(mind: CyberpunkSheet, body: CyberpunkSheet): CyberpunkSheet {
+  const skills = [
+    ...mind.skills.filter((entry) => !bodySkill(entry)),
+    ...body.skills.filter(bodySkill),
+  ];
+  const weapons = [
+    ...mind.weapons.filter((weapon) => !weapon.host),
+    ...body.weapons.filter((weapon) => weapon.host),
+  ];
+  if (skills.length > 120) {
+    throw new BodyCapacityError(
+      `A troca reuniria ${skills.length} perícias. O limite é 120. Nenhuma foi apagada.`,
+    );
+  }
+  if (weapons.length > 40) {
+    throw new BodyCapacityError(
+      `A troca reuniria ${weapons.length} armas. O limite é 40. Nenhuma foi apagada.`,
+    );
+  }
   const stats = { ...mind.stats };
   for (const stat of CP_BODY_STATS) stats[stat] = body.stats[stat];
   return {
     ...mind,
     stats,
-    skills: [
-      ...mind.skills.filter((entry) => !bodySkill(entry)),
-      ...body.skills.filter(bodySkill),
-    ].slice(0, 120),
+    skills,
     armor: body.armor,
     cyberware: body.cyberware,
-    weapons: [
-      ...mind.weapons.filter((weapon) => !weapon.host),
-      ...body.weapons.filter((weapon) => weapon.host),
-    ].slice(0, 40),
+    weapons,
     injuries: body.injuries,
     deathPenalty: body.deathPenalty,
     stabilized: body.stabilized,

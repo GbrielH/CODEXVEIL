@@ -19,6 +19,7 @@ import {
   isSingleShot,
   needsSecondD10,
   penaltyParts,
+  deckLoad,
   qualityCost,
   rangeDv,
   resolveD10,
@@ -686,5 +687,4 @@ export async function rollTherapy(
 /** A aba de netrunning aparece para Netrunners e para quem tem um cyberdeck. */
 export const usesNet = (sheet: CyberpunkSheet): boolean =>
   roleRank(sheet, 'netrunner') > 0 || sheet.netrunning.deckSlots > 0;
-export const deckSlotsUsed = (sheet: CyberpunkSheet): number =>
-  sheet.netrunning.programs.reduce((total, program) => total + program.slots, 0);
+export const deckSlotsUsed = (sheet: CyberpunkSheet): number => deckLoad(sheet).used;

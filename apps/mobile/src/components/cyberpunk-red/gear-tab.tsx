@@ -25,6 +25,7 @@ import { CyberpunkCatalog } from './catalog';
 import { CollapsibleGroup, useOpenSections } from './collapsible';
 import { MoneyPanel } from './money-panel';
 import { usePurchase } from './purchase';
+import { WeaponPicture } from './weapon-picture';
 import { Box, NeonCard, Row, SavedField, SavedNumberField, type CpMobileApi } from './ui';
 
 type Weapon = CyberpunkSheet['weapons'][number];
@@ -77,6 +78,7 @@ export function GearTab({ api }: { api: CpMobileApi }) {
         {sheet.weapons.map((weapon, index) => (
           <Box key={index}>
             <AppText style={{ fontFamily: fonts.sansSemiBold }}>{weapon.name}</AppText>
+            <WeaponPicture weapon={weapon} />
             {weapon.host ? <Badge label="Dentro do cyberbraço" /> : null}
             <AppText variant="small">
               {weapon.damage} · {findCpSkill(weapon.skill)?.label} · CDT {weapon.rof} (ataques por

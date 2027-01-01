@@ -9,8 +9,8 @@ import {
   cpStatLabels,
   skillRollParts,
   currentDeck,
+  deckLoad,
   deckOverflow,
-  deckSlotsUsed,
   findCpSkill,
   interfaceBonus,
   interfaceEvolution,
@@ -18,7 +18,6 @@ import {
   ownedDecks,
   programInfo,
   signed,
-  switchDeck,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -133,7 +132,7 @@ export function SkillsTab(props: SituationProps) {
   );
 }
 
-export function NetTab(props: SituationProps) {
+export function NetTab(props: SituationProps & { selectDeck: (key: string) => void }) {
   const { api } = props;
   const { sheet, derived, canPlay, busy } = api;
   const { last, test, extraFor } = useCheck(props);
@@ -158,7 +157,7 @@ export function NetTab(props: SituationProps) {
     });
     if (ok) setPrograms((programs) => programs.filter((_, position) => position !== index));
   };
-  const used = deckSlotsUsed(sheet);
+  const { used, installed } = deckLoad(sheet);
   const deck = currentDeck(sheet);
   const decks = ownedDecks(sheet);
   const overflow = deckOverflow(sheet);
@@ -244,12 +243,10 @@ export function NetTab(props: SituationProps) {
                 value: item.key,
                 label: `${item.name}: ${item.slots} slots`,
               }))}
-              onChange={(key) => {
-                if (!locked) void api.update((current) => switchDeck(current, key));
-              }}
+              onChange={props.selectDeck}
             />
             <AppText variant="small">
-              Trocar atualiza os slots. O deck antigo volta para o inventário.
+              Os programas entram na ordem da lista. Os que não couberem ficam em reserva.
             </AppText>
           </>
         ) : null}
@@ -277,6 +274,29 @@ export function NetTab(props: SituationProps) {
             program.key && same.length > 1
               ? net.programs.slice(0, index + 1).filter((item) => item.key === program.key).length
               : 0;
+          if (!installed[index]) {
+            return (
+              <Box key={index}>
+                <Row>
+                  <AppText style={{ fontFamily: fonts.sansSemiBold }}>{program.name}</AppText>
+                  <Badge label="Em reserva" />
+                  {copy ? <Badge label={`Cópia ${copy} de ${same.length}`} /> : null}
+                </Row>
+                <AppText variant="small">
+                  {program.slots} {program.slots === 1 ? 'slot' : 'slots'}. Continua na ficha. Volta
+                  a funcionar quando houver espaço no deck.
+                </AppText>
+                <Button
+                  compact
+                  variant="ghost"
+                  label="Remover da ficha"
+                  accessibilityLabel={`Remover ${program.name} da ficha`}
+                  disabled={locked}
+                  onPress={() => void remove(index, program.name)}
+                />
+              </Box>
+            );
+          }
           return (
             <Box key={index}>
               <Row>

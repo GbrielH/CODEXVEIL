@@ -8,7 +8,9 @@
 4. [x] Reimportar um livro sem apagar a cópia antiga antes.
 5. [ ] Diego: conferir os nomes Horta e Poço e preencher Mapas, Enfermaria, Vigia e Capela.
 6. [x] Banco impede subir perícia ou papel sem gastar PM; causas da arma que sumia corrigidas; roteiros que faltavam rodados.
-7. [ ] Próximas: captura oficial para as outras armas.
+7. [x] Correções da verificação clicando de 2027-01-01: deck em uso, troca de corpo visível, imagens de armas, ganhos e perdas na compra,
+       textos, aviso e desfazer de PM, concessão de PM.
+8. [ ] Próximas: captura oficial para as outras armas e as decisões novas em `PENDENCIAS.md`.
 
 ## 2026-12-27 (noite) — Defesa, engenhocas, guia do sistema, pré-requisitos e livros na API
 

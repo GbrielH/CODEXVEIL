@@ -10,6 +10,7 @@ import {
   skillValue,
   transferBody,
 } from '@codexveil/rpg-systems/cyberpunk-red';
+import { cpIpPlan, cpPendingIpLabel, type CpIpState } from '../../src/queries/cp-contacts-ip';
 import { addMember } from '../support/fixtures';
 import { TestDatabase, anon, expectSqlError, type TestUser } from '../support/pglite';
 
@@ -291,6 +292,266 @@ describe('Evolução protegida no banco', () => {
         s.one<{ version: number }>('select version from public.characters where id = $1', [id]),
       )
     ).version;
+
+  const progress = async (user: TestUser, id: string) =>
+    (
+      await db.as(user, (s) =>
+        s.one<{ result: CpIpState | null }>('select public.cp_ip_state($1) as result', [id]),
+      )
+    ).result;
+
+  const undo = (user: TestUser, id: string, expected: number, slot: string) =>
+    db.as(user, (s) =>
+      s.one<{ version: number }>('select public.cp_undo_ip($1, $2, $3) as version', [
+        id,
+        expected,
+        slot,
+      ]),
+    );
+
+  it('lista os limites reais e desfaz por posição, mesmo depois de reordenar', async () => {
+    const { player, id } = await playerSheet({
+      skills: [
+        { skill: 'handgun', level: 2 },
+        { skill: 'science', specialty: 'Física', level: 1 },
+      ],
+    });
+    await award(gm, { [id]: 15 });
+    await link(player, id, null);
+    const initial = await read(player, id);
+    const free = {
+      ...initial,
+      notes: 'Conservar esta anotação',
+      skills: [
+        { skill: 'handgun', level: 5 },
+        { skill: 'science', specialty: 'Física', level: 3 },
+        { skill: 'autofire', level: 2 },
+      ],
+      roles: [
+        { role: 'solo', rank: 6 },
+        { role: 'fixer', rank: 1 },
+      ],
+    };
+    await save(player, id, free);
+    await save(player, id, {
+      ...free,
+      skills: [
+        { skill: 'autofire', level: 2 },
+        { skill: 'science', specialty: 'Química', level: 3 },
+        { skill: 'handgun', level: 5 },
+      ],
+    });
+
+    const state = (await progress(player, id))!;
+    expect(state.loose).toBe(true);
+    expect(state.awardCampaignId).toBeNull();
+    expect(state.pending).toHaveLength(5);
+    expect(state.pending).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ slot: 'r1', before: 4, after: 6, remove: false }),
+        expect.objectContaining({ slot: 'r2', before: 0, after: 1, remove: true }),
+        expect.objectContaining({ slot: 's1', before: 0, after: 2, remove: true }),
+        expect.objectContaining({
+          slot: 's2',
+          before: 1,
+          after: 3,
+          specialty: 'Química',
+          remove: false,
+        }),
+        expect.objectContaining({ slot: 's3', before: 2, after: 5, remove: false }),
+      ]),
+    );
+    expect(cpPendingIpLabel(state.pending.find((item) => item.slot === 's2')!)).toContain(
+      'Química',
+    );
+    expect(await progress(outsider, id)).toBeNull();
+    expect(await progress(gm, id)).toBeNull();
+    await expectSqlError(undo(outsider, id, state.version, '*'), '42501');
+    await expectSqlError(undo(gm, id, state.version, '*'), '42501');
+    await expectSqlError(undo(player, id, state.version, 's99'), '22023');
+    await expectSqlError(link(player, id, home), '42501');
+
+    const result = await undo(player, id, state.version, 's1');
+    expect(result.version).toBe(state.version + 1);
+    await expectSqlError(undo(player, id, state.version, '*'), '40001');
+    const remaining = (await progress(player, id))!;
+    expect(remaining.pending).toHaveLength(4);
+    expect(remaining.pending).toContainEqual(
+      expect.objectContaining({ slot: 's1', code: 'science', before: 1 }),
+    );
+    expect(remaining.pending).toContainEqual(
+      expect.objectContaining({ slot: 's2', code: 'handgun', before: 2 }),
+    );
+    await expectSqlError(link(player, id, home), '42501');
+
+    await undo(player, id, remaining.version, '*');
+    const restored = await read(player, id);
+    expect(restored.skills).toEqual([
+      { skill: 'science', specialty: 'Química', level: 1 },
+      { skill: 'handgun', specialty: '', level: 2 },
+    ]);
+    expect(restored.roles).toEqual([{ role: 'solo', rank: 4 }]);
+    expect(restored.improvementPoints).toBe(15);
+    expect(restored.notes).toBe('Conservar esta anotação');
+    const done = (await progress(player, id))!;
+    expect(done.pending).toEqual([]);
+    expect(done.history).toHaveLength(1);
+    await expectSqlError(undo(player, id, done.version, '*'), '22023');
+    await link(player, id, home);
+    expect((await read(player, id)).improvementPoints).toBe(15);
+  });
+
+  it('mantém a perícia inicial em zero e remove a criada sem PM', async () => {
+    const { player, id } = await playerSheet({
+      skills: [{ skill: 'handgun', level: 0 }],
+    });
+    await link(player, id, null);
+    const initial = await read(player, id);
+    await save(player, id, {
+      ...initial,
+      skills: [
+        { skill: 'handgun', level: 1 },
+        { skill: 'autofire', level: 1 },
+      ],
+    });
+    const state = (await progress(player, id))!;
+    expect(state.pending).toContainEqual(
+      expect.objectContaining({ code: 'handgun', before: 0, remove: false }),
+    );
+    expect(state.pending).toContainEqual(
+      expect.objectContaining({ code: 'autofire', before: 0, remove: true }),
+    );
+    await undo(player, id, state.version, '*');
+    expect((await read(player, id)).skills).toEqual(initial.skills);
+  });
+
+  it('registra só gastos válidos e protege o histórico do personagem', async () => {
+    const { player, id } = await playerSheet();
+    await award(gm, { [id]: 500 }, 'Fim da missão');
+    const initial = await read(player, id);
+    const skill = improveSkill(initial, 'handgun')!;
+    await expectSqlError(save(player, id, { ...skill, improvementPoints: 481 }), '42501');
+    expect((await progress(player, id))!.history).toHaveLength(1);
+
+    await save(player, id, skill);
+    const doubled = improveSkill(await read(player, id), 'autofire')!;
+    await save(player, id, doubled);
+    const role = improveRole(await read(player, id), 'solo')!;
+    await save(player, id, role);
+    const state = (await progress(player, id))!;
+    expect(state.awardCampaignId).toBeNull();
+    expect(state.history.map(({ amount, balance }) => [amount, balance])).toEqual([
+      [-300, 140],
+      [-40, 440],
+      [-20, 480],
+      [500, 500],
+    ]);
+    expect(state.history[0]?.reason).toContain('solo');
+    expect(state.history[0]?.reason).toContain('4 → 5');
+    expect(state.history[1]?.reason).toContain('autofire');
+    expect(state.history[2]?.reason).toContain('handgun');
+    expect(state.history.every((entry) => Number.isFinite(Date.parse(entry.at)))).toBe(true);
+    expect(JSON.stringify(state)).not.toContain('humanity');
+    expect(await progress(bia, id)).toBeNull();
+    expect(await progress(outsider, id)).toBeNull();
+    const manager = (await progress(gm, id))!;
+    expect(manager.awardCampaignId).toBe(home);
+    expect(manager.history).toEqual(state.history);
+    await expectSqlError(undo(player, id, state.version, '*'), '42501');
+
+    const desk = await db.as(gm, (s) =>
+      s.one<{ result: { history: CpIpState['history'] } }>(
+        'select public.cp_desk($1, false) as result',
+        [home],
+      ),
+    );
+    for (const entry of state.history) {
+      expect(desk.result.history).toContainEqual(entry);
+    }
+
+    await expectSqlError(
+      db.as(player, (s) =>
+        s.query(
+          `insert into private.cp_ip_history
+             (campaign_id, character_id, author_id, amount, balance, reason, previous_version)
+           values ($1, $2, $3, -1, 139, 'Forjado', 99999)`,
+          [home, id, player.id],
+        ),
+      ),
+      '42501',
+    );
+    await expectSqlError(
+      db.as(player, (s) => s.query('select * from private.cp_unpaid_progress')),
+      '42501',
+    );
+    expect((await progress(player, id))!.history).toHaveLength(4);
+  });
+
+  it('cobra com saldo fora da campanha e não expõe o gasto avulso ao mestre', async () => {
+    const { player, id } = await playerSheet();
+    await award(gm, { [id]: 100 });
+    await link(player, id, null);
+    const initial = await read(player, id);
+    const state = (await progress(player, id))!;
+    const paid = cpIpPlan(initial, state, { skill: 'autofire', specialty: '' });
+    expect(paid.preview).toContain('Custa 40 PM, você tem 100 e fica com 60');
+    expect(paid.warning).toBe('');
+    expect(paid.next?.improvementPoints).toBe(60);
+    await save(player, id, paid.next!);
+    const after = (await progress(player, id))!;
+    expect(after.pending).toEqual([]);
+    expect(after.history[0]).toMatchObject({ amount: -40, balance: 60 });
+    await link(player, id, home);
+    expect((await progress(gm, id))!.history).toHaveLength(1);
+    expect((await progress(player, id))!.history).toHaveLength(2);
+  });
+
+  it('permite a simulação avulsa e nunca gasta PM num aumento já pendente', async () => {
+    const { player, id } = await playerSheet();
+    const linked = (await progress(player, id))!;
+    const initial = await read(player, id);
+    expect(cpIpPlan(initial, linked, { role: 'solo' }).next).toBeNull();
+    await link(player, id, null);
+    const loose = (await progress(player, id))!;
+    const freeRole = cpIpPlan(initial, loose, { role: 'solo' });
+    expect(freeRole.warning).toContain('4 → 5');
+    expect(freeRole.next?.improvementPoints).toBe(0);
+    await save(player, id, freeRole.next!);
+    const changed = (await progress(player, id))!;
+    expect(changed.pending).toContainEqual(
+      expect.objectContaining({ code: 'solo', before: 4, after: 5 }),
+    );
+    expect(changed.history).toEqual([]);
+    await undo(player, id, changed.version, '*');
+    await link(player, id, home);
+    await award(gm, { [id]: 500 });
+    await link(player, id, null);
+    const sheet = await read(player, id);
+    await save(player, id, {
+      ...sheet,
+      skills: [{ skill: 'handgun', level: 1 }],
+    });
+    const pending = (await progress(player, id))!;
+    const current = await read(player, id);
+    expect(cpIpPlan(current, pending, { skill: 'handgun', specialty: '' }).next).toBeNull();
+    await expectSqlError(save(player, id, improveSkill(current, 'handgun')!), '42501');
+    expect((await read(player, id)).improvementPoints).toBe(500);
+    expect((await progress(player, id))!.history).toHaveLength(1);
+  });
+
+  it('não apaga o trabalho feito depois de abrir a confirmação', async () => {
+    const { player, id } = await playerSheet();
+    await link(player, id, null);
+    const initial = await read(player, id);
+    await save(player, id, { ...initial, skills: [{ skill: 'handgun', level: 2 }] });
+    const state = (await progress(player, id))!;
+    await save(player, id, { ...(await read(player, id)), notes: 'Mudança em outra tela' });
+    await expectSqlError(undo(player, id, state.version, '*'), '40001');
+    const fresh = await read(player, id);
+    expect(fresh.notes).toBe('Mudança em outra tela');
+    expect(fresh.skills[0]?.level).toBe(2);
+    expect((await progress(player, id))!.pending).toHaveLength(1);
+  });
 
   it('aceita a criação e recusa aumentos diretos, inclusive com saldo suficiente', async () => {
     const { player, id } = await playerSheet({

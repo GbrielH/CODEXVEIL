@@ -132,10 +132,14 @@ function ListGrant({
       <h3 className="text-sm font-semibold text-fg">{grant.title}</h3>
       {grant.options.length > 8 ? (
         <input
-          aria-label="Filtrar"
+          aria-label={grant.kind === 'spell' ? 'Buscar magia' : 'Filtrar'}
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
-          placeholder="Filtrar pelo nome…"
+          placeholder={
+            grant.kind === 'spell' && grant.options[0]
+              ? `Ex.: ${grant.options[0].name}`
+              : 'Filtrar pelo nome…'
+          }
           className="h-9 rounded-md border border-line bg-sunken px-3 text-sm text-fg"
         />
       ) : null}

@@ -10,8 +10,12 @@ import {
   ownedDecks,
   programPurchaseWarnings,
   purchaseDetail,
+  saveDeckChoice,
   switchDeck,
 } from './creation';
+import { deckSlotsUsed } from './play';
+import { gearSaveError } from './rebase';
+import { deckLoad, interfaceBonus } from './rules';
 import { CP_NET_ACTIONS, CP_ROLES } from './data';
 import {
   cpNetActionHelp,
@@ -133,8 +137,157 @@ describe('cyberdeck: slots pelo modelo', () => {
   });
 });
 
+describe('troca de deck na fila da ficha', () => {
+  const poor = 'gear-cyberdeck-ruim';
+
+  it('captura a escolha antes de o seletor voltar ao valor anterior', async () => {
+    let stored = buy(buy(sheetOf()), 'ruim');
+    const field = { value: poor };
+    const pending = saveDeckChoice(
+      field.value,
+      async (change) => {
+        await Promise.resolve();
+        const next = change(stored);
+        expect(gearSaveError(stored, stored, next)).toBeNull();
+        stored = cyberpunkSheetSchema.parse(JSON.parse(JSON.stringify(next)));
+        return true;
+      },
+      () => stored,
+    );
+    field.value = CP_DECK_ITEM;
+    expect(await pending).toMatchObject({ tone: 'success' });
+    expect(currentDeck(stored)).toMatchObject({ key: poor, slots: 5 });
+    expect(stored.inventory.map((item) => item.key)).toEqual([CP_DECK_ITEM]);
+  });
+
+  it('não confirma uma gravação que manteve o modelo anterior', async () => {
+    const stored = buy(buy(sheetOf()), 'ruim');
+    expect(
+      await saveDeckChoice(
+        poor,
+        () => Promise.resolve(true),
+        () => stored,
+      ),
+    ).toMatchObject({
+      tone: 'warning',
+    });
+    expect(
+      await saveDeckChoice(
+        poor,
+        () => Promise.resolve(false),
+        () => stored,
+      ),
+    ).toBeNull();
+  });
+
+  it('avisa se o deck sumiu enquanto a ação esperava na fila', async () => {
+    let stored = buy(buy(sheetOf()), 'ruim');
+    const result = await saveDeckChoice(
+      poor,
+      (change) => {
+        stored = change({ ...stored, inventory: [] });
+        return Promise.resolve(true);
+      },
+      () => stored,
+    );
+    expect(result?.tone).toBe('warning');
+    expect(currentDeck(stored)?.slots).toBe(7);
+  });
+
+  it('reaplica a escolha sobre a ficha atual, preservando o dinheiro recebido', async () => {
+    let stored = buy(buy(sheetOf()), 'ruim');
+    const result = await saveDeckChoice(
+      poor,
+      (change) => {
+        const first = change(stored);
+        expect(first.netrunning.deckSlots).toBe(5);
+        stored = change({ ...stored, money: 1250 });
+        return Promise.resolve(true);
+      },
+      () => stored,
+    );
+    expect(result?.tone).toBe('success');
+    expect(stored.money).toBe(1250);
+    expect(stored.inventory).toHaveLength(1);
+    expect(currentDeck(stored)?.slots).toBe(5);
+  });
+
+  it('guarda o programa excedente sem bônus e reinstala ao voltar ao deck maior', () => {
+    const base = buy(buy(sheetOf({ roles: [{ role: 'netrunner', rank: 4 }] })), 'ruim');
+    const sheet = withPrograms(withPrograms(base, 'sword', 5), 'worm', 1);
+    const original = {
+      ...sheet,
+      netrunning: {
+        ...sheet.netrunning,
+        programs: sheet.netrunning.programs.map((item) => ({
+          ...item,
+          active: item.key === 'worm',
+        })),
+      },
+    };
+    expect(interfaceBonus(original, 'Backdoor')).toBe(6);
+    const small = cyberpunkSheetSchema.parse(switchDeck(original, poor));
+    expect(deckSlotsUsed(small)).toBe(5);
+    expect(deckLoad(small).installed).toEqual([true, true, true, true, true, false]);
+    expect(small.netrunning.programs[5]).toMatchObject({ key: 'worm', active: false, rez: 7 });
+    expect(interfaceBonus(small, 'Backdoor')).toBe(4);
+    expect(deckOverflow(small)).toContain('Worm');
+    const restored = cyberpunkSheetSchema.parse(switchDeck(small, CP_DECK_ITEM));
+    expect(deckSlotsUsed(restored)).toBe(6);
+    expect(deckOverflow(restored)).toBe('');
+    expect(restored.netrunning.programs).toHaveLength(6);
+    expect(restored.netrunning.programs[5]?.active).toBe(false);
+  });
+
+  it('aproveita um espaço livre quando o programa anterior ocupa dois', () => {
+    const sheet = sheetOf({
+      netrunning: {
+        deckSlots: 5,
+        programs: [
+          { name: 'A', slots: 4 },
+          { name: 'B', slots: 2 },
+          { name: 'C', slots: 1 },
+        ],
+      },
+    });
+    expect(deckLoad(sheet)).toEqual({ used: 5, installed: [true, false, true] });
+    expect(deckOverflow(sheet)).toContain('Em reserva: B.');
+  });
+
+  it('não soma uma compra a um item diferente com o mesmo nome', () => {
+    const sheet = buy(
+      buy(sheetOf({ inventory: [{ key: 'outro', name: 'Cyberdeck (má qualidade)' }] })),
+      'ruim',
+    );
+    expect(sheet.inventory.map((item) => item.key)).toEqual(['outro', poor]);
+    expect(switchDeck(sheet, poor).netrunning.deckSlots).toBe(5);
+  });
+
+  it('reconhece o modelo antigo sem chave pelo nome exato', () => {
+    const sheet = buy(sheetOf({ inventory: [{ name: 'Cyberdeck (má qualidade)' }] }));
+    expect(switchDeck(sheet, poor).netrunning.deckSlots).toBe(5);
+  });
+});
+
 describe('programas', () => {
   const line = (key: string) => ({ kind: 'cp_program' as const, key, quantity: 1 });
+  it('não conta programas em reserva como espaços ocupados na compra', () => {
+    const sheet = sheetOf({
+      netrunning: {
+        deckSlots: 5,
+        programs: [
+          { name: 'A', slots: 4 },
+          { name: 'B', slots: 2 },
+        ],
+      },
+    });
+    expect(deckLoad(sheet).used).toBe(4);
+    expect(programPurchaseWarnings(sheet, book, line('sword'))).toEqual([]);
+    const next = withPrograms(sheet, 'sword', 1);
+    expect(deckLoad(next)).toEqual({ used: 5, installed: [true, false, true] });
+    expect(programPurchaseWarnings(next, book, line('worm')).join(' ')).toContain('reserva');
+  });
+
   it('avisa programa repetido, falta de espaço e falta de deck', () => {
     const sheet = buy(sheetOf());
     expect(programPurchaseWarnings(sheet, book, line('sword'))).toEqual([]);

@@ -10,8 +10,8 @@ import {
   cpSkillHelp,
   cpStatLabels,
   currentDeck,
+  deckLoad,
   deckOverflow,
-  deckSlotsUsed,
   findCpSkill,
   interfaceBonus,
   interfaceEvolution,
@@ -20,7 +20,6 @@ import {
   programInfo,
   signed,
   skillRollParts,
-  switchDeck,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -151,7 +150,7 @@ export function SkillsTab(props: TabProps) {
   );
 }
 
-export function NetTab(props: TabProps) {
+export function NetTab(props: TabProps & { selectDeck: (key: string) => void }) {
   const id = useId();
   const { api } = props;
   const { sheet, derived, canPlay, busy } = api;
@@ -176,7 +175,7 @@ export function NetTab(props: TabProps) {
     });
     if (ok) setPrograms((programs) => programs.filter((_, position) => position !== index));
   };
-  const used = deckSlotsUsed(sheet);
+  const { used, installed } = deckLoad(sheet);
   const deck = currentDeck(sheet);
   const decks = ownedDecks(sheet);
   const overflow = deckOverflow(sheet);
@@ -290,11 +289,9 @@ export function NetTab(props: TabProps) {
               hint={
                 decks.length < 2
                   ? 'É o único que você tem. Outro deck comprado no Mercado noturno aparece aqui.'
-                  : 'Trocar atualiza os slots. O deck antigo volta para o inventário.'
+                  : 'Os programas entram na ordem da lista. Os que não couberem ficam em reserva.'
               }
-              onChange={(event) =>
-                void api.update((current) => switchDeck(current, event.target.value))
-              }
+              onChange={(event) => props.selectDeck(event.currentTarget.value)}
             >
               {decks.map((item) => (
                 <option key={item.key} value={item.key}>
@@ -315,7 +312,7 @@ export function NetTab(props: TabProps) {
                 size="sm"
                 variant="secondary"
                 disabled={locked}
-                onClick={() => void api.update((current) => switchDeck(current, item.key))}
+                onClick={() => props.selectDeck(item.key)}
               >
                 Usar {item.name} ({item.slots} slots)
               </Button>
@@ -352,6 +349,36 @@ export function NetTab(props: TabProps) {
               program.key && same.length > 1
                 ? net.programs.slice(0, index + 1).filter((item) => item.key === program.key).length
                 : 0;
+            if (!installed[index]) {
+              return (
+                <li key={index} className="rounded-md border border-line p-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{program.name}</span>
+                    <Badge>Em reserva</Badge>
+                    {copy ? (
+                      <Badge>
+                        Cópia {copy} de {same.length}
+                      </Badge>
+                    ) : null}
+                    <span>
+                      {program.slots} {program.slots === 1 ? 'slot' : 'slots'}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-fg-muted">
+                    Continua na ficha. Volta a funcionar quando houver espaço no deck.
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={locked}
+                    aria-label={`Remover ${program.name} da ficha`}
+                    onClick={() => void remove(index, program.name)}
+                  >
+                    Remover da ficha
+                  </Button>
+                </li>
+              );
+            }
             const roll = () => {
               // Programa de ataque desliga sozinho depois de usado.
               if (attack && program.active) setProgram(index, { active: false });

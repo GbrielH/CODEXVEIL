@@ -47,6 +47,32 @@ describe('transferência de corpo', () => {
     { name: 'Receptáculo', sheet: body, hp: { current: 30, max: 40 } },
     { at: 'agora' },
   );
+  it('recusa a troca e a volta quando uma arma teria de ser apagada', () => {
+    const full = make({
+      ...player,
+      weapons: Array.from({ length: 40 }, (_, index) => weapon(`Arma ${index}`)),
+    });
+    expect(() => transferBody(full, { name: 'Corpo', sheet: body, hp: null })).toThrow(/41 armas/);
+    expect(() => revertBody(full, { sheet: player, hp: null })).toThrow(/41 armas/);
+    expect(full.weapons).toHaveLength(40);
+    expect(body.weapons).toHaveLength(2);
+  });
+
+  it('recusa a troca quando as perícias ultrapassam o limite', () => {
+    const full = make({
+      ...player,
+      skills: Array.from({ length: 120 }, (_, index) => ({
+        skill: 'science',
+        specialty: `Área ${index}`,
+        level: 1,
+      })),
+    });
+    expect(() => transferBody(full, { name: 'Corpo', sheet: body, hp: null })).toThrow(
+      /121 perícias/,
+    );
+    expect(full.skills).toHaveLength(120);
+  });
+
   it('mente do jogador, corpo do receptáculo', () => {
     const { sheet } = swapped;
     expect(sheet.stats).toEqual({

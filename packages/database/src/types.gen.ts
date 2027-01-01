@@ -4708,6 +4708,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      cp_ip_state: {
+        Args: {
+          p_character_id: string;
+        };
+        Returns: Json;
+      };
       cp_move_money: {
         Args: {
           p_character_id: string;
@@ -4736,6 +4742,14 @@ export type Database = {
           p_contact: string;
         };
         Returns: undefined;
+      };
+      cp_undo_ip: {
+        Args: {
+          p_character_id: string;
+          p_version: number;
+          p_slot: string;
+        };
+        Returns: number;
       };
       create_call_room: {
         Args: {
