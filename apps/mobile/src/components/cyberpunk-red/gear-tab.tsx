@@ -4,6 +4,7 @@ import {
   CP_INVENTORY_LIMIT_HELP,
   CP_QUALITIES,
   addHandItem,
+  cpDeckPicker,
   cpGearTypeLabels,
   cpQualityLabels,
   findCpSkill,
@@ -327,6 +328,7 @@ function HandItemForm({
   const chosen = items.find((item) => item.key === key);
   const choice = chosen ? purchaseDetail(book, { kind: 'cp_gear', key }) : null;
   const detail = choice ? picked || choice.options[0]!.value : '';
+  const deckPicker = choice && key === CP_DECK_ITEM ? cpDeckPicker(detail) : null;
   const hasNotes = Boolean(chosen) && chosen!.data.type !== 'armor' && key !== CP_DECK_ITEM;
   const amount = Number(quantity);
   const valid = Number.isInteger(amount) && amount >= 1 && amount <= 100000;
@@ -383,15 +385,21 @@ function HandItemForm({
             </AppText>
           ) : null}
           {choice ? (
-            <PickerField
-              label={choice.label}
-              value={detail}
-              options={choice.options.map((option) => ({
-                value: option.value,
-                label: chosen?.data.type === 'ammo' ? option.value : option.label,
-              }))}
-              onChange={setPicked}
-            />
+            <>
+              <PickerField
+                label={choice.label}
+                value={detail}
+                options={
+                  deckPicker?.options ??
+                  choice.options.map((option) => ({
+                    value: option.value,
+                    label: chosen?.data.type === 'ammo' ? option.value : option.label,
+                  }))
+                }
+                onChange={setPicked}
+              />
+              {deckPicker ? <AppText variant="small">{deckPicker.hint}</AppText> : null}
+            </>
           ) : null}
           <Field
             label={chosen?.data.type === 'ammo' ? 'Quantidade (por bala)' : 'Quantidade'}

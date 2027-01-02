@@ -1062,6 +1062,7 @@ export function improveSkill(
     !definition ||
     (definition.specialty && !specialty.trim()) ||
     level > 10 ||
+    sheet.improvementPoints === undefined ||
     cost > sheet.improvementPoints
   )
     return null;
@@ -1089,13 +1090,14 @@ export function roleUpgradeIssues(sheet: CyberpunkSheet, role: CpRole): string[]
         : 'Escolha o papel inicial.',
     );
   }
+  if (sheet.improvementPoints === undefined) return [...missing, 'Consulte o saldo de PM.'];
   const deficit = roleUpgradeCost(current + 1) - sheet.improvementPoints;
   if (deficit > 0) missing.push(`Faltam ${deficit} PM.`);
   return missing;
 }
 
 export function improveRole(sheet: CyberpunkSheet, role: CpRole): CyberpunkSheet | null {
-  if (roleUpgradeIssues(sheet, role).length) return null;
+  if (sheet.improvementPoints === undefined || roleUpgradeIssues(sheet, role).length) return null;
   const current = roleRank(sheet, role);
   const rank = current + 1;
   return {

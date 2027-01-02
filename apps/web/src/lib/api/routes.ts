@@ -1614,7 +1614,8 @@ const characterReply = (character: CharacterDetail) =>
   seesAll(character)
     ? character
     : {
-        ...playerView(character),
+        ...character,
+        sheet: hideFromPlayers(character.systemId, character.sheet, character.viewer.isOwner),
         ...(character.viewer.isOwner ? playerFeeling(character.systemId, character.sheet) : {}),
       };
 

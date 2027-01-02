@@ -11,6 +11,7 @@ import {
   transferBody,
 } from '@codexveil/rpg-systems/cyberpunk-red';
 import { cpIpPlan, cpPendingIpLabel, type CpIpState } from '../../src/queries/cp-contacts-ip';
+import { cpIpWrite, withCpIp } from '../../src/queries/cp-ip-sheet';
 import { addMember } from '../support/fixtures';
 import { TestDatabase, anon, expectSqlError, type TestUser } from '../support/pglite';
 
@@ -185,18 +186,25 @@ const award = (user: TestUser, awards: Record<string, number>, reason = 'Fim da 
     s.query('select public.cp_award_ip($1, $2::jsonb, $3)', [home, JSON.stringify(awards), reason]),
   );
 
-const read = async (owner: TestUser, id: string) =>
-  parseCyberpunkSheet(
-    (
-      await db.as(owner, (s) =>
-        s.one<{ sheet: unknown }>('select sheet from public.characters where id = $1', [id]),
-      )
-    ).sheet,
+const read = async (owner: TestUser, id: string) => {
+  const row = await db.as(owner, (s) =>
+    s.one<{ sheet: unknown; balance: number | null }>(
+      `select c.sheet, i.balance from public.characters c
+       left join public.character_ip i on i.character_id = c.id
+       where c.id = $1`,
+      [id],
+    ),
   );
+  const account = row.balance === null ? null : { balance: row.balance };
+  return parseCyberpunkSheet(withCpIp(row.sheet, account));
+};
 
 const save = (owner: TestUser, id: string, sheet: unknown) =>
   db.as(owner, (s) =>
-    s.query('update public.characters set sheet = $2 where id = $1', [id, JSON.stringify(sheet)]),
+    s.query('update public.characters set sheet = $2 where id = $1', [
+      id,
+      JSON.stringify(cpIpWrite(sheet)),
+    ]),
   );
 
 describe('PM no banco', () => {
@@ -815,6 +823,7 @@ describe('Evolução protegida no banco', () => {
       ...(await read(gm, body)),
       skills: [{ skill: 'athletics', level: 8 }],
     });
+    await award(gm, { [id]: 73 });
     const before = await read(player, id);
     const moved = transferBody(before, {
       name: 'Receptáculo de teste',
@@ -835,7 +844,20 @@ describe('Evolução protegida no banco', () => {
     const transfer = await swap(gm);
     const current = await read(player, id);
     expect(current.skills[0]?.level).toBe(8);
-    expect(current.improvementPoints).toBe(0);
+    expect(current.improvementPoints).toBe(73);
+    expect((await read(gm, body)).improvementPoints).toBe(0);
+    const backup = await db.as(gm, (s) =>
+      s.one<{ before_sheet: object; before_secrets: object }>(
+        'select before_sheet, before_secrets from public.body_transfers where id = $1',
+        [transfer.id],
+      ),
+    );
+    expect(JSON.stringify(backup)).not.toMatch(/improvementPoints|ipTarget/);
+    expect(
+      await db.as(bia, (s) =>
+        s.query('select * from public.body_transfers where id = $1', [transfer.id]),
+      ),
+    ).toEqual([]);
     await expectSqlError(
       save(player, id, {
         ...current,
@@ -845,6 +867,7 @@ describe('Evolução protegida no banco', () => {
       '42501',
     );
 
+    await award(gm, { [id]: 11 });
     const restored = revertBody(current, { sheet: before, hp: null });
     const currentVersion = await version(player, id);
     await db.as(gm, (s) =>
@@ -855,6 +878,8 @@ describe('Evolução protegida no banco', () => {
       ]),
     );
     expect((await read(player, id)).skills[0]?.level).toBe(2);
+    expect((await read(player, id)).improvementPoints).toBe(84);
+    expect((await progress(player, id))?.history.map((entry) => entry.amount)).toEqual([11, 73]);
   });
 
   it('deixa jogar sozinho e impede voltar à mesa com ganhos gratuitos', async () => {
@@ -972,7 +997,7 @@ describe('Evolução protegida no banco', () => {
         await s.query('select public.api_pre_request()');
         return s.query('update public.characters set sheet = $2 where id = $1 returning id', [
           id,
-          JSON.stringify(sheet),
+          JSON.stringify(cpIpWrite(sheet)),
         ]);
       });
 

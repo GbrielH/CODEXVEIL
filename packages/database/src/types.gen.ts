@@ -1692,6 +1692,29 @@ export type Database = {
           },
         ];
       };
+      character_ip: {
+        Row: {
+          balance: number;
+          character_id: string;
+        };
+        Insert: {
+          balance?: number;
+          character_id: string;
+        };
+        Update: {
+          balance?: number;
+          character_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'character_ip_character_id_fkey';
+            columns: ['character_id'];
+            isOneToOne: true;
+            referencedRelation: 'characters';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       character_items: {
         Row: {
           category: Database['public']['Enums']['item_category'];

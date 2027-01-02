@@ -84,7 +84,7 @@ export function CampaignAuraCard({
         description="Aura é um efeito animado no cartão e no topo da campanha, visto por todos. Cada sistema já vem com a sua. Toque numa para trocar na hora. Quem desligou os efeitos no Perfil vê tudo parado."
       />
       <div
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+        className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3"
         role="radiogroup"
         aria-label="Aura da campanha"
       >
@@ -99,26 +99,30 @@ export function CampaignAuraCard({
               disabled={disabled || busy}
               onClick={() => void choose(option.id)}
               className={cx(
-                'relative isolate flex min-h-28 flex-col justify-end overflow-hidden rounded-lg border p-3 text-left transition-colors disabled:opacity-60',
+                'flex min-w-0 flex-col overflow-hidden rounded-lg border bg-sunken text-left',
+                'whitespace-normal transition-colors disabled:opacity-60',
                 active ? 'border-wine-400' : 'border-line hover:border-line-strong',
               )}
             >
-              {cover}
-              <span className="absolute inset-0 -z-10">
-                <CampaignAura aura={option.id} systemId={systemId} cover={cover} />
-              </span>
               <span
                 aria-hidden="true"
-                className="absolute inset-0 -z-10 bg-gradient-to-t from-charcoal-950 via-charcoal-950/40 to-transparent"
-              />
-              <span className="flex items-center gap-1.5 text-sm font-medium text-parchment-50">
-                {active ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
-                {option.name}
-                {option.systemId === systemId ? (
-                  <span className="text-xs font-normal text-parchment-200">· do seu sistema</span>
-                ) : null}
+                className="relative isolate block h-24 w-full shrink-0 overflow-hidden"
+              >
+                {cover}
+                <CampaignAura aura={option.id} systemId={systemId} cover={cover} />
               </span>
-              <span className="text-xs text-parchment-200/90">{option.description}</span>
+              <span className="flex w-full min-w-0 flex-col gap-1 p-3 [overflow-wrap:anywhere]">
+                <span className="flex items-start gap-1.5 text-sm font-medium text-fg">
+                  {active ? <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : null}
+                  <span className="min-w-0">{option.name}</span>
+                </span>
+                {option.systemId === systemId ? (
+                  <span className="text-xs text-fg-accent">Padrão do seu sistema</span>
+                ) : null}
+                <span className="text-xs leading-relaxed text-fg-secondary">
+                  {option.description}
+                </span>
+              </span>
             </button>
           );
         })}

@@ -165,7 +165,11 @@ function OptionList({
           total={spec.options.length}
         />
       ) : null}
-      <div role="radiogroup" aria-label={spec.label} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div
+        role="radiogroup"
+        aria-label={spec.label}
+        className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+      >
         {filter.visible.map((option) => {
           const selected = option.id === value;
           const disabled = Boolean(option.disabledReason) && !selected;
@@ -363,7 +367,7 @@ function SpellPicker({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar pelo nome (em inglês)"
+            placeholder="Nome em português ou inglês"
             className="h-10 w-full rounded-md border border-line-strong bg-sunken pr-3 pl-9 text-sm text-fg placeholder:text-fg-subtle focus-visible:border-parchment-300 focus-visible:outline-none"
           />
         </label>

@@ -10,7 +10,8 @@
 6. [x] Banco impede subir perícia ou papel sem gastar PM; causas da arma que sumia corrigidas; roteiros que faltavam rodados.
 7. [x] Correções da verificação clicando de 2027-01-01: deck em uso, troca de corpo visível, imagens de armas, ganhos e perdas na compra,
        textos, aviso e desfazer de PM, concessão de PM.
-8. [ ] Próximas: captura oficial para as outras armas e as decisões novas em `PENDENCIAS.md`.
+8. [x] Correções de 2027-01-02: saldo de PM particular, rascunho de D&D, textos e telas; PM gasto em outro corpo não volta (decidido).
+9. [ ] Gabriel: mandar imagens de armas, se quiser trocar os desenhos, e testar num Android de verdade, inclusive conceder PM pelo app.
 
 ## 2026-12-27 (noite) — Defesa, engenhocas, guia do sistema, pré-requisitos e livros na API
 

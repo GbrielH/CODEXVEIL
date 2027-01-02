@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { failureMessage } from '@/lib/client-errors';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { useRealtimeRefresh } from '@/lib/use-realtime';
 
 export function CpQuickAward({ campaignId, party }: { campaignId: string; party: CpPerson[] }) {
   const [selected, setSelected] = useState('');
@@ -60,6 +61,17 @@ export function CpImprovement({
   const [notice, setNotice] = useState('');
   const [revision, setRevision] = useState(0);
   const lock = useRef(false);
+
+  useRealtimeRefresh(
+    `pm-mestre:${campaignId}:${characterId ?? 'grupo'}`,
+    [
+      {
+        table: 'characters',
+        filter: characterId ? `id=eq.${characterId}` : `campaign_id=eq.${campaignId}`,
+      },
+    ],
+    () => setRevision((value) => value + 1),
+  );
 
   useEffect(() => {
     let active = true;

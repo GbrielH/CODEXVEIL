@@ -1,5 +1,29 @@
 # Progresso do Codexveil
 
+## 2027-01-02 — Saldo de PM particular e correções da verificação clicando
+
+- **Saldo de PM:** saiu da ficha e foi para uma tabela própria, que só o dono da ficha e o mestre da campanha leem. Colega de mesa não recebe
+  mais o número pela ficha, pela API, pelas versões nem em tempo real. Os saldos existentes foram levados iguais. Quem estiver com o app
+  antigo vê zero e continua salvando a ficha, mas precisa atualizar para gastar PM.
+- **Troca de corpo:** a tela diz que só o mestre faz a troca e que PM gasto em perícia física no outro corpo não volta. Decisão do Gabriel em
+  2027-01-02: o comportamento fica como está.
+- **Rascunho de D&D:** "Descartar" apagava, mas a tela não ficava sabendo. Agora o aviso some na hora e não volta.
+- **Busca de magia:** o texto da criação de D&D não diz mais "em inglês"; a busca aceita os dois idiomas, no site e no app.
+- **Cyberdeck:** o nome do modelo aparece inteiro, com os slots explicados fora do campo.
+- **Configurações da campanha:** o nome do efeito de capa não fica mais por cima de outro texto.
+- **Banco:** `20270103100000_cp_ip_private.sql`.
+
+### Verificações
+
+- **Testes:** 1731 sem falha (482 do banco). Lint e tipos sem erro. Build do site e pacote Android (Hermes) gerados; a base nativa não mudou.
+- **Clicando no site, contas descartáveis:** rascunho de D&D descartado com um clique e sem voltar ao recarregar; 60 PM concedidos, 20 gastos e
+  histórico; ficha solta avisando, desfazendo e entrando na campanha; troca de corpo, ida e volta com tudo restaurado e sem controle para o
+  jogador; busca de magia em português; nome do cyberdeck inteiro e Configurações sem texto sobreposto em 1360 e 360 px.
+- **Saldo de PM com uma terceira conta:** a colega de mesa abriu a ficha compartilhada e não recebeu o saldo nas telas, nas respostas de rede, no
+  tempo real nem em consulta direta ao banco. As 44 fichas reais foram comparadas antes e depois da migração: nada mudou além da retirada do campo.
+- **Clicando no app em localhost (390 px):** o dono vê o saldo, gasta 300 PM exatos e o valor persiste; a colega não vê.
+- **Não testado clicando:** conceder PM pelo app, Android de verdade e o app antigo aberto durante a atualização (só teste automático).
+
 ## 2027-01-01 — Cyberpunk RED: correções da verificação clicando
 
 - **Deck em uso:** a escolha se perdia porque o valor da lista era lido tarde demais. Agora troca, recalcula os slots e os programas

@@ -14,6 +14,7 @@ import type { CyberpunkSheet } from './sheet';
 export const CP_BODY_STATS = ['ref', 'dex', 'move', 'body'] as const satisfies readonly CpStat[];
 
 export const CP_BODY_SWAP_HELP =
+  'Só o mestre pode fazer a troca. PM gasto em perícia física no outro corpo não volta. ' +
   'Mudam os atributos e as perícias físicas, a armadura e os implantes. ' +
   'Ficam a mente, a história, o dinheiro e os itens. Para voltar, use Desfazer na ficha do jogador.';
 

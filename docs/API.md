@@ -436,6 +436,15 @@ O cartão público de uma ficha completa não troca sozinho: a API responde 422 
 
 PM são os pontos que o mestre concede para melhorar perícias e papéis.
 
+- `GET /personagens/{id}` inclui `sheet.improvementPoints` somente para o dono da ficha e o
+  mestre autorizado. O dono também vê o saldo fora de campanha. Uma ficha compartilhada com
+  um amigo ou aberta por outro jogador vem sem esse campo, mesmo quando o saldo é zero.
+- As listas `GET /personagens` e `GET /campanhas/{id}/personagens` não incluem o saldo.
+  Consulte o detalhe da ficha ou, como mestre, a lista de PM da campanha.
+- Ao editar a ficha, omita `improvementPoints` para conservar o saldo. Para comprar um
+  aumento, informe o saldo restante exato junto com a alteração e a versão da ficha.
+  Uma cópia ou ficha nova começa com zero. Trocar de corpo e voltar conservam os PM atuais.
+
 - `GET /campanhas/{id}/pm` exige a permissão `ler` e acesso de mestre. Devolve `personagens`
   com os saldos e `historico` com `personagem`, `pm`, `saldo`, `motivo` e `em`. Valores positivos
   são concessões. Valores negativos são gastos. O motivo do gasto identifica o aumento e os
@@ -449,8 +458,9 @@ PM são os pontos que o mestre concede para melhorar perícias e papéis.
 - Fora de campanha, aumentos gratuitos ficam pendentes e impedem o vínculo. O dono pode
   desfazê-los na aba Evolução ou durante o vínculo. Desfazer mantém o saldo de PM.
 - As RPCs internas `cp_ip_state(p_character_id)` e
-  `cp_undo_ip(p_character_id, p_version, p_slot)` atendem ao site e ao app. A leitura exige
-  ser dono ou poder editar a ficha. O mestre recebe somente o histórico da campanha atual.
+  `cp_undo_ip(p_character_id, p_version, p_slot)` atendem ao site e ao app. A leitura devolve
+  `balance` ao dono ou ao mestre autorizado e `null` aos demais. O mestre recebe somente o
+  histórico da campanha atual.
   O dono vê também os gastos avulsos. O desfazer exige permissão de edição, ficha sem
   campanha e a versão lida. Use o `slot` devolvido pela consulta ou `*` para todas as
   pendências. A operação devolve a nova versão. Uma versão desatualizada falha com `40001`.

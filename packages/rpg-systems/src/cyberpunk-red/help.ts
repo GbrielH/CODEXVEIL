@@ -322,7 +322,10 @@ export function nextRankText(sheet: CyberpunkSheet, role: CpRole): string {
   const rank = roleRank(sheet, role);
   if (rank >= 10) return 'Posto 10: é o máximo.';
   const cost = roleUpgradeCost(rank + 1);
-  return `Próximo posto: ${rank + 1}, por ${cost.toLocaleString('pt-BR')} Pontos de Melhoria. Você tem ${sheet.improvementPoints.toLocaleString('pt-BR')}.`;
+  const price = `Próximo posto: ${rank + 1}, por ${cost.toLocaleString('pt-BR')} Pontos de Melhoria.`;
+  return sheet.improvementPoints === undefined
+    ? price
+    : `${price} Você tem ${sheet.improvementPoints.toLocaleString('pt-BR')}.`;
 }
 
 // --- Netrunning: textos curtos da aba Net ----------------------------------------------------------

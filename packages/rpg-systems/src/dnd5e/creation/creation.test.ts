@@ -364,9 +364,9 @@ describe('conjuradores', () => {
     expect(
       initiateCantrips.options.find((option) => option.id === 'Fire Bolt')?.disabledReason,
     ).toContain('Truques de Mago');
-    expect(
-      prepared.options.find((option) => option.id === 'Magic Missile')?.disabledReason,
-    ).toBeUndefined();
+    const missile = prepared.options.find((option) => option.id === 'Magic Missile');
+    expect(missile).toMatchObject({ name: 'Mísseis Mágicos', id: 'Magic Missile' });
+    expect(missile?.disabledReason).toBeUndefined();
   });
 
   it('clérigo taumaturgo ganha um truque extra e bônus em Arcanismo e Religião', () => {

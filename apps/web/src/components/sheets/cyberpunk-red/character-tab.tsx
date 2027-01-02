@@ -557,7 +557,7 @@ function ImprovementCard({ api }: { api: CpSheetApi }) {
       <CpProgressPanel progress={progress} api={api} />
       <Card>
         <CardHeader
-          title={`${sheet.improvementPoints} Pontos de Melhoria`}
+          title={`${progress.state.balance} Pontos de Melhoria`}
           description={`${CP_IMPROVEMENT_HELP} Para abrir outro papel, chegue ao posto 4 no último adquirido.`}
         />
         {progress.state?.loose ? <Alert tone="warning">{CP_FREE_IP_HELP}</Alert> : null}

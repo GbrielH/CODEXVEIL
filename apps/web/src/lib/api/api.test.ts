@@ -374,6 +374,21 @@ describe('API do Muse: Humanidade escondida do jogador (também da própria fich
     expect(hideFromPlayers('dnd5e', sheet)).toBe(sheet);
   });
 
+  it('omite os PM da projeção comum e mantém o saldo real no detalhe do dono', () => {
+    const stored = { ...sheet, improvementPoints: 73, ipTarget: 40 };
+    const shared = hideFromPlayers('cyberpunk-red', stored);
+    expect(shared).not.toHaveProperty('improvementPoints');
+    expect(shared).not.toHaveProperty('ipTarget');
+    expect(hideFromPlayers('cyberpunk-red', stored, true)).toMatchObject({
+      improvementPoints: 73,
+    });
+    expect(hideFromPlayers('cyberpunk-red', stored, true)).not.toHaveProperty('humanity');
+    expect(hideFromPlayers('cyberpunk-red', sheet, true)).not.toHaveProperty('improvementPoints');
+    expect(
+      hideFromPlayers('cyberpunk-red', { ...sheet, improvementPoints: 0 }, true),
+    ).toHaveProperty('improvementPoints', 0);
+  });
+
   it('a projeção da API e do Tomo não entrega corpo, sinal nem dado do implante', () => {
     const visible = hideFromPlayers('cyberpunk-red', {
       ...sheet,

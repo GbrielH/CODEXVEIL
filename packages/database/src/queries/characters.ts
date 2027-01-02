@@ -20,6 +20,7 @@ import type { AbilityEntryKind, InventoryItemData } from '@codexveil/validation'
 import type { CodexveilClient } from '../client';
 import { toAppError } from '../errors';
 import type { Json, Tables } from '../types.gen';
+import { cpIpWrite, withCpIp } from './cp-ip-sheet';
 
 function characterWriteError(error: {
   code: string;
@@ -213,6 +214,7 @@ export function toCharacterResource(row: ResourceRow): CharacterResource {
  * entrega a linha a ele: para o jogador vem vazia e a ficha segue com a projeção (`masked`).
  */
 const SECRET_COLUMNS = 'secrets:character_secrets(data)' as const;
+const DETAIL_COLUMNS = `${SECRET_COLUMNS}, ip:character_ip(balance)` as const;
 type SecretRow = { data: Json } | null;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -418,7 +420,7 @@ export async function getCharacter(
   const { data, error } = await client
     .from('characters')
     .select(
-      'id, owner_id, campaign_id, system_id, name, portrait_path, token_path, share_portrait, dice_id, sheet, version, updated_at, live_updated_at, granted_level, npc_campaign_id, npc_kind, npc_archived_at, secrets:character_secrets(data), owner:profiles!characters_owner_id_fkey(display_name), campaign:campaigns!characters_campaign_id_fkey(id, name, status, owner_id, party_sheets_visible, players_can_edit_sheets)',
+      `id, owner_id, campaign_id, system_id, name, portrait_path, token_path, share_portrait, dice_id, sheet, version, updated_at, live_updated_at, granted_level, npc_campaign_id, npc_kind, npc_archived_at, ${DETAIL_COLUMNS}, owner:profiles!characters_owner_id_fkey(display_name), campaign:campaigns!characters_campaign_id_fkey(id, name, status, owner_id, party_sheets_visible, players_can_edit_sheets)`,
     )
     .eq('id', characterId)
     .maybeSingle();
@@ -459,7 +461,7 @@ export async function getCharacter(
     tokenPath: data.token_path,
     sharePortrait: data.share_portrait,
     diceId: data.dice_id,
-    sheet: withSecrets(data.sheet, data.secrets),
+    sheet: withCpIp(withSecrets(data.sheet, data.secrets), data.ip),
     version: data.version,
     updatedAt: data.updated_at,
     liveUpdatedAt: data.live_updated_at,
@@ -502,14 +504,14 @@ export async function getCharacterSheetState(
 ): Promise<CharacterSheetState | null> {
   const { data, error } = await client
     .from('characters')
-    .select(`name, sheet, version, portrait_path, ${SECRET_COLUMNS}`)
+    .select(`name, sheet, version, portrait_path, ${DETAIL_COLUMNS}`)
     .eq('id', characterId)
     .maybeSingle();
   if (error) throw toAppError(error);
   return data
     ? {
         name: data.name,
-        sheet: withSecrets(data.sheet, data.secrets),
+        sheet: withCpIp(withSecrets(data.sheet, data.secrets), data.ip),
         version: data.version,
         portraitPath: data.portrait_path,
       }
@@ -541,7 +543,7 @@ export async function saveCharacterSheet(
     .from('characters')
     .update({
       ...(patch.name === undefined ? {} : { name: patch.name }),
-      ...(patch.sheet === undefined ? {} : { sheet: patch.sheet as Json }),
+      ...(patch.sheet === undefined ? {} : { sheet: cpIpWrite(patch.sheet) as Json }),
     })
     .eq('id', characterId)
     .eq('version', expectedVersion)
@@ -551,10 +553,13 @@ export async function saveCharacterSheet(
   const saved = data[0];
   if (saved) {
     const sent = isRecord(patch.sheet) ? patch.sheet.humanity : undefined;
+    const points = isRecord(patch.sheet) ? patch.sheet.improvementPoints : undefined;
+    // A gravação só aceita o saldo exato. A projeção devolvida pelo banco não contém PM.
+    const account = typeof points === 'number' ? { balance: points } : null;
     return {
       version: saved.version,
       updatedAt: saved.updated_at,
-      ...(isRecord(sent) && !sent.full ? { sheet: saved.sheet } : {}),
+      ...(isRecord(sent) && !sent.full ? { sheet: withCpIp(saved.sheet, account) } : {}),
     };
   }
   throw await staleSheetError(client, characterId, expectedVersion);

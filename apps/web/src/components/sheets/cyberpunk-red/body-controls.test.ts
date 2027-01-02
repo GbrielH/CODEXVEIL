@@ -19,6 +19,8 @@ describe('entrada da troca de corpo', () => {
     );
     expect(html).toContain('Trocar de corpo');
     expect(html).toContain('Abrir troca de corpo');
+    expect(html).toContain('Só o mestre pode fazer a troca.');
+    expect(html).toContain('PM gasto em perícia física no outro corpo não volta.');
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('Desfazer');
     expect(html).toContain('a mente');

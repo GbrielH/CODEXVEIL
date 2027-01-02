@@ -63,6 +63,7 @@ export interface CpPendingIp {
 export interface CpIpState {
   characterId: string;
   version: number;
+  balance: number;
   loose: boolean;
   canUndo: boolean;
   awardCampaignId: string | null;
@@ -110,6 +111,9 @@ export async function getCpIpState(
   if (error) throw toAppError(error);
   if (!data) return null;
   const state = data as unknown as CpIpState;
+  if (!Number.isInteger(state.balance) || state.balance < 0 || state.balance > 1_000_000) {
+    throw new Error('Não foi possível consultar o saldo de PM. Abra a ficha de novo.');
+  }
   return { ...state, history: state.history.map(cpIpHistoryEntry) };
 }
 
@@ -151,7 +155,11 @@ export function cpIpPlan(
   target: CpIpTarget,
 ): CpIpPlan {
   const blocked = (label: string): CpIpPlan => ({ label, preview: '', warning: '', next: null });
-  const points = sheet.improvementPoints;
+  if (!state) return blocked('Aguardando os dados de PM');
+  const points = state.balance;
+  if (sheet.improvementPoints !== undefined && sheet.improvementPoints !== points) {
+    return blocked('O saldo mudou. Abra a ficha de novo.');
+  }
   let name: string;
   let level: number;
   let cost: number;
@@ -192,7 +200,6 @@ export function cpIpPlan(
     advance = (source) => improveSkill(source, target.skill, specialty);
   }
 
-  if (!state) return blocked('Aguardando os dados de PM');
   const free = cost > points && state.loose;
   if (cost > points && !free) return blocked(`Faltam ${cost - points} PM`);
   if (!free && state.pending.some((item) => item.slot === slot)) {
@@ -200,7 +207,7 @@ export function cpIpPlan(
   }
 
   // A simulação usa as mesmas regras de nível, especialidade e abertura de papel.
-  const improved = advance(free ? { ...sheet, improvementPoints: cost } : sheet);
+  const improved = advance({ ...sheet, improvementPoints: free ? cost : points });
   if (!improved) return blocked('Confira o aumento escolhido');
   const change = `${name} · ${level} → ${level + 1}`;
   return {

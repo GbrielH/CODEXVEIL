@@ -21,10 +21,20 @@ export function keepMissingParts(stored: unknown, incoming: unknown): unknown {
   return isRow(stored) && isRow(incoming) ? { ...stored, ...incoming } : incoming;
 }
 
-/** Ficha sem a Humanidade e sem o quanto cada peça de cromo custou dela. */
-export function hideFromPlayers(systemId: string, sheet: unknown): unknown {
+/** O detalhe do dono pode incluir os PM. A projeção comum também atende ao Tomo. */
+export function hideFromPlayers(systemId: string, sheet: unknown, ownSheet = false): unknown {
   if (systemId !== 'cyberpunk-red' || !isRow(sheet)) return sheet;
-  const { humanity: _hidden, vessel: _vessel, ...rest } = sheet;
+  const {
+    humanity: _hidden,
+    vessel: _vessel,
+    improvementPoints,
+    ipTarget: _target,
+    ...visibleSheet
+  } = sheet;
+  const rest =
+    ownSheet && typeof improvementPoints === 'number'
+      ? { ...visibleSheet, improvementPoints }
+      : visibleSheet;
   if (!Array.isArray(rest.cyberware)) return rest;
   return {
     ...rest,

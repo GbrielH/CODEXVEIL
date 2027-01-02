@@ -10,6 +10,7 @@ import {
   bookWeapon,
   buildCpCatalog,
   cpCatalogDescription,
+  cpDeckPicker,
   cpExplain,
   weaponPhoto,
   vehicleModelPhoto,
@@ -209,6 +210,7 @@ export function CyberpunkCatalog({
           const need = fixed ? null : all;
           const detail =
             fixed ?? details[itemId] ?? (need ? suggestedDetail(sheet, book, item) : undefined);
+          const deckPicker = isDeck && need ? cpDeckPicker(detail) : null;
           const asMedical = item.kind === 'cp_cyberware' && Boolean(medical[item.key]);
           const extra = {
             ...(host ? { host } : {}),
@@ -373,12 +375,13 @@ export function CyberpunkCatalog({
                   id={`${id}-${item.kind}-${item.key}`}
                   label={need.label}
                   value={detail ?? ''}
+                  hint={deckPicker?.hint}
                   onChange={(event) => setDetails({ ...details, [itemId]: event.target.value })}
-                  fieldClassName="w-52"
+                  fieldClassName={deckPicker ? 'w-full min-w-0 sm:w-52' : 'w-52'}
                 >
-                  {need.options.map((option) => (
+                  {(deckPicker?.options ?? need.options).map((option) => (
                     <option key={option.value} value={option.value}>
-                      {cpExplain(option.label)}
+                      {deckPicker ? option.label : cpExplain(option.label)}
                     </option>
                   ))}
                 </SelectField>

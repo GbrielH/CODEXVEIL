@@ -8,6 +8,7 @@ import {
   bookWeapon,
   buildCpCatalog,
   cpCatalogDescription,
+  cpDeckPicker,
   cpExplain,
   canBeMedical,
   catalogKindLabel,
@@ -188,6 +189,7 @@ export function CyberpunkCatalog({
         const need = fixed || (isDeck && sections) ? null : purchaseDetail(book, item);
         const detail =
           fixed ?? details[itemId] ?? (need ? suggestedDetail(sheet, book, item) : undefined);
+        const deckPicker = isDeck && need ? cpDeckPicker(detail) : null;
         const isChrome = item.kind === 'cp_cyberware';
         const asMedical = isChrome && Boolean(medical[item.key]);
         const extra = {
@@ -327,15 +329,21 @@ export function CyberpunkCatalog({
               />
             ) : null}
             {need ? (
-              <PickerField
-                label={need.label}
-                options={need.options.map((option) => ({
-                  ...option,
-                  label: cpExplain(option.label),
-                }))}
-                value={detail ?? ''}
-                onChange={(value) => setDetails({ ...details, [itemId]: value })}
-              />
+              <>
+                <PickerField
+                  label={need.label}
+                  options={
+                    deckPicker?.options ??
+                    need.options.map((option) => ({
+                      ...option,
+                      label: cpExplain(option.label),
+                    }))
+                  }
+                  value={detail ?? ''}
+                  onChange={(value) => setDetails({ ...details, [itemId]: value })}
+                />
+                {deckPicker ? <AppText variant="small">{deckPicker.hint}</AppText> : null}
+              </>
             ) : null}
             <View style={{ flexDirection: 'row', gap: spacing[2] }}>
               <Button

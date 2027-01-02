@@ -6,6 +6,7 @@ import {
   CP_INVENTORY_LIMIT_HELP,
   CP_QUALITIES,
   addHandItem,
+  cpDeckPicker,
   cpGearTypeLabels,
   cpQualityLabels,
   findCpSkill,
@@ -398,6 +399,7 @@ function HandItemForm({
   const chosen = items.find((item) => item.key === key);
   const choice = chosen ? purchaseDetail(book, { kind: 'cp_gear', key }) : null;
   const detail = choice ? picked || choice.options[0]!.value : '';
+  const deckPicker = choice && key === CP_DECK_ITEM ? cpDeckPicker(detail) : null;
   const hasNotes = Boolean(chosen) && chosen!.data.type !== 'armor' && key !== CP_DECK_ITEM;
   const amount = Number(quantity);
   const valid = Number.isInteger(amount) && amount >= 1 && amount <= 100000;
@@ -467,9 +469,10 @@ function HandItemForm({
               id={`${id}-detail`}
               label={choice.label}
               value={detail}
+              hint={deckPicker?.hint}
               onChange={(event) => setPicked(event.target.value)}
             >
-              {choice.options.map((option) => (
+              {(deckPicker?.options ?? choice.options).map((option) => (
                 <option key={option.value} value={option.value}>
                   {chosen?.data.type === 'ammo' ? option.value : option.label}
                 </option>

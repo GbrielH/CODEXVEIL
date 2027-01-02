@@ -307,7 +307,8 @@ const sheetShape = z.object({
     .object({ text: z.string().trim().max(200), amount: z.number().int() })
     .optional()
     .catch(undefined),
-  improvementPoints: count(1_000_000),
+  // Ausência significa que o saldo não veio na leitura.
+  improvementPoints: z.number().int().min(0).max(1_000_000).optional(),
   reputation: count(10),
   lifestyle: text(200),
   housing: text(200),

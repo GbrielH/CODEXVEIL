@@ -58,6 +58,7 @@ describe('PM e Humanidade na ficha', () => {
     expect(master.cyberware[0]?.humanityLost).toBe(7);
     expect(master.humanity.current).toBe(43);
     expect(master.vessel?.name).toBe('Corpo secreto');
-    expect(parseCyberpunkSheet({}).improvementPoints).toBe(0);
+    // Quem não pode ver o saldo não recebe nem zero.
+    expect(parseCyberpunkSheet({}).improvementPoints).toBeUndefined();
   });
 });

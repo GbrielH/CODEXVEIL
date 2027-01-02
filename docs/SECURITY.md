@@ -486,5 +486,5 @@ ficha: as fichas ocultas continuam inacessíveis.
   dado e a perda por papel ficam no banco. Quem importou o próprio livro continua podendo ler o arquivo que enviou.
 - **Corpo trocado e versões da ficha:** ficam em `character_secrets` e `character_snapshot_secrets`, que só o mestre lê.
 - **Contatos e PM:** as tabelas ficam no esquema `private`, sem leitura direta. `cp_contacts` devolve só o que foi liberado ou repassado;
-  `cp_award_ip` só aceita o mestre, e um gatilho recusa qualquer aumento de PM feito por outro caminho.
+  `cp_award_ip` só aceita o mestre, e um gatilho recusa qualquer aumento de PM feito por outro caminho. O saldo fica em `character_ip`, que só o dono e o mestre leem.
 - **Acampamento:** `sds_camps` é lida pelos membros e alterada só por `sds_change_camp`.

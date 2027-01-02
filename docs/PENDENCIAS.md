@@ -7,10 +7,9 @@
 - [x] **Arma sem munição que "sumia":** três causas possíveis corrigidas em 2026-12-31 (veja `PROGRESS.md`). Se sumir de novo, dizer qual arma e o
       que foi feito antes.
 - [x] **Ficha solta com aumento sem PM:** desde 2027-01-01 a própria ficha avisa na hora e tem o botão de desfazer.
-- [ ] **Evolução física durante a troca de corpo:** o que foi pago em PM no corpo emprestado some na volta, e os PM continuam gastos. Gabriel
-      decide se é assim mesmo.
-- [ ] **Saldo de PM em ficha compartilhada:** a tela esconde o saldo de quem não pode vê-lo, mas o número ainda vai junto com a ficha para
-      quem pode lê-la.
+- [x] **Evolução física durante a troca de corpo:** decidido pelo Gabriel em 2027-01-02. Os PM gastos não voltam, e a tela avisa.
+- [x] **Saldo de PM em ficha compartilhada:** desde 2027-01-02 só o dono e o mestre recebem o número.
+- [ ] **Conceder PM pelo app:** falta testar clicando.
 - [ ] **Armas exóticas:** na cópia do livro, a Malorian e algumas outras têm diferença entre a descrição e os números. Conferir.
 - [ ] **Imagens oficiais de armas:** só quatro têm captura oficial, e só no site. As outras usam desenho próprio desde 2027-01-01.
 - [ ] **Contatos:** a agenda aberta se atualiza em até 15 segundos, e o endereço de uma foto já aberta vale por até 60 segundos depois que o

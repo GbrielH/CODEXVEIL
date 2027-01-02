@@ -379,7 +379,7 @@ function SpellList({
       <TextInput
         value={query}
         onChangeText={setQuery}
-        placeholder="Buscar pelo nome (em inglês, como no SRD)"
+        placeholder="Nome em português ou inglês"
         placeholderTextColor={colors.fgSubtle}
         selectionColor={palette.wine[400]}
         accessibilityLabel="Buscar magia"

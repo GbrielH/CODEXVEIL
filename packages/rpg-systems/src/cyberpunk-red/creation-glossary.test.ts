@@ -4,6 +4,7 @@ import { buildCpCatalog, type CpCartLine } from './creation';
 import {
   cpCatalogDescription,
   cpCreationHint,
+  cpDeckPicker,
   cpExplain,
   cpPurchasePreview,
 } from './creation-glossary';
@@ -201,6 +202,18 @@ describe('confirmação pública da compra', () => {
     expect(result.gain).toContain('20 unidades');
     expect(result.loss).toContain('cartuchos de espingarda');
     expect(result.loss).toContain('Rifle');
+  });
+
+  it('separa o nome do modelo da capacidade sem trocar os valores da compra', () => {
+    expect(cpDeckPicker(undefined).options).toEqual([
+      { value: 'padrao', label: 'Padrão' },
+      { value: 'ruim', label: 'Má qualidade' },
+      { value: 'excelente', label: 'Excelente' },
+    ]);
+    expect(cpDeckPicker(undefined).hint).toContain('7 slots');
+    expect(cpDeckPicker('padrao').hint).toContain('7 slots');
+    expect(cpDeckPicker('ruim').hint).toContain('5 slots');
+    expect(cpDeckPicker('excelente').hint).toContain('9 slots');
   });
 
   it('distingue espaços oferecidos pelo modelo e espaços consumidos', () => {

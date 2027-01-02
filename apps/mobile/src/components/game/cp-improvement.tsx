@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { AppText, Card, CardTitle } from '@/components/ui/primitives';
 import { failureMessage } from '@/lib/errors';
+import { useRealtimeRefresh } from '@/lib/hooks';
 import { getSupabase } from '@/lib/supabase';
 import { spacing } from '@/lib/theme';
 import { useGmTable } from './gm-table';
@@ -70,6 +71,17 @@ export function CpAwardForm({
   const [notice, setNotice] = useState('');
   const [revision, setRevision] = useState(0);
   const lock = useRef(false);
+
+  useRealtimeRefresh(
+    `pm-mestre-app:${campaignId}:${characterId ?? 'grupo'}`,
+    [
+      {
+        table: 'characters',
+        filter: characterId ? `id=eq.${characterId}` : `campaign_id=eq.${campaignId}`,
+      },
+    ],
+    () => setRevision((value) => value + 1),
+  );
 
   useEffect(() => {
     let active = true;

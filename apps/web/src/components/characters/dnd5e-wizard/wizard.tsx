@@ -48,6 +48,7 @@ import { cx } from '@/lib/cx';
 import { characterPath } from '@/lib/routes';
 import { AbilityScores, EMPTY_ROLLS, type RollState } from './ability-scores';
 import { ChoiceField } from './choice-fields';
+import { readStorage, subscribeStorage, writeStorage } from './local-draft';
 import { CharacterReview } from './review';
 import {
   AlignmentPicker,
@@ -120,28 +121,6 @@ function without(
   );
 }
 
-function subscribeStorage(onChange: () => void) {
-  window.addEventListener('storage', onChange);
-  return () => window.removeEventListener('storage', onChange);
-}
-
-function readStorage(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeStorage(key: string, value: string | null) {
-  try {
-    if (value === null) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, value);
-  } catch {
-    // Armazenamento indisponível (modo privado, cota): o rascunho só vive nesta página.
-  }
-}
-
 function contextFor(campaign: WizardCampaign | undefined): Dnd5eCreationContext {
   return campaign
     ? {
@@ -157,7 +136,7 @@ export function Dnd5eCreationWizard({
   books,
   personalPackIds,
   defaultCampaignId,
-  storageKey,
+  storageKey: baseStorageKey,
   lockCampaign = false,
   remoteDraft = null,
 }: WizardProps) {
@@ -174,6 +153,11 @@ export function Dnd5eCreationWizard({
   );
   const answersOk = answersComplete(questions, answerValues);
   const [draftId, setDraftId] = useState<string | null>(remoteDraft?.id ?? null);
+  const npcKind = query.get('tipo') === 'inimigo' ? 'inimigo' : 'npc';
+  const localKey = npcCampaignId
+    ? `${baseStorageKey}:npc:${npcCampaignId}:${npcKind}`
+    : baseStorageKey;
+  const storageKey = draftId ? `${localKey}:rascunho:${draftId}` : localKey;
   const [draft, setDraft] = useState<Dnd5eDraft>(
     () =>
       readRemote(remoteDraft)?.draft ??
@@ -237,12 +221,13 @@ export function Dnd5eCreationWizard({
   const [attempted, setAttempted] = useState<Set<Dnd5eStep>>(new Set());
   /** O rascunho só é gravado no navegador depois de a pessoa mexer em algo (ou continuar o salvo). */
   const [dirty, setDirty] = useState(false);
+  const [discardFailed, setDiscardFailed] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const topRef = useRef<HTMLDivElement>(null);
   const saved = useSyncExternalStore(
     subscribeStorage,
-    () => readStorage(storageKey),
+    () => (dirty ? null : readStorage(storageKey)),
     () => null,
   );
 
@@ -252,12 +237,16 @@ export function Dnd5eCreationWizard({
     writeStorage(storageKey, JSON.stringify(stored));
   }, [dirty, campaignId, draft, rolls, step, answerValues, storageKey]);
 
+  const discardSaved = () => {
+    setDiscardFailed(!writeStorage(storageKey, null));
+  };
+
   const continueSaved = () => {
     try {
       const stored = JSON.parse(saved ?? 'null') as StoredDraft | null;
       const parsed = dnd5eDraftSchema.safeParse(stored?.draft);
       if (!stored || !parsed.success) {
-        writeStorage(storageKey, null);
+        discardSaved();
         return;
       }
       const storedCampaign = campaigns.find((entry) => entry.id === stored.campaignId);
@@ -270,9 +259,10 @@ export function Dnd5eCreationWizard({
       setRolls(stored.rolls ?? EMPTY_ROLLS);
       setAnswerValues(stored.answerValues ?? {});
       if ((DND5E_STEPS as readonly string[]).includes(stored.step)) setStep(stored.step);
+      setDiscardFailed(false);
       setDirty(true);
     } catch {
-      writeStorage(storageKey, null);
+      discardSaved();
     }
   };
 
@@ -338,11 +328,6 @@ export function Dnd5eCreationWizard({
   const back = () => {
     const previous = steps[index - 1];
     if (previous) goTo(previous);
-  };
-
-  const discardSaved = () => {
-    writeStorage(storageKey, null);
-    setDirty(false);
   };
 
   const submit = () => {
@@ -419,11 +404,15 @@ export function Dnd5eCreationWizard({
 
   return (
     <div ref={topRef} className="flex scroll-mt-20 flex-col gap-6">
-      {saved && !dirty ? (
-        <Alert
-          tone="info"
-          action={
-            <span className="flex flex-wrap gap-2">
+      {!dirty && (saved !== null || discardFailed) ? (
+        <Alert tone={discardFailed ? 'danger' : 'info'}>
+          <p>
+            {discardFailed
+              ? 'Não foi possível apagar o rascunho deste navegador. Verifique as permissões de armazenamento e tente novamente.'
+              : 'Há um personagem em criação salvo neste navegador.'}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {saved !== null ? (
               <Button
                 size="sm"
                 variant="secondary"
@@ -432,13 +421,11 @@ export function Dnd5eCreationWizard({
               >
                 Continuar rascunho
               </Button>
-              <Button size="sm" variant="ghost" onClick={discardSaved}>
-                Descartar
-              </Button>
-            </span>
-          }
-        >
-          Há um personagem em criação salvo neste navegador.
+            ) : null}
+            <Button size="sm" variant="ghost" onClick={discardSaved}>
+              {discardFailed ? 'Tentar apagar de novo' : 'Descartar rascunho'}
+            </Button>
+          </div>
         </Alert>
       ) : null}
 
@@ -744,7 +731,16 @@ export function Dnd5eCreationWizard({
               campaignId={campaignId || null}
               name={draft.name}
               draftId={draftId}
-              onSaved={setDraftId}
+              onSaved={(id) => {
+                if (!draftId && dirty) {
+                  const stored: StoredDraft = { campaignId, draft, rolls, step, answerValues };
+                  // Preserva uma edição mais recente feita em outra aba.
+                  if (readStorage(storageKey) === JSON.stringify(stored)) {
+                    writeStorage(storageKey, null);
+                  }
+                }
+                setDraftId(id);
+              }}
               getPayload={() =>
                 ({ campaignId, draft, rolls, step, answerValues }) satisfies StoredDraft
               }

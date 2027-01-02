@@ -505,6 +505,15 @@ export function cpCatalogDescription(item: CpCatalogItem): string {
 
 const spaces = (count: number) => `${count} ${count === 1 ? 'espaço' : 'espaços'}`;
 
+/** Rótulos curtos no seletor. A capacidade aparece abaixo do campo. */
+export function cpDeckPicker(quality: string | undefined) {
+  const model = CP_DECKS.find((entry) => entry.quality === quality) ?? CP_DECKS[0];
+  return {
+    options: CP_DECKS.map(({ quality: value, label }) => ({ value, label })),
+    hint: `${model.slots} slots (espaços para instalar programas e peças).`,
+  };
+}
+
 export interface CpPurchasePreview {
   gain: string;
   loss: string;
